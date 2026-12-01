@@ -111,3 +111,31 @@ test('append request without a JSON body returns a validation error', async () =
   const body = await response.json();
   assert.equal(body.error, 'type must be a string');
 });
+
+test('malformed JSON request returns a client error without exposing parser internals', async () => {
+  const response = await fetch(baseUrl + '/memory/append', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + testToken,
+      'Content-Type': 'application/json'
+    },
+    body: '{"type":'
+  });
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'Invalid JSON body' });
+});
+test('oversized JSON body returns 413 with a bounded public error response', async () => {
+  const oversizedBody = JSON.stringify({ content: 'x'.repeat(1024 * 1024) });
+  const response = await fetch(baseUrl + '/memory/append', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + testToken,
+      'Content-Type': 'application/json'
+    },
+    body: oversizedBody
+  });
+
+  assert.equal(response.status, 413);
+  assert.deepEqual(await response.json(), { error: 'Request body too large' });
+});

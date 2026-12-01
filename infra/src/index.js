@@ -36,9 +36,6 @@ app.use(cors(corsOptions));
 // Request Logging
 app.use(pinoHttp({ logger }));
 
-// Body Parser
-app.use(express.json({ limit: '1mb' }));
-
 // Rate Limiting
 const limiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 60000,
@@ -48,6 +45,9 @@ const limiter = rateLimit({
   legacyHeaders: false
 });
 app.use('/memory', limiter);
+
+// Parse request bodies only after the memory rate limiter.
+app.use(express.json({ limit: '1mb' }));
 
 // Database Pool
 const pool = new Pool({
@@ -341,8 +341,24 @@ app.use((req, res) => {
 
 // Error Handler
 app.use((err, req, res, next) => {
-  logger.error({ code: err && err.code }, 'Unhandled error');
-  res.status(500).json({ error: 'Internal server error' });
+  if (res.headersSent) return next(err);
+
+  const status = Number.isInteger(err && err.status) &&
+    err.status >= 400 && err.status < 500
+    ? err.status
+    : 500;
+
+  const message = err && err.type === 'entity.parse.failed'
+    ? 'Invalid JSON body'
+    : status === 413
+      ? 'Request body too large'
+      : status < 500
+        ? 'Invalid request'
+        : 'Internal server error';
+
+  // Log only safe metadata; never serialize parser errors or request bodies.
+  logger.error({ code: err && err.code, status }, 'Request processing failed');
+  res.status(status).json({ error: message });
 });
 
 // Graceful Shutdown
