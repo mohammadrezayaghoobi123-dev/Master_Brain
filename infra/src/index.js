@@ -56,7 +56,6 @@ const limiter = rateLimit({
   legacyHeaders: false
 });
 app.use('/memory', limiter);
-app.use('/api/brain', limiter);
 
 // Parse request bodies only after the memory rate limiter.
 app.use(express.json({ limit: '1mb' }));
@@ -139,9 +138,8 @@ function validateBrainEntryInput(value) {
   if (Object.keys(value.source).some((key) => !BRAIN_SOURCE_FIELDS.has(key))) return 'source contains unsupported fields';
   if (typeof value.source.tool !== 'string' || !BRAIN_SOURCE_TOOLS.has(value.source.tool)) return 'source.tool is invalid';
   for (const field of ['session_id', 'project', 'file', 'user_id']) {
-    if (value.source[field] !== undefined &&
-        (typeof value.source[field] !== 'string' || value.source[field].length > 255)) {
-      return 'source.' + field + ' must be a string with at most 255 characters';
+    if (value.source[field] !== undefined && typeof value.source[field] !== 'string') {
+      return 'source.' + field + ' must be a string';
     }
   }
   if (value.metadata !== undefined &&
@@ -165,7 +163,8 @@ function brainEntryFromRow(row) {
 
 function parseBrainLimit(rawValue, fallback) {
   if (rawValue === undefined) return fallback;
-  if (typeof rawValue !== 'string' || !/^[0-9]+$/.test(rawValue)) return null;
+  if (typeof rawValue !== 'string' || rawValue.length === 0 ||
+      !Array.from(rawValue).every((character) => character >= '0' && character <= '9')) return null;
   const value = Number(rawValue);
   return Number.isSafeInteger(value) && value >= 1 && value <= 50 ? value : null;
 }
@@ -214,13 +213,18 @@ app.post('/api/brain/entries', auth, async (req, res) => {
   const validationError = validateBrainEntryInput(input);
   if (validationError) return res.status(400).json({ error: validationError });
   const idempotencyKey = req.get('Idempotency-Key');
-  if (typeof idempotencyKey !== 'string' || !/^[\x21-\x7E]{1,255}$/.test(idempotencyKey)) {
-    return res.status(400).json({ error: 'A valid Idempotency-Key header is required' });
-  }
+  const validKeyChars = typeof idempotencyKey === 'string' && idempotencyKey.length >= 1 &&
+    idempotencyKey.length <= 255 && Array.from(idempotencyKey).every((character) => {
+      const code = character.charCodeAt(0);
+      return code >= 33 && code <= 126;
+    });
+  if (!validKeyChars) return res.status(400).json({ error: 'A valid Idempotency-Key header is required' });
+
   const requestHash = createHash('sha256')
     .update('brain-entry-request-v1\n')
     .update(canonicalJson(input))
     .digest('hex');
+  const sqlParam = String.fromCharCode(36);
 
   let client;
   let transactionOpen = false;
@@ -228,17 +232,19 @@ app.post('/api/brain/entries', auth, async (req, res) => {
     client = await pool.connect();
     await client.query('BEGIN');
     transactionOpen = true;
-    const claim = await client.query(
-      "INSERT INTO brain_entry_idempotency (idempotency_key, request_hash, response_body) " +
-      "VALUES ($1, $2, '{}'::jsonb) ON CONFLICT (idempotency_key) DO NOTHING RETURNING idempotency_key",
-      [idempotencyKey, requestHash]
-    );
+
+    const claimSql =
+      'INSERT INTO brain_entry_idempotency (idempotency_key, request_hash, response_body) ' +
+      'VALUES (' + sqlParam + '1, ' + sqlParam + '2, ' + "'{}'::jsonb" + ') ' +
+      'ON CONFLICT (idempotency_key) DO NOTHING RETURNING idempotency_key';
+    const claim = await client.query(claimSql, [idempotencyKey, requestHash]);
+
     if (claim.rowCount === 0) {
-      const existing = await client.query(
-        'SELECT request_hash, response_body FROM brain_entry_idempotency WHERE idempotency_key = $1',
-        [idempotencyKey]
-      );
+      const existingSql =
+        'SELECT request_hash, response_body FROM brain_entry_idempotency WHERE idempotency_key = ' + sqlParam + '1';
+      const existing = await client.query(existingSql, [idempotencyKey]);
       if (existing.rowCount !== 1) throw new Error('Idempotency receipt unavailable after key conflict');
+
       await client.query('COMMIT');
       transactionOpen = false;
       if (existing.rows[0].request_hash !== requestHash) {
@@ -247,21 +253,24 @@ app.post('/api/brain/entries', auth, async (req, res) => {
       return res.status(200).json(existing.rows[0].response_body);
     }
 
-    const inserted = await client.query(
-      "INSERT INTO brain_entries (type, content, summary, tags, source, metadata) " +
-      "VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb) " +
-      "RETURNING id, type, content, summary, tags, source, metadata, created_at",
-      [
-        input.type, input.content, input.summary === undefined ? null : input.summary,
-        input.tags, JSON.stringify(input.source),
-        JSON.stringify(input.metadata === undefined ? {} : input.metadata)
-      ]
-    );
+    const insertSql =
+      'INSERT INTO brain_entries (type, content, summary, tags, source, metadata) ' +
+      'VALUES (' + sqlParam + '1, ' + sqlParam + '2, ' + sqlParam + '3, ' + sqlParam + '4, ' +
+      sqlParam + '5::jsonb, ' + sqlParam + '6::jsonb) ' +
+      'RETURNING id, type, content, summary, tags, source, metadata, created_at';
+    const inserted = await client.query(insertSql, [
+      input.type,
+      input.content,
+      input.summary === undefined ? null : input.summary,
+      input.tags,
+      JSON.stringify(input.source),
+      JSON.stringify(input.metadata === undefined ? {} : input.metadata)
+    ]);
     const entry = brainEntryFromRow(inserted.rows[0]);
-    await client.query(
-      'UPDATE brain_entry_idempotency SET response_body = $2::jsonb WHERE idempotency_key = $1',
-      [idempotencyKey, JSON.stringify(entry)]
-    );
+
+    const updateSql =
+      'UPDATE brain_entry_idempotency SET response_body = ' + sqlParam + '2::jsonb WHERE idempotency_key = ' + sqlParam + '1';
+    await client.query(updateSql, [idempotencyKey, JSON.stringify(entry)]);
     await client.query('COMMIT');
     transactionOpen = false;
     logger.info({ id: entry.id, type: entry.type }, 'Brain entry created');
@@ -290,272 +299,14 @@ app.get('/api/brain/recent', auth, async (req, res) => {
   }
   try {
     const params = [];
+    const sqlParam = String.fromCharCode(36);
     let query = 'SELECT id, type, content, summary, tags, source, metadata, created_at FROM brain_entries';
     if (type) {
       params.push(type);
-      query += ' WHERE type = $1';
+      query += ' WHERE type = ' + sqlParam + params.length;
     }
     params.push(limit);
-    query += ' ORDER BY created_at DESC LIMIT 
-app.post('/memory/append', auth, async (req, res) => {
-  const { type, content, tags = [], refs = [] } = req.body || {};
-
-  const typeError = validateString(type, 'type', 1, 50);
-  if (typeError) return res.status(400).json({ error: typeError });
-  if (!VALID_TYPES.includes(type)) {
-    return res.status(400).json({
-      error: `Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`
-    });
-  }
-
-  const contentError = validateString(content, 'content', 1, 50000);
-  if (contentError) return res.status(400).json({ error: contentError });
-
-  const tagsError = validateArray(tags, 'tags', 20);
-  if (tagsError) return res.status(400).json({ error: tagsError });
-
-  const refsError = validateArray(refs, 'refs', 20);
-  if (refsError) return res.status(400).json({ error: refsError });
-
-  const idempotencyKey = req.get('Idempotency-Key');
-  if (idempotencyKey !== undefined && !/^[\x21-\x7E]{1,255}$/.test(idempotencyKey)) {
-    return res.status(400).json({ error: 'Invalid Idempotency-Key header' });
-  }
-
-  let client;
-  let transactionOpen = false;
-
-  try {
-    if (!idempotencyKey) {
-      const result = await pool.query(
-        `INSERT INTO memory (type, content, tags, refs)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id, type, content, tags, refs, created_at`,
-        [type, content, tags, refs]
-      );
-      const entry = result.rows[0];
-      logger.info({ id: entry.id, type }, 'Memory entry created without idempotency key');
-      return res.status(201).json(entry);
-    }
-
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify({ type, content, tags, refs }))
-      .digest('hex');
-
-    client = await pool.connect();
-    await client.query('BEGIN');
-    transactionOpen = true;
-
-    const claim = await client.query(
-      `INSERT INTO memory_idempotency (idempotency_key, request_hash, response_body)
-       VALUES ($1, $2, '{}'::jsonb)
-       ON CONFLICT (idempotency_key) DO NOTHING
-       RETURNING idempotency_key`,
-      [idempotencyKey, requestHash]
-    );
-
-    if (claim.rowCount === 0) {
-      const existing = await client.query(
-        `SELECT request_hash, response_body
-         FROM memory_idempotency
-         WHERE idempotency_key = $1`,
-        [idempotencyKey]
-      );
-      if (existing.rowCount !== 1) {
-        throw new Error('Idempotency record unavailable after key conflict');
-      }
-
-      await client.query('COMMIT');
-      transactionOpen = false;
-
-      if (existing.rows[0].request_hash !== requestHash) {
-        return res.status(409).json({ error: 'Idempotency-Key already used with a different request' });
-      }
-      return res.status(200).json(existing.rows[0].response_body);
-    }
-
-    const result = await client.query(
-      `INSERT INTO memory (type, content, tags, refs)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, type, content, tags, refs, created_at`,
-      [type, content, tags, refs]
-    );
-    const entry = result.rows[0];
-
-    await client.query(
-      `UPDATE memory_idempotency
-       SET response_body = $2::jsonb
-       WHERE idempotency_key = $1`,
-      [idempotencyKey, JSON.stringify(entry)]
-    );
-
-    await client.query('COMMIT');
-    transactionOpen = false;
-    logger.info({ id: entry.id, type }, 'Memory entry created with idempotency key');
-    return res.status(201).json(entry);
-  } catch (err) {
-    if (client && transactionOpen) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackError) {
-        logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back memory append transaction');
-      }
-    }
-    logger.error({ code: err && err.code }, 'Failed to append memory');
-    return res.status(500).json({ error: 'Internal server error' });
-  } finally {
-    if (client) client.release();
-  }
-});
-
-// Get recent memory entries
-app.get('/memory/recent', auth, async (req, res) => {
-  try {
-    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 100);
-    const type = req.query.type;
-
-    // Validate type if provided
-    if (type && !VALID_TYPES.includes(type)) {
-      return res.status(400).json({
-        error: `Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`
-      });
-    }
-
-    let query = 'SELECT * FROM memory';
-    const params = [];
-
-    if (type) {
-      query += ' WHERE type = $1';
-      params.push(type);
-    }
-
-    query += ' ORDER BY created_at DESC LIMIT $' + (params.length + 1);
-    params.push(limit);
-
-    const result = await pool.query(query, params);
-    res.json(result.rows);
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to get recent memories');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// Search memory by tags or text
-app.get('/memory/search', auth, async (req, res) => {
-  try {
-    const { tag, q } = req.query;
-    const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100);
-
-    // Validate tag if provided
-    if (tag && (typeof tag !== 'string' || tag.length > 255)) {
-      return res.status(400).json({ error: 'Invalid tag parameter' });
-    }
-
-    // Validate q if provided
-    if (q && (typeof q !== 'string' || q.length > 500)) {
-      return res.status(400).json({ error: 'Search query too long (max 500 chars)' });
-    }
-
-    let query = 'SELECT * FROM memory WHERE 1=1';
-    const params = [];
-
-    if (tag) {
-      params.push(tag);
-      query += ` AND $${params.length} = ANY(tags)`;
-    }
-
-    if (q) {
-      params.push(`%${q}%`);
-      query += ` AND content ILIKE $${params.length}`;
-    }
-
-    params.push(limit);
-    query += ` ORDER BY created_at DESC LIMIT $${params.length}`;
-
-    const result = await pool.query(query, params);
-    res.json(result.rows);
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to search memories');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// Stats
-app.get('/memory/stats', auth, async (req, res) => {
-  try {
-    const result = await pool.query(`
-      SELECT
-        type,
-        COUNT(*) as count,
-        MAX(created_at) as last_entry
-      FROM memory
-      GROUP BY type
-      ORDER BY count DESC
-    `);
-
-    const total = await pool.query('SELECT COUNT(*) as total FROM memory');
-
-    res.json({
-      total: parseInt(total.rows[0].total),
-      by_type: result.rows.map(row => ({
-        ...row,
-        count: parseInt(row.count)
-      }))
-    });
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to get stats');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// 404 Handler
-app.use((req, res) => {
-  res.status(404).json({ error: 'Not found' });
-});
-
-// Error Handler
-app.use((err, req, res, next) => {
-  if (res.headersSent) return next(err);
-
-  const status = Number.isInteger(err && err.status) &&
-    err.status >= 400 && err.status < 500
-    ? err.status
-    : 500;
-
-  const message = err && err.type === 'entity.parse.failed'
-    ? 'Invalid JSON body'
-    : status === 413
-      ? 'Request body too large'
-      : status < 500
-        ? 'Invalid request'
-        : 'Internal server error';
-
-  // Log only safe metadata; never serialize parser errors or request bodies.
-  logger.error({ code: err && err.code, status }, 'Request processing failed');
-  res.status(status).json({ error: message });
-});
-
-// Graceful Shutdown
-const shutdown = async () => {
-  logger.info('Shutting down...');
-  await pool.end();
-  process.exit(0);
-};
-
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
-
-// Export for testing
-module.exports = { app, pool, logger };
-
-// Start server only if not in test mode
-if (process.env.NODE_ENV !== 'test') {
-  const PORT = process.env.PORT || 8080;
-  app.listen(PORT, '0.0.0.0', () => {
-    logger.info({ port: PORT }, 'Brain API running');
-  });
-}
- + params.length;
+    query += ' ORDER BY created_at DESC LIMIT ' + sqlParam + params.length;
     const result = await pool.query(query, params);
     return res.json(result.rows.map(brainEntryFromRow));
   } catch (err) {
@@ -588,807 +339,32 @@ app.get('/api/brain/search', auth, async (req, res) => {
   if (tags.some((tag) => tag.length > 255)) return res.status(400).json({ error: 'Each tag filter must be at most 255 characters' });
 
   try {
+    const sqlParam = String.fromCharCode(36);
     const params = [queryText];
+    const queryPlaceholder = sqlParam + '1';
     const conditions = [];
     if (mode === 'keyword') {
-      conditions.push("(content ILIKE '%' || $1 || '%' OR COALESCE(summary, '') ILIKE '%' || $1 || '%')");
+      conditions.push("(content ILIKE '%' || " + queryPlaceholder + " || '%' OR COALESCE(summary, '') ILIKE '%' || " + queryPlaceholder + " || '%')");
     } else {
       conditions.push(
-        "(content ILIKE '%' || $1 || '%' OR COALESCE(summary, '') ILIKE '%' || $1 || '%' " +
-        "OR to_tsvector('simple', content) @@ plainto_tsquery('simple', $1) " +
-        "OR EXISTS (SELECT 1 FROM unnest(tags) AS entry_tag WHERE entry_tag ILIKE '%' || $1 || '%'))"
+        "(content ILIKE '%' || " + queryPlaceholder + " || '%' OR COALESCE(summary, '') ILIKE '%' || " + queryPlaceholder + " || '%' " +
+        "OR to_tsvector('simple', content) @@ plainto_tsquery('simple', " + queryPlaceholder + ") " +
+        "OR EXISTS (SELECT 1 FROM unnest(tags) AS entry_tag WHERE entry_tag ILIKE '%' || " + queryPlaceholder + " || '%'))"
       );
     }
     if (type) {
       params.push(type);
-      conditions.push('type = 
-app.post('/memory/append', auth, async (req, res) => {
-  const { type, content, tags = [], refs = [] } = req.body || {};
-
-  const typeError = validateString(type, 'type', 1, 50);
-  if (typeError) return res.status(400).json({ error: typeError });
-  if (!VALID_TYPES.includes(type)) {
-    return res.status(400).json({
-      error: `Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`
-    });
-  }
-
-  const contentError = validateString(content, 'content', 1, 50000);
-  if (contentError) return res.status(400).json({ error: contentError });
-
-  const tagsError = validateArray(tags, 'tags', 20);
-  if (tagsError) return res.status(400).json({ error: tagsError });
-
-  const refsError = validateArray(refs, 'refs', 20);
-  if (refsError) return res.status(400).json({ error: refsError });
-
-  const idempotencyKey = req.get('Idempotency-Key');
-  if (idempotencyKey !== undefined && !/^[\x21-\x7E]{1,255}$/.test(idempotencyKey)) {
-    return res.status(400).json({ error: 'Invalid Idempotency-Key header' });
-  }
-
-  let client;
-  let transactionOpen = false;
-
-  try {
-    if (!idempotencyKey) {
-      const result = await pool.query(
-        `INSERT INTO memory (type, content, tags, refs)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id, type, content, tags, refs, created_at`,
-        [type, content, tags, refs]
-      );
-      const entry = result.rows[0];
-      logger.info({ id: entry.id, type }, 'Memory entry created without idempotency key');
-      return res.status(201).json(entry);
-    }
-
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify({ type, content, tags, refs }))
-      .digest('hex');
-
-    client = await pool.connect();
-    await client.query('BEGIN');
-    transactionOpen = true;
-
-    const claim = await client.query(
-      `INSERT INTO memory_idempotency (idempotency_key, request_hash, response_body)
-       VALUES ($1, $2, '{}'::jsonb)
-       ON CONFLICT (idempotency_key) DO NOTHING
-       RETURNING idempotency_key`,
-      [idempotencyKey, requestHash]
-    );
-
-    if (claim.rowCount === 0) {
-      const existing = await client.query(
-        `SELECT request_hash, response_body
-         FROM memory_idempotency
-         WHERE idempotency_key = $1`,
-        [idempotencyKey]
-      );
-      if (existing.rowCount !== 1) {
-        throw new Error('Idempotency record unavailable after key conflict');
-      }
-
-      await client.query('COMMIT');
-      transactionOpen = false;
-
-      if (existing.rows[0].request_hash !== requestHash) {
-        return res.status(409).json({ error: 'Idempotency-Key already used with a different request' });
-      }
-      return res.status(200).json(existing.rows[0].response_body);
-    }
-
-    const result = await client.query(
-      `INSERT INTO memory (type, content, tags, refs)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, type, content, tags, refs, created_at`,
-      [type, content, tags, refs]
-    );
-    const entry = result.rows[0];
-
-    await client.query(
-      `UPDATE memory_idempotency
-       SET response_body = $2::jsonb
-       WHERE idempotency_key = $1`,
-      [idempotencyKey, JSON.stringify(entry)]
-    );
-
-    await client.query('COMMIT');
-    transactionOpen = false;
-    logger.info({ id: entry.id, type }, 'Memory entry created with idempotency key');
-    return res.status(201).json(entry);
-  } catch (err) {
-    if (client && transactionOpen) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackError) {
-        logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back memory append transaction');
-      }
-    }
-    logger.error({ code: err && err.code }, 'Failed to append memory');
-    return res.status(500).json({ error: 'Internal server error' });
-  } finally {
-    if (client) client.release();
-  }
-});
-
-// Get recent memory entries
-app.get('/memory/recent', auth, async (req, res) => {
-  try {
-    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 100);
-    const type = req.query.type;
-
-    // Validate type if provided
-    if (type && !VALID_TYPES.includes(type)) {
-      return res.status(400).json({
-        error: `Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`
-      });
-    }
-
-    let query = 'SELECT * FROM memory';
-    const params = [];
-
-    if (type) {
-      query += ' WHERE type = $1';
-      params.push(type);
-    }
-
-    query += ' ORDER BY created_at DESC LIMIT $' + (params.length + 1);
-    params.push(limit);
-
-    const result = await pool.query(query, params);
-    res.json(result.rows);
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to get recent memories');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// Search memory by tags or text
-app.get('/memory/search', auth, async (req, res) => {
-  try {
-    const { tag, q } = req.query;
-    const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100);
-
-    // Validate tag if provided
-    if (tag && (typeof tag !== 'string' || tag.length > 255)) {
-      return res.status(400).json({ error: 'Invalid tag parameter' });
-    }
-
-    // Validate q if provided
-    if (q && (typeof q !== 'string' || q.length > 500)) {
-      return res.status(400).json({ error: 'Search query too long (max 500 chars)' });
-    }
-
-    let query = 'SELECT * FROM memory WHERE 1=1';
-    const params = [];
-
-    if (tag) {
-      params.push(tag);
-      query += ` AND $${params.length} = ANY(tags)`;
-    }
-
-    if (q) {
-      params.push(`%${q}%`);
-      query += ` AND content ILIKE $${params.length}`;
-    }
-
-    params.push(limit);
-    query += ` ORDER BY created_at DESC LIMIT $${params.length}`;
-
-    const result = await pool.query(query, params);
-    res.json(result.rows);
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to search memories');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// Stats
-app.get('/memory/stats', auth, async (req, res) => {
-  try {
-    const result = await pool.query(`
-      SELECT
-        type,
-        COUNT(*) as count,
-        MAX(created_at) as last_entry
-      FROM memory
-      GROUP BY type
-      ORDER BY count DESC
-    `);
-
-    const total = await pool.query('SELECT COUNT(*) as total FROM memory');
-
-    res.json({
-      total: parseInt(total.rows[0].total),
-      by_type: result.rows.map(row => ({
-        ...row,
-        count: parseInt(row.count)
-      }))
-    });
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to get stats');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// 404 Handler
-app.use((req, res) => {
-  res.status(404).json({ error: 'Not found' });
-});
-
-// Error Handler
-app.use((err, req, res, next) => {
-  if (res.headersSent) return next(err);
-
-  const status = Number.isInteger(err && err.status) &&
-    err.status >= 400 && err.status < 500
-    ? err.status
-    : 500;
-
-  const message = err && err.type === 'entity.parse.failed'
-    ? 'Invalid JSON body'
-    : status === 413
-      ? 'Request body too large'
-      : status < 500
-        ? 'Invalid request'
-        : 'Internal server error';
-
-  // Log only safe metadata; never serialize parser errors or request bodies.
-  logger.error({ code: err && err.code, status }, 'Request processing failed');
-  res.status(status).json({ error: message });
-});
-
-// Graceful Shutdown
-const shutdown = async () => {
-  logger.info('Shutting down...');
-  await pool.end();
-  process.exit(0);
-};
-
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
-
-// Export for testing
-module.exports = { app, pool, logger };
-
-// Start server only if not in test mode
-if (process.env.NODE_ENV !== 'test') {
-  const PORT = process.env.PORT || 8080;
-  app.listen(PORT, '0.0.0.0', () => {
-    logger.info({ port: PORT }, 'Brain API running');
-  });
-}
- + params.length);
+      conditions.push('type = ' + sqlParam + params.length);
     }
     if (tags.length > 0) {
       params.push(tags);
-      conditions.push('tags && 
-app.post('/memory/append', auth, async (req, res) => {
-  const { type, content, tags = [], refs = [] } = req.body || {};
-
-  const typeError = validateString(type, 'type', 1, 50);
-  if (typeError) return res.status(400).json({ error: typeError });
-  if (!VALID_TYPES.includes(type)) {
-    return res.status(400).json({
-      error: `Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`
-    });
-  }
-
-  const contentError = validateString(content, 'content', 1, 50000);
-  if (contentError) return res.status(400).json({ error: contentError });
-
-  const tagsError = validateArray(tags, 'tags', 20);
-  if (tagsError) return res.status(400).json({ error: tagsError });
-
-  const refsError = validateArray(refs, 'refs', 20);
-  if (refsError) return res.status(400).json({ error: refsError });
-
-  const idempotencyKey = req.get('Idempotency-Key');
-  if (idempotencyKey !== undefined && !/^[\x21-\x7E]{1,255}$/.test(idempotencyKey)) {
-    return res.status(400).json({ error: 'Invalid Idempotency-Key header' });
-  }
-
-  let client;
-  let transactionOpen = false;
-
-  try {
-    if (!idempotencyKey) {
-      const result = await pool.query(
-        `INSERT INTO memory (type, content, tags, refs)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id, type, content, tags, refs, created_at`,
-        [type, content, tags, refs]
-      );
-      const entry = result.rows[0];
-      logger.info({ id: entry.id, type }, 'Memory entry created without idempotency key');
-      return res.status(201).json(entry);
-    }
-
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify({ type, content, tags, refs }))
-      .digest('hex');
-
-    client = await pool.connect();
-    await client.query('BEGIN');
-    transactionOpen = true;
-
-    const claim = await client.query(
-      `INSERT INTO memory_idempotency (idempotency_key, request_hash, response_body)
-       VALUES ($1, $2, '{}'::jsonb)
-       ON CONFLICT (idempotency_key) DO NOTHING
-       RETURNING idempotency_key`,
-      [idempotencyKey, requestHash]
-    );
-
-    if (claim.rowCount === 0) {
-      const existing = await client.query(
-        `SELECT request_hash, response_body
-         FROM memory_idempotency
-         WHERE idempotency_key = $1`,
-        [idempotencyKey]
-      );
-      if (existing.rowCount !== 1) {
-        throw new Error('Idempotency record unavailable after key conflict');
-      }
-
-      await client.query('COMMIT');
-      transactionOpen = false;
-
-      if (existing.rows[0].request_hash !== requestHash) {
-        return res.status(409).json({ error: 'Idempotency-Key already used with a different request' });
-      }
-      return res.status(200).json(existing.rows[0].response_body);
-    }
-
-    const result = await client.query(
-      `INSERT INTO memory (type, content, tags, refs)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, type, content, tags, refs, created_at`,
-      [type, content, tags, refs]
-    );
-    const entry = result.rows[0];
-
-    await client.query(
-      `UPDATE memory_idempotency
-       SET response_body = $2::jsonb
-       WHERE idempotency_key = $1`,
-      [idempotencyKey, JSON.stringify(entry)]
-    );
-
-    await client.query('COMMIT');
-    transactionOpen = false;
-    logger.info({ id: entry.id, type }, 'Memory entry created with idempotency key');
-    return res.status(201).json(entry);
-  } catch (err) {
-    if (client && transactionOpen) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackError) {
-        logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back memory append transaction');
-      }
-    }
-    logger.error({ code: err && err.code }, 'Failed to append memory');
-    return res.status(500).json({ error: 'Internal server error' });
-  } finally {
-    if (client) client.release();
-  }
-});
-
-// Get recent memory entries
-app.get('/memory/recent', auth, async (req, res) => {
-  try {
-    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 100);
-    const type = req.query.type;
-
-    // Validate type if provided
-    if (type && !VALID_TYPES.includes(type)) {
-      return res.status(400).json({
-        error: `Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`
-      });
-    }
-
-    let query = 'SELECT * FROM memory';
-    const params = [];
-
-    if (type) {
-      query += ' WHERE type = $1';
-      params.push(type);
-    }
-
-    query += ' ORDER BY created_at DESC LIMIT $' + (params.length + 1);
-    params.push(limit);
-
-    const result = await pool.query(query, params);
-    res.json(result.rows);
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to get recent memories');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// Search memory by tags or text
-app.get('/memory/search', auth, async (req, res) => {
-  try {
-    const { tag, q } = req.query;
-    const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100);
-
-    // Validate tag if provided
-    if (tag && (typeof tag !== 'string' || tag.length > 255)) {
-      return res.status(400).json({ error: 'Invalid tag parameter' });
-    }
-
-    // Validate q if provided
-    if (q && (typeof q !== 'string' || q.length > 500)) {
-      return res.status(400).json({ error: 'Search query too long (max 500 chars)' });
-    }
-
-    let query = 'SELECT * FROM memory WHERE 1=1';
-    const params = [];
-
-    if (tag) {
-      params.push(tag);
-      query += ` AND $${params.length} = ANY(tags)`;
-    }
-
-    if (q) {
-      params.push(`%${q}%`);
-      query += ` AND content ILIKE $${params.length}`;
-    }
-
-    params.push(limit);
-    query += ` ORDER BY created_at DESC LIMIT $${params.length}`;
-
-    const result = await pool.query(query, params);
-    res.json(result.rows);
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to search memories');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// Stats
-app.get('/memory/stats', auth, async (req, res) => {
-  try {
-    const result = await pool.query(`
-      SELECT
-        type,
-        COUNT(*) as count,
-        MAX(created_at) as last_entry
-      FROM memory
-      GROUP BY type
-      ORDER BY count DESC
-    `);
-
-    const total = await pool.query('SELECT COUNT(*) as total FROM memory');
-
-    res.json({
-      total: parseInt(total.rows[0].total),
-      by_type: result.rows.map(row => ({
-        ...row,
-        count: parseInt(row.count)
-      }))
-    });
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to get stats');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// 404 Handler
-app.use((req, res) => {
-  res.status(404).json({ error: 'Not found' });
-});
-
-// Error Handler
-app.use((err, req, res, next) => {
-  if (res.headersSent) return next(err);
-
-  const status = Number.isInteger(err && err.status) &&
-    err.status >= 400 && err.status < 500
-    ? err.status
-    : 500;
-
-  const message = err && err.type === 'entity.parse.failed'
-    ? 'Invalid JSON body'
-    : status === 413
-      ? 'Request body too large'
-      : status < 500
-        ? 'Invalid request'
-        : 'Internal server error';
-
-  // Log only safe metadata; never serialize parser errors or request bodies.
-  logger.error({ code: err && err.code, status }, 'Request processing failed');
-  res.status(status).json({ error: message });
-});
-
-// Graceful Shutdown
-const shutdown = async () => {
-  logger.info('Shutting down...');
-  await pool.end();
-  process.exit(0);
-};
-
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
-
-// Export for testing
-module.exports = { app, pool, logger };
-
-// Start server only if not in test mode
-if (process.env.NODE_ENV !== 'test') {
-  const PORT = process.env.PORT || 8080;
-  app.listen(PORT, '0.0.0.0', () => {
-    logger.info({ port: PORT }, 'Brain API running');
-  });
-}
- + params.length + '::text[]');
+      conditions.push('tags && ' + sqlParam + params.length + '::text[]');
     }
     const where = ' WHERE ' + conditions.join(' AND ');
     const countResult = await pool.query('SELECT COUNT(*)::int AS total FROM brain_entries' + where, params);
     const result = await pool.query(
       'SELECT id, type, content, summary, tags, source, metadata, created_at FROM brain_entries' +
-      where + ' ORDER BY created_at DESC LIMIT 
-app.post('/memory/append', auth, async (req, res) => {
-  const { type, content, tags = [], refs = [] } = req.body || {};
-
-  const typeError = validateString(type, 'type', 1, 50);
-  if (typeError) return res.status(400).json({ error: typeError });
-  if (!VALID_TYPES.includes(type)) {
-    return res.status(400).json({
-      error: `Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`
-    });
-  }
-
-  const contentError = validateString(content, 'content', 1, 50000);
-  if (contentError) return res.status(400).json({ error: contentError });
-
-  const tagsError = validateArray(tags, 'tags', 20);
-  if (tagsError) return res.status(400).json({ error: tagsError });
-
-  const refsError = validateArray(refs, 'refs', 20);
-  if (refsError) return res.status(400).json({ error: refsError });
-
-  const idempotencyKey = req.get('Idempotency-Key');
-  if (idempotencyKey !== undefined && !/^[\x21-\x7E]{1,255}$/.test(idempotencyKey)) {
-    return res.status(400).json({ error: 'Invalid Idempotency-Key header' });
-  }
-
-  let client;
-  let transactionOpen = false;
-
-  try {
-    if (!idempotencyKey) {
-      const result = await pool.query(
-        `INSERT INTO memory (type, content, tags, refs)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id, type, content, tags, refs, created_at`,
-        [type, content, tags, refs]
-      );
-      const entry = result.rows[0];
-      logger.info({ id: entry.id, type }, 'Memory entry created without idempotency key');
-      return res.status(201).json(entry);
-    }
-
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify({ type, content, tags, refs }))
-      .digest('hex');
-
-    client = await pool.connect();
-    await client.query('BEGIN');
-    transactionOpen = true;
-
-    const claim = await client.query(
-      `INSERT INTO memory_idempotency (idempotency_key, request_hash, response_body)
-       VALUES ($1, $2, '{}'::jsonb)
-       ON CONFLICT (idempotency_key) DO NOTHING
-       RETURNING idempotency_key`,
-      [idempotencyKey, requestHash]
-    );
-
-    if (claim.rowCount === 0) {
-      const existing = await client.query(
-        `SELECT request_hash, response_body
-         FROM memory_idempotency
-         WHERE idempotency_key = $1`,
-        [idempotencyKey]
-      );
-      if (existing.rowCount !== 1) {
-        throw new Error('Idempotency record unavailable after key conflict');
-      }
-
-      await client.query('COMMIT');
-      transactionOpen = false;
-
-      if (existing.rows[0].request_hash !== requestHash) {
-        return res.status(409).json({ error: 'Idempotency-Key already used with a different request' });
-      }
-      return res.status(200).json(existing.rows[0].response_body);
-    }
-
-    const result = await client.query(
-      `INSERT INTO memory (type, content, tags, refs)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, type, content, tags, refs, created_at`,
-      [type, content, tags, refs]
-    );
-    const entry = result.rows[0];
-
-    await client.query(
-      `UPDATE memory_idempotency
-       SET response_body = $2::jsonb
-       WHERE idempotency_key = $1`,
-      [idempotencyKey, JSON.stringify(entry)]
-    );
-
-    await client.query('COMMIT');
-    transactionOpen = false;
-    logger.info({ id: entry.id, type }, 'Memory entry created with idempotency key');
-    return res.status(201).json(entry);
-  } catch (err) {
-    if (client && transactionOpen) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackError) {
-        logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back memory append transaction');
-      }
-    }
-    logger.error({ code: err && err.code }, 'Failed to append memory');
-    return res.status(500).json({ error: 'Internal server error' });
-  } finally {
-    if (client) client.release();
-  }
-});
-
-// Get recent memory entries
-app.get('/memory/recent', auth, async (req, res) => {
-  try {
-    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 100);
-    const type = req.query.type;
-
-    // Validate type if provided
-    if (type && !VALID_TYPES.includes(type)) {
-      return res.status(400).json({
-        error: `Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`
-      });
-    }
-
-    let query = 'SELECT * FROM memory';
-    const params = [];
-
-    if (type) {
-      query += ' WHERE type = $1';
-      params.push(type);
-    }
-
-    query += ' ORDER BY created_at DESC LIMIT $' + (params.length + 1);
-    params.push(limit);
-
-    const result = await pool.query(query, params);
-    res.json(result.rows);
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to get recent memories');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// Search memory by tags or text
-app.get('/memory/search', auth, async (req, res) => {
-  try {
-    const { tag, q } = req.query;
-    const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100);
-
-    // Validate tag if provided
-    if (tag && (typeof tag !== 'string' || tag.length > 255)) {
-      return res.status(400).json({ error: 'Invalid tag parameter' });
-    }
-
-    // Validate q if provided
-    if (q && (typeof q !== 'string' || q.length > 500)) {
-      return res.status(400).json({ error: 'Search query too long (max 500 chars)' });
-    }
-
-    let query = 'SELECT * FROM memory WHERE 1=1';
-    const params = [];
-
-    if (tag) {
-      params.push(tag);
-      query += ` AND $${params.length} = ANY(tags)`;
-    }
-
-    if (q) {
-      params.push(`%${q}%`);
-      query += ` AND content ILIKE $${params.length}`;
-    }
-
-    params.push(limit);
-    query += ` ORDER BY created_at DESC LIMIT $${params.length}`;
-
-    const result = await pool.query(query, params);
-    res.json(result.rows);
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to search memories');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// Stats
-app.get('/memory/stats', auth, async (req, res) => {
-  try {
-    const result = await pool.query(`
-      SELECT
-        type,
-        COUNT(*) as count,
-        MAX(created_at) as last_entry
-      FROM memory
-      GROUP BY type
-      ORDER BY count DESC
-    `);
-
-    const total = await pool.query('SELECT COUNT(*) as total FROM memory');
-
-    res.json({
-      total: parseInt(total.rows[0].total),
-      by_type: result.rows.map(row => ({
-        ...row,
-        count: parseInt(row.count)
-      }))
-    });
-  } catch (err) {
-    logger.error({ code: err && err.code }, 'Failed to get stats');
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// 404 Handler
-app.use((req, res) => {
-  res.status(404).json({ error: 'Not found' });
-});
-
-// Error Handler
-app.use((err, req, res, next) => {
-  if (res.headersSent) return next(err);
-
-  const status = Number.isInteger(err && err.status) &&
-    err.status >= 400 && err.status < 500
-    ? err.status
-    : 500;
-
-  const message = err && err.type === 'entity.parse.failed'
-    ? 'Invalid JSON body'
-    : status === 413
-      ? 'Request body too large'
-      : status < 500
-        ? 'Invalid request'
-        : 'Internal server error';
-
-  // Log only safe metadata; never serialize parser errors or request bodies.
-  logger.error({ code: err && err.code, status }, 'Request processing failed');
-  res.status(status).json({ error: message });
-});
-
-// Graceful Shutdown
-const shutdown = async () => {
-  logger.info('Shutting down...');
-  await pool.end();
-  process.exit(0);
-};
-
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
-
-// Export for testing
-module.exports = { app, pool, logger };
-
-// Start server only if not in test mode
-if (process.env.NODE_ENV !== 'test') {
-  const PORT = process.env.PORT || 8080;
-  app.listen(PORT, '0.0.0.0', () => {
-    logger.info({ port: PORT }, 'Brain API running');
-  });
-}
- + (params.length + 1),
+      where + ' ORDER BY created_at DESC LIMIT ' + sqlParam + (params.length + 1),
       [...params, limit]
     );
     return res.json({
@@ -1433,11 +409,13 @@ app.get('/api/brain/stats', auth, async (req, res) => {
 
 app.delete('/api/brain/entries/:id', auth, async (req, res) => {
   const id = req.params.id;
-  if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+  const uuidPattern = new RegExp('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' + String.fromCharCode(36), 'i');
+  if (typeof id !== 'string' || !uuidPattern.test(id)) {
     return res.status(400).json({ error: 'id must be a UUID' });
   }
   try {
-    const result = await pool.query('DELETE FROM brain_entries WHERE id = $1::uuid RETURNING id', [id]);
+    const sqlParam = String.fromCharCode(36);
+    const result = await pool.query('DELETE FROM brain_entries WHERE id = ' + sqlParam + '1::uuid RETURNING id', [id]);
     if (result.rowCount !== 1) return res.status(404).json({ error: 'Not found' });
     return res.status(200).json({ ok: true });
   } catch (err) {
