@@ -106,7 +106,7 @@ PASS evidence:
 - SIGTERM and SIGINT handlers are wired to the graceful-shutdown helper.
 - The shutdown helper stops accepting new HTTP requests, drains active requests, then closes the PostgreSQL pool. Its bounded deadline force-closes remaining connections and exits non-zero.
 - A real HTTP-server test verifies an active delayed response finishes before the pool closes; a separate helper test verifies shutdown idempotency.
-- Runtime CI run `46693607101` on exact Backend PR head `502cee1c9f7c850f11c2c89ff100da9672901362` passed two process-level tests: (1) a live `/health` request drains on an actual child-process SIGTERM and the child exits with code 0; (2) a held request reaches the 100 ms shutdown deadline, its connection is force-closed, and the child exits with code 1.
+- Runtime CI run `46694879139` on exact Backend PR head `ae8af8fdfed471d88e2edb20709fc09fee9a963e` passed two process-level tests: (1) a live `/health` request drains on an actual child-process SIGTERM and the child exits with code 0; (2) a held request reaches the 100 ms shutdown deadline, its connection is force-closed, and the child exits with code 1.
 
 OPEN:
 - Client-disconnect behavior and additional signal-race permutations are not yet covered.
@@ -152,12 +152,12 @@ OPEN:
 
 ### 8. Tests — PASS for current Runtime CI scope; broader coverage UNKNOWN
 
-Evidence on exact Backend PR head `502cee1c9f7c850f11c2c89ff100da9672901362`:
-- Runtime Build and Contract CI run `46693607101`: **21 passed, 0 failed** against disposable PostgreSQL 16.
-- Suite includes auth, bounded error responses, request-log redaction, both-route-family rate limiting, default-deny/exact-allowlist CORS, PostgreSQL idempotency/concurrency, HTTP-server drain, shutdown idempotency, and two process-level SIGTERM/timeout tests.
+Evidence on exact Backend PR head `ae8af8fdfed471d88e2edb20709fc09fee9a963e`:
+- Runtime Build and Contract CI run `46694879139`: **23 passed, 0 failed** against disposable PostgreSQL 16.
+- Suite includes auth, DB statement-timeout validation/cancellation, bounded error responses, request-log redaction, both-route-family rate limiting, default-deny/exact-allowlist CORS, PostgreSQL idempotency/concurrency, HTTP-server drain, shutdown idempotency, and two process-level SIGTERM/timeout tests.
 - Same run passed production dependency audit, Docker Compose/CORS environment mapping validation, Docker image build, and container health smoke test.
-- Quality Gate `46693606959`, PR Quality Checks `46693607361`, and organization policy `46693607143` all succeeded.
-- Hub candidate PR #35 also ran a real Hub-client-to-Backend test against this exact Backend candidate and disposable PostgreSQL 16: run `46693882571` succeeded (1 integration test passed).
+- Quality Gate `46694879210`, PR Quality Checks `46694879187`, and organization policy `46694879142` all succeeded.
+- Hub candidate PR #35 is pinned to this exact Backend head; its refreshed end-to-end integration run is being verified separately. The prior successful cross-repository proof was run `46693882571` against the previous runtime-identical Backend head `502cee1c9f7c850f11c2c89ff100da9672901362`.
 
 Limits:
 - No coverage threshold or comprehensive subsystem coverage report is recorded.
