@@ -82,3 +82,7 @@ Search modes: keyword uses substring search; hybrid combines substring, PostgreS
 ## Graceful shutdown
 
 The Runtime handles SIGTERM and SIGINT by stopping acceptance of new HTTP connections, allowing active requests to drain, and then closing the PostgreSQL pool. The default shutdown deadline is 10 seconds; set SHUTDOWN_TIMEOUT_MS to override it. If the deadline expires, remaining connections are force-closed and the process exits non-zero. The shutdown helper is covered by a real HTTP-server test with an active delayed request and an idempotency test.
+
+## Browser-origin policy
+
+Cross-origin browser access is disabled by default. When browser access is required, set BRAIN_CORS_ORIGIN in the local Compose .env file to a comma-separated allowlist of exact origins (scheme and host, with port when non-default). Do not use a wildcard in a production deployment. The API advertises only GET, POST, and DELETE methods.

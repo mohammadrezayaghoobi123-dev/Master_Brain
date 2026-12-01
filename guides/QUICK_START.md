@@ -122,5 +122,6 @@ For an existing PostgreSQL volume, do not assume that `init.sql` will run again.
 ## Next engineering steps
 
 - Run the automated checks described in [infra/README.md](../infra/README.md).
+- Set BRAIN_CORS_ORIGIN in infra/.env to a comma-separated allowlist of exact browser origins when cross-origin browser access is required. Leave it empty to keep cross-origin access disabled.
 - Review the API and data contracts under `CONTRACTS/`.
 - Treat deployment readiness as a separate gate; a successful local quick start does not authorize staging or production deployment.

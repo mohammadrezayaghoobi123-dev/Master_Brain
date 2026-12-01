@@ -63,8 +63,8 @@ PASS evidence:
 - SQL values are parameterized; route-specific SQL fragments are fixed code, not user-provided SQL.
 
 PARTIAL / OPEN:
-- CORS defaults to wildcard origin (*); production must set and verify an explicit origin allowlist.
-- CORS advertises PUT and DELETE although the API contract includes only GET, POST, and DELETE on selected routes. The exact method policy should be route-tested and minimized.
+- CORS is disabled by default. Compose passes optional BRAIN_CORS_ORIGIN as a comma-separated exact-origin allowlist; tests prove configured origins are allowed and unlisted origins are denied.
+- CORS advertises only GET, POST, and DELETE, matching the implemented method set. Per-route method scoping is not implemented; preflight policy should be verified against the actual browser client.
 - Proxy-aware client IP behavior is not verified for the actual hosting topology. Do not claim per-client rate limiting behind a reverse proxy until trust-proxy behavior is configured and tested.
 - Authentication is one static shared API token. Expiry, per-user identity, scoped authorization, and token rotation workflows are not implemented.
 - The authenticated DELETE route uses the shared token; no per-user or role-based delete authorization is evidenced.
@@ -188,7 +188,7 @@ No Sentry-equivalent error tracking, metrics export, alerting rules, or deployme
 |---|---|---|
 | P1 | Signal-triggered shutdown lacks end-to-end process verification | Child-process SIGTERM test with an active request and forced-timeout scenario |
 | P0 | Actual deployment topology is unknown | Reviewed inventory of host, reverse proxy, TLS, trust-proxy, database, and secrets store |
-| P0 | Wildcard CORS default | Explicit production origin policy and preflight tests |
+| P1 | Browser-origin allowlist must match deployment clients | Reviewed origin inventory and production preflight matrix |
 | P0 | Shared token has no scoped identity or expiry | Threat-model decision, rotation/expiry plan, authorization tests |
 | P1 | BrainEntry nested fields lack complete bounds | Schema-level constraints and fuzz/adversarial tests |
 | P1 | Query timeouts absent | DB statement timeout config and integration tests |

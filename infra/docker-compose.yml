@@ -29,6 +29,7 @@ services:
     environment:
       DATABASE_URL: postgres://brain:${BRAIN_DB_PASSWORD}@postgres:5432/brain
       API_TOKEN: ${BRAIN_API_TOKEN:?BRAIN_API_TOKEN must be set}
+      CORS_ORIGIN: ${BRAIN_CORS_ORIGIN:-}
       NODE_ENV: production
     depends_on:
       postgres:
