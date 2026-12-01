@@ -62,9 +62,11 @@ test('memory endpoints reject missing, non-Bearer, and invalid credentials befor
   ];
 
   for (const item of cases) {
-    const response = await fetch(baseUrl + '/memory/recent', { headers: item.headers });
-    assert.equal(response.status, 401, item.name);
-    assert.deepEqual(await response.json(), { error: 'Unauthorized' }, item.name);
+    for (const endpoint of ['/memory/recent', '/api/brain/recent']) {
+      const response = await fetch(baseUrl + endpoint, { headers: item.headers });
+      assert.equal(response.status, 401, item.name + ' ' + endpoint);
+      assert.deepEqual(await response.json(), { error: 'Unauthorized' }, item.name + ' ' + endpoint);
+    }
   }
 });
 
