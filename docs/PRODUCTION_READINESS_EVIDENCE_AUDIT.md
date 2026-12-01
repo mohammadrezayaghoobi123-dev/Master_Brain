@@ -1,0 +1,205 @@
+# Production Readiness Evidence Audit
+
+- Audit date: 2026-12-01
+- Repository: mohammadrezayaghoobi123-dev/Master_Brain
+- Audited revision: 151df2efe41d57c40fe882e06a9e31aa3e475ac9
+- Scope: current Memory API Runtime and repository production-readiness checklist
+- Decision: NOT APPROVED for production deployment
+
+## Status vocabulary
+
+- PASS: implemented and supported by reproducible evidence at the audited revision.
+- PARTIAL: implementation exists, but an important part of the requirement or deployment verification is missing.
+- OPEN: required implementation or evidence is absent.
+- UNKNOWN: repository evidence is insufficient. Unknown is neither pass nor fail.
+- N/A: does not apply to the current API-only product surface; requires explicit product-scope approval.
+
+No production checklist item is marked complete by this audit. No evidence is inferred from a green CI result outside the exact test scope.
+
+## Executive summary
+
+The baseline PRODUCTION_CHECKLIST.md contains 120 unchecked Markdown task lines:
+
+| Section | Unchecked lines | Evidence assessment |
+|---|---:|---|
+| API Security | 22 | PARTIAL |
+| API Documentation | 15 | PARTIAL |
+| Logging | 15 | PARTIAL |
+| Error Handling | 11 | PARTIAL |
+| Health Check | 6 | PASS for local Runtime contract only |
+| Environment & Secrets | 7 | PARTIAL |
+| Database | 8 | PARTIAL |
+| Tests | 7 | PASS for Runtime scope; wider coverage UNKNOWN |
+| CI/CD | 7 | PARTIAL |
+| User Guides | 12 | PARTIAL; UI screenshots N/A until a real UI exists |
+| Monitoring | 10 | OPEN |
+| **Total** | **120** | |
+
+The count is the number of unchecked source task lines, not 120 independent security vulnerabilities. The checklist contains broad, overlapping, and UI-specific requirements. It must be mapped to evidence and product scope rather than bulk-checked.
+
+## Runtime scope and contract
+
+The Runtime exposes two API families:
+
+- Canonical Hub BrainEntry API: /api/brain/health, /api/brain/entries, /api/brain/recent, /api/brain/search, /api/brain/stats, and /api/brain/entries/:id.
+- Legacy Memory API: /health and /memory/* routes.
+
+Canonical BrainEntry data is stored separately in brain_entries with UUID identifiers, type, content, summary, tags, source, metadata, and timestamp. Legacy memory rows and legacy routes remain separate.
+
+The canonical append route requires Idempotency-Key. Same-key/same-request replays the original response; same-key/different-request returns 409. The receipt and row are committed in one PostgreSQL transaction. Legacy append retains optional idempotency behavior.
+
+Search modes are keyword and hybrid. Semantic mode explicitly returns 501 SEMANTIC_SEARCH_UNAVAILABLE. No semantic retrieval capability is claimed.
+
+## Evidence by area
+
+### 1. API Security — PARTIAL
+
+PASS evidence:
+- API_TOKEN is required at startup; empty or surrounding-whitespace values fail closed.
+- Bearer authentication compares tokens with timingSafeEqual and uses a uniform 401 response.
+- Rate limiting is mounted before JSON parsing for both /memory and /api/brain.
+- A regression test reproduces the previous gap: before the fix, /api/brain/recent returned 401 twice instead of 401 then 429. After the fix, both route families return 401 then 429 with RATE_LIMIT_MAX=1.
+- Canonical BrainEntry validation restricts entry types, allowed top-level fields, source tool values, and basic string/array shapes.
+- SQL values are parameterized; route-specific SQL fragments are fixed code, not user-provided SQL.
+
+PARTIAL / OPEN:
+- CORS defaults to wildcard origin (*); production must set and verify an explicit origin allowlist.
+- CORS advertises PUT and DELETE although the API contract includes only GET, POST, and DELETE on selected routes. The exact method policy should be route-tested and minimized.
+- Proxy-aware client IP behavior is not verified for the actual hosting topology. Do not claim per-client rate limiting behind a reverse proxy until trust-proxy behavior is configured and tested.
+- Authentication is one static shared API token. Expiry, per-user identity, scoped authorization, and token rotation workflows are not implemented.
+- The authenticated DELETE route uses the shared token; no per-user or role-based delete authorization is evidenced.
+- BrainEntry tag values, source string lengths, and nested metadata depth/size do not have complete field-level bounds beyond the JSON body limit. Add schema constraints and adversarial tests.
+- XSS output encoding is a consuming UI responsibility; this repository does not establish a UI rendering security boundary.
+
+### 2. API Documentation — PARTIAL
+
+PASS evidence:
+- OpenAPI 3.0.3 document exists with BearerAuth and both legacy and canonical routes.
+- /api-docs is mounted.
+- BrainEntry request schema, idempotency outcomes, route parameters, and semantic-search 501 behavior are documented.
+
+PARTIAL / UNKNOWN:
+- The production server URL in the OpenAPI document has not been verified for DNS, ownership, TLS, deployment, or reachability.
+- Browser-based Swagger Try it out has not been independently exercised against a deployed service.
+- All endpoint error-response matrices should be compared against the actual handler behavior.
+
+### 3. Logging — PARTIAL
+
+PASS evidence:
+- Pino and pino-http are used; production emits structured logs, LOG_LEVEL is configurable, and development uses pino-pretty.
+- Request logs retain method/path/status/timing.
+- Authorization, cookies, x-api-key, Idempotency-Key, query and parameter values are redacted.
+- The request serializer strips query-string values from req.url. A regression test proves a unique query marker is absent from both stdout and stderr.
+- Database errors are logged with safe error codes rather than raw connection details.
+
+PARTIAL / OPEN:
+- Authentication failures and rate-limit hits are not emitted as separately classified security events.
+- Full underlying error stacks are not retained; only safe codes/statuses are logged. If internal stack capture is required, use a reviewed serializer that cannot leak credentials, request bodies, or PII.
+- A complete PII classification, log retention, access, and deletion policy is not evidenced.
+
+### 4. Error Handling and Shutdown — PARTIAL
+
+PASS evidence:
+- Malformed JSON returns bounded 400; oversized JSON returns bounded 413.
+- Public error responses do not expose parser internals or database connection strings.
+- Unknown routes return a 404 JSON response.
+- SIGTERM and SIGINT handlers exist.
+
+OPEN:
+- Current shutdown closes the PostgreSQL pool and exits, but does not first stop accepting HTTP requests, drain in-flight requests, or enforce a bounded graceful-shutdown deadline. This is not a proven graceful drain.
+- Full internal error detail is not retained.
+- Add SIGTERM tests with active/slow requests, client disconnects, and shutdown timeout behavior.
+
+### 5. Health Check — PASS for local Runtime contract; deployment UNKNOWN
+
+- /health and /api/brain/health are unauthenticated readiness checks.
+- /health queries PostgreSQL and reports status, timestamp, version, database state, and latency.
+- Database failure returns HTTP 500 and a generic message without connection details.
+- Runtime CI built the container and passed its health smoke test.
+
+This does not prove that any staging or production deployment exists or is healthy.
+
+### 6. Environment and Secrets — PARTIAL
+
+PASS evidence:
+- Compose requires BRAIN_DB_PASSWORD and BRAIN_API_TOKEN.
+- The example file contains placeholders rather than actual credentials.
+- Runtime API secrets are read from environment variables.
+- CI uses disposable credentials and a disposable database.
+
+OPEN / UNKNOWN:
+- Optional Runtime settings are not comprehensively documented in .env.example.
+- Current-file inspection and npm audit do not prove a full Git-history secret scan.
+- Verify .env ignore rules, secret-store integration, and secret rotation separately.
+- A credential previously exposed in repository status material has a separate redaction PR. Redacting the current file does not revoke the credential or remove it from Git history. Revoke/rotate it at the issuing provider and verify history remediation before treating it as safe.
+
+### 7. Database — PARTIAL
+
+PASS evidence:
+- PostgreSQL pool has configurable maximum size, idle timeout, connection timeout, and a pool error handler.
+- Parameterized queries and indexes for common lookup paths exist.
+- Migrations 001 and 002 are additive and separate legacy memory from canonical BrainEntry storage.
+- Idempotency receipt, insert, and stored response are committed in a single transaction.
+- PostgreSQL 16 integration tests run in disposable CI.
+
+OPEN:
+- Query execution timeouts are not configured.
+- Existing-volume migration has not been performed against a real deployment database.
+- Backup and restore have not been verified against a real deployment database.
+- Idempotency receipts are retained indefinitely. This prevents old retries becoming duplicate writes but creates unbounded storage growth; capacity monitoring and an explicit retention/guarantee decision are required.
+
+### 8. Tests — PASS for current Runtime CI scope; broader coverage UNKNOWN
+
+Evidence:
+- Local Node.js test suite: 9 passed, 0 failed, 1 skipped. The skip is the opt-in PostgreSQL integration suite.
+- Runtime CI on Push and PR ran the PostgreSQL 16 initialization/migration, API tests, idempotency integration tests, production dependency audit, Docker build, and container health smoke test.
+- The canonical-route rate-limit regression test passed in local and CI test suites.
+- Production dependency audit reported zero vulnerabilities.
+
+Limits:
+- No coverage threshold or comprehensive subsystem coverage report is recorded.
+- Runtime CI does not validate all Master Brain subsystems.
+
+### 9. CI/CD — PARTIAL
+
+PASS evidence:
+- Runtime CI is active on PRs to main and feature/fix/hotfix pushes.
+- PR Quality Checks, Quality Gate, and organization policy checks passed for the audited head.
+
+OPEN:
+- infra/package.json has no lint script; npm run lint --if-present silently skips lint when absent. A green step is not proof of linting.
+- No deployment workflow is authorized or evidenced.
+- Repository branch protection and required review rules are not evidenced.
+- The separate governance-gates PR correctly fails its production-readiness gate while required checklist items remain open. Do not weaken that gate to obtain a green result.
+
+### 10. User Guides — PARTIAL
+
+- The former placeholder login/dashboard/profile guide has been replaced by an operator/developer Quick Start for the actual API.
+- It documents local Docker Compose, secrets, health, authentication, BrainEntry append, idempotency, and migration boundaries.
+- Screenshots for a nonexistent browser/mobile UI must not be fabricated. End-user UI onboarding is N/A until an actual UI exists and product scope is confirmed.
+
+### 11. Monitoring — OPEN
+
+No Sentry-equivalent error tracking, metrics export, alerting rules, or deployment monitoring configuration is evidenced. Define approved provider, data minimization, retention, alert thresholds, ownership, and incident response before implementation.
+
+## Highest-priority blockers
+
+| Priority | Finding | Required exit evidence |
+|---|---|---|
+| P0 | HTTP shutdown does not drain active requests | SIGTERM integration tests proving stop-accepting, drain, pool close, bounded timeout |
+| P0 | Actual deployment topology is unknown | Reviewed inventory of host, reverse proxy, TLS, trust-proxy, database, and secrets store |
+| P0 | Wildcard CORS default | Explicit production origin policy and preflight tests |
+| P0 | Shared token has no scoped identity or expiry | Threat-model decision, rotation/expiry plan, authorization tests |
+| P1 | BrainEntry nested fields lack complete bounds | Schema-level constraints and fuzz/adversarial tests |
+| P1 | Query timeouts absent | DB statement timeout config and integration tests |
+| P1 | Idempotency receipts grow indefinitely | Capacity forecast and explicit retention/guarantee decision |
+| P1 | No deterministic lint or coverage gate | CI-enforced lint and coverage threshold |
+| P1 | Exposed provider credential requires rotation | Provider-side revocation, replacement, and history verification |
+| P1 | No branch protection / independent review | Required status checks, independent review, protected main |
+| P2 | Monitoring absent | Staging telemetry, SLOs, alert test, incident runbook |
+
+## Release decision
+
+**NOT APPROVED for merge-to-production or deployment.**
+
+Runtime CI is green for the tested code paths. That is not equivalent to production readiness. No staging deployment, live database migration, backup/restore exercise, external review, or production deployment has been performed. Keep the Runtime PR in Draft until P0 controls, independent review, and repository release gates are satisfied.
