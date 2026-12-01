@@ -1,21 +1,19 @@
-FROM node:20-alpine
+FROM node:26-alpine
 
 WORKDIR /app
 
-# Install curl for healthcheck
+# Install curl for the database-aware health check.
 RUN apk add --no-cache curl
 
-# Copy package files
-COPY package*.json ./
+# Install the exact dependency graph from the committed lockfile.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 
-# Install dependencies
-RUN npm install --omit=dev
+# Run the service without root privileges.
+COPY --chown=node:node src/ ./src/
+ENV NODE_ENV=production
+USER node
 
-# Copy app source
-COPY src/ ./src/
-
-# Expose port
 EXPOSE 8080
 
-# Start the app
 CMD ["node", "src/index.js"]

@@ -1,0 +1,101 @@
+name: Runtime Build and Contract CI
+
+on:
+  push:
+    branches:
+      - "fix/**"
+      - "feature/**"
+      - "hotfix/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    name: Runtime build, auth, and PostgreSQL contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: brain
+          POSTGRES_PASSWORD: brain_test_password
+          POSTGRES_DB: brain_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U brain -d brain_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      API_TOKEN: runtime-ci-token-not-a-secret
+      DATABASE_URL: postgres://brain:brain_test_password@127.0.0.1:5432/brain_test
+      RUN_DB_INTEGRATION_TESTS: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+
+      - name: Install locked runtime dependencies
+        run: npm ci --prefix infra
+
+      - name: Initialize disposable PostgreSQL schema
+        env:
+          PGPASSWORD: brain_test_password
+        run: |
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/init.sql
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/001_idempotency.sql
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/002_brain_entries_contract.sql
+
+      - name: Run runtime and PostgreSQL integration tests
+        run: npm test --prefix infra
+
+      - name: Audit production dependencies
+        run: npm audit --prefix infra --omit=dev
+
+      - name: Validate Docker Compose configuration
+        env:
+          BRAIN_DB_PASSWORD: runtime-ci-compose-password
+          BRAIN_API_TOKEN: runtime-ci-compose-token
+          BRAIN_CORS_ORIGIN: "https://app.example,https://admin.example"
+        run: |
+          docker compose --env-file infra/.env.example -f infra/docker-compose.yml config --format json > "$RUNNER_TEMP/runtime-compose.json"
+          node -e "const fs = require('node:fs'); const assert = require('node:assert/strict'); const compose = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/runtime-compose.json', 'utf8')); assert.equal(compose.services['brain-api'].environment.CORS_ORIGIN, process.env.BRAIN_CORS_ORIGIN); assert.ok(compose.services.postgres.environment.POSTGRES_PASSWORD); assert.ok(compose.services['brain-api'].environment.API_TOKEN); console.log('Docker Compose configuration and CORS allowlist mapping passed');"
+
+      - name: Build production container
+        run: docker build --tag master-brain-runtime:ci infra
+
+      - name: Smoke-test production container
+        shell: bash
+        run: |
+          cleanup() {
+            docker rm --force brain-api-ci >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker run --detach --name brain-api-ci --network host \
+            -e NODE_ENV=production \
+            -e API_TOKEN="$API_TOKEN" \
+            -e DATABASE_URL="$DATABASE_URL" \
+            master-brain-runtime:ci
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
+              echo "Container health check passed"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs brain-api-ci
+          echo "Container failed to become healthy" >&2
+          exit 1
