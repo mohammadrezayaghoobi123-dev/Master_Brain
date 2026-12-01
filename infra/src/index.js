@@ -55,7 +55,7 @@ const limiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false
 });
-app.use('/memory', limiter);
+app.use(['/memory', '/api/brain'], limiter);
 
 // Parse request bodies only after the memory rate limiter.
 app.use(express.json({ limit: '1mb' }));

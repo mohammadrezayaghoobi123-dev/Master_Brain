@@ -173,3 +173,39 @@ test('request logs omit query string values while retaining the path', () => {
   assert.equal(child.stderr.includes(marker), false, 'query string values must not appear in error logs');
   assert.equal(child.stdout.includes('/memory/recent'), true, 'request path should remain available in logs');
 });
+
+test('rate limiting applies to both legacy and canonical Brain API routes', () => {
+  for (const route of ['/memory/recent', '/api/brain/recent']) {
+    const script = [
+      "process.env.NODE_ENV = 'test';",
+      "process.env.API_TOKEN = 'rate-limit-test-token';",
+      "process.env.DATABASE_URL = 'postgres://brain:unused@127.0.0.1:1/brain';",
+      "process.env.RATE_LIMIT_MAX = '1';",
+      "process.env.RATE_LIMIT_WINDOW_MS = '60000';",
+      "const { app, pool } = require('./src/index.js');",
+      "const server = app.listen(0, '127.0.0.1', async () => {",
+      "  try {",
+      "    const url = 'http://127.0.0.1:' + server.address().port + " + JSON.stringify(route) + ";",
+      "    const first = await fetch(url);",
+      "    const second = await fetch(url);",
+      "    console.log('RATE_LIMIT_RESULTS:' + first.status + ',' + second.status);",
+      "  } catch (error) {",
+      "    console.error(error);",
+      "    process.exitCode = 1;",
+      "  } finally {",
+      "    server.close(() => pool.end().catch((error) => { console.error(error); process.exitCode = 1; }));",
+      "  }",
+      "});"
+    ].join(String.fromCharCode(10));
+
+    const child = spawnSync(process.execPath, ['-e', script], {
+      cwd: infraDir,
+      encoding: 'utf8',
+      env: { ...process.env, NODE_ENV: 'test' },
+      timeout: 10000
+    });
+
+    assert.equal(child.status, 0, child.stderr);
+    assert.match(child.stdout, /RATE_LIMIT_RESULTS:401,429/, route + ' must be rate limited before authentication');
+  }
+});
