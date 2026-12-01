@@ -139,3 +139,35 @@ test('oversized JSON body returns 413 with a bounded public error response', asy
   assert.equal(response.status, 413);
   assert.deepEqual(await response.json(), { error: 'Request body too large' });
 });
+
+test('request logs omit query string values while retaining the path', () => {
+  const marker = 'runtime-query-leak-marker-2026';
+  const script = [
+    "process.env.NODE_ENV = 'test';",
+    "process.env.API_TOKEN = 'runtime-query-test-token';",
+    "process.env.DATABASE_URL = 'postgres://brain:unused@127.0.0.1:1/brain';",
+    "const { app, pool } = require('./src/index.js');",
+    "const server = app.listen(0, '127.0.0.1', async () => {",
+    "  try {",
+    "    await fetch('http://127.0.0.1:' + server.address().port + '/memory/recent?q=' + encodeURIComponent(" + JSON.stringify(marker) + "));",
+    "  } catch (error) {",
+    "    console.error(error);",
+    "    process.exitCode = 1;",
+    "  } finally {",
+    "    server.close(() => pool.end().catch((error) => { console.error(error); process.exitCode = 1; }));",
+    "  }",
+    "});"
+  ].join('\n');
+
+  const child = spawnSync(process.execPath, ['-e', script], {
+    cwd: infraDir,
+    encoding: 'utf8',
+    env: { ...process.env, NODE_ENV: 'test' },
+    timeout: 10000
+  });
+
+  assert.equal(child.status, 0, child.stderr);
+  assert.equal(child.stdout.includes(marker), false, 'query string values must not appear in request logs');
+  assert.equal(child.stderr.includes(marker), false, 'query string values must not appear in error logs');
+  assert.equal(child.stdout.includes('/memory/recent'), true, 'request path should remain available in logs');
+});

@@ -34,7 +34,18 @@ const corsOptions = {
 app.use(cors(corsOptions));
 
 // Request Logging
-app.use(pinoHttp({ logger }));
+app.use(pinoHttp({
+  logger,
+  serializers: {
+    req(req) {
+      const serialized = pino.stdSerializers.req(req);
+      if (typeof serialized.url === 'string') {
+        serialized.url = serialized.url.split('?')[0];
+      }
+      return serialized;
+    }
+  }
+}));
 
 // Rate Limiting
 const limiter = rateLimit({
