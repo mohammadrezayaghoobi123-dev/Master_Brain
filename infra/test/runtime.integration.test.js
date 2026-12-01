@@ -12,7 +12,7 @@ const { app, pool } = require('../src/index');
 test('PostgreSQL append idempotency is atomic under concurrent requests', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
-  await pool.query('TRUNCATE TABLE memory_idempotency, memory RESTART IDENTITY CASCADE');
+  await pool.query('TRUNCATE TABLE brain_entry_idempotency, brain_entries, memory_idempotency, memory RESTART IDENTITY CASCADE');
 
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {
@@ -106,4 +106,86 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     );
     assert.equal(rows.rows[0].count, 0);
   });
+
+  await t.test('canonical BrainEntry API persists and replays the complete Hub contract atomically', async () => {
+    const key = 'brain-contract-integration-001';
+    const payload = {
+      type: 'decision',
+      content: 'atomic brain contract proof',
+      summary: 'integration',
+      tags: ['integration', 'atomic'],
+      source: { tool: 'manual', project: 'runtime-ci' },
+      metadata: { confidence: 1, source: 'test' }
+    };
+
+    async function save(entry = payload) {
+      const response = await fetch(baseUrl + '/api/brain/entries', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': key
+        },
+        body: JSON.stringify(entry)
+      });
+      return { status: response.status, body: await response.json() };
+    }
+
+    const results = await Promise.all([save(), save()]);
+    assert.deepEqual(results.map((result) => result.status).sort(), [200, 201]);
+    assert.equal(results[0].body.id, results[1].body.id);
+    assert.match(results[0].body.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    assert.equal(results[0].body.source.tool, 'manual');
+    assert.equal(results[0].body.metadata.confidence, 1);
+    assert.equal(typeof results[0].body.timestamp, 'string');
+
+    const conflicting = await save({ ...payload, content: 'different body for the same key' });
+    assert.equal(conflicting.status, 409);
+
+    const counts = await pool.query(
+      'SELECT (SELECT COUNT(*)::int FROM brain_entries) AS entries, ' +
+      '(SELECT COUNT(*)::int FROM brain_entry_idempotency) AS receipts'
+    );
+    assert.equal(counts.rows[0].entries, 1);
+    assert.equal(counts.rows[0].receipts, 1);
+
+    const health = await fetch(baseUrl + '/api/brain/health');
+    assert.equal(health.status, 200);
+    assert.equal((await health.json()).status, 'ok');
+
+    const recent = await fetch(baseUrl + '/api/brain/recent?limit=10', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    assert.equal(recent.status, 200);
+    assert.equal((await recent.json())[0].id, results[0].body.id);
+
+    const search = await fetch(baseUrl + '/api/brain/search?q=atomic%20brain%20contract&mode=hybrid', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    assert.equal(search.status, 200);
+    assert.equal((await search.json()).total, 1);
+
+    const stats = await fetch(baseUrl + '/api/brain/stats', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    assert.equal(stats.status, 200);
+    const statsBody = await stats.json();
+    assert.equal(statsBody.totalEntries, 1);
+    assert.equal(statsBody.entriesBySource.manual, 1);
+    assert.equal(typeof statsBody.lastUpdated, 'string');
+
+    const unsupportedSemantic = await fetch(baseUrl + '/api/brain/search?q=atomic&mode=semantic', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    assert.equal(unsupportedSemantic.status, 501);
+
+    const deleted = await fetch(baseUrl + '/api/brain/entries/' + encodeURIComponent(results[0].body.id), {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    assert.equal(deleted.status, 200);
+    assert.deepEqual(await deleted.json(), { ok: true });
+  });
+
+
 });

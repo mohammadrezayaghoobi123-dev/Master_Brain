@@ -21,7 +21,7 @@ docker compose ps
 docker compose logs --tail=100 brain-api
 ```
 
-The fresh-volume `init.sql` creates the memory table and the idempotency receipt table.
+The fresh-volume init.sql creates the legacy memory tables, the canonical brain_entries table, and both idempotency receipt tables.
 
 ## Existing database upgrade
 
@@ -37,7 +37,7 @@ On PowerShell:
 Get-Content .\migrations\001_idempotency.sql | docker compose exec -T postgres psql -U brain -d brain
 ```
 
-The migration only creates `memory_idempotency`; it does not rewrite or delete existing memory rows.
+Migration 001 adds the legacy /memory/append receipt table. Migration 002 adds the canonical Hub contract tables. Both are additive: they do not rewrite or delete existing legacy memory rows. Apply both migrations in order before deploying a version that exposes /api/brain/*.
 
 ## Append idempotency contract
 
@@ -62,3 +62,17 @@ npm test
 ```
 
 The PostgreSQL integration tests run when `RUN_DB_INTEGRATION_TESTS=1` and `DATABASE_URL`, `API_TOKEN`, and a migrated test database are provided. CI provisions a disposable PostgreSQL 16 service and runs these tests against the actual API.
+
+
+## Canonical Hub API contract
+
+The /api/brain/* routes implement the Hub's BrainEntry contract independently of the legacy /memory/* API:
+
+- GET /api/brain/health — unauthenticated database readiness.
+- POST /api/brain/entries — authenticated full BrainEntry persistence. An Idempotency-Key is required; the key is bound to the canonical request hash and stored response in one PostgreSQL transaction. First write returns 201, same-key/same-request replay returns 200, and same-key/different-request reuse returns 409.
+- GET /api/brain/recent, GET /api/brain/search, and GET /api/brain/stats — authenticated reads.
+- DELETE /api/brain/entries/:id — authenticated UUID deletion.
+
+The canonical records use a separate brain_entries table with UUID IDs, source, summary, metadata, tags, and timestamps. The legacy memory table, integer IDs, refs field, and /memory/* routes remain available and are not rewritten.
+
+Search modes: keyword uses substring search; hybrid combines substring, PostgreSQL full-text, and tag matching. semantic returns 501 SEMANTIC_SEARCH_UNAVAILABLE until a semantic retrieval backend is implemented. No semantic capability is implied by the hybrid lexical implementation.

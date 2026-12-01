@@ -73,10 +73,10 @@ if ([string]::IsNullOrWhiteSpace($token) -or $token.StartsWith("replace-with-"))
     throw "Set a unique BRAIN_API_TOKEN in .env before continuing"
 }
 $headers = @{ Authorization = "Bearer $token" }
-Invoke-RestMethod -Uri "http://127.0.0.1:8080/memory/recent" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/brain/recent" -Headers $headers
 ```
 
-Protected `/memory/*` routes require the `Authorization: Bearer <token>` header. Missing or invalid credentials return HTTP 401.
+Protected `/api/brain/*` and legacy `/memory/*` routes require the `Authorization: Bearer <token>` header. Missing or invalid credentials return HTTP 401.
 
 ## 5. Save a test memory
 
@@ -84,17 +84,18 @@ Use a stable idempotency key when testing retries. The same key and payload are 
 
 ```powershell
 $payload = @{
-    type = "note"
+    type = "decision"
     content = "Local Brain API quick-start verification"
     tags = @("quickstart", "local-test")
-    refs = @()
+    source = @{ tool = "manual"; project = "local-quickstart" }
+    metadata = @{ purpose = "contract-smoke-test" }
 }
 $body = $payload | ConvertTo-Json -Depth 5
 $headers["Idempotency-Key"] = "quickstart-local-note-001"
 
 Invoke-RestMethod `
     -Method Post `
-    -Uri "http://127.0.0.1:8080/memory/append" `
+    -Uri "http://127.0.0.1:8080/api/brain/entries" `
     -Headers $headers `
     -ContentType "application/json" `
     -Body $body
