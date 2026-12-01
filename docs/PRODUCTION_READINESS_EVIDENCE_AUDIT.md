@@ -103,12 +103,14 @@ PASS evidence:
 - Malformed JSON returns bounded 400; oversized JSON returns bounded 413.
 - Public error responses do not expose parser internals or database connection strings.
 - Unknown routes return a 404 JSON response.
-- SIGTERM and SIGINT handlers exist.
+- SIGTERM and SIGINT handlers are wired to the graceful-shutdown helper.
+- The shutdown helper stops accepting new HTTP requests, drains active requests, then closes the PostgreSQL pool. Its bounded deadline force-closes remaining connections and exits non-zero.
+- A real HTTP-server test verifies an active delayed response finishes before the pool closes; a separate helper test verifies shutdown idempotency.
+- Runtime CI run `46693607101` on exact Backend PR head `502cee1c9f7c850f11c2c89ff100da9672901362` passed two process-level tests: (1) a live `/health` request drains on an actual child-process SIGTERM and the child exits with code 0; (2) a held request reaches the 100 ms shutdown deadline, its connection is force-closed, and the child exits with code 1.
 
 OPEN:
-- The shutdown helper now awaits HTTP server.close before pool.end, so new connections stop and active requests drain first. A 10-second bounded deadline closes remaining connections and exits non-zero. A real HTTP-server test verifies that an active delayed response completes before the pool closes, and a second test verifies shutdown idempotency.
+- Client-disconnect behavior and additional signal-race permutations are not yet covered.
 - Full internal error detail is not retained.
-- A process-level test that delivers an actual SIGTERM while a request is active, plus client-disconnect and forced-timeout tests, remains outstanding.
 
 ### 5. Health Check — PASS for local Runtime contract; deployment UNKNOWN
 
@@ -150,15 +152,17 @@ OPEN:
 
 ### 8. Tests — PASS for current Runtime CI scope; broader coverage UNKNOWN
 
-Evidence:
-- Local Node.js test suite: 9 passed, 0 failed, 1 skipped. The skip is the opt-in PostgreSQL integration suite.
-- Runtime CI on Push and PR ran the PostgreSQL 16 initialization/migration, API tests, idempotency integration tests, production dependency audit, Docker build, and container health smoke test.
-- The canonical-route rate-limit regression test passed in local and CI test suites.
-- Production dependency audit reported zero vulnerabilities.
+Evidence on exact Backend PR head `502cee1c9f7c850f11c2c89ff100da9672901362`:
+- Runtime Build and Contract CI run `46693607101`: **21 passed, 0 failed** against disposable PostgreSQL 16.
+- Suite includes auth, bounded error responses, request-log redaction, both-route-family rate limiting, default-deny/exact-allowlist CORS, PostgreSQL idempotency/concurrency, HTTP-server drain, shutdown idempotency, and two process-level SIGTERM/timeout tests.
+- Same run passed production dependency audit, Docker Compose/CORS environment mapping validation, Docker image build, and container health smoke test.
+- Quality Gate `46693606959`, PR Quality Checks `46693607361`, and organization policy `46693607143` all succeeded.
+- Hub candidate PR #35 also ran a real Hub-client-to-Backend test against this exact Backend candidate and disposable PostgreSQL 16: run `46693882571` succeeded (1 integration test passed).
 
 Limits:
 - No coverage threshold or comprehensive subsystem coverage report is recorded.
 - Runtime CI does not validate all Master Brain subsystems.
+- Client-disconnect and signal-race permutations remain untested.
 
 ### 9. CI/CD — PARTIAL
 
@@ -186,7 +190,7 @@ No Sentry-equivalent error tracking, metrics export, alerting rules, or deployme
 
 | Priority | Finding | Required exit evidence |
 |---|---|---|
-| P1 | Signal-triggered shutdown lacks end-to-end process verification | Child-process SIGTERM test with an active request and forced-timeout scenario |
+| P2 | Shutdown client-disconnect and signal-race coverage is incomplete | Add deterministic client-abort and signal-race integration cases |
 | P0 | Actual deployment topology is unknown | Reviewed inventory of host, reverse proxy, TLS, trust-proxy, database, and secrets store |
 | P1 | Browser-origin allowlist must match deployment clients | Reviewed origin inventory and production preflight matrix |
 | P0 | Shared token has no scoped identity or expiry | Threat-model decision, rotation/expiry plan, authorization tests |
