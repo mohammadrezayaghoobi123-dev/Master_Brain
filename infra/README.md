@@ -29,12 +29,14 @@ PostgreSQL's `/docker-entrypoint-initdb.d` scripts run only when the data volume
 
 ```sh
 docker compose exec -T postgres psql -U brain -d brain < migrations/001_idempotency.sql
+docker compose exec -T postgres psql -U brain -d brain < migrations/002_brain_entries_contract.sql
 ```
 
 On PowerShell:
 
 ```powershell
 Get-Content .\migrations\001_idempotency.sql | docker compose exec -T postgres psql -U brain -d brain
+Get-Content .\migrations\002_brain_entries_contract.sql | docker compose exec -T postgres psql -U brain -d brain
 ```
 
 Migration 001 adds the legacy /memory/append receipt table. Migration 002 adds the canonical Hub contract tables. Both are additive: they do not rewrite or delete existing legacy memory rows. Apply both migrations in order before deploying a version that exposes /api/brain/*.
