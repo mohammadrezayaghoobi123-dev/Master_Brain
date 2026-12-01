@@ -81,7 +81,7 @@ function spawnShutdownRuntime({ delayMs = 0, hang = false, timeoutMs = 2000 } = 
     "};",
     "const server = startServer(0);",
     "server.once('listening', () => process.stdout.write('READY:' + server.address().port + '\\n'));"
-  ].join('\\n');
+  ].join('\n');
 
   const child = spawn(process.execPath, ['-e', script], {
     cwd: infraDir,
