@@ -65,6 +65,15 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --prefix infra --omit=dev
 
+      - name: Validate Docker Compose configuration
+        env:
+          BRAIN_DB_PASSWORD: runtime-ci-compose-password
+          BRAIN_API_TOKEN: runtime-ci-compose-token
+          BRAIN_CORS_ORIGIN: "https://app.example,https://admin.example"
+        run: |
+          docker compose --env-file infra/.env.example -f infra/docker-compose.yml config --format json > "$RUNNER_TEMP/runtime-compose.json"
+          node -e "const fs = require('node:fs'); const assert = require('node:assert/strict'); const compose = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/runtime-compose.json', 'utf8')); assert.equal(compose.services['brain-api'].environment.CORS_ORIGIN, process.env.BRAIN_CORS_ORIGIN); assert.ok(compose.services.postgres.environment.POSTGRES_PASSWORD); assert.ok(compose.services['brain-api'].environment.API_TOKEN); console.log('Docker Compose configuration and CORS allowlist mapping passed');"
+
       - name: Build production container
         run: docker build --tag master-brain-runtime:ci infra
 
