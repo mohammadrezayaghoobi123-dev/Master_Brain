@@ -169,7 +169,7 @@ test('SIGTERM drains an active Runtime HTTP request and exits zero', async () =>
   const runtime = spawnShutdownRuntime({ delayMs: 250, timeoutMs: 2000 });
   try {
     await runtime.waitFor('READY:');
-    const port = Number(runtime.stdout.match(/READY:(\\d+)/)?.[1]);
+    const port = Number(runtime.stdout.match(/READY:(\d+)/)?.[1]);
     assert.ok(Number.isInteger(port) && port > 0, runtime.stdout);
 
     const responsePromise = requestHealth(port);
@@ -192,7 +192,7 @@ test('SIGTERM shutdown timeout force-closes the HTTP request and exits non-zero'
   const runtime = spawnShutdownRuntime({ hang: true, timeoutMs: 100 });
   try {
     await runtime.waitFor('READY:');
-    const port = Number(runtime.stdout.match(/READY:(\\d+)/)?.[1]);
+    const port = Number(runtime.stdout.match(/READY:(\d+)/)?.[1]);
     assert.ok(Number.isInteger(port) && port > 0, runtime.stdout);
 
     const responsePromise = requestHealth(port);
