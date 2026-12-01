@@ -53,6 +53,25 @@ test('startup fails closed when API_TOKEN is missing or empty', () => {
   assert.match(child.stderr, /API_TOKEN/, 'startup error must identify the missing configuration key');
 });
 
+test('startup rejects invalid DB_QUERY_TIMEOUT_MS configuration', () => {
+  const child = spawnSync(
+    process.execPath,
+    ['-e', "require('./src/index.js')"],
+    {
+      cwd: infraDir,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        NODE_ENV: 'test',
+        API_TOKEN: testToken,
+        DB_QUERY_TIMEOUT_MS: '0',
+        DATABASE_URL: 'postgres://brain:unused@127.0.0.1:1/brain'
+      }
+    }
+  );
+  assert.notEqual(child.status, 0, 'runtime must reject a zero query timeout');
+  assert.match(child.stderr, /DB_QUERY_TIMEOUT_MS/);
+});
 test('memory endpoints reject missing, non-Bearer, and invalid credentials before database access', async () => {
   const cases = [
     { name: 'missing authorization', headers: {} },
@@ -79,6 +98,10 @@ test('health endpoint does not disclose raw database connection errors', async (
   assert.equal(body.includes('Database unavailable'), true);
 });
 
+test('the shutdown probe route is absent unless explicitly enabled for isolated tests', async () => {
+  const response = await fetch(baseUrl + '/__test/shutdown-drain');
+  assert.equal(response.status, 404);
+});
 test('request logs redact the Authorization header', () => {
   const secret = 'runtime-log-redaction-secret-2026';
   const script = [

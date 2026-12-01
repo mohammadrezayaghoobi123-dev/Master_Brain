@@ -65,11 +65,27 @@ app.use(['/memory', '/api/brain'], limiter);
 app.use(express.json({ limit: '1mb' }));
 
 // Database Pool
+function positiveIntegerEnv(name, fallback, maximum) {
+  const raw = process.env[name];
+  if (raw === undefined) return fallback;
+  if (!/^[1-9][0-9]*$/.test(raw)) {
+    throw new Error(name + ' must be a positive integer');
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value > maximum) {
+    throw new Error(name + ' must not exceed ' + maximum);
+  }
+  return value;
+}
+
+const dbQueryTimeoutMs = positiveIntegerEnv('DB_QUERY_TIMEOUT_MS', 10000, 600000);
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: parseInt(process.env.DB_POOL_MAX) || 10,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000
+  connectionTimeoutMillis: 2000,
+  statement_timeout: dbQueryTimeoutMs
 });
 
 pool.on('error', (err) => {
@@ -640,6 +656,12 @@ app.get('/memory/stats', auth, async (req, res) => {
   }
 });
 
+if (process.env.NODE_ENV === 'test' && process.env.ENABLE_TEST_SHUTDOWN_ROUTE === '1') {
+  app.get('/__test/shutdown-drain', (req, res) => {
+    setTimeout(() => res.end('drained'), 250);
+    setTimeout(() => process.kill(process.pid, 'SIGTERM'), 25);
+  });
+}
 // 404 Handler
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found' });

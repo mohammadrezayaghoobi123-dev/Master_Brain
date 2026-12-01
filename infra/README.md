@@ -6,6 +6,7 @@ Copy `.env.example` to `.env` and replace both values with unique, high-entropy 
 
 - `BRAIN_DB_PASSWORD` is required by Compose.
 - `BRAIN_API_TOKEN` is required by the API at startup. An empty or whitespace-padded value causes startup to fail.
+- BRAIN_DB_QUERY_TIMEOUT_MS defaults to 10000 milliseconds and bounds each PostgreSQL statement. Values must be positive integers no greater than 600000; invalid values cause startup to fail.
 
 The `/health` endpoint is unauthenticated and reports database readiness. It returns a generic database error; internal connection details are written only as a safe error code.
 
@@ -83,6 +84,7 @@ Search modes: keyword uses substring search; hybrid combines substring, PostgreS
 
 The Runtime handles SIGTERM and SIGINT by stopping acceptance of new HTTP connections, allowing active requests to drain, and then closing the PostgreSQL pool. The default shutdown deadline is 10 seconds; set SHUTDOWN_TIMEOUT_MS to override it. If the deadline expires, remaining connections are force-closed and the process exits non-zero. Tests cover the HTTP-server drain helper and idempotent shutdown, plus real child-process signal wiring: an active `/health` request drains on SIGTERM and exits 0; a held request that exceeds a short test deadline is force-closed and exits 1. Runtime CI runs these tests against the exact candidate.
 
+Runtime CI also launches a separate Node.js process, sends SIGTERM while a delayed HTTP response is active, and verifies that the response finishes before the PostgreSQL pool closes. This process-signal test runs on Linux CI; the local Windows suite skips it because Windows does not provide equivalent POSIX signal delivery semantics.
 ## Browser-origin policy
 
 Cross-origin browser access is disabled by default. When browser access is required, set BRAIN_CORS_ORIGIN in the local Compose .env file to a comma-separated allowlist of exact origins (scheme and host, with port when non-default). Do not use a wildcard in a production deployment. The API advertises only GET, POST, and DELETE methods.

@@ -1,6 +1,8 @@
 'use strict';
 
 const { test } = require('node:test');
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
 const assert = require('node:assert/strict');
 
 process.env.NODE_ENV = 'test';
@@ -9,6 +11,34 @@ process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://brain:brain_t
 
 const { app, pool } = require('../src/index');
 
+test('Runtime DB_QUERY_TIMEOUT_MS cancels a PostgreSQL statement that exceeds its deadline', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, () => {
+  const infraDir = path.resolve(__dirname, '..');
+  const script = [
+    "process.env.NODE_ENV = 'test';",
+    "process.env.API_TOKEN = 'statement-timeout-integration-token';",
+    "process.env.DB_QUERY_TIMEOUT_MS = '50';",
+    "const { pool } = require('./src/index.js');",
+    "pool.query('SELECT pg_sleep(0.2)').then(async () => {",
+    "  console.error('Statement unexpectedly exceeded configured deadline');",
+    "  await pool.end();",
+    "  process.exitCode = 1;",
+    "}).catch(async (error) => {",
+    "  console.log('STATEMENT_TIMEOUT:' + error.code);",
+    "  await pool.end();",
+    "  if (error.code !== '57014') process.exitCode = 1;",
+    "});"
+  ].join(String.fromCharCode(10));
+  const child = spawnSync(process.execPath, ['-e', script], {
+    cwd: infraDir,
+    encoding: 'utf8',
+    env: { ...process.env, NODE_ENV: 'test' },
+    timeout: 5000
+  });
+  assert.equal(child.status, 0, child.stderr);
+  assert.match(child.stdout, /STATEMENT_TIMEOUT:57014/);
+});
 test('PostgreSQL append idempotency is atomic under concurrent requests', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
