@@ -2,7 +2,7 @@
 
 - Audit date: 2026-12-01
 - Repository: mohammadrezayaghoobi123-dev/Master_Brain
-- Audited revision: 151df2efe41d57c40fe882e06a9e31aa3e475ac9
+- Audited revision: 68d59c046c8fb5e6084fdc415ebc52de413d7581
 - Scope: current Memory API Runtime and repository production-readiness checklist
 - Decision: NOT APPROVED for production deployment
 
@@ -106,7 +106,7 @@ PASS evidence:
 - SIGTERM and SIGINT handlers are wired to the graceful-shutdown helper.
 - The shutdown helper stops accepting new HTTP requests, drains active requests, then closes the PostgreSQL pool. Its bounded deadline force-closes remaining connections and exits non-zero.
 - A real HTTP-server test verifies an active delayed response finishes before the pool closes; a separate helper test verifies shutdown idempotency.
-- Runtime CI run `46694879139` on exact Backend PR head `ae8af8fdfed471d88e2edb20709fc09fee9a963e` passed two process-level tests: (1) a live `/health` request drains on an actual child-process SIGTERM and the child exits with code 0; (2) a held request reaches the 100 ms shutdown deadline, its connection is force-closed, and the child exits with code 1.
+- Runtime CI run `46696487442` on exact Backend PR head `68d59c046c8fb5e6084fdc415ebc52de413d7581` passed two process-level tests: (1) a live `/health` request drains on an actual child-process SIGTERM and the child exits with code 0; (2) a held request reaches the 100 ms shutdown deadline, its connection is force-closed, and the child exits with code 1.
 
 OPEN:
 - Client-disconnect behavior and additional signal-race permutations are not yet covered.
@@ -146,7 +146,7 @@ PASS evidence:
 
 PASS evidence:
 - Runtime PostgreSQL statements use a validated DB_QUERY_TIMEOUT_MS setting (default 10000 ms, maximum 600000 ms); invalid values fail startup. Docker Compose maps BRAIN_DB_QUERY_TIMEOUT_MS to DB_QUERY_TIMEOUT_MS.
-- Runtime CI run 46696045765 on exact Backend PR head 33e22a3b6158514765e917b9a89f1891668053c6 passed a real PostgreSQL timeout test: SELECT pg_sleep(0.2) with a 50 ms statement limit was cancelled with SQLSTATE 57014.
+- Runtime CI runs 46696482143 (push) and 46696487442 (PR) on exact Backend PR head 68d59c046c8fb5e6084fdc415ebc52de413d7581 passed a real PostgreSQL timeout test: SELECT pg_sleep(0.2) with a 50 ms statement limit was cancelled with SQLSTATE 57014.
 
 OPEN:
 - Production timeout budgets have not been workload-tuned against a representative deployment; the 10-second default is a code-level default, not an approved production SLO.
@@ -156,13 +156,16 @@ OPEN:
 
 ### 8. Tests — PASS for current Runtime CI scope; broader coverage UNKNOWN
 
-Evidence on exact Backend PR head `33e22a3b6158514765e917b9a89f1891668053c6`:
-- Runtime Build and Contract CI run `46696045765`: **23 passed, 0 failed, 0 skipped** against disposable PostgreSQL 16.
+Evidence on exact Backend PR head `68d59c046c8fb5e6084fdc415ebc52de413d7581`:
+- Runtime Build and Contract CI runs `46696482143` (push) and `46696487442` (PR): **23 passed, 0 failed, 0 skipped** against disposable PostgreSQL 16.
 - Suite includes fail-closed auth, DB timeout configuration validation and real PostgreSQL statement cancellation (SQLSTATE 57014), bounded 400/413 errors, request-log redaction including query-string values, rate limiting on both route families, default-deny/exact-allowlist CORS, atomic PostgreSQL idempotency/concurrency, HTTP-server drain, shutdown idempotency, and two actual child-process SIGTERM tests (successful drain and forced timeout).
-- The same Runtime run passed production dependency audit, Docker Compose configuration and CORS allowlist mapping validation, Docker image build, and container health smoke test.
-- Quality Gate `46696045730`, PR Quality Checks `46696045608`, and organization policy `46696045466` all succeeded.
+- Both Runtime runs passed production dependency audit, Docker Compose configuration and CORS allowlist mapping validation, Docker image build, and container health smoke test.
+- Quality Gate `46696487413`, PR Quality Checks `46696487507`, and organization policy `46696488646` all succeeded.
 - Local Windows Node.js 24 suite: **15 passed, 0 failed, 4 skipped**. PostgreSQL tests require a local database; the two process-signal tests intentionally skip on Windows and ran successfully in Linux CI.
-- Cross-repository Hub compatibility is verified separately in Hub PR #35 against an immutable Backend SHA and a disposable PostgreSQL 16 database; see that PR's exact-head Workflow evidence.
+- Hub PR #35 pins Backend commit `68d59c046c8fb5e6084fdc415ebc52de413d7581` and runs the actual Hub `BrainClient` against the real Backend process and disposable PostgreSQL 16.
+- Hub-to-Backend integration runs `46696559777` (PR) and `46696543127` (push): both **SUCCESS**; the exact-run log confirms the immutable Backend SHA and **1 test passed**.
+- Hub CI run `46696559331`: **SUCCESS**; Node.js 22/24/26 quality jobs and moderate+ dependency audit passed.
+- This proves compatibility only for the tested Hub revision, pinned Backend commit, and disposable CI environment; it does not prove a deployed Hub or production topology.
 Limits:
 - No coverage threshold or comprehensive subsystem coverage report is recorded.
 - Runtime CI does not validate all Master Brain subsystems.
