@@ -145,20 +145,21 @@ PASS evidence:
 - PostgreSQL 16 integration tests run in disposable CI.
 
 OPEN:
-- Query execution timeouts are not configured.
+- Runtime PostgreSQL statements use a validated DB_QUERY_TIMEOUT_MS setting (default 10000 ms, maximum 600000 ms); invalid values fail startup.
+- Runtime CI runs 46694868108 (push) and 46694879139 (PR), on exact head ae8af8fdfed471d88e2edb20709fc09fee9a963e, passed a real PostgreSQL timeout test: SELECT pg_sleep(0.2) with a 50 ms statement limit was cancelled with SQLSTATE 57014.
 - Existing-volume migration has not been performed against a real deployment database.
 - Backup and restore have not been verified against a real deployment database.
 - Idempotency receipts are retained indefinitely. This prevents old retries becoming duplicate writes but creates unbounded storage growth; capacity monitoring and an explicit retention/guarantee decision are required.
 
 ### 8. Tests — PASS for current Runtime CI scope; broader coverage UNKNOWN
 
-Evidence on exact Backend PR head `ae8af8fdfed471d88e2edb20709fc09fee9a963e`:
-- Runtime Build and Contract CI run `46694879139`: **23 passed, 0 failed** against disposable PostgreSQL 16.
-- Suite includes auth, DB statement-timeout validation/cancellation, bounded error responses, request-log redaction, both-route-family rate limiting, default-deny/exact-allowlist CORS, PostgreSQL idempotency/concurrency, HTTP-server drain, shutdown idempotency, and two process-level SIGTERM/timeout tests.
-- Same run passed production dependency audit, Docker Compose/CORS environment mapping validation, Docker image build, and container health smoke test.
-- Quality Gate `46694879210`, PR Quality Checks `46694879187`, and organization policy `46694879142` all succeeded.
-- Hub candidate PR #35 is pinned to this exact Backend head; its refreshed end-to-end integration run is being verified separately. The prior successful cross-repository proof was run `46693882571` against the previous runtime-identical Backend head `502cee1c9f7c850f11c2c89ff100da9672901362`.
-
+Evidence on exact Backend PR head ae8af8fdfed471d88e2edb20709fc09fee9a963e:
+- Runtime Build and Contract CI runs 46694868108 (push) and 46694879139 (PR): **23 passed, 0 failed, 0 skipped** against disposable PostgreSQL 16.
+- Suite includes fail-closed auth, DB timeout configuration validation and real PostgreSQL statement cancellation (SQLSTATE 57014), bounded 400/413 errors, request-log redaction including query-string values, rate limiting on both route families, default-deny/exact-allowlist CORS, atomic PostgreSQL idempotency/concurrency, HTTP-server drain, shutdown idempotency, and two actual child-process SIGTERM tests (successful drain and forced timeout).
+- Both Runtime runs passed production dependency audit, Docker Compose configuration and CORS allowlist mapping validation, Docker image build, and container health smoke test.
+- Quality Gate 46694879210, PR Quality Checks 46694879187, and organization policy 46694879142 all succeeded.
+- Local Windows Node.js 24 suite: **15 passed, 0 failed, 4 skipped**. The two PostgreSQL tests require a local database; the two process-signal tests intentionally skip on Windows and ran successfully in Linux CI.
+- The prior cross-repository Hub integration run 46693882571 targeted Backend head 502cee1c9f7c850f11c2c89ff100da9672901362, before the query-timeout change. It is not evidence for the final Runtime head; refreshed Hub-to-Backend compatibility remains UNKNOWN.
 Limits:
 - No coverage threshold or comprehensive subsystem coverage report is recorded.
 - Runtime CI does not validate all Master Brain subsystems.
@@ -195,7 +196,7 @@ No Sentry-equivalent error tracking, metrics export, alerting rules, or deployme
 | P1 | Browser-origin allowlist must match deployment clients | Reviewed origin inventory and production preflight matrix |
 | P0 | Shared token has no scoped identity or expiry | Threat-model decision, rotation/expiry plan, authorization tests |
 | P1 | BrainEntry nested fields lack complete bounds | Schema-level constraints and fuzz/adversarial tests |
-| P1 | Query timeouts absent | DB statement timeout config and integration tests |
+| P2 | Query timeout default has not been workload-tuned | Load test against a production-like workload and approved latency/timeout budget |
 | P1 | Idempotency receipts grow indefinitely | Capacity forecast and explicit retention/guarantee decision |
 | P1 | No deterministic lint or coverage gate | CI-enforced lint and coverage threshold |
 | P1 | Exposed provider credential requires rotation | Provider-side revocation, replacement, and history verification |
