@@ -106,9 +106,9 @@ PASS evidence:
 - SIGTERM and SIGINT handlers exist.
 
 OPEN:
-- Current shutdown closes the PostgreSQL pool and exits, but does not first stop accepting HTTP requests, drain in-flight requests, or enforce a bounded graceful-shutdown deadline. This is not a proven graceful drain.
+- The shutdown helper now awaits HTTP server.close before pool.end, so new connections stop and active requests drain first. A 10-second bounded deadline closes remaining connections and exits non-zero. A real HTTP-server test verifies that an active delayed response completes before the pool closes, and a second test verifies shutdown idempotency.
 - Full internal error detail is not retained.
-- Add SIGTERM tests with active/slow requests, client disconnects, and shutdown timeout behavior.
+- A process-level test that delivers an actual SIGTERM while a request is active, plus client-disconnect and forced-timeout tests, remains outstanding.
 
 ### 5. Health Check — PASS for local Runtime contract; deployment UNKNOWN
 
@@ -186,7 +186,7 @@ No Sentry-equivalent error tracking, metrics export, alerting rules, or deployme
 
 | Priority | Finding | Required exit evidence |
 |---|---|---|
-| P0 | HTTP shutdown does not drain active requests | SIGTERM integration tests proving stop-accepting, drain, pool close, bounded timeout |
+| P1 | Signal-triggered shutdown lacks end-to-end process verification | Child-process SIGTERM test with an active request and forced-timeout scenario |
 | P0 | Actual deployment topology is unknown | Reviewed inventory of host, reverse proxy, TLS, trust-proxy, database, and secrets store |
 | P0 | Wildcard CORS default | Explicit production origin policy and preflight tests |
 | P0 | Shared token has no scoped identity or expiry | Threat-model decision, rotation/expiry plan, authorization tests |
@@ -202,4 +202,4 @@ No Sentry-equivalent error tracking, metrics export, alerting rules, or deployme
 
 **NOT APPROVED for merge-to-production or deployment.**
 
-Runtime CI is green for the tested code paths. That is not equivalent to production readiness. No staging deployment, live database migration, backup/restore exercise, external review, or production deployment has been performed. Keep the Runtime PR in Draft until P0 controls, independent review, and repository release gates are satisfied.
+Runtime CI is green for the tested code paths. That is not equivalent to production readiness. No staging deployment, live database migration, backup/restore exercise, external review, or production deployment has been performed. Keep the Runtime PR in Draft until remaining P0 controls, independent review, and repository release gates are satisfied.

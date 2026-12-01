@@ -664,22 +664,39 @@ app.use((err, req, res, next) => {
 });
 
 // Graceful Shutdown
-const shutdown = async () => {
-  logger.info('Shutting down...');
-  await pool.end();
-  process.exit(0);
+const { createShutdown } = require('./shutdown');
+let server;
+
+const shutdown = createShutdown({
+  getServer: () => server,
+  pool,
+  logger,
+  timeoutMs: Number(process.env.SHUTDOWN_TIMEOUT_MS) || 10000,
+  onTimeout: () => process.exit(1)
+});
+
+const startServer = (port = process.env.PORT || 8080) => {
+  if (server) return server;
+
+  const listenPort = Number(port);
+  server = app.listen(listenPort, '0.0.0.0', () => {
+    logger.info({ port: server.address().port }, 'Brain API running');
+  });
+
+  process.once('SIGTERM', () => {
+    shutdown().catch(() => { process.exitCode = 1; });
+  });
+  process.once('SIGINT', () => {
+    shutdown().catch(() => { process.exitCode = 1; });
+  });
+
+  return server;
 };
 
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
-
-// Export for testing
-module.exports = { app, pool, logger };
+// Export for testing and controlled startup
+module.exports = { app, pool, logger, startServer, shutdown };
 
 // Start server only if not in test mode
 if (process.env.NODE_ENV !== 'test') {
-  const PORT = process.env.PORT || 8080;
-  app.listen(PORT, '0.0.0.0', () => {
-    logger.info({ port: PORT }, 'Brain API running');
-  });
+  startServer();
 }

@@ -78,3 +78,7 @@ The /api/brain/* routes implement the Hub's BrainEntry contract independently of
 The canonical records use a separate brain_entries table with UUID IDs, source, summary, metadata, tags, and timestamps. The legacy memory table, integer IDs, refs field, and /memory/* routes remain available and are not rewritten.
 
 Search modes: keyword uses substring search; hybrid combines substring, PostgreSQL full-text, and tag matching. semantic returns 501 SEMANTIC_SEARCH_UNAVAILABLE until a semantic retrieval backend is implemented. No semantic capability is implied by the hybrid lexical implementation.
+
+## Graceful shutdown
+
+The Runtime handles SIGTERM and SIGINT by stopping acceptance of new HTTP connections, allowing active requests to drain, and then closing the PostgreSQL pool. The default shutdown deadline is 10 seconds; set SHUTDOWN_TIMEOUT_MS to override it. If the deadline expires, remaining connections are force-closed and the process exits non-zero. The shutdown helper is covered by a real HTTP-server test with an active delayed request and an idempotency test.
