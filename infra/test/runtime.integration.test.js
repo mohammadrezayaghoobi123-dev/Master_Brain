@@ -1,0 +1,109 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+
+process.env.NODE_ENV = 'test';
+process.env.API_TOKEN = process.env.API_TOKEN || 'runtime-integration-test-token-2026';
+process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://brain:brain_test_password@127.0.0.1:5432/brain_test';
+
+const { app, pool } = require('../src/index');
+
+test('PostgreSQL append idempotency is atomic under concurrent requests', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  await pool.query('TRUNCATE TABLE memory_idempotency, memory RESTART IDENTITY CASCADE');
+
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await pool.end();
+  });
+
+  const baseUrl = 'http://127.0.0.1:' + server.address().port;
+  const token = process.env.API_TOKEN;
+
+  async function append(key, payload) {
+    const response = await fetch(baseUrl + '/memory/append', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': key
+      },
+      body: JSON.stringify(payload)
+    });
+    return { status: response.status, body: await response.json() };
+  }
+
+  await t.test('two simultaneous writes with one key persist exactly one row', async () => {
+    const key = 'concurrent-key-001';
+    const payload = {
+      type: 'note',
+      content: 'parallel idempotency proof',
+      tags: ['integration'],
+      refs: ['test/runtime.integration.test.js']
+    };
+
+    const results = await Promise.all([append(key, payload), append(key, payload)]);
+    assert.deepEqual(results.map((result) => result.status).sort(), [200, 201]);
+    assert.equal(results[0].body.id, results[1].body.id);
+
+    const memoryCount = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM memory WHERE content = $1',
+      [payload.content]
+    );
+    const receiptCount = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM memory_idempotency WHERE idempotency_key = $1',
+      [key]
+    );
+    assert.equal(memoryCount.rows[0].count, 1);
+    assert.equal(receiptCount.rows[0].count, 1);
+
+    const replay = await append(key, payload);
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.id, results[0].body.id);
+  });
+
+  await t.test('same key with a different payload returns 409 and does not append', async () => {
+    const key = 'payload-conflict-001';
+    const original = { type: 'note', content: 'original body', tags: [], refs: [] };
+    const changed = { type: 'note', content: 'changed body', tags: [], refs: [] };
+
+    const first = await append(key, original);
+    const second = await append(key, changed);
+
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 409);
+
+    const rows = await pool.query(
+      'SELECT content FROM memory WHERE content IN ($1, $2) ORDER BY content',
+      [original.content, changed.content]
+    );
+    assert.deepEqual(rows.rows.map((row) => row.content), [original.content]);
+  });
+
+  await t.test('invalid idempotency key is rejected before persistence', async () => {
+    const response = await fetch(baseUrl + '/memory/append', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'invalid key with spaces'
+      },
+      body: JSON.stringify({ type: 'note', content: 'must not persist', tags: [], refs: [] })
+    });
+
+    assert.equal(response.status, 400);
+    const rows = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM memory WHERE content = $1',
+      ['must not persist']
+    );
+    assert.equal(rows.rows[0].count, 0);
+  });
+});

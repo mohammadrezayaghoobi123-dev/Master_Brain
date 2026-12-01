@@ -1,5 +1,7 @@
 const express = require('express');
 const { Pool } = require('pg');
+const { createHash } = require('node:crypto');
+const { createAuthMiddleware } = require('./auth');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const pino = require('pino');
@@ -10,6 +12,10 @@ const swaggerDocument = require('./swagger.json');
 // Logger Setup
 const logger = pino({
   level: process.env.LOG_LEVEL || 'info',
+  redact: {
+    paths: ['req.headers.authorization', 'req.headers.cookie', 'req.headers.x-api-key', 'req.headers.idempotency-key', 'req.query', 'req.params'],
+    censor: '[REDACTED]'
+  },
   transport: process.env.NODE_ENV !== 'production' ? {
     target: 'pino-pretty',
     options: { colorize: true }
@@ -22,7 +28,7 @@ const app = express();
 const corsOptions = {
   origin: process.env.CORS_ORIGIN || '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
   maxAge: 86400
 };
 app.use(cors(corsOptions));
@@ -52,10 +58,10 @@ const pool = new Pool({
 });
 
 pool.on('error', (err) => {
-  logger.error({ err }, 'Unexpected database pool error');
+  logger.error({ code: err && err.code }, 'Unexpected database pool error');
 });
 
-const API_TOKEN = process.env.API_TOKEN;
+const auth = createAuthMiddleware(process.env.API_TOKEN);
 
 // Input Validation Helpers
 const validateString = (value, fieldName, minLen = 1, maxLen = 10000) => {
@@ -88,24 +94,7 @@ const validateArray = (value, fieldName, maxLen = 50) => {
 
 const VALID_TYPES = ['policy', 'decision', 'learning', 'code', 'error', 'fix', 'note', 'task'];
 
-// Auth middleware
-const auth = (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  if (!authHeader) {
-    if (API_TOKEN) {
-      logger.warn({ ip: req.ip }, 'Missing authorization header');
-      return res.status(401).json({ error: 'Authorization header required' });
-    }
-    return next();
-  }
-
-  const token = authHeader.replace('Bearer ', '');
-  if (API_TOKEN && token !== API_TOKEN) {
-    logger.warn({ ip: req.ip }, 'Invalid API token');
-    return res.status(401).json({ error: 'Invalid token' });
-  }
-  next();
-};
+// Authentication is always fail-closed; createAuthMiddleware rejects missing configuration at startup.
 
 // API Documentation
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
@@ -124,61 +113,124 @@ app.get('/health', async (req, res) => {
       db: { status: 'connected', latency_ms: dbLatency }
     });
   } catch (err) {
-    logger.error({ err }, 'Health check failed');
+    logger.error({ code: err && err.code }, 'Health check failed');
     res.status(500).json({
       status: 'error',
       timestamp: new Date().toISOString(),
-      db: { status: 'disconnected', error: err.message }
+      db: { status: 'disconnected', error: 'Database unavailable' }
     });
   }
 });
 
 // Append memory entry
 app.post('/memory/append', auth, async (req, res) => {
+  const { type, content, tags = [], refs = [] } = req.body || {};
+
+  const typeError = validateString(type, 'type', 1, 50);
+  if (typeError) return res.status(400).json({ error: typeError });
+  if (!VALID_TYPES.includes(type)) {
+    return res.status(400).json({
+      error: `Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`
+    });
+  }
+
+  const contentError = validateString(content, 'content', 1, 50000);
+  if (contentError) return res.status(400).json({ error: contentError });
+
+  const tagsError = validateArray(tags, 'tags', 20);
+  if (tagsError) return res.status(400).json({ error: tagsError });
+
+  const refsError = validateArray(refs, 'refs', 20);
+  if (refsError) return res.status(400).json({ error: refsError });
+
+  const idempotencyKey = req.get('Idempotency-Key');
+  if (idempotencyKey !== undefined && !/^[\x21-\x7E]{1,255}$/.test(idempotencyKey)) {
+    return res.status(400).json({ error: 'Invalid Idempotency-Key header' });
+  }
+
+  let client;
+  let transactionOpen = false;
+
   try {
-    const { type, content, tags = [], refs = [] } = req.body;
-
-    // Validate type
-    const typeError = validateString(type, 'type', 1, 50);
-    if (typeError) {
-      return res.status(400).json({ error: typeError });
-    }
-    if (!VALID_TYPES.includes(type)) {
-      return res.status(400).json({
-        error: `Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`
-      });
-    }
-
-    // Validate content
-    const contentError = validateString(content, 'content', 1, 50000);
-    if (contentError) {
-      return res.status(400).json({ error: contentError });
+    if (!idempotencyKey) {
+      const result = await pool.query(
+        `INSERT INTO memory (type, content, tags, refs)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, type, content, tags, refs, created_at`,
+        [type, content, tags, refs]
+      );
+      const entry = result.rows[0];
+      logger.info({ id: entry.id, type }, 'Memory entry created without idempotency key');
+      return res.status(201).json(entry);
     }
 
-    // Validate tags
-    const tagsError = validateArray(tags, 'tags', 20);
-    if (tagsError) {
-      return res.status(400).json({ error: tagsError });
+    const requestHash = createHash('sha256')
+      .update(JSON.stringify({ type, content, tags, refs }))
+      .digest('hex');
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionOpen = true;
+
+    const claim = await client.query(
+      `INSERT INTO memory_idempotency (idempotency_key, request_hash, response_body)
+       VALUES ($1, $2, '{}'::jsonb)
+       ON CONFLICT (idempotency_key) DO NOTHING
+       RETURNING idempotency_key`,
+      [idempotencyKey, requestHash]
+    );
+
+    if (claim.rowCount === 0) {
+      const existing = await client.query(
+        `SELECT request_hash, response_body
+         FROM memory_idempotency
+         WHERE idempotency_key = $1`,
+        [idempotencyKey]
+      );
+      if (existing.rowCount !== 1) {
+        throw new Error('Idempotency record unavailable after key conflict');
+      }
+
+      await client.query('COMMIT');
+      transactionOpen = false;
+
+      if (existing.rows[0].request_hash !== requestHash) {
+        return res.status(409).json({ error: 'Idempotency-Key already used with a different request' });
+      }
+      return res.status(200).json(existing.rows[0].response_body);
     }
 
-    // Validate refs
-    const refsError = validateArray(refs, 'refs', 20);
-    if (refsError) {
-      return res.status(400).json({ error: refsError });
-    }
-
-    const result = await pool.query(
+    const result = await client.query(
       `INSERT INTO memory (type, content, tags, refs)
        VALUES ($1, $2, $3, $4)
        RETURNING id, type, content, tags, refs, created_at`,
       [type, content, tags, refs]
     );
+    const entry = result.rows[0];
 
-    logger.info({ id: result.rows[0].id, type }, 'Memory entry created');
-    res.status(201).json(result.rows[0]);
+    await client.query(
+      `UPDATE memory_idempotency
+       SET response_body = $2::jsonb
+       WHERE idempotency_key = $1`,
+      [idempotencyKey, JSON.stringify(entry)]
+    );
+
+    await client.query('COMMIT');
+    transactionOpen = false;
+    logger.info({ id: entry.id, type }, 'Memory entry created with idempotency key');
+    return res.status(201).json(entry);
   } catch (err) {
-    logger.error({ err }, 'Failed to append memory');
-    res.status(500).json({ error: 'Internal server error' });
+    if (client && transactionOpen) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back memory append transaction');
+      }
+    }
+    logger.error({ code: err && err.code }, 'Failed to append memory');
+    return res.status(500).json({ error: 'Internal server error' });
+  } finally {
+    if (client) client.release();
   }
 });
 
@@ -209,7 +261,7 @@ app.get('/memory/recent', auth, async (req, res) => {
     const result = await pool.query(query, params);
     res.json(result.rows);
   } catch (err) {
-    logger.error({ err }, 'Failed to get recent memories');
+    logger.error({ code: err && err.code }, 'Failed to get recent memories');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -249,7 +301,7 @@ app.get('/memory/search', auth, async (req, res) => {
     const result = await pool.query(query, params);
     res.json(result.rows);
   } catch (err) {
-    logger.error({ err }, 'Failed to search memories');
+    logger.error({ code: err && err.code }, 'Failed to search memories');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -277,7 +329,7 @@ app.get('/memory/stats', auth, async (req, res) => {
       }))
     });
   } catch (err) {
-    logger.error({ err }, 'Failed to get stats');
+    logger.error({ code: err && err.code }, 'Failed to get stats');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -289,7 +341,7 @@ app.use((req, res) => {
 
 // Error Handler
 app.use((err, req, res, next) => {
-  logger.error({ err }, 'Unhandled error');
+  logger.error({ code: err && err.code }, 'Unhandled error');
   res.status(500).json({ error: 'Internal server error' });
 });
 

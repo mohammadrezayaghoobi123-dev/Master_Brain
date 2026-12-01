@@ -9,6 +9,19 @@ CREATE TABLE IF NOT EXISTS memory (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Durable receiver-side idempotency receipts; retained indefinitely to prevent duplicate retries.
+CREATE TABLE IF NOT EXISTS memory_idempotency (
+    idempotency_key VARCHAR(255) PRIMARY KEY
+        CHECK (length(idempotency_key) BETWEEN 1 AND 255),
+    request_hash CHAR(64) NOT NULL
+        CHECK (request_hash ~ '^[0-9a-f]{64}$'),
+    response_body JSONB NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+COMMENT ON TABLE memory_idempotency IS
+    'Durable append idempotency receipts; retention is indefinite to prevent an old retry from duplicating a write.';
+
 -- Index für schnelle Tag-Suche
 CREATE INDEX IF NOT EXISTS idx_memory_tags ON memory USING GIN(tags);
 CREATE INDEX IF NOT EXISTS idx_memory_type ON memory(type);
