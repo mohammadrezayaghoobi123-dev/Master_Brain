@@ -194,23 +194,35 @@ jobs:
   test:
     name: "Lint & Test"
     runs-on: ubuntu-latest
-    if: hashFiles('package.json') != ''
     steps:
       - uses: actions/checkout@v4
 
+      - name: Detect root Node.js project
+        id: root-project
+        run: |
+          if [ -f package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No root package.json; root Node.js tests are not configured."
+          fi
+
       - name: Setup Node.js
+        if: steps.root-project.outputs.present == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '26'
-          cache: 'npm'
 
       - name: Install dependencies
+        if: steps.root-project.outputs.present == 'true'
         run: npm ci
 
       - name: Lint
+        if: steps.root-project.outputs.present == 'true'
         run: npm run lint --if-present
 
       - name: Test
+        if: steps.root-project.outputs.present == 'true'
         run: npm test --if-present
 
   # ═══════════════════════════════════════════════════════════════
@@ -296,8 +308,8 @@ jobs:
             failed=1
           fi
 
-          if [ "$TEST" != "success" ] && [ "$TEST" != "skipped" ]; then
-            echo "Root package test job did not pass or skip legitimately: $TEST"
+          if [ "$TEST" != "success" ]; then
+            echo "Root Node.js project check did not pass: $TEST"
             failed=1
           fi
 

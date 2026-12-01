@@ -43,16 +43,17 @@ No production database was accessed, migrated, or modified. No deployment, merge
 6. Removed `|| true` from the Quality Gate workflow and wired the repository-wide scanner and tests into PR policy checks.
 7. Added push triggers for feature/fix/hotfix/release/agent branches so feature pushes do not create zero-job CI runs.
 8. Made aggregate gates evaluate dependency results explicitly with `always()`; failures and cancellations cannot be mistaken for successful release checks.
-9. Made the root production gate require the core gate, checklist, and user-guide checks to succeed. Its branch-name value is passed through an environment variable rather than interpolated into shell source.
-10. Limited production-readiness checks to PRs targeting `main`; a skipped readiness job on other target branches is accepted only when the base branch is not `main`.
+9. Removed `hashFiles()` from a job-level `if` in the root CI workflow, which caused the feature push run to be rejected with zero jobs. The Node project is now detected in a normal step; the test job always materializes and the aggregate gate requires its success.
+10. Made the root production gate require the core gate, checklist, and user-guide checks to succeed. Its branch-name value is passed through an environment variable rather than interpolated into shell source.
+11. Limited production-readiness checks to PRs targeting `main`; a skipped readiness job on other target branches is accepted only when the base branch is not `main`.
 
 ## Local verification
 
 | Check | Result | Notes |
 |---|---|---|
 | Python syntax compilation | PASS | Scanner, checklist parser, Quality Gate, and test files compile. |
-| Unit tests | PASS | 18 tests, 0 failures. |
-| Workflow validation | PASS | Parsed 3 YAML workflows, checked all job dependencies, and ran `bash -n` against 26 workflow `run` blocks. |
+| Unit tests | PASS | 23 tests, 0 failures. |
+| Workflow validation | PASS | Parsed 3 YAML workflows, checked all job dependencies, and ran `bash -n` against 27 workflow `run` blocks. |
 | Checklist parser against baseline | FAIL (expected) | 120 open, 0 complete. |
 | Secret scan against baseline | FAIL (expected) | One unresolved credential finding at `ops/STATUS.md:23`. |
 | Quality Gate against baseline | FAIL (expected) | The unresolved credential remains the only blocking finding; KB frontmatter, Run Report, and Vendor checks pass. |
