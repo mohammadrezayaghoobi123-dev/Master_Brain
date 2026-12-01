@@ -98,10 +98,6 @@ test('health endpoint does not disclose raw database connection errors', async (
   assert.equal(body.includes('Database unavailable'), true);
 });
 
-test('the shutdown probe route is absent unless explicitly enabled for isolated tests', async () => {
-  const response = await fetch(baseUrl + '/__test/shutdown-drain');
-  assert.equal(response.status, 404);
-});
 test('request logs redact the Authorization header', () => {
   const secret = 'runtime-log-redaction-secret-2026';
   const script = [

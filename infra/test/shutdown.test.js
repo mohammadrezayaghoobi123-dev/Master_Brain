@@ -165,7 +165,7 @@ function waitForChildExit(child, timeoutMs = 5000) {
   });
 }
 
-test('SIGTERM drains an active Runtime HTTP request and exits zero', async () => {
+test('SIGTERM drains an active Runtime HTTP request and exits zero', { skip: process.platform === 'win32' }, async () => {
   const runtime = spawnShutdownRuntime({ delayMs: 250, timeoutMs: 2000 });
   try {
     await runtime.waitFor('READY:');
@@ -188,7 +188,7 @@ test('SIGTERM drains an active Runtime HTTP request and exits zero', async () =>
   }
 });
 
-test('SIGTERM shutdown timeout force-closes the HTTP request and exits non-zero', async () => {
+test('SIGTERM shutdown timeout force-closes the HTTP request and exits non-zero', { skip: process.platform === 'win32' }, async () => {
   const runtime = spawnShutdownRuntime({ hang: true, timeoutMs: 100 });
   try {
     await runtime.waitFor('READY:');

@@ -656,12 +656,6 @@ app.get('/memory/stats', auth, async (req, res) => {
   }
 });
 
-if (process.env.NODE_ENV === 'test' && process.env.ENABLE_TEST_SHUTDOWN_ROUTE === '1') {
-  app.get('/__test/shutdown-drain', (req, res) => {
-    setTimeout(() => res.end('drained'), 250);
-    setTimeout(() => process.kill(process.pid, 'SIGTERM'), 25);
-  });
-}
 // 404 Handler
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found' });
