@@ -219,6 +219,46 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
 
 
 
+  await t.test('canonical BrainEntry POST accepts the frozen contract without an Idempotency-Key header', async () => {
+    const payload = {
+      type: 'decision',
+      content: 'contract-compatible POST without optional idempotency header',
+      summary: 'no header required by published Hub contract',
+      tags: ['integration', 'contract'],
+      source: { tool: 'manual', project: 'runtime-ci' },
+      metadata: { contract: 'frozen-v1' }
+    };
+    const before = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM brain_entry_idempotency'
+    );
+    const response = await fetch(baseUrl + '/api/brain/entries', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 201);
+    assert.equal(body.content, payload.content);
+    assert.equal(body.type, payload.type);
+    assert.equal(body.source.tool, 'manual');
+    assert.match(body.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    assert.equal(typeof body.timestamp, 'string');
+
+    const after = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM brain_entry_idempotency'
+    );
+    assert.equal(after.rows[0].count, before.rows[0].count);
+    const persisted = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM brain_entries WHERE content = $1',
+      [payload.content]
+    );
+    assert.equal(persisted.rows[0].count, 1);
+  });
+
   await t.test('legacy Memory and canonical Brain use independent idempotency namespaces and isolated stores', async () => {
     const sharedKey = 'cross-surface-idempotency-001';
     const legacyPayload = {
