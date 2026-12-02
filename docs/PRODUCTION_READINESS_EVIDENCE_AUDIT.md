@@ -261,3 +261,12 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - Candidate CI snapshot: `fb68158b832afef24380007693312c00c26a468c`. Root CI run `46855411241` and organization policy run `46855410267` correctly failed the Production Gate on 0 complete / 120 open; 25 Python guardrail tests passed. Runtime CI `46855410295` passed `npm test --prefix infra` with 0 skipped tests, PostgreSQL 16 integration/migrations, dependency audit (0 vulnerabilities), container build, and health smoke.
 - The matrix is an engineering evidence baseline, not a declaration that all assessments are final or a waiver of owner authority. Its new documentation commit will be tested independently; all earlier CI evidence remains pinned to the snapshot above.
 - No source checklist boxes changed. No Runtime contract/schema, production service, database, secret, branch protection, merge, or deployment was changed.
+
+
+## Current-main verification refresh — 2026-12-02
+
+- Current `main`: `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`.
+- Runtime CI run `46892196352` on that exact SHA: **SUCCESS**; 34 tests passed, 0 skipped; PostgreSQL 16 integration/migrations; dependency audit reported 0 vulnerabilities; Docker Compose environment mapping assertions passed; production container build and health smoke passed.
+- Runtime tuning settings are now wired and validated: `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`, `DB_POOL_MAX`, and `DB_QUERY_TIMEOUT_MS`. REL-002 in the evidence matrix is therefore PASS for code/config behavior. REL-003 remains PARTIAL because the real reverse-proxy topology and trusted client-IP semantics are unknown.
+- PR #2 candidate `5e4f3dec04f8a7ac22307c182521ffdd9bf2c662`: Root CI run `46910581627` passed the core CI Gate and failed only the Production Checklist/Production Gate; Organization Policy run `46910581742` passed 38 Python guardrail tests and failed the Production Readiness aggregate because the checklist still has 120 open items; Runtime CI `46910581770`, Quality Gate `46910581580`, and PR Quality `46910581734` succeeded.
+- This is a targeted evidence refresh, not a claim that the 120 requirements are complete. No source checklist item was checked, no gate weakened, no contract/schema changed, and no deployment or merge performed.

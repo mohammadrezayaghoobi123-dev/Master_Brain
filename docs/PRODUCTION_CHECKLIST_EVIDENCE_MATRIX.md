@@ -44,8 +44,8 @@ A source file proves that code exists. A passing test proves only the tested inp
 | N/A | 1 |
 | N/A_PENDING_AUTHORITY | 5 |
 | OPEN | 20 |
-| PARTIAL | 24 |
-| PASS | 65 |
+| PARTIAL | 23 |
+| PASS | 66 |
 | UNKNOWN | 3 |
 | **Total** | **120** |
 
@@ -56,7 +56,7 @@ The line number is from the exact checklist blob SHA above. IDs are stable for t
 | ID | Checklist line | Subsection | Requirement (source wording) | Evidence status | Candidate evidence and assessment | Exit condition and falsification test |
 |---|---:|---|---|---|---|---|
 | REL-001 | 11 | 1.1 Rate Limiting | Rate Limiter implementiert (express-rate-limit / fastify-rate-limit) | PASS | `infra/src/index.js`; `infra/test/runtime.integration.test.js`; Runtime CI run `46855410295` (candidate snapshot `fb68158...`). The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Exercise both route families at the exact threshold and one request over it; test concurrent bursts, window rollover, invalid environment values, and the actual reverse-proxy client-IP chain. |
-| REL-002 | 12 | 1.1 Rate Limiting | Konfigurierbar via ENV: `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX` | PARTIAL | `infra/src/index.js`; `infra/test/runtime.integration.test.js`; Runtime CI run `46855410295` (candidate snapshot `fb68158...`). Runtime reads RATE_LIMIT_WINDOW_MS and RATE_LIMIT_MAX, but the Compose service and `infra/.env.example` do not expose/map them; malformed values are silently replaced or loosely parsed. | Close the specific gap above, add a negative/falsification test, and rerun the relevant CI on the exact candidate. **Adversarial test:** Exercise both route families at the exact threshold and one request over it; test concurrent bursts, window rollover, invalid environment values, and the actual reverse-proxy client-IP chain. |
+| REL-002 | 12 | 1.1 Rate Limiting | Konfigurierbar via ENV: `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX` | PASS | `infra/src/index.js` (`positiveIntegerEnv` fail-closed validation); `infra/docker-compose.yml`; `infra/.env.example`; `infra/test/runtime-config.test.js`; Runtime CI run `46892196352` on exact current `main` SHA `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`. Compose maps both settings, the example documents defaults, invalid zero/non-numeric/out-of-range values fail startup, and the CI explicitly asserts the resolved Compose environment values. | Preserve strict validation and config parity; re-run the runtime-config suite and Compose mapping assertion on any change. **Adversarial test:** Exercise both route families at the exact threshold and one request over it; test concurrent bursts, window rollover, invalid environment values, and the actual reverse-proxy client-IP chain. |
 | REL-003 | 13 | 1.1 Rate Limiting | Standard: 100 requests/minute pro IP | PARTIAL | `infra/src/index.js`; `infra/test/runtime.integration.test.js`; Runtime CI run `46855410295` (candidate snapshot `fb68158...`). Code defaults to 100 per 60 seconds. Proxy topology and Express trust-proxy/client-IP behavior are not established, so per-user-IP semantics at deployment are not proven. | Close the specific gap above, add a negative/falsification test, and rerun the relevant CI on the exact candidate. **Adversarial test:** Exercise both route families at the exact threshold and one request over it; test concurrent bursts, window rollover, invalid environment values, and the actual reverse-proxy client-IP chain. |
 | REL-004 | 14 | 1.1 Rate Limiting | Response bei Überschreitung: `429 Too Many Requests` | PASS | `infra/src/index.js`; `infra/test/runtime.integration.test.js`; Runtime CI run `46855410295` (candidate snapshot `fb68158...`). The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Exercise both route families at the exact threshold and one request over it; test concurrent bursts, window rollover, invalid environment values, and the actual reverse-proxy client-IP chain. |
 | REL-005 | 15 | 1.1 Rate Limiting | Response Format: `{ "error": "Too many requests, please try again later" }` | PASS | `infra/src/index.js`; `infra/test/runtime.integration.test.js`; Runtime CI run `46855410295` (candidate snapshot `fb68158...`). The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Exercise both route families at the exact threshold and one request over it; test concurrent bursts, window rollover, invalid environment values, and the actual reverse-proxy client-IP chain. |
@@ -178,7 +178,7 @@ The line number is from the exact checklist blob SHA above. IDs are stable for t
 
 ## Cross-cutting blockers and repair sequence
 
-1. **Runtime config parity:** rate-limit settings are consumed directly from environment but are absent from Compose/environment examples; pool max is also not wired through Compose. Resolve config names and validation without broadening API behavior. Add strict positive-integer validation and boundary tests before treating environment configurability as closed.
+1. **Runtime config parity — CLOSED at code/config level:** `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`, `DB_POOL_MAX`, and `DB_QUERY_TIMEOUT_MS` are strictly validated and wired through Compose/example configuration. Exact current-main Runtime CI `46892196352` passed invalid-value startup tests and an explicit Compose environment mapping assertion. This does not resolve the separate reverse-proxy/client-IP topology question in item 2.
 2. **Proxy-aware rate limiting:** the deployment's reverse-proxy chain and trusted-client-IP policy are unknown. Do not set permissive `trust proxy` globally. Obtain the real topology, then configure the narrowest trusted hop/range and test spoofed forwarding headers.
 3. **Input schema bounds:** add bounded validation for nested BrainEntry `source`/metadata (depth, key count, string lengths, aggregate size) and adversarial tests. Do not change frozen field names or the public data contract without the owner's required approval.
 4. **Auth lifecycle:** static shared bearer token has no expiry, per-user identity, or scopes. A design decision and migration/compatibility plan are required; do not invent an auth contract or silently change existing callers.
@@ -211,3 +211,17 @@ The first-pass row inventory above remains a historical evidence snapshot tied t
 ## Current non-release decision
 
 The evidence supports that selected Runtime capabilities are implemented and covered by disposable CI. It does not establish that the repository's declared organizational scope has been reconciled, that the 120 production requirements are complete, that issuer-side secret revocation occurred, or that a live environment is configured and recoverable. The matrix remains **NOT APPROVED for production**. The previously documented PASS statuses remain limited to the exact code/test scope they cite.
+
+
+## Current-main evidence refresh — 2026-12-02
+
+This refresh is pinned to current `main` SHA `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`, not the historical first-pass snapshot above.
+
+| Control | Exact evidence | Updated assessment | Boundary |
+|---|---|---|---|
+| Runtime environment parity | Runtime CI `46892196352`; 34 tests, 0 skipped; `npm audit --omit=dev` reports 0 vulnerabilities; Compose mapping assertion passed; Docker image build and container health smoke passed | REL-002 promoted from PARTIAL to PASS; runtime config parity blocker #1 closed | Disposable PostgreSQL 16 and container CI only; no production topology or deployment claim |
+| Rate-limit default per client IP | `infra/src/index.js`, `infra/README.md`, `infra/docker-compose.yml` | REL-003 remains PARTIAL | Runtime does not enable proxy trust automatically. Real proxy chain and trusted client-IP policy remain UNKNOWN; do not enable permissive trust-proxy |
+| Database pool / query timeout configuration | `infra/src/index.js`, `infra/.env.example`, `infra/test/runtime-config.test.js`, Runtime CI `46892196352` | Code/config and invalid-value tests verified | No representative production load test or approved SLO |
+| Governance candidate | PR #2 head `5e4f3dec04f8a7ac22307c182521ffdd9bf2c662`; root CI `46910581627`; organization policy `46910581742`; Runtime PR CI `46910581770` | Core CI, 38 Python guardrail tests, Quality Gate, PR Quality and Runtime CI passed; Production Checklist / Production Readiness gates correctly failed | 120 real checklist items remain open. No checkbox was changed and no gate was weakened |
+
+The inventory now records **66 PASS / 23 PARTIAL / 20 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 5 N/A_PENDING_AUTHORITY / 1 N/A = 120**. This changes only the evidence classification for REL-002; the source checklist remains 0 complete / 120 open.
