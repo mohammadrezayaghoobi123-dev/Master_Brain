@@ -97,7 +97,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL: Checklist format is ambiguous: {error}", file=sys.stderr)
         return 2
 
-    print(f"Checklist accounting: {counts.completed_count} complete, {counts.open_count} open ({counts.total} real task items).")
+    item_label = "task item" if counts.total == 1 else "task items"
+    print(f"Checklist accounting: {counts.completed_count} complete, {counts.open_count} open ({counts.total} real {item_label}).")
     if counts.total == 0:
         print("FAIL: No Markdown task items found; checklist cannot be treated as complete.", file=sys.stderr)
         return 1
