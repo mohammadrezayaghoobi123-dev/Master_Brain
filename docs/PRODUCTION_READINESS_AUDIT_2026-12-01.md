@@ -22,7 +22,7 @@ No production database was accessed, migrated, or modified. No deployment, merge
 | DOC-001 | RESOLVED_FOR_CURRENT_RUNTIME_SCOPE | The current `main` Quick Start documents the actual local Brain API workflow, Bearer authentication, idempotent writes, and safe shutdown. It explicitly states that browser login, dashboard, and profile screens are not provided. No deployed Production service is established by this guide. | Keep UI screenshots and product-UI instructions out of scope unless the authorized repository boundary changes. Do not equate local API availability with Production deployment. |
 | GOV-001 | BLOCKED_AUTHORITY | `docs/PROJECT_BRIEF.md` defines this repository as an organizational policy/template/CI repository and says it has no Runtime Service or deployment. The root README also lists `agents/`, `schemas/`, `eval/`, `memory/`, and `infra/` as Runtime structure. | Reconcile the intended repository boundary and ownership before treating Runtime work as part of this repository's release scope. |
 | GOV-002 | BLOCKED_AUTHORITY | `PROJECT_STATE.md` is still a template and explicitly freezes API paths/names, DB tables/fields, Auth, and Core Data Models pending the documented approval phrase `ÄNDERUNG ERLAUBT: ...`. | Obtain the required explicit authority and update the project state/contracts in a separately reviewed change. |
-| GOV-003 | BLOCKED | GitHub reports the `main` branch is not protected. The repository owner has explicitly removed independent review as a mandatory merge prerequisite. | Establish branch protection, required CI/security checks, conversation resolution, and non-fast-forward/deletion safeguards. Do not reintroduce independent review as a release prerequisite. |
+| GOV-003 | UNKNOWN / NOT VERIFIED | The last confirmed inspection found no branch protection, but the current GitHub branch-protection endpoint returns 403 to the connected integration, so current enforcement cannot be established from this audit session. Independent review is not a mandatory prerequisite per owner authorization. | Verify branch protection through an authorized read path; require CI/security checks, conversation resolution, and non-fast-forward/deletion safeguards. Do not reintroduce independent review as a release prerequisite. |
 
 ## Security scan interpretation
 
@@ -63,7 +63,9 @@ No production database was accessed, migrated, or modified. No deployment, merge
 
 ## Runtime PR boundary
 
-Runtime PR #1 is independent of this Governance branch. Its Runtime CI has passed, but the repository-level scope/freeze conflict in GOV-001/GOV-002 remains unresolved. A green Runtime CI proves the tested implementation behavior; it does not grant authority to change frozen API/database contracts or prove production readiness.
+Runtime PR #1 has since been integrated into `main` as `d328600877af19d5c364a14abeaa38fed61bce2a`. PR #6's runtime-tuning validation and Compose wiring were merged as `ff62692968d1be51ae67ae6f15696d9dd7262681`. The independent Memory/Brain API storage-surface contract and disposable PostgreSQL integration test were then integrated in `3fcb3bd4ba9bc2124bfe79fe7fbe8187f5854d76`.
+
+These merges establish code-level runtime behavior and preserve the legacy `/memory/*` and canonical `/api/brain/*` surfaces as separate stores and idempotency namespaces. They do not prove a unified shared store, cross-surface reconciliation, production topology, backup/restore, or authorization to change frozen API/database contracts. GOV-001/GOV-002 remain unresolved.
 
 ## Release gate
 
@@ -81,7 +83,7 @@ Keep the governance PR in Draft until:
 
 - Backend main advanced from the audit baseline e3a238ce0dc56a0556cbbad84f9c25a196c3d8b8 to d328600877af19d5c364a14abeaa38fed61bce2a, adding the current API Runtime, Node.js 26 CI, and the operational Brain API Quick Start.
 - Governance branch reconciliation commit: 7dc62386a62eecc1c488cdec5b519a573cb7c5cf. It has the previous governance head and the current main head as its two parents. The current Runtime files and main Quick Start were preserved; the governance workflows, scanners, tests, audit, and redacted status file were overlaid without force-push.
-- The merged branch's ops/STATUS.md contains zero matches for the configured OpenRouter credential pattern; current main still has one such match until the dedicated redaction change is merged. Issuer-side revocation and historical remediation remain unverified.
+- The merged branch's `ops/STATUS.md` and the current `main` now both contain the redaction marker and zero matches for the configured OpenRouter credential assignment pattern following PR #7. Issuer-side revocation and historical remediation remain unverified.
 - Added behavioral regression tests for security/** push filtering and security/* branch-name validation. The tests were observed failing on the old branch filter/regex and passing after the minimal configuration change in a focused harness. This is not a claim that the full Python guardrail suite ran on this exact PR head.
 - A separate clean-tree security-prefixed branch exercised the actual GitHub push trigger: run 46852632942 on commit e5a23187f6684e490e26eeba78ecd768e6b899ef created the root CI jobs and finished SUCCESS with all required root CI jobs and the aggregate CI Gate successful.
 - The PR #2 head remains Draft. The Production checklist still contains 120 open tasks; no checklist item was bulk-marked, no readiness check was weakened, and the unresolved project-boundary/frozen-contract authority questions remain open.
@@ -95,3 +97,15 @@ Keep the governance PR in Draft until:
 - This source-file correction does not revoke the provider credential, rotate dependent integrations, or remove historical Git objects. Those remain BLOCKED_EXTERNAL / UNKNOWN pending provider-side action and a separately planned history-remediation procedure.
 - Owner authorization removes independent human review as a mandatory merge condition. It does not waive required CI, secret scanning, branch protections, auditability, rollback, or production-readiness evidence.
 - The 120-item production checklist remains unchanged and open. No task was checked or waived. GOV-001/GOV-002 remain unresolved because the repository brief, runtime tree, and frozen contract authority are inconsistent.
+
+
+## Addendum — 2026-12-02 runtime integration and current PR verification
+
+- Current `main` is `3fcb3bd4ba9bc2124bfe79fe7fbe8187f5854d76`. Its direct parent is `ff62692968d1be51ae67ae6f15696d9dd7262681` (PR #6 runtime-tuning merge), and the main tree includes the validated rate-limit/DB-pool configuration, Compose wiring, and startup-failure tests.
+- Commit `3fcb3bd4ba9bc2124bfe79fe7fbe8187f5854d76` adds a disposable PostgreSQL integration test and explicit documentation that `/memory/*` and `/api/brain/*` remain separate compatibility surfaces with distinct tables and idempotency namespaces. It verifies same-key replay/conflict independently on each surface and proves reads do not cross surfaces. This is intentionally not a unified shared-memory migration.
+- Current governance PR #2 head: `2c0b2f1f5a2a21231cf8daf69db6f5f1c317289c`; base: `3fcb3bd4ba9bc2124bfe79fe7fbe8187f5854d76`; compare: 17 commits ahead, 0 behind. PR remains Draft.
+- Exact-head core governance, structure, contracts, capabilities, secret scan, quality gate, and Runtime/PostgreSQL contract CI all passed. The root Production Gate and organization `ci:gate` still fail because the checklist parser identifies 120 unchecked requirements and zero completed requirements; this is an intentional release block, not a Runtime test failure.
+- A fresh parser count on current `main` remains 120 total real checkboxes, 120 unchecked, 0 checked. No checklist item has been marked complete or waived.
+- Current GitHub branch-protection endpoint access returned HTTP 403 to this integration. The current protection state is therefore UNKNOWN / NOT VERIFIED; the earlier negative observation must not be presented as a fresh confirmation.
+- PR #7 redaction remains effective in the current tracked file. The issuer-side credential revocation/rotation and historical Git-object remediation remain UNKNOWN / BLOCKED_EXTERNAL.
+- No production database migration, Cloudflare deployment, production release, provider-side credential revocation, or Git-history rewrite was performed.
