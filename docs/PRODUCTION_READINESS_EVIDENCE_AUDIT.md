@@ -221,8 +221,9 @@ This addendum refreshes CI and governance evidence without rewriting the earlier
 
 ### Exact candidate and checklist
 
-- Governance PR candidate: `47ad742431216e39599ef8bd25ce5d2b08d38760`.
-- Candidate branch: `fix/governance-gates-20261201`; PR #2 remains OPEN / DRAFT / unmerged.
+- CI evidence snapshot: `47ad742431216e39599ef8bd25ce5d2b08d38760`.
+- The audit-refresh documentation commit is `0e28e1f193de0338b2df5d78284001954c3d1f95`; it changes only this evidence-audit document. PR #2 remains OPEN / DRAFT / unmerged.
+- The CI runs listed below were executed against the evidence snapshot (`47ad742...`), not the later documentation-only commit. The documentation-only commit has not yet been independently re-run through CI.
 - Candidate base: `main` at `d328600877af19d5c364a14abeaa38fed61bce2a`.
 - `PRODUCTION_CHECKLIST.md` is unchanged between `main` and this candidate (blob `49d7482eff005e567d6cb83afe0bf63e4c7c4991`).
 - The checked-in parser `scripts/ci/check_production_checklist.py` and its unit tests are present. It excludes fenced code examples and fails closed on zero tasks or any open task.
