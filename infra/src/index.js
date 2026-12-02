@@ -51,10 +51,27 @@ app.use(pinoHttp({
   }
 }));
 
+// Runtime numeric settings are validated before Express middleware and pool creation.
+function positiveIntegerEnv(name, fallback, maximum) {
+  const raw = process.env[name];
+  if (raw === undefined) return fallback;
+  if (!/^[1-9][0-9]*$/.test(raw)) {
+    throw new Error(name + ' must be a positive integer');
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value > maximum) {
+    throw new Error(name + ' must be a positive integer no greater than ' + maximum);
+  }
+  return value;
+}
+
+const rateLimitWindowMs = positiveIntegerEnv('RATE_LIMIT_WINDOW_MS', 60000, 86400000);
+const rateLimitMax = positiveIntegerEnv('RATE_LIMIT_MAX', 100, 1000000);
+
 // Rate Limiting
 const limiter = rateLimit({
-  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 60000,
-  max: parseInt(process.env.RATE_LIMIT_MAX) || 100,
+  windowMs: rateLimitWindowMs,
+  max: rateLimitMax,
   message: { error: 'Too many requests, please try again later' },
   standardHeaders: true,
   legacyHeaders: false
@@ -65,24 +82,12 @@ app.use(['/memory', '/api/brain'], limiter);
 app.use(express.json({ limit: '1mb' }));
 
 // Database Pool
-function positiveIntegerEnv(name, fallback, maximum) {
-  const raw = process.env[name];
-  if (raw === undefined) return fallback;
-  if (!/^[1-9][0-9]*$/.test(raw)) {
-    throw new Error(name + ' must be a positive integer');
-  }
-  const value = Number(raw);
-  if (!Number.isSafeInteger(value) || value > maximum) {
-    throw new Error(name + ' must not exceed ' + maximum);
-  }
-  return value;
-}
-
 const dbQueryTimeoutMs = positiveIntegerEnv('DB_QUERY_TIMEOUT_MS', 10000, 600000);
+const dbPoolMax = positiveIntegerEnv('DB_POOL_MAX', 10, 100);
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: parseInt(process.env.DB_POOL_MAX) || 10,
+  max: dbPoolMax,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
   statement_timeout: dbQueryTimeoutMs

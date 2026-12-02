@@ -30,6 +30,9 @@ services:
       DATABASE_URL: postgres://brain:${BRAIN_DB_PASSWORD}@postgres:5432/brain
       API_TOKEN: ${BRAIN_API_TOKEN:?BRAIN_API_TOKEN must be set}
       CORS_ORIGIN: ${BRAIN_CORS_ORIGIN:-}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
       DB_QUERY_TIMEOUT_MS: ${BRAIN_DB_QUERY_TIMEOUT_MS:-10000}
       NODE_ENV: production
     depends_on:
