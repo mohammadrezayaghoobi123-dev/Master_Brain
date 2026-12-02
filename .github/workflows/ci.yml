@@ -264,33 +264,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Validate PRODUCTION_CHECKLIST.md
-        run: |
-          echo "🔍 Prüfe PRODUCTION_CHECKLIST.md (PR zu main)..."
-
-          if [ ! -f "PRODUCTION_CHECKLIST.md" ]; then
-            echo "❌ PRODUCTION_CHECKLIST.md nicht gefunden!"
-            exit 1
-          fi
-
-          # Zähle offene [ ] und erledigte [x] Items
-          open_items=$(grep -c "\[ \]" PRODUCTION_CHECKLIST.md || echo "0")
-          done_items=$(grep -c "\[x\]" PRODUCTION_CHECKLIST.md || echo "0")
-
-          echo "   Erledigt: $done_items"
-          echo "   Offen: $open_items"
-
-          if [ "$open_items" -gt 0 ]; then
-            echo ""
-            echo "❌ PRODUCTION_CHECKLIST nicht komplett!"
-            echo "   $open_items Punkte sind noch offen."
-            echo ""
-            echo "Offene Punkte:"
-            grep "\[ \]" PRODUCTION_CHECKLIST.md | head -10
-            exit 1
-          else
-            echo ""
-            echo "✅ PRODUCTION_CHECKLIST komplett!"
-          fi
+        run: python scripts/ci/check_production_checklist.py --file PRODUCTION_CHECKLIST.md
 
   # ═══════════════════════════════════════════════════════════════
   # User Guide Check (nur bei PR zu main)
