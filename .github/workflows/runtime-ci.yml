@@ -70,9 +70,12 @@ jobs:
           BRAIN_DB_PASSWORD: runtime-ci-compose-password
           BRAIN_API_TOKEN: runtime-ci-compose-token
           BRAIN_CORS_ORIGIN: "https://app.example,https://admin.example"
+          RATE_LIMIT_WINDOW_MS: "90000"
+          RATE_LIMIT_MAX: "150"
+          DB_POOL_MAX: "12"
         run: |
           docker compose --env-file infra/.env.example -f infra/docker-compose.yml config --format json > "$RUNNER_TEMP/runtime-compose.json"
-          node -e "const fs = require('node:fs'); const assert = require('node:assert/strict'); const compose = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/runtime-compose.json', 'utf8')); assert.equal(compose.services['brain-api'].environment.CORS_ORIGIN, process.env.BRAIN_CORS_ORIGIN); assert.ok(compose.services.postgres.environment.POSTGRES_PASSWORD); assert.ok(compose.services['brain-api'].environment.API_TOKEN); console.log('Docker Compose configuration and CORS allowlist mapping passed');"
+          node -e "const fs = require('node:fs'); const assert = require('node:assert/strict'); const compose = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/runtime-compose.json', 'utf8')); const env = compose.services['brain-api'].environment; assert.equal(env.CORS_ORIGIN, process.env.BRAIN_CORS_ORIGIN); assert.equal(env.RATE_LIMIT_WINDOW_MS, process.env.RATE_LIMIT_WINDOW_MS); assert.equal(env.RATE_LIMIT_MAX, process.env.RATE_LIMIT_MAX); assert.equal(env.DB_POOL_MAX, process.env.DB_POOL_MAX); assert.ok(compose.services.postgres.environment.POSTGRES_PASSWORD); assert.ok(env.API_TOKEN); console.log('Docker Compose configuration and runtime tuning mappings passed');"
 
       - name: Build production container
         run: docker build --tag master-brain-runtime:ci infra
@@ -84,11 +87,7 @@ jobs:
             docker rm --force brain-api-ci >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
-          docker run --detach --name brain-api-ci --network host \
-            -e NODE_ENV=production \
-            -e API_TOKEN="$API_TOKEN" \
-            -e DATABASE_URL="$DATABASE_URL" \
-            master-brain-runtime:ci
+          docker run --detach --name brain-api-ci --network host             -e NODE_ENV=production             -e API_TOKEN="$API_TOKEN"             -e DATABASE_URL="$DATABASE_URL"             master-brain-runtime:ci
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
               echo "Container health check passed"
