@@ -198,6 +198,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate root CI workflow guardrails
+        run: python3 -m unittest discover -s tests/ci -v
+
       - name: Detect root Node.js project
         id: root-project
         run: |
