@@ -252,7 +252,7 @@ app.post('/api/brain/entries', auth, async (req, res) => {
 
   const requestHash = idempotencyKey
     ? createHash('sha256')
-        .update('brain-entry-request-v1\\n')
+        .update('brain-entry-request-v1\n')
         .update(canonicalJson(input))
         .digest('hex')
     : undefined;
