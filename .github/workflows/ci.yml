@@ -219,23 +219,38 @@ jobs:
   test:
     name: "Lint & Test"
     runs-on: ubuntu-latest
-    if: hashFiles('package.json') != ''
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate root CI workflow guardrails
+        run: python3 -m unittest discover -s tests/ci -p 'test_root_ci_guardrails.py' -v
+
+      - name: Detect root Node.js project
+        id: root-project
+        run: |
+          if [ -f package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No root package.json; root Node.js tests are not configured."
+          fi
+
       - name: Setup Node.js
+        if: steps.root-project.outputs.present == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '26'
-          cache: 'npm'
 
       - name: Install dependencies
+        if: steps.root-project.outputs.present == 'true'
         run: npm ci
 
       - name: Lint
+        if: steps.root-project.outputs.present == 'true'
         run: npm run lint --if-present
 
       - name: Test
+        if: steps.root-project.outputs.present == 'true'
         run: npm test --if-present
 
   # ═══════════════════════════════════════════════════════════════
@@ -319,24 +334,64 @@ jobs:
   # ═══════════════════════════════════════════════════════════════
   gate:
     name: "CI Gate"
-    needs: [structure, contracts, capabilities, secrets-scan]
+    if: always()
+    needs: [structure, contracts, capabilities, secrets-scan, branch-name, test]
     runs-on: ubuntu-latest
     steps:
-      - name: All checks passed
+      - name: Require all core checks
+        env:
+          STRUCTURE: ${{ needs.structure.result }}
+          CONTRACTS: ${{ needs.contracts.result }}
+          CAPABILITIES: ${{ needs.capabilities.result }}
+          SECRETS_SCAN: ${{ needs.secrets-scan.result }}
+          BRANCH_NAME: ${{ needs.branch-name.result }}
+          TEST: ${{ needs.test.result }}
         run: |
-          echo "✅ All CI checks passed"
-          echo "Ready for review"
+          failed=0
+          for result in "$STRUCTURE" "$CONTRACTS" "$CAPABILITIES" "$SECRETS_SCAN"; do
+            if [ "$result" != "success" ]; then
+              echo "Required core check did not pass: $result"
+              failed=1
+            fi
+          done
+
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$BRANCH_NAME" != "success" ]; then
+            echo "Branch-name validation did not pass: $BRANCH_NAME"
+            failed=1
+          elif [ "$GITHUB_EVENT_NAME" != "pull_request" ] && [ "$BRANCH_NAME" != "skipped" ]; then
+            echo "Unexpected branch-name result: $BRANCH_NAME"
+            failed=1
+          fi
+
+          if [ "$TEST" != "success" ]; then
+            echo "Root Node.js project check did not pass: $TEST"
+            failed=1
+          fi
+
+          if [ "$failed" -ne 0 ]; then
+            echo "CI Gate: FAILED"
+            exit 1
+          fi
+          echo "CI Gate: PASS"
 
   # ═══════════════════════════════════════════════════════════════
   # Production Gate (zusätzlich für main)
   # ═══════════════════════════════════════════════════════════════
   production-gate:
     name: "Production Gate"
+    if: always() && github.base_ref == 'main'
     needs: [gate, production-checklist, user-guide]
     runs-on: ubuntu-latest
-    if: github.base_ref == 'main'
     steps:
-      - name: Production ready
+      - name: Require release readiness checks
+        env:
+          CORE_GATE: ${{ needs.gate.result }}
+          CHECKLIST: ${{ needs.production-checklist.result }}
+          USER_GUIDE: ${{ needs.user-guide.result }}
         run: |
-          echo "✅ All production checks passed"
-          echo "Ready for deployment to main"
+          if [ "$CORE_GATE" != "success" ] || [ "$CHECKLIST" != "success" ] || [ "$USER_GUIDE" != "success" ]; then
+            echo "Production Gate: FAILED"
+            echo "Core gate=$CORE_GATE checklist=$CHECKLIST user-guide=$USER_GUIDE"
+            exit 1
+          fi
+          echo "Production Gate: PASS"
