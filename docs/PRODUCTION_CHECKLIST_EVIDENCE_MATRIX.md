@@ -194,3 +194,20 @@ The line number is from the exact checklist blob SHA above. IDs are stable for t
 - Any external/production claim must be backed by independently inspectable evidence from that environment, not by a local CI result.
 - Do not tick source checklist items, weaken gates, widen CORS/methods, enable auto-deploy, relax secret scanning, or alter frozen data/API contracts to make CI green.
 - Do not convert UNKNOWN to PASS/N/A without new evidence or owner authority.
+
+
+## Addendum — current runtime/main evidence (2026-12-02)
+
+The first-pass row inventory above remains a historical evidence snapshot tied to its cited candidate and checklist blob. The source checklist itself is still unchanged. Newer main-branch evidence is recorded separately rather than silently rewriting earlier row conclusions:
+
+| Current evidence | Revision | Result | Boundary |
+|---|---|---|---|
+| Runtime tuning validation, Compose environment wiring, and invalid-value startup tests | Master_Brain PR #6 merge `ff62692968d1be51ae67ae6f15696d9dd7262681` | Exact-head Runtime Build/Contract CI passed | Disposable CI environment only; does not prove deployment proxy topology or production secret configuration. |
+| Memory/Brain API surface isolation contract and PostgreSQL integration test | Main commit `3fcb3bd4ba9bc2124bfe79fe7fbe8187f5854d76` | Integration test is part of current main | Confirms separate `memory` and `brain_entries` stores/receipts and independent idempotency namespaces. It does not prove a unified shared store or data reconciliation. |
+| Secret-bearing tracked status line | PR #7 merge `4071f70c4bc486f181b3fe51a6255b6e266fbeb8` | Current tracked file redacted; configured current-file pattern no longer matches | Issuer-side revocation, dependent-secret rotation, and historical Git-object remediation remain UNKNOWN/BLOCKED_EXTERNAL. |
+| Current checklist parser | Current main `3fcb3bd4ba9bc2124bfe79fe7fbe8187f5854d76` | 120 real items; 0 complete; 120 open | No requirement is waived or marked complete by this addendum. |
+| Current governance PR #2 | Head `2c0b2f1f5a2a21231cf8daf69db6f5f1c317289c`, base `3fcb3bd4ba9bc2124bfe79fe7fbe8187f5854d76` | 17 commits ahead, 0 behind; core CI, Python tests, Runtime/PostgreSQL contract CI, quality and secret scan passed; Production Gate failed | Expected fail-closed result until checklist and authority blockers are resolved. |
+
+## Current non-release decision
+
+The evidence supports that selected Runtime capabilities are implemented and covered by disposable CI. It does not establish that the repository's declared organizational scope has been reconciled, that the 120 production requirements are complete, that issuer-side secret revocation occurred, or that a live environment is configured and recoverable. The matrix remains **NOT APPROVED for production**. The previously documented PASS statuses remain limited to the exact code/test scope they cite.
