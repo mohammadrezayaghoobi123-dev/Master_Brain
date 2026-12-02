@@ -48,7 +48,7 @@ The legacy `/memory/*` API writes to `memory` and uses `memory_idempotency`. The
 | Production checklist | current main | 0/120 complete; 120 open | Production readiness gate remains blocked |
 | Production deployment | No verified live environment | UNKNOWN | No live DNS/TLS, secret, traffic, backup/restore, monitoring, or rollback evidence |
 
-The open governance PR branch `fix/governance-gates-20261201` was based on `3fcb3bd4ba9bc2124bfe79fe7fbe8187f5854d76` and is now 21 commits ahead / 1 behind current main. Its candidate evidence must be refreshed against the current base before it is considered mergeable.
+The open governance PR branch `fix/governance-gates-20261201` is currently at `7fd694973151c29f677fe8d0010cb00941967680`, 23 commits ahead / 1 behind current main. Its candidate still contains the earlier required-header behavior while current main makes that header optional. Reconcile the one-commit base difference and refresh exact-head evidence before it is considered mergeable.
 
 ## 6. Frozen Decisions
 
