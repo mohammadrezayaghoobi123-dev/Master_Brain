@@ -253,3 +253,11 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 ### Updated release decision
 
 **NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft. The next valid work is requirement-by-requirement evidence mapping and closure of implementation/evidence gaps, while scope-dependent N/A decisions require owner authority. Do not mark checklist items complete merely because related code or tests exist.
+
+## Requirement-level evidence mapping — 2026-12-02
+
+- Added `docs/PRODUCTION_CHECKLIST_EVIDENCE_MATRIX.md` containing one row for each of the **120** real checklist task lines, tied to the exact source line and checklist blob.
+- The matrix separates code/test PASS from deployment proof and preserves PARTIAL, OPEN, UNKNOWN, authority-blocked, external-blocked, and pending-scope classifications.
+- Candidate CI snapshot: `fb68158b832afef24380007693312c00c26a468c`. Root CI run `46855411241` and organization policy run `46855410267` correctly failed the Production Gate on 0 complete / 120 open; 25 Python guardrail tests passed. Runtime CI `46855410295` passed `npm test --prefix infra` with 0 skipped tests, PostgreSQL 16 integration/migrations, dependency audit (0 vulnerabilities), container build, and health smoke.
+- The matrix is an engineering evidence baseline, not a declaration that all assessments are final or a waiver of owner authority. Its new documentation commit will be tested independently; all earlier CI evidence remains pinned to the snapshot above.
+- No source checklist boxes changed. No Runtime contract/schema, production service, database, secret, branch protection, merge, or deployment was changed.
