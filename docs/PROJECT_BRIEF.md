@@ -1,72 +1,86 @@
-# PROJECT_BRIEF: Master_Brain
+# Project Brief: Master_Brain
 
-> Zentrale Wissensdatenbank und Policy-Enforcement für die Activi-AI Organisation.
+> As-built repository snapshot: 2026-12-02. This describes observable source and CI evidence; it does not grant product-scope, API, data-model, authentication, or production-release approval.
 
-## 1. Projekt-Übersicht
+## 1. Project Overview
 
-| Feld | Wert |
-|------|------|
-| **Name** | Master_Brain |
-| **Owner** | Denis Selmanovic |
-| **Status** | active |
-| **Criticality** | CRITICAL |
+| Field | Value |
+|---|---|
+| Name | Master_Brain |
+| Owner | Existing repository metadata record; current authority not independently verified |
+| Status | Active repository; production readiness not approved |
+| Criticality | Critical, as recorded in repository metadata |
 
-## 2. Zweck
+## 2. Purpose
 
-Master_Brain ist das zentrale Repository der Activi-AI Organisation. Es enthält:
-- Organisationsweite Policies und Templates
-- CI/CD Enforcement Scripts
-- Dokumentation und Standards
-- Capability-Definitionen und Test-Anforderungen
+The repository contains organization-wide policies, templates, CI/CD enforcement, capability and test-plan definitions, and an executable persistent-memory API under `infra/`. The current source therefore implements both governance tooling and a runtime service. Older documentation describing this repository as policy-only and as having no runtime service is not an accurate description of the current source tree.
 
-## 3. Architektur
+This is an as-built statement only. It does not resolve who has authority to approve product scope or alter the frozen API, database, authentication, or core data-model contracts.
 
-### Struktur
-```
-Master_Brain/
-├── ops/
-│   ├── policy/          # Organisationsweite Policies
-│   └── templates/       # Templates für neue Repos
-├── scripts/
-│   └── ci/              # CI Enforcement Scripts
-├── docs/                # Dokumentation
-└── .github/
-    └── workflows/       # GitHub Actions
-```
+## 3. Repository Responsibilities
 
-### Tech Stack
-- **Scripts:** Python 3.x
-- **CI:** GitHub Actions
-- **Format:** Markdown, YAML
+- Governance and policy: `ops/`, `policies/`, `kb/`, and repository policy documents.
+- CI and release controls: `.github/workflows/`, `scripts/ci/`, and quality-gate scripts.
+- Runtime service: `infra/src/`, a Node.js/Express API backed by PostgreSQL.
+- Runtime operations: `infra/Dockerfile`, `infra/docker-compose.yml`, `infra/init.sql`, and `infra/.env.example`.
+- User setup: `guides/QUICK_START.md` documents local API setup; it explicitly does not describe a browser dashboard or login UI.
 
-## 4. Capabilities
+## 4. Runtime Architecture
 
-Siehe: `capabilities.yml`
+The observed container build uses Node.js 26 on Alpine. The runtime package pins Express 4.22.3, express-rate-limit 8.7.5, pg 8.23.1, Pino 10.4.0, and swagger-ui-express 5.0.1. PostgreSQL 16 is the database image in the supplied Compose configuration.
 
-## 5. Endpoints
+The API uses a PostgreSQL connection pool with bounded connection and statement settings. JSON request bodies are limited to 1 MB. Rate limiting is applied to both the legacy Memory and canonical Brain route families. CORS is deny-by-default unless origins are configured.
 
-| Endpoint | Method | Beschreibung |
-|----------|--------|--------------|
-| N/A | N/A | Kein Runtime-Service |
+## 5. Observed HTTP Surface
 
-## 6. Abhängigkeiten
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| GET | `/health` | None | Database-aware service health |
+| GET | `/api/brain/health` | None | Canonical Brain API health |
+| GET | `/api-docs` | None | Swagger UI |
+| POST | `/api/brain/entries` | Bearer token | Create canonical BrainEntry |
+| GET | `/api/brain/recent` | Bearer token | Read recent canonical entries |
+| GET | `/api/brain/search` | Bearer token | Search canonical entries |
+| GET | `/api/brain/stats` | Bearer token | Canonical storage statistics |
+| DELETE | `/api/brain/entries/:id` | Bearer token | Delete canonical entry |
+| POST | `/memory/append` | Bearer token | Append legacy Memory record |
+| GET | `/memory/recent` | Bearer token | Read recent legacy Memory records |
+| GET | `/memory/search` | Bearer token | Search legacy Memory records |
+| GET | `/memory/stats` | Bearer token | Legacy Memory statistics |
 
-### Interne Abhängigkeiten
-- Keine (ist das Root-Repo)
+On current `main` at `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`, `Idempotency-Key` is an optional extension for canonical BrainEntry POST: when supplied, receiver-side replay protection is applied; when omitted, the documented create request is accepted without that replay receipt. The open governance PR branch snapshot `f27c55f1593cc51c1d7d0447bcfce59ffa074f99` is one base commit behind current main and still contains the previous required-header behavior. Reconcile this branch divergence before merging; do not treat the two snapshots as identical.
 
-### Externe Abhängigkeiten
-- GitHub Actions
-- Python 3.x (für CI Scripts)
+## 6. Persistence Boundaries
 
-## 7. Deployment
+The schema keeps the legacy Memory surface and canonical BrainEntry surface separate:
 
-| Env | URL | Branch |
-|-----|-----|--------|
-| N/A | N/A | `main` |
+- `memory` and `memory_idempotency` store legacy Memory records and their replay receipts.
+- `brain_entries` and `brain_entry_idempotency` store canonical BrainEntry records and their replay receipts.
 
-Master_Brain ist kein deployable Service. Änderungen werden via PR nach `main` gemerged.
+These are separate tables and idempotency namespaces. No unified-store migration, cross-surface synchronization, or reconciliation of existing rows is established by the current evidence.
 
-## 8. Kontakt
+## 7. Authentication and Security Boundaries
 
-- **Owner:** Denis Selmanovic
-- **Email:** denis@activi.io
+Protected routes use a single shared Bearer token supplied through `API_TOKEN`. Startup fails when that configuration is missing, empty, or padded with surrounding whitespace. The comparison uses a timing-safe byte comparison. The current mechanism does not establish per-user identity, token expiry, role-scoped access, or key rotation.
+
+The runtime redacts authorization, cookie, API-key, and idempotency-key headers from structured request logs. Production CORS origins, reverse-proxy client identity, live secret configuration, DNS/TLS, monitoring, external backup, restore, and disaster-recovery behavior have not been independently verified.
+
+## 8. Deployment State
+
+The supplied Compose file starts PostgreSQL 16 and the API locally. The API port is published on loopback at `127.0.0.1:8080`; the Quick Start guide describes this local setup. No live Staging or Production deployment, production database, production URL, or production traffic topology is evidenced here.
+
+## 9. Contract and Authority Boundary
+
+`CONTRACTS/api_contract.md` and `CONTRACTS/data_contract.md` still contain generic template sections and placeholders. `PROJECT_STATE.md` is being reconciled with observed source in this candidate branch.
+
+The repository's freeze rule remains in force for API paths and names, database tables and fields, authentication, and core data models. This documentation repair does not modify those contracts or authorize a runtime/API/schema/auth redesign. Resolve the ownership and scope discrepancy through the repository's required authority process before any such change.
+
+## 10. Verification and Release Status
+
+- The main checklist source contains 120 actual Markdown tasks; current main has 0 completed and 120 open.
+- The fail-closed production-readiness job correctly remains blocked while those tasks lack evidence. No checklist items are checked or waived by this documentation change.
+- Quality Gate run `46874291185` passed on main commit `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`.
+- Root CI run `46874288366` on that same main commit failed. GitHub exposed no job records for that run, so the cause is currently unknown; it must not be reported as a successful main CI run.
+- Runtime Build and Contract CI run `46864415053` passed on the earlier PR candidate snapshot `f27c55f1593cc51c1d7d0447bcfce59ffa074f99` with disposable PostgreSQL 16. This does not prove a live deployment or current production readiness.
+
+**Release decision: NOT APPROVED for Production.** Keep the governance PR Draft until branch divergence, exact-head CI evidence, project-scope authority, frozen-contract consistency, and the 120-item evidence gate are reconciled.
