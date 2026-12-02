@@ -27,3 +27,9 @@ The repair is rejected if the exact-head PR run still has a workflow-evaluation 
 ## Status
 
 PROVISIONAL until the exact-head CI and security runs complete. Production readiness remains NOT APPROVED.
+
+## Checklist accounting correction
+
+The first execution of the legacy shell gate counted 141 raw `[ ]` text occurrences. A line-aware Markdown parser applied to the exact checklist blob `49d7482eff005e567d6cb83afe0bf63e4c7c4991` identifies 120 actual Markdown task items outside fenced examples, with 0 complete and 120 open. The raw grep count is therefore not a valid task count. The PR replaces it with a parser that rejects malformed markers and unclosed fences instead of silently treating ambiguous documents as complete.
+
+Exact-head tests include a repository fixture asserting 120 real open tasks and negative cases for malformed markers, empty task descriptions, and unclosed code fences.
