@@ -12,6 +12,7 @@ on:
       - 'hotfix/**'
       - 'release/**'
       - 'agent/**'
+      - 'security/**'
 
 jobs:
   # ═══════════════════════════════════════════════════════════════
@@ -165,13 +166,13 @@ jobs:
           echo "🔍 Prüfe Branch-Name: $BRANCH"
 
           # Erlaubte Patterns
-          if [[ "$BRANCH" =~ ^(feature|fix|hotfix|agent|release)/.+ ]]; then
+          if [[ "$BRANCH" =~ ^(feature|fix|hotfix|agent|release|security)/.+ ]]; then
             echo "✅ Branch-Name OK: $BRANCH"
           elif [[ "$BRANCH" == "staging" ]] || [[ "$BRANCH" == "main" ]]; then
             echo "✅ Branch-Name OK (Hauptbranch): $BRANCH"
           else
             echo "❌ Branch-Name entspricht nicht der Konvention!"
-            echo "   Erlaubt: feature/*, fix/*, hotfix/*, agent/*, release/*"
+            echo "   Erlaubt: feature/*, fix/*, hotfix/*, agent/*, release/*, security/*"
             echo "   Gefunden: $BRANCH"
             exit 1
           fi
