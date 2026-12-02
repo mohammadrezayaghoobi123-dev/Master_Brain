@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-TASK_LINE = re.compile(r"^\\s*(?:[-*+]|\\d+[.)])\\s+\\[([^\\]]*)\\](.*)$")
+TASK_LINE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[([^\]]*)\](.*)$")
 FENCE_LINE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 
