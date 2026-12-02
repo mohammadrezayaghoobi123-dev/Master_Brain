@@ -84,6 +84,19 @@ The canonical records use a separate brain_entries table with UUID IDs, source, 
 
 Search modes: keyword uses substring search; hybrid combines substring, PostgreSQL full-text, and tag matching. semantic returns 501 SEMANTIC_SEARCH_UNAVAILABLE until a semantic retrieval backend is implemented. No semantic capability is implied by the hybrid lexical implementation.
 
+## Idempotency and storage surface boundaries
+
+The legacy Memory API and the canonical Brain API are separate compatibility surfaces, not aliases over one shared record store.
+
+- `POST /memory/append` stores rows in `memory` and uses `memory_idempotency` when an optional key is supplied.
+- `POST /api/brain/entries` stores rows in `brain_entries` and requires a key recorded in `brain_entry_idempotency`.
+- Idempotency keys are scoped to their API surface. Reusing the same key once on each API does not replay across surfaces and does not create a cross-surface conflict. Same-key replay and payload-conflict detection apply within each surface independently.
+- `/memory/*` reads only the legacy `memory` table. `/api/brain/*` reads only `brain_entries`. A write to one surface is not automatically copied, migrated, or made visible through the other surface.
+- A legacy append without an idempotency key remains non-idempotent. A BrainEntry append without a valid idempotency key is rejected.
+- The separate tables preserve legacy compatibility; they do not establish unified search, cross-surface deduplication, or automatic data reconciliation. Any future unification requires an explicit migration/reconciliation design, collision policy, rollback plan, and approved contract change.
+
+The disposable PostgreSQL integration test verifies these boundaries by reusing the same key and payload identity across both APIs, replaying within each API, testing per-surface 409 conflicts, and proving that reads and persisted rows remain isolated.
+
 ## Graceful shutdown
 
 The Runtime handles SIGTERM and SIGINT by stopping acceptance of new HTTP connections, allowing active requests to drain, and then closing the PostgreSQL pool. The default shutdown deadline is 10 seconds; set SHUTDOWN_TIMEOUT_MS to override it. If the deadline expires, remaining connections are force-closed and the process exits non-zero. Tests cover the HTTP-server drain helper and idempotent shutdown, plus real child-process signal wiring: an active `/health` request drains on SIGTERM and exits 0; a held request that exceeds a short test deadline is force-closed and exits 1. Runtime CI runs these tests against the exact candidate.

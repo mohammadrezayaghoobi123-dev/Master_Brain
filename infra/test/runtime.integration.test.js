@@ -218,4 +218,103 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
   });
 
 
+
+  await t.test('legacy Memory and canonical Brain use independent idempotency namespaces and isolated stores', async () => {
+    const sharedKey = 'cross-surface-idempotency-001';
+    const legacyPayload = {
+      type: 'note',
+      content: 'legacy-scope-contract-row',
+      tags: [],
+      refs: ['cross-surface-contract-test']
+    };
+    const brainPayload = {
+      type: 'decision',
+      content: 'canonical-brain-scope-contract-row',
+      tags: ['integration', 'scope'],
+      source: { tool: 'manual', project: 'cross-surface-contract-test' },
+      metadata: { purpose: 'independent-idempotency-namespace-regression' }
+    };
+
+    const legacyFirst = await append(sharedKey, legacyPayload);
+    const brainFirstResponse = await fetch(baseUrl + '/api/brain/entries', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': sharedKey
+      },
+      body: JSON.stringify(brainPayload)
+    });
+    const brainFirst = { status: brainFirstResponse.status, body: await brainFirstResponse.json() };
+
+    assert.equal(legacyFirst.status, 201);
+    assert.equal(brainFirst.status, 201);
+
+    const legacyReplay = await append(sharedKey, legacyPayload);
+    const brainReplayResponse = await fetch(baseUrl + '/api/brain/entries', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': sharedKey
+      },
+      body: JSON.stringify(brainPayload)
+    });
+    const brainReplay = { status: brainReplayResponse.status, body: await brainReplayResponse.json() };
+
+    assert.equal(legacyReplay.status, 200);
+    assert.equal(legacyReplay.body.id, legacyFirst.body.id);
+    assert.equal(brainReplay.status, 200);
+    assert.equal(brainReplay.body.id, brainFirst.body.id);
+
+    const legacyConflict = await append(sharedKey, {
+      ...legacyPayload,
+      content: 'legacy-scope-conflicting-payload'
+    });
+    const brainConflictResponse = await fetch(baseUrl + '/api/brain/entries', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': sharedKey
+      },
+      body: JSON.stringify({ ...brainPayload, content: 'brain-scope-conflicting-payload' })
+    });
+    await brainConflictResponse.body?.cancel();
+
+    assert.equal(legacyConflict.status, 409);
+    assert.equal(brainConflictResponse.status, 409);
+
+    const persisted = await pool.query(
+      'SELECT ' +
+      '(SELECT COUNT(*)::int FROM memory WHERE content = $1) AS legacy_rows, ' +
+      '(SELECT COUNT(*)::int FROM brain_entries WHERE content = $2) AS brain_rows, ' +
+      '(SELECT COUNT(*)::int FROM memory_idempotency WHERE idempotency_key = $3) AS legacy_receipts, ' +
+      '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE idempotency_key = $3) AS brain_receipts',
+      [legacyPayload.content, brainPayload.content, sharedKey]
+    );
+    assert.deepEqual(persisted.rows[0], {
+      legacy_rows: 1,
+      brain_rows: 1,
+      legacy_receipts: 1,
+      brain_receipts: 1
+    });
+
+    const legacyRecentResponse = await fetch(baseUrl + '/memory/recent?limit=100', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    const legacyRecent = await legacyRecentResponse.json();
+    const brainRecentResponse = await fetch(baseUrl + '/api/brain/recent?limit=50', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    const brainRecent = await brainRecentResponse.json();
+
+    assert.equal(legacyRecentResponse.status, 200);
+    assert.equal(brainRecentResponse.status, 200);
+    assert.ok(legacyRecent.some((entry) => entry.content === legacyPayload.content));
+    assert.ok(!legacyRecent.some((entry) => entry.content === brainPayload.content));
+    assert.ok(brainRecent.some((entry) => entry.content === brainPayload.content));
+    assert.ok(!brainRecent.some((entry) => entry.content === legacyPayload.content));
+  });
+
 });
