@@ -214,3 +214,41 @@ No Sentry-equivalent error tracking, metrics export, alerting rules, or deployme
 **NOT APPROVED for merge-to-production or deployment.**
 
 Runtime CI is green for the tested code paths. That is not equivalent to production readiness. No staging deployment, live database migration, backup/restore exercise, external review, or production deployment has been performed. Keep the Runtime PR in Draft until remaining P0 controls, independent review, and repository release gates are satisfied.
+
+## Verification refresh — 2026-12-02
+
+This addendum refreshes CI and governance evidence without rewriting the earlier audit baseline. The detailed implementation observations above remain tied to their explicitly cited source revisions and runs; this refresh does not silently transfer old test evidence to new code.
+
+### Exact candidate and checklist
+
+- Governance PR candidate: `47ad742431216e39599ef8bd25ce5d2b08d38760`.
+- Candidate branch: `fix/governance-gates-20261201`; PR #2 remains OPEN / DRAFT / unmerged.
+- Candidate base: `main` at `d328600877af19d5c364a14abeaa38fed61bce2a`.
+- `PRODUCTION_CHECKLIST.md` is unchanged between `main` and this candidate (blob `49d7482eff005e567d6cb83afe0bf63e4c7c4991`).
+- The checked-in parser `scripts/ci/check_production_checklist.py` and its unit tests are present. It excludes fenced code examples and fails closed on zero tasks or any open task.
+- Latest exact-head CI still reports **0 complete / 120 open**. The first failing requirement is reported at line 15; this is a real unresolved checklist state, not a parser crash or zero-job workflow.
+
+### Latest exact-head CI evidence
+
+| Run | Scope | Result | What it proves |
+|---|---|---|---|
+| `46853642722` | Organization policy, exact candidate head | FAIL aggregate | Unit tests, Quality Gate, secret scan, project brief, capabilities, structure and test-plan checks succeeded; Production Readiness failed on 120 open tasks; aggregate correctly failed closed. |
+| `46853642746` | Root CI, exact candidate head | Core CI Gate PASS; Production Gate FAIL | Structure, contracts, capabilities, branch-name, secret scan, User Guide and root test-job contract succeeded; checklist and Production Gate failed on 120 open tasks. |
+| `46853642879` | Runtime build/auth/PostgreSQL contract, exact candidate head | SUCCESS | Disposable PostgreSQL 16 became healthy; init and both additive migrations ran; Runtime integration suite completed with 0 skipped tests; dependency audit reported 0 vulnerabilities; container build and health smoke test passed. |
+
+The organization-policy unit-test job ran the repository Python guardrail suite: **25 tests passed, 0 failed**. The Quality Gate and PR Quality Checks also succeeded on this candidate. A green Runtime CI result proves only the tested candidate and disposable CI environment; it does not prove a live deployment, production database, production proxy configuration, backup/restore, or release readiness.
+
+Some Runtime test logs intentionally contain simulated health-check failure and unsupported semantic-search responses. Their associated assertions passed; those log lines are not evidence of an unexpected CI failure.
+
+### Governance and adversarial boundary
+
+- Repository rulesets API returned an empty list. The branch-protection endpoint returned HTTP 403 (integration permission denied), so branch protection is **UNKNOWN / NOT VERIFIED** in this refresh; do not infer a definitive protection state from the denied request.
+- No independent reviewer evidence was added by these CI runs.
+- The checklist was not edited, no requirement was marked complete, and no gate was weakened.
+- No merge, deployment, live database migration, credential revocation, or Git-history rewrite was performed.
+- Provider-side revocation of the previously exposed credential remains unverified. Current-tree redaction is containment, not revocation or history remediation.
+- The project-scope conflict and frozen-contract approval requirements remain authority blockers.
+
+### Updated release decision
+
+**NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft. The next valid work is requirement-by-requirement evidence mapping and closure of implementation/evidence gaps, while scope-dependent N/A decisions require owner authority. Do not mark checklist items complete merely because related code or tests exist.
