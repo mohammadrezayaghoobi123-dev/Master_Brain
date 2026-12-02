@@ -76,7 +76,7 @@ The PostgreSQL integration tests run when `RUN_DB_INTEGRATION_TESTS=1` and `DATA
 The /api/brain/* routes implement the Hub's BrainEntry contract independently of the legacy /memory/* API:
 
 - GET /api/brain/health — unauthenticated database readiness.
-- POST /api/brain/entries — authenticated full BrainEntry persistence. An Idempotency-Key is required; the key is bound to the canonical request hash and stored response in one PostgreSQL transaction. First write returns 201, same-key/same-request replay returns 200, and same-key/different-request reuse returns 409.
+- POST /api/brain/entries — authenticated full BrainEntry persistence. `Idempotency-Key` is an optional API extension, not a required request field. When supplied, the key is bound to the canonical request hash and stored response in one PostgreSQL transaction: the first write returns 201, same-key/same-request replay returns 200, and same-key/different-request reuse returns 409. Without the header, the API accepts the create request (201) but does not create an idempotency receipt, so the caller must not automatically retry an ambiguous write. The current Master Brain MCP Hub sends a deterministic idempotency key for each save.
 - GET /api/brain/recent, GET /api/brain/search, and GET /api/brain/stats — authenticated reads.
 - DELETE /api/brain/entries/:id — authenticated UUID deletion.
 
