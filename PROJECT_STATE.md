@@ -43,12 +43,12 @@ The legacy `/memory/*` API writes to `memory` and uses `memory_idempotency`. The
 | Evidence | Revision | Result | Boundary |
 |---|---|---|---|
 | Quality Gate | main `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104` | PASS, run `46874291185` | Repository quality and secret scan only |
-| Root CI | same main SHA | FAIL, run `46874288366` | No job records were available; failure cause UNKNOWN |
-| Runtime Build and Contract CI | candidate `f27c55f1593cc51c1d7d0447bcfce59ffa074f99` | PASS, run `46864415053` | Disposable PostgreSQL 16 and CI environment only |
+| Root CI | same main SHA | FAIL, run `46892192576` | No job records available; failure cause UNKNOWN |
+| Runtime Build and Contract CI | exact main `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104` | PASS, run `46892196352`; 34 passed / 0 skipped | Disposable PostgreSQL 16, dependency audit 0 vulnerabilities, Compose mapping, container build and health smoke only |
 | Production checklist | current main | 0/120 complete; 120 open | Production readiness gate remains blocked |
 | Production deployment | No verified live environment | UNKNOWN | No live DNS/TLS, secret, traffic, backup/restore, monitoring, or rollback evidence |
 
-The open governance PR branch `fix/governance-gates-20261201` is currently at `7fd694973151c29f677fe8d0010cb00941967680`, 23 commits ahead / 1 behind current main. Its candidate still contains the earlier required-header behavior while current main makes that header optional. Reconcile the one-commit base difference and refresh exact-head evidence before it is considered mergeable.
+The open governance PR #2 branch `fix/governance-gates-20261201` was compared with current main immediately before this documentation refresh: **41 commits ahead / 0 behind**. Its Runtime `infra/src/index.js` blob is identical to current main, including the optional BrainEntry `Idempotency-Key` behavior. The earlier 23-ahead / 1-behind and required-header warning was stale. The pre-refresh candidate head `3634cb6af1ddc554fd4f651d94dc0f0a3beaab36` had Runtime CI, Quality Gate and PR Quality passing; root Production Checklist and organization Production Readiness correctly failed on 120 open tasks. New exact-head CI is required for this docs-only revision.
 
 ## 6. Frozen Decisions
 
@@ -69,11 +69,11 @@ The root `PRODUCTION_CHECKLIST.md` contains 120 actual tasks and none are marked
 
 ## 8. Next Engineering Steps
 
-1. Reconcile `fix/governance-gates-20261201` with current main and rerun exact-head CI.
-2. Diagnose the failed root CI run `46874288366`; keep its outcome UNKNOWN until logs or a reproducible failure are available.
+1. Keep PR #2 Draft and complete fresh exact-head CI after this documentation refresh; do not merge while the 120-item Production Gate is failing.
+2. Diagnose root CI run `46892192576`; keep its outcome UNKNOWN because GitHub returned no job records.
 3. Obtain an explicit authority decision for the discrepancy between the governance-only Project Brief and the implemented runtime service.
 4. Replace generic API/data contract placeholders only through the required authorization process.
-5. Collect independent evidence for each production checklist item; preserve all unsupported items as OPEN or UNKNOWN.
+5. Continue requirement-level evidence closure; preserve unsupported items as OPEN, UNKNOWN, or authority-blocked.
 6. Verify external secret rotation, production topology, backup/restore, monitoring, and rollback before any release decision.
 
 ## 9. Changelog
@@ -81,3 +81,4 @@ The root `PRODUCTION_CHECKLIST.md` contains 120 actual tasks and none are marked
 | Date | Change |
 |---|---|
 | 2026-12-02 | Replaced the empty template snapshot with repository facts and explicit evidence boundaries; no API, data, authentication, or production checklist changes. |
+| 2026-12-02 | Refreshed stale PR/base and Runtime CI references against current main; preserved the 120-item release block. |

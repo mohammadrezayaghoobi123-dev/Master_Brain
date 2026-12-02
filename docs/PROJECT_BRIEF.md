@@ -48,7 +48,7 @@ The API uses a PostgreSQL connection pool with bounded connection and statement 
 | GET | `/memory/search` | Bearer token | Search legacy Memory records |
 | GET | `/memory/stats` | Bearer token | Legacy Memory statistics |
 
-On current `main` at `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`, `Idempotency-Key` is an optional extension for canonical BrainEntry POST: when supplied, receiver-side replay protection is applied; when omitted, the documented create request is accepted without that replay receipt. The governance PR branch is currently at `7fd694973151c29f677fe8d0010cb00941967680`, 23 commits ahead and 1 commit behind current main in the latest comparison. Its runtime snapshot still contains the earlier required-header behavior while current main makes the header optional. Reconcile that base-commit difference before merging; do not treat the two snapshots as identical.
+On current `main` at `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`, `Idempotency-Key` is an optional extension for canonical BrainEntry POST: when supplied, receiver-side replay protection is applied; when omitted, the documented create request is accepted without that replay receipt. The governance PR branch was compared with current main immediately before this documentation refresh: **41 commits ahead / 0 behind**. Its `infra/src/index.js` blob is byte-identical to current main, including the optional-header behavior. The earlier branch-divergence warning is stale and no longer applies. Keep the PR Draft until fresh exact-head CI and all release/authority gates are satisfied.
 
 ## 6. Persistence Boundaries
 
@@ -80,7 +80,8 @@ The repository's freeze rule remains in force for API paths and names, database 
 - The main checklist source contains 120 actual Markdown tasks; current main has 0 completed and 120 open.
 - The fail-closed production-readiness job correctly remains blocked while those tasks lack evidence. No checklist items are checked or waived by this documentation change.
 - Quality Gate run `46874291185` passed on main commit `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`.
-- Root CI run `46874288366` on that same main commit failed. GitHub exposed no job records for that run, so the cause is currently unknown; it must not be reported as a successful main CI run.
-- Runtime Build and Contract CI run `46864415053` passed on the earlier PR candidate snapshot `f27c55f1593cc51c1d7d0447bcfce59ffa074f99` with disposable PostgreSQL 16. This does not prove a live deployment or current production readiness.
+- The latest inspected root CI run on that main SHA, `46892192576`, failed, but GitHub returned no job records; the cause remains UNKNOWN and is not described as a successful CI result.
+- Runtime Build and Contract CI run `46892196352` passed on the exact current main SHA `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`: **34 tests passed / 0 skipped**, PostgreSQL 16 integration/migrations, dependency audit with 0 vulnerabilities, Compose runtime-setting mapping assertions, Docker build, and container health smoke. This proves only the disposable CI environment, not a live deployment.
+- On the pre-refresh governance PR candidate `3634cb6af1ddc554fd4f651d94dc0f0a3beaab36`, Runtime CI `46916580226`, Quality Gate `46916580274`, and PR Quality `46916580344` passed; the root Production Checklist and organization Production Readiness gates correctly failed on 120 open items. The docs-only refresh triggers new exact-head runs.
 
-**Release decision: NOT APPROVED for Production.** Keep the governance PR Draft until branch divergence, exact-head CI evidence, project-scope authority, frozen-contract consistency, and the 120-item evidence gate are reconciled.
+**Release decision: NOT APPROVED for Production.** Keep the governance PR Draft until fresh exact-head CI is complete, project-scope authority and frozen-contract consistency are resolved, and the 120-item evidence gate is satisfied.
