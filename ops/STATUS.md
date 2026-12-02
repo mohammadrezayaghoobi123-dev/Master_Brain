@@ -20,7 +20,7 @@
 ## 🔑 API Keys
 
 ```
-OpenRouter: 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
+OpenRouter: [REDACTED — treat as compromised; revoke at issuer and rotate dependent integrations; historical exposure remains]
 Limit: $20/Monat, gültig bis März 2026
 ```
 
