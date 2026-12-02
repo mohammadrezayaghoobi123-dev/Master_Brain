@@ -10,12 +10,12 @@ from scripts.ci.check_production_checklist import ChecklistFormatError, count_ta
 class ProductionChecklistParserTests(unittest.TestCase):
     def test_counts_only_real_tasks_outside_backtick_and_tilde_fences(self):
         markdown = (
-            "# Checklist\\n"
-            "- [ ] Open requirement\\n"
-            "  - [x] Completed nested requirement\\n"
-            "~~~markdown\\n- [ ] Tilde example\\n~~~\\n"
-            "```text\\n- [ ] Backtick example\\n```\\n"
-            "- [X] Another completed requirement\\n"
+            "# Checklist\n"
+            "- [ ] Open requirement\n"
+            "  - [x] Completed nested requirement\n"
+            "~~~markdown\n- [ ] Tilde example\n~~~\n"
+            "```text\n- [ ] Backtick example\n```\n"
+            "- [X] Another completed requirement\n"
         )
         counts = count_tasks(markdown)
         self.assertEqual((counts.total, counts.open_count, counts.completed_count), (3, 1, 2))
@@ -23,10 +23,10 @@ class ProductionChecklistParserTests(unittest.TestCase):
 
     def test_rejects_unclosed_fence_instead_of_silently_ignoring_tail(self):
         with self.assertRaises(ChecklistFormatError):
-            count_tasks("- [x] Completed\\n```markdown\\n- [ ] Hidden open task\\n")
+            count_tasks("- [x] Completed\n```markdown\n- [ ] Hidden open task\n")
 
     def test_rejects_unknown_task_state_and_empty_description(self):
-        for markdown in ("- [?] Ambiguous state\\n", "- [ ]   \\n"):
+        for markdown in ("- [?] Ambiguous state\n", "- [ ]   \n"):
             with self.subTest(markdown=markdown):
                 with self.assertRaises(ChecklistFormatError):
                     count_tasks(markdown)
@@ -34,7 +34,7 @@ class ProductionChecklistParserTests(unittest.TestCase):
     def test_cli_fails_when_real_tasks_remain_open_and_ignores_fenced_examples(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "PRODUCTION_CHECKLIST.md"
-            path.write_text("- [ ] Auth test\\n~~~markdown\\n- [ ] Example\\n~~~\\n", encoding="utf-8")
+            path.write_text("- [ ] Auth test\n~~~markdown\n- [ ] Example\n~~~\n", encoding="utf-8")
             output = io.StringIO()
             with redirect_stdout(output):
                 result = main(["--file", str(path)])
