@@ -20,7 +20,7 @@
 ## 🔑 API Keys
 
 ```
-OpenRouter: [REDACTED — treat as compromised; revoke at issuer and rotate dependent integrations; historical exposure remains]
+OpenRouter: [REDACTED — revoke and rotate at issuer]
 Limit: $20/Monat, gültig bis März 2026
 ```
 
