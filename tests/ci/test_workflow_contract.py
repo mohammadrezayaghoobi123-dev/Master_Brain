@@ -56,9 +56,9 @@ class WorkflowContractTests(unittest.TestCase):
 
     def test_security_branch_pushes_are_included_in_root_ci(self):
         workflow = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
-        push_block = workflow.split("  push:\\n", 1)[1].split("\\njobs:\\n", 1)[0]
+        push_block = workflow.split("  push:\n", 1)[1].split("\njobs:\n", 1)[0]
         branch_patterns = [
-            line.strip()[2:].strip("'\\\"")
+            line.strip()[2:].strip("'\"")
             for line in push_block.splitlines()
             if line.startswith("      - ")
         ]
@@ -71,7 +71,7 @@ class WorkflowContractTests(unittest.TestCase):
 
     def test_security_branch_names_are_accepted_by_root_ci(self):
         workflow = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
-        validation = re.search(r'\\[\\[ "\\$BRANCH" =~ (.+?) \\]\\]', workflow)
+        validation = re.search(r'\[\[ "\$BRANCH" =~ (.+?) \]\]', workflow)
         self.assertIsNotNone(validation, "Could not locate the actual branch-name validation expression")
 
         branch_pattern = re.compile(validation.group(1))
