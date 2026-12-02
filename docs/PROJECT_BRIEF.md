@@ -48,7 +48,7 @@ The API uses a PostgreSQL connection pool with bounded connection and statement 
 | GET | `/memory/search` | Bearer token | Search legacy Memory records |
 | GET | `/memory/stats` | Bearer token | Legacy Memory statistics |
 
-On current `main` at `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`, `Idempotency-Key` is an optional extension for canonical BrainEntry POST: when supplied, receiver-side replay protection is applied; when omitted, the documented create request is accepted without that replay receipt. The open governance PR branch snapshot `f27c55f1593cc51c1d7d0447bcfce59ffa074f99` is one base commit behind current main and still contains the previous required-header behavior. Reconcile this branch divergence before merging; do not treat the two snapshots as identical.
+On current `main` at `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`, `Idempotency-Key` is an optional extension for canonical BrainEntry POST: when supplied, receiver-side replay protection is applied; when omitted, the documented create request is accepted without that replay receipt. The governance PR branch is currently at `7fd694973151c29f677fe8d0010cb00941967680`, 23 commits ahead and 1 commit behind current main in the latest comparison. Its runtime snapshot still contains the earlier required-header behavior while current main makes the header optional. Reconcile that base-commit difference before merging; do not treat the two snapshots as identical.
 
 ## 6. Persistence Boundaries
 
