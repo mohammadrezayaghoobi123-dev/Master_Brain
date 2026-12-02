@@ -243,12 +243,19 @@ app.post('/api/brain/entries', auth, async (req, res) => {
       const code = character.charCodeAt(0);
       return code >= 33 && code <= 126;
     });
-  if (!validKeyChars) return res.status(400).json({ error: 'A valid Idempotency-Key header is required' });
+  // Idempotency-Key is an optional extension, not a required part of the frozen
+  // BrainEntry request contract. When supplied, retain receiver-side replay
+  // protection; when absent, process the documented POST normally.
+  if (idempotencyKey !== undefined && !validKeyChars) {
+    return res.status(400).json({ error: 'Invalid Idempotency-Key header' });
+  }
 
-  const requestHash = createHash('sha256')
-    .update('brain-entry-request-v1\n')
-    .update(canonicalJson(input))
-    .digest('hex');
+  const requestHash = idempotencyKey
+    ? createHash('sha256')
+        .update('brain-entry-request-v1\\n')
+        .update(canonicalJson(input))
+        .digest('hex')
+    : undefined;
   const sqlParam = String.fromCharCode(36);
 
   let client;
@@ -258,24 +265,26 @@ app.post('/api/brain/entries', auth, async (req, res) => {
     await client.query('BEGIN');
     transactionOpen = true;
 
-    const claimSql =
-      'INSERT INTO brain_entry_idempotency (idempotency_key, request_hash, response_body) ' +
-      'VALUES (' + sqlParam + '1, ' + sqlParam + '2, ' + "'{}'::jsonb" + ') ' +
-      'ON CONFLICT (idempotency_key) DO NOTHING RETURNING idempotency_key';
-    const claim = await client.query(claimSql, [idempotencyKey, requestHash]);
+    if (idempotencyKey && requestHash) {
+      const claimSql =
+        'INSERT INTO brain_entry_idempotency (idempotency_key, request_hash, response_body) ' +
+        'VALUES (' + sqlParam + '1, ' + sqlParam + '2, ' + "'{}'::jsonb" + ') ' +
+        'ON CONFLICT (idempotency_key) DO NOTHING RETURNING idempotency_key';
+      const claim = await client.query(claimSql, [idempotencyKey, requestHash]);
 
-    if (claim.rowCount === 0) {
-      const existingSql =
-        'SELECT request_hash, response_body FROM brain_entry_idempotency WHERE idempotency_key = ' + sqlParam + '1';
-      const existing = await client.query(existingSql, [idempotencyKey]);
-      if (existing.rowCount !== 1) throw new Error('Idempotency receipt unavailable after key conflict');
+      if (claim.rowCount === 0) {
+        const existingSql =
+          'SELECT request_hash, response_body FROM brain_entry_idempotency WHERE idempotency_key = ' + sqlParam + '1';
+        const existing = await client.query(existingSql, [idempotencyKey]);
+        if (existing.rowCount !== 1) throw new Error('Idempotency receipt unavailable after key conflict');
 
-      await client.query('COMMIT');
-      transactionOpen = false;
-      if (existing.rows[0].request_hash !== requestHash) {
-        return res.status(409).json({ error: 'Idempotency-Key already used with a different request' });
+        await client.query('COMMIT');
+        transactionOpen = false;
+        if (existing.rows[0].request_hash !== requestHash) {
+          return res.status(409).json({ error: 'Idempotency-Key already used with a different request' });
+        }
+        return res.status(200).json(existing.rows[0].response_body);
       }
-      return res.status(200).json(existing.rows[0].response_body);
     }
 
     const insertSql =
@@ -293,9 +302,11 @@ app.post('/api/brain/entries', auth, async (req, res) => {
     ]);
     const entry = brainEntryFromRow(inserted.rows[0]);
 
-    const updateSql =
-      'UPDATE brain_entry_idempotency SET response_body = ' + sqlParam + '2::jsonb WHERE idempotency_key = ' + sqlParam + '1';
-    await client.query(updateSql, [idempotencyKey, JSON.stringify(entry)]);
+    if (idempotencyKey) {
+      const updateSql =
+        'UPDATE brain_entry_idempotency SET response_body = ' + sqlParam + '2::jsonb WHERE idempotency_key = ' + sqlParam + '1';
+      await client.query(updateSql, [idempotencyKey, JSON.stringify(entry)]);
+    }
     await client.query('COMMIT');
     transactionOpen = false;
     logger.info({ id: entry.id, type: entry.type }, 'Brain entry created');
