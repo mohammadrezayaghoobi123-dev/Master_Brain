@@ -36,10 +36,10 @@ class ProductionChecklistParserTests(unittest.TestCase):
             path = Path(temp_dir) / "PRODUCTION_CHECKLIST.md"
             path.write_text("- [ ] Auth test\n~~~markdown\n- [ ] Example\n~~~\n", encoding="utf-8")
             output = io.StringIO()
-            with redirect_stdout(output):
+            with redirect_stdout(output), redirect_stderr(output):
                 result = main(["--file", str(path)])
         self.assertEqual(result, 1)
-        self.assertIn("1 open (1 real task items)", output.getvalue())
+        self.assertIn("1 open (1 real task item)", output.getvalue())
         self.assertNotIn("Example", output.getvalue())
 
     def test_actual_repository_checklist_has_120_real_items(self):
