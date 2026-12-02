@@ -1,0 +1,90 @@
+# Brain API Runtime
+
+## Configuration
+
+Copy `.env.example` to `.env` and replace both values with unique, high-entropy secrets. Never commit `.env`.
+
+- `BRAIN_DB_PASSWORD` is required by Compose.
+- `BRAIN_API_TOKEN` is required by the API at startup. An empty or whitespace-padded value causes startup to fail.
+- BRAIN_DB_QUERY_TIMEOUT_MS defaults to 10000 milliseconds and bounds each PostgreSQL statement. Values must be positive integers no greater than 600000; invalid values cause startup to fail.
+
+The `/health` endpoint is unauthenticated and reports database readiness. It returns a generic database error; internal connection details are written only as a safe error code.
+
+## Fresh installation
+
+From this directory:
+
+```sh
+cp .env.example .env
+# Edit .env and provide unique secrets.
+docker compose up --build -d
+docker compose ps
+docker compose logs --tail=100 brain-api
+```
+
+The fresh-volume init.sql creates the legacy memory tables, the canonical brain_entries table, and both idempotency receipt tables.
+
+## Existing database upgrade
+
+PostgreSQL's `/docker-entrypoint-initdb.d` scripts run only when the data volume is initialized. For an existing volume, take and verify a database backup, then apply the additive migration before deploying the new API image:
+
+```sh
+docker compose exec -T postgres psql -U brain -d brain < migrations/001_idempotency.sql
+docker compose exec -T postgres psql -U brain -d brain < migrations/002_brain_entries_contract.sql
+```
+
+On PowerShell:
+
+```powershell
+Get-Content .\migrations\001_idempotency.sql | docker compose exec -T postgres psql -U brain -d brain
+Get-Content .\migrations\002_brain_entries_contract.sql | docker compose exec -T postgres psql -U brain -d brain
+```
+
+Migration 001 adds the legacy /memory/append receipt table. Migration 002 adds the canonical Hub contract tables. Both are additive: they do not rewrite or delete existing legacy memory rows. Apply both migrations in order before deploying a version that exposes /api/brain/*.
+
+## Append idempotency contract
+
+`POST /memory/append` accepts an optional `Idempotency-Key` header containing 1–255 visible ASCII characters.
+
+- First request for a key and payload: `201 Created`.
+- Repeated request with the same key and the same normalized payload: `200 OK` with the original stored response body.
+- Reuse of a key with a different payload: `409 Conflict`.
+- Requests without the header retain legacy non-idempotent behavior and can create duplicates.
+
+The request hash is SHA-256 over the validated `type`, `content`, `tags`, and `refs`. The key reservation, memory insert, and response receipt are committed in one PostgreSQL transaction. Concurrent requests for the same key are serialized by the primary-key constraint.
+
+Receipts are retained indefinitely. This is intentional: deleting a receipt can make an old retry create a duplicate. The receipt table will grow with keyed append traffic; any future retention policy must explicitly weaken and document the deduplication guarantee before it is introduced.
+
+The Hub must keep ambiguous write outcomes quarantined and must not automatically retry writes unless it reuses the exact same idempotency key and payload.
+
+## Verification
+
+```sh
+npm ci
+npm test
+```
+
+The PostgreSQL integration tests run when `RUN_DB_INTEGRATION_TESTS=1` and `DATABASE_URL`, `API_TOKEN`, and a migrated test database are provided. CI provisions a disposable PostgreSQL 16 service and runs these tests against the actual API.
+
+
+## Canonical Hub API contract
+
+The /api/brain/* routes implement the Hub's BrainEntry contract independently of the legacy /memory/* API:
+
+- GET /api/brain/health — unauthenticated database readiness.
+- POST /api/brain/entries — authenticated full BrainEntry persistence. An Idempotency-Key is required; the key is bound to the canonical request hash and stored response in one PostgreSQL transaction. First write returns 201, same-key/same-request replay returns 200, and same-key/different-request reuse returns 409.
+- GET /api/brain/recent, GET /api/brain/search, and GET /api/brain/stats — authenticated reads.
+- DELETE /api/brain/entries/:id — authenticated UUID deletion.
+
+The canonical records use a separate brain_entries table with UUID IDs, source, summary, metadata, tags, and timestamps. The legacy memory table, integer IDs, refs field, and /memory/* routes remain available and are not rewritten.
+
+Search modes: keyword uses substring search; hybrid combines substring, PostgreSQL full-text, and tag matching. semantic returns 501 SEMANTIC_SEARCH_UNAVAILABLE until a semantic retrieval backend is implemented. No semantic capability is implied by the hybrid lexical implementation.
+
+## Graceful shutdown
+
+The Runtime handles SIGTERM and SIGINT by stopping acceptance of new HTTP connections, allowing active requests to drain, and then closing the PostgreSQL pool. The default shutdown deadline is 10 seconds; set SHUTDOWN_TIMEOUT_MS to override it. If the deadline expires, remaining connections are force-closed and the process exits non-zero. Tests cover the HTTP-server drain helper and idempotent shutdown, plus real child-process signal wiring: an active `/health` request drains on SIGTERM and exits 0; a held request that exceeds a short test deadline is force-closed and exits 1. Runtime CI runs these tests against the exact candidate.
+
+Runtime CI also launches a separate Node.js process, sends SIGTERM while a delayed HTTP response is active, and verifies that the response finishes before the PostgreSQL pool closes. This process-signal test runs on Linux CI; the local Windows suite skips it because Windows does not provide equivalent POSIX signal delivery semantics.
+## Browser-origin policy
+
+Cross-origin browser access is disabled by default. When browser access is required, set BRAIN_CORS_ORIGIN in the local Compose .env file to a comma-separated allowlist of exact origins (scheme and host, with port when non-default). Do not use a wildcard in a production deployment. The API advertises only GET, POST, and DELETE methods.

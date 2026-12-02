@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: brain
-      POSTGRES_PASSWORD: ${BRAIN_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${BRAIN_DB_PASSWORD:?BRAIN_DB_PASSWORD must be set}
       POSTGRES_DB: brain
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -28,7 +28,9 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://brain:${BRAIN_DB_PASSWORD}@postgres:5432/brain
-      API_TOKEN: ${BRAIN_API_TOKEN}
+      API_TOKEN: ${BRAIN_API_TOKEN:?BRAIN_API_TOKEN must be set}
+      CORS_ORIGIN: ${BRAIN_CORS_ORIGIN:-}
+      DB_QUERY_TIMEOUT_MS: ${BRAIN_DB_QUERY_TIMEOUT_MS:-10000}
       NODE_ENV: production
     depends_on:
       postgres:
