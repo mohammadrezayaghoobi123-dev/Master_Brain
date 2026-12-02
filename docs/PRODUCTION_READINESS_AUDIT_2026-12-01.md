@@ -17,12 +17,12 @@ No production database was accessed, migrated, or modified. No deployment, merge
 
 | ID | Status | Evidence | Required resolution |
 |---|---|---|---|
-| SEC-001 | BLOCKED_EXTERNAL | The redacting scanner detects a credential-shaped OpenRouter key assignment at `ops/STATUS.md:23`. Its value is intentionally not copied into this report, output, or PR discussion. | Revoke the credential at its issuer, rotate any dependent integrations, then coordinate removal from tracked content and repository history. |
+| SEC-001 | BLOCKED_EXTERNAL | A credential was previously committed at `ops/STATUS.md:23`. PR #7 was merged into `main` as `4071f70c4bc486f181b3fe51a6255b6e266fbeb8`; the current tracked file is redacted and no longer matches the configured credential pattern. Issuer-side revocation and historical exposure remediation remain UNKNOWN. | Revoke/rotate at the issuer, rotate dependent integrations, then assess and remediate historical Git exposure under a controlled history-rewrite plan. |
 | REL-001 | FAIL | The Markdown-aware checklist parser finds **120 real open tasks and 0 completed tasks** in `PRODUCTION_CHECKLIST.md`. Twenty-one checkbox examples inside fenced code blocks are excluded from the count. | Resolve each requirement with its own evidence; do not bulk-tick or infer completion from unrelated CI. |
 | DOC-001 | RESOLVED_FOR_CURRENT_RUNTIME_SCOPE | The current `main` Quick Start documents the actual local Brain API workflow, Bearer authentication, idempotent writes, and safe shutdown. It explicitly states that browser login, dashboard, and profile screens are not provided. No deployed Production service is established by this guide. | Keep UI screenshots and product-UI instructions out of scope unless the authorized repository boundary changes. Do not equate local API availability with Production deployment. |
 | GOV-001 | BLOCKED_AUTHORITY | `docs/PROJECT_BRIEF.md` defines this repository as an organizational policy/template/CI repository and says it has no Runtime Service or deployment. The root README also lists `agents/`, `schemas/`, `eval/`, `memory/`, and `infra/` as Runtime structure. | Reconcile the intended repository boundary and ownership before treating Runtime work as part of this repository's release scope. |
 | GOV-002 | BLOCKED_AUTHORITY | `PROJECT_STATE.md` is still a template and explicitly freezes API paths/names, DB tables/fields, Auth, and Core Data Models pending the documented approval phrase `ÄNDERUNG ERLAUBT: ...`. | Obtain the required explicit authority and update the project state/contracts in a separately reviewed change. |
-| GOV-003 | BLOCKED | GitHub reports the `main` branch is not protected; PR #1 has no independent review recorded. | Establish branch protection/required checks and obtain independent review before merge. |
+| GOV-003 | BLOCKED | GitHub reports the `main` branch is not protected. The repository owner has explicitly removed independent review as a mandatory merge prerequisite. | Establish branch protection, required CI/security checks, conversation resolution, and non-fast-forward/deletion safeguards. Do not reintroduce independent review as a release prerequisite. |
 
 ## Security scan interpretation
 
@@ -31,7 +31,7 @@ No production database was accessed, migrated, or modified. No deployment, merge
 - Hidden `.env*` files, key/certificate files, and common source/config/documentation formats use the same file classifier in the repository scanner and local Pre-commit Quality Gate.
 - The archived OpenAI cookbook HTML contains a repeated-character documentation placeholder matching a broad token prefix. The scanner's placeholder classifier excludes that fixture; it is not treated as a verified credential. Non-repeated values are still detected even if they contain words such as `example`.
 - GitHub currently reports zero secret-scanning alerts while non-provider-pattern scanning is disabled. A zero-alert response is not evidence that the repository contains no credential. The custom repository scan still detects SEC-001.
-- The credential's revocation state is **UNKNOWN**. No request was made to the issuer and the credential was not tested.
+- The credential's revocation state is **UNKNOWN**. No request was made to the issuer and the credential was not tested. The tracked-file redaction was merged in PR #7; this does not remove prior Git objects or establish issuer-side revocation.
 
 ## Quality-gate corrections in this branch
 
@@ -56,8 +56,8 @@ No production database was accessed, migrated, or modified. No deployment, merge
 | Unit tests | PASS | 23 tests, 0 failures. |
 | Workflow validation | PASS | Parsed 3 YAML workflows, checked all job dependencies, and ran `bash -n` against 27 workflow `run` blocks. |
 | Checklist parser against baseline | FAIL (expected) | 120 open, 0 complete. |
-| Secret scan against baseline | FAIL (expected) | One unresolved credential finding at `ops/STATUS.md:23`. |
-| Quality Gate against baseline | FAIL (expected) | The unresolved credential remains the only blocking finding; KB frontmatter, Run Report, and Vendor checks pass. |
+| Secret scan against baseline | FAIL (expected) | Historical audit snapshot predates PR #7; its credential finding was subsequently redacted from current tracked content. |
+| Quality Gate against baseline | FAIL (expected) | Historical audit snapshot predates PR #7. Current tracked-file redaction is merged; issuer revocation and historical exposure remain separate blockers. |
 | User guide validation on PR #2 head | PASS | CI `Check User Guide` passed after the 2026-12-02 repository-specific rewrite. |
 | `git diff --check` | PASS | No whitespace errors in the original audit snapshot. |
 
@@ -68,10 +68,10 @@ Runtime PR #1 is independent of this Governance branch. Its Runtime CI has passe
 ## Release gate
 
 Keep the governance PR in Draft until:
-- SEC-001 is revoked and remediated;
+- SEC-001 issuer-side revocation/rotation and historical exposure remediation are evidenced;
 - all 120 checklist tasks are individually evidenced and completed or formally re-scoped by the authorized owner without weakening control intent;
 - GOV-001/GOV-002 are reconciled by the repository owner;
-- branch protection and independent review are established;
+- branch protection and required technical checks are established (independent review is not a mandatory prerequisite per owner authorization);
 - GitHub Actions validates all changed workflow files and runs the full PR gate.
 
 **No Merge. No Production deployment. No live database migration.**
@@ -86,3 +86,12 @@ Keep the governance PR in Draft until:
 - A separate clean-tree security-prefixed branch exercised the actual GitHub push trigger: run 46852632942 on commit e5a23187f6684e490e26eeba78ecd768e6b899ef created the root CI jobs and finished SUCCESS with all required root CI jobs and the aggregate CI Gate successful.
 - The PR #2 head remains Draft. The Production checklist still contains 120 open tasks; no checklist item was bulk-marked, no readiness check was weakened, and the unresolved project-boundary/frozen-contract authority questions remain open.
 - No merge, deploy, live database action, credential revocation, or Git-history rewrite was performed.
+
+
+## Addendum — 2026-12-02 post-redaction reconciliation
+
+- PR #7 redacted the previously committed OpenRouter credential from `ops/STATUS.md` and was squash-merged into `main` as `4071f70c4bc486f181b3fe51a6255b6e266fbeb8`. A fresh read of `main` confirmed the redaction marker and absence of the configured credential assignment pattern.
+- PR #5 contained a duplicate redaction of the same line on a stale base and was closed as superseded by PR #7. No secret value is reproduced here.
+- This source-file correction does not revoke the provider credential, rotate dependent integrations, or remove historical Git objects. Those remain BLOCKED_EXTERNAL / UNKNOWN pending provider-side action and a separately planned history-remediation procedure.
+- Owner authorization removes independent human review as a mandatory merge condition. It does not waive required CI, secret scanning, branch protections, auditability, rollback, or production-readiness evidence.
+- The 120-item production checklist remains unchanged and open. No task was checked or waived. GOV-001/GOV-002 remain unresolved because the repository brief, runtime tree, and frozen contract authority are inconsistent.
