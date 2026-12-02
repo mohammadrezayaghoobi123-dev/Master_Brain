@@ -6,7 +6,11 @@ Copy `.env.example` to `.env` and replace both values with unique, high-entropy 
 
 - `BRAIN_DB_PASSWORD` is required by Compose.
 - `BRAIN_API_TOKEN` is required by the API at startup. An empty or whitespace-padded value causes startup to fail.
-- BRAIN_DB_QUERY_TIMEOUT_MS defaults to 10000 milliseconds and bounds each PostgreSQL statement. Values must be positive integers no greater than 600000; invalid values cause startup to fail.
+- `BRAIN_DB_QUERY_TIMEOUT_MS` defaults to 10000 milliseconds and bounds each PostgreSQL statement. Values must be positive integers no greater than 600000; invalid values cause startup to fail.
+- `RATE_LIMIT_WINDOW_MS` defaults to 60000 milliseconds (maximum 86400000); `RATE_LIMIT_MAX` defaults to 100 requests per window (maximum 1000000). Both must be positive integers; invalid or out-of-range values cause startup to fail.
+- `DB_POOL_MAX` defaults to 10 PostgreSQL connections per API process (maximum 100). It must be a positive integer; invalid or out-of-range values cause startup to fail.
+
+Rate limiting uses Express's `req.ip`. The Runtime does not enable proxy trust automatically. When deploying behind a reverse proxy, establish the exact proxy topology and configure only the trusted proxy hops before relying on per-client-IP limits; do not trust arbitrary forwarded headers.
 
 The `/health` endpoint is unauthenticated and reports database readiness. It returns a generic database error; internal connection details are written only as a safe error code.
 

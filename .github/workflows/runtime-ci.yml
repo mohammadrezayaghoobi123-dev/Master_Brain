@@ -87,7 +87,11 @@ jobs:
             docker rm --force brain-api-ci >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
-          docker run --detach --name brain-api-ci --network host             -e NODE_ENV=production             -e API_TOKEN="$API_TOKEN"             -e DATABASE_URL="$DATABASE_URL"             master-brain-runtime:ci
+          docker run --detach --name brain-api-ci --network host \
+            -e NODE_ENV=production \
+            -e API_TOKEN="$API_TOKEN" \
+            -e DATABASE_URL="$DATABASE_URL" \
+            master-brain-runtime:ci
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
               echo "Container health check passed"
