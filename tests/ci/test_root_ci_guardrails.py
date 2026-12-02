@@ -37,6 +37,10 @@ class RootCiGuardrailTests(unittest.TestCase):
         self.assertIn("if: always() && github.base_ref == 'main'", self.workflow)
         self.assertIn('if [ "$CORE_GATE" != "success" ] || [ "$CHECKLIST" != "success" ] || [ "$USER_GUIDE" != "success" ]; then', self.workflow)
 
+    def test_production_checklist_uses_markdown_parser_not_raw_grep(self):
+        self.assertIn("run: python scripts/ci/check_production_checklist.py --file PRODUCTION_CHECKLIST.md", self.workflow)
+        self.assertNotIn('grep -c "\\[ \\]" PRODUCTION_CHECKLIST.md', self.workflow)
+
 
 if __name__ == "__main__":
     unittest.main()
