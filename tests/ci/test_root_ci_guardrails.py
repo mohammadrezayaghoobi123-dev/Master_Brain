@@ -18,6 +18,7 @@ class RootCiGuardrailTests(unittest.TestCase):
         self.assertIn("id: root-project", self.workflow)
         self.assertIn("if: steps.root-project.outputs.present == 'true'", self.workflow)
         self.assertIn("Validate root CI workflow guardrails", self.workflow)
+        self.assertIn("run: python3 -m unittest discover -s tests/ci -v", self.workflow)
 
     def test_core_gate_runs_even_after_failure_and_checks_every_result(self):
         self.assertIn('if: always()\n    needs: [structure, contracts, capabilities, secrets-scan, branch-name, test]', self.workflow)
