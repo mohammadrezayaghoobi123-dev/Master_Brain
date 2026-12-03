@@ -402,6 +402,52 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     }
   });
 
+  await t.test('legacy Memory search enforces q and tag scalar length boundaries', async () => {
+    const invalidQueries = [
+      { name: 'repeated q values', query: 'q=one&q=two' },
+      { name: 'repeated tag values', query: 'tag=one&tag=two' },
+      { name: 'array q value', query: 'q%5B%5D=one' },
+      { name: 'array tag value', query: 'tag%5B%5D=one' },
+      { name: 'object q value', query: 'q%5Bterm%5D=one' },
+      { name: 'object tag value', query: 'tag%5Bterm%5D=one' },
+      { name: 'q exceeds maximum', query: 'q=' + 'x'.repeat(501) },
+      { name: 'tag exceeds maximum', query: 'tag=' + 't'.repeat(256) }
+    ];
+
+    const before = await pool.query(
+      'SELECT COUNT(*)::int AS entries FROM memory'
+    );
+
+    for (const current of invalidQueries) {
+      const response = await fetch(baseUrl + '/memory/search?' + current.query, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      assert.equal(response.status, 400, current.name);
+      const body = await response.json();
+      assert.equal(typeof body.error, 'string', current.name + ' must return a structured validation error');
+    }
+
+    const validQueries = [
+      { name: 'empty q is accepted by the optional schema', query: 'q=' },
+      { name: 'empty tag is accepted by the optional schema', query: 'tag=' },
+      { name: 'q exactly at maxLength', query: 'q=' + 'x'.repeat(500) },
+      { name: 'tag exactly at maxLength', query: 'tag=' + 't'.repeat(255) }
+    ];
+
+    for (const current of validQueries) {
+      const response = await fetch(baseUrl + '/memory/search?' + current.query, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      assert.equal(response.status, 200, current.name);
+      assert.ok(Array.isArray(await response.json()), current.name + ' must preserve the legacy array response');
+    }
+
+    const after = await pool.query(
+      'SELECT COUNT(*)::int AS entries FROM memory'
+    );
+    assert.deepEqual(after.rows[0], before.rows[0], 'search filter validation must not mutate the Memory store');
+  });
+
   await t.test('legacy Memory append rejects invalid field shapes without persisting rows or receipts', async () => {
     const valid = {
       type: 'note',
