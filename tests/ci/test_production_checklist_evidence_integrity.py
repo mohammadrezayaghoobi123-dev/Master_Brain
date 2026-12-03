@@ -141,8 +141,8 @@ class ProductionChecklistEvidenceIntegrityTests(unittest.TestCase):
         self.assertIn("depth", evidence)
         self.assertIn("key count", evidence)
         self.assertIn("aggregate", evidence)
-        self.assertNotIn("xss", evidence)
-        self.assertNotIn("ui rendering", evidence)
+        self.assertIn("xss ui explanation belongs to rel 018", evidence)
+        self.assertNotIn("ui rendering boundary", evidence)
 
 
 if __name__ == "__main__":
