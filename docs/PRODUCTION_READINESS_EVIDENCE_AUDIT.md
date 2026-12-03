@@ -383,3 +383,32 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - Formal independent reviews: **0**. Branch protection remains UNKNOWN (permission endpoint HTTP 403). No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback rehearsal, or Production/Staging deployment was performed.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. All code-level evidence above is limited to the exact source and disposable CI environment.
+
+
+## Exact-head Legacy/Canonical filter-boundary repair — 2026-12-03 (code/test candidate `ab5f2025185827a3f59f0f0edb83419fd16b8210`)
+
+### Hostile finding and TDD evidence
+
+- Backend `main`: `489d086d38f46165084c7b6c5bf918be83f9fa0a` (unchanged); PR #2 remains OPEN / DRAFT / unmerged and is **65 commits ahead / 0 behind**.
+- Source comparison found a filter-parity defect: Canonical Brain recent/search routes rejected an explicitly supplied empty `type`, but Legacy `/memory/recent` used `if (type && ...)`, which treated `?type=` as an omitted filter. The published `MemoryType` is an enum, so an empty supplied value is invalid.
+- Test-only commit `0d7ff7551d3c721311d2e7aa992bed26e67ca203` added a public HTTP regression test spanning Legacy and Canonical empty/repeated enum filters, repeated Canonical tags, malformed UUID, valid enum filters, and store-count invariance. PR Runtime run `47097540144` observed the expected red result: `empty legacy Memory type` did not return HTTP 400. PostgreSQL setup completed; failure was the expected assertion, not an environment/setup error.
+- Minimal implementation commit `ab5f2025185827a3f59f0f0edb83419fd16b8210` changes the Legacy filter check to validate whenever `type !== undefined`, and rejects non-string or non-enum values. Omitted filter behavior and all API/schema/data/auth contracts remain unchanged.
+
+### Exact-head verification
+
+| Check | Exact evidence | Result and boundary |
+|---|---|---|
+| PR Runtime Build and Contract CI | run `47097729253`, exact code/test candidate `ab5f202` | **38 passed / 0 failed / 0 skipped**, PostgreSQL 16 disposable service; dependency audit 0 vulnerabilities; Compose validation, production container build, and health smoke passed. |
+| Root CI | run `47097729235` | Core CI Gate PASS; overall FAIL because source checklist is **0 complete / 120 open**; Production Gate correctly fails. |
+| Organization Policy | run `47097729231` | Python guardrail suite **46 passed / 0 failed**; non-release policy jobs PASS; production readiness and aggregate gate correctly fail on **0/120**. |
+| Quality Gate / Repository Quality and Secret Scan | runs `47097729165` / `47097729216` | PASS within the scope of those quality and secret-scan jobs. |
+
+### Residual gaps and release decision
+
+- `REL-012` remains **PARTIAL**. The latest HTTP suite now covers the above filter boundaries, 13 invalid BrainEntry POST bodies, and 10 malformed `limit` forms on both Legacy read routes. It does not complete the entire Legacy `/memory/search` q/tag matrix or all invalid Legacy append `type`/`content`/`tags`/`refs` combinations.
+- `REL-016` remains **OPEN** until approved nested metadata depth, key-count, per-value length, and aggregate-size bounds are defined; no arbitrary numeric limits were introduced.
+- The evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. The source checklist remains **0 complete / 120 open**. No checkbox, release threshold, or status was weakened.
+- Root `Lint & Test` is a successful workflow job, but the root Node setup/install/lint/test steps are **SKIPPED** because no root `package.json` exists; this is not proof of a real linter. `REL-092` and `REL-097` remain OPEN.
+- Formal independent reviews: **0**; inline review threads: **0**. Branch protection remains UNKNOWN (permission endpoint HTTP 403). No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback rehearsal, or Production/Staging deployment was performed.
+
+**Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. All code-level evidence above is limited to the exact source and disposable CI environment.

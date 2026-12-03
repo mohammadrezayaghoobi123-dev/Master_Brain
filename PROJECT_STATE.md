@@ -43,19 +43,19 @@ The legacy `/memory/*` API writes to `memory` and uses `memory_idempotency`. The
 | Evidence | Exact revision / run | Result | Boundary |
 |---|---|---|---|
 | Backend `main` | `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Current main; unchanged | No write was made to main. |
-| PR #2 | `fix/governance-gates-20261201` at `982f5cdf742a018571bea732aafe4f4dc4ad5662` | OPEN / DRAFT / unmerged; 62 commits ahead, 0 behind | Fully based on current main; still blocked by release readiness and independent review. |
-| PR Runtime Build and Contract CI | run `47095555794` on exact PR head | PASS; 37 tests, 0 failed / 0 skipped; PostgreSQL 16; dependency audit 0 vulnerabilities; Compose validation; container build and health smoke | Disposable CI services only; no live deployment proof. |
-| Repository Python guardrails | Organization-policy run `47095555809`, unit job | PASS; 46 tests, 0 failed | Guardrail tests only; does not satisfy release readiness. |
-| Quality Gate / PR Quality Checks | runs `47095555705` / `47095555818` | PASS | Repository quality/secret scan and Project Brief/capabilities checks only. |
-| Root PR CI | run `47095555865` | Core CI Gate PASS; overall FAIL because 0/120 checklist items are complete; Production Gate FAIL | The fail-closed release gate is working as configured. |
-| Organization Policy | run `47095555809` | Non-release checks PASS; production-readiness and aggregate gate FAIL on 0/120 | No gate was bypassed or weakened. |
+| PR #2 | `fix/governance-gates-20261201` code/test candidate `ab5f2025185827a3f59f0f0edb83419fd16b8210` | OPEN / DRAFT / unmerged; 65 commits ahead, 0 behind | Based on current main; release readiness and independent review remain outstanding. |
+| PR Runtime Build and Contract CI | run `47097729253` on exact code/test candidate | PASS; 38 tests, 0 failed / 0 skipped; PostgreSQL 16; dependency audit 0 vulnerabilities; Compose validation; container build and health smoke | Disposable CI services only; no live deployment proof. |
+| Repository Python guardrails | Organization-policy run `47097729231`, unit job | PASS; 46 tests, 0 failed | Guardrail tests only; does not satisfy release readiness. |
+| Quality Gate / Repository Quality and Secret Scan | runs `47097729165` / `47097729216` | PASS | Repository quality and secret scanning only. |
+| Root PR CI | run `47097729235` | Core CI Gate PASS; overall FAIL because 0/120 checklist items are complete; Production Gate FAIL | The fail-closed release gate is working as configured. |
+| Organization Policy | run `47097729231` | Non-release checks PASS; production-readiness and aggregate gate FAIL on 0/120 | No gate was bypassed or weakened. |
 | Production checklist | current source `PRODUCTION_CHECKLIST.md` | 0/120 complete; 120 open | No checkboxes were modified, waived, or reclassified. |
 | Evidence matrix | current `docs/PRODUCTION_CHECKLIST_EVIDENCE_MATRIX.md` | 67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A | PASS is limited to cited source/test behavior; it does not mark checklist items complete. |
 | Independent review | PR #2 formal review submissions / review threads | 0 / 0 recorded | An independent review remains outstanding. |
 | Branch protection | GitHub API permission response | UNKNOWN | Connected integration received HTTP 403; protection is neither confirmed enabled nor disabled. |
 | Production deployment | No independently verifiable live environment | UNKNOWN | DNS/TLS, live secrets, production traffic, backup/restore, monitoring, and rollback remain unverified. |
 
-The current PR branch is based on current main (`behind_by = 0`). PR #2 remains Draft/Open. `REL-012` remains PARTIAL: in addition to the 13 invalid BrainEntry body cases and no-write assertions, the exact-head Runtime suite now rejects 10 malformed `limit` forms on both legacy read endpoints and accepts the documented 1/100 boundaries. Other query/filter, malformed-UUID, and legacy append field-type matrices remain incomplete. `REL-016` remains OPEN pending approved nested metadata bounds. `REL-109` is PASS based on the source-aligned Quick Start FAQ; `REL-110` remains OPEN because no support owner/contact is authorized.
+The current PR branch is based on current main (`behind_by = 0`). PR #2 remains Draft/Open. `REL-012` remains PARTIAL: in addition to the 13 invalid BrainEntry body cases and 10 strict Legacy `limit` forms, the exact-head Runtime suite verifies that empty/repeated Legacy and Canonical enum filters, repeated Canonical tags, and malformed Canonical UUIDs return HTTP 400 without mutating either store; valid enum filters remain accepted. Other Legacy `/memory/search` boundary combinations and Legacy append field-type matrices remain incomplete. `REL-016` remains OPEN pending approved nested metadata bounds. `REL-109` is PASS based on the source-aligned Quick Start FAQ; `REL-110` remains OPEN because no support owner/contact is authorized.
 
 **Release decision: NOT APPROVED for Production.** Keep PR #2 Draft/Open until the 120 requirements have evidence-backed closure or formally authorized scope dispositions, independent review is recorded, and real deployment controls are verified.
 
@@ -94,3 +94,4 @@ The root `PRODUCTION_CHECKLIST.md` contains 120 actual tasks and none are marked
 | 2026-12-03 | Reconciled PR #2 to current main, corrected the optional BrainEntry idempotency documentation/OpenAPI contract, added a regression test, and refreshed exact-head CI evidence; Production remains blocked at 0/120. |
 | 2026-12-03 | Added exact-head evidence for invalid BrainEntry input validation and Quick Start FAQ; repaired REL-012 traceability test regression without weakening assertions; refreshed the release snapshot at `62bc18c`. |
 | 2026-12-03 | Added test-first strict legacy `limit` validation for `/memory/recent` and `/memory/search`; verified 37/37 Runtime tests on PostgreSQL 16, preserved the 0/120 Production block, and refreshed exact-head evidence at `982f5cd`. |
+| 2026-12-03 | Added test-first Legacy/Canonical filter and UUID boundary coverage; corrected empty Legacy `type` filter handling; verified 38/38 Runtime tests on PostgreSQL 16 and refreshed `REL-012` without upgrading its PARTIAL status. |
