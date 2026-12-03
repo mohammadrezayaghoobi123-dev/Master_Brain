@@ -8,6 +8,9 @@ const assert = require('node:assert/strict');
 process.env.NODE_ENV = 'test';
 process.env.API_TOKEN = process.env.API_TOKEN || 'runtime-integration-test-token-2026';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://brain:brain_test_password@127.0.0.1:5432/brain_test';
+// The integration suite shares one API server across more than 100 protected requests.
+// Rate-limit enforcement itself is tested separately in auth.test.js with a limit of 1.
+process.env.RATE_LIMIT_MAX = '1000';
 
 const { app, pool } = require('../src/index');
 
