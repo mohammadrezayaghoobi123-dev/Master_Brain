@@ -76,7 +76,7 @@ $headers = @{ Authorization = "Bearer $token" }
 Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/brain/recent" -Headers $headers
 ```
 
-Protected `/api/brain/*` and legacy `/memory/*` routes require the `Authorization: Bearer <token>` header. Missing or invalid credentials return HTTP 401.
+Protected Brain API routes and legacy `/memory/*` routes require the `Authorization: Bearer <token>` header. `GET /health` and `GET /api/brain/health` are unauthenticated health checks; other documented `/api/brain` operations require the Bearer token. Missing or invalid credentials on protected routes return HTTP 401.
 
 ## 5. Save a test memory
 
@@ -114,6 +114,32 @@ docker compose down
 This stops and removes the containers but preserves the named PostgreSQL volume.
 
 **Warning:** `docker compose down -v` also deletes the local database volume and its data. Use it only when you intentionally want to destroy the local database.
+
+## FAQ
+
+### Is a browser dashboard or login screen included?
+
+No. This repository currently provides a backend API and operator guide; it does not provide the browser dashboard, login, or profile screens.
+
+### Which health endpoints can be called without a token?
+
+`GET /health` and `GET /api/brain/health` are unauthenticated health checks. Protected Brain API operations and legacy Memory routes require the Bearer token.
+
+### Does creating a BrainEntry require an Idempotency-Key?
+
+No. The canonical `POST /api/brain/entries` accepts the frozen request contract without that header. Without it, the API creates the entry normally and stores no idempotency receipt, so do not automatically retry a write whose response was lost. When the optional header is supplied, same-key/same-payload retries replay the original response and reuse with a different payload returns HTTP 409.
+
+### Why did a protected request return HTTP 401?
+
+Check that `BRAIN_API_TOKEN` in the local `.env` matches the API container's configured token. Do not print the token or paste it into logs or issue reports. Restart the local stack after changing the environment file.
+
+### Why did a request return HTTP 429?
+
+The API rate limiter rejected the request. Its default window and request limit are `RATE_LIMIT_WINDOW_MS=60000` and `RATE_LIMIT_MAX=100`. Configure these in the local environment only when testing a deliberate rate-limit change.
+
+### Why did reusing an idempotency key return HTTP 409?
+
+The key was previously used with a different request payload. Use a new key for a new logical write; do not change a payload while reusing an old key.
 
 ## Existing database upgrades
 
