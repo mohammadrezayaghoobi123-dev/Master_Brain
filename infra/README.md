@@ -89,10 +89,10 @@ Search modes: keyword uses substring search; hybrid combines substring, PostgreS
 The legacy Memory API and the canonical Brain API are separate compatibility surfaces, not aliases over one shared record store.
 
 - `POST /memory/append` stores rows in `memory` and uses `memory_idempotency` when an optional key is supplied.
-- `POST /api/brain/entries` stores rows in `brain_entries` and requires a key recorded in `brain_entry_idempotency`.
+- `POST /api/brain/entries` stores rows in `brain_entries`. The `Idempotency-Key` header is optional. When supplied, its key, canonical request hash, and stored response are recorded in `brain_entry_idempotency` in the same PostgreSQL transaction as the BrainEntry write. Without the header, the API accepts the create request (201) but creates no idempotency receipt; callers must not automatically retry an ambiguous write.
 - Idempotency keys are scoped to their API surface. Reusing the same key once on each API does not replay across surfaces and does not create a cross-surface conflict. Same-key replay and payload-conflict detection apply within each surface independently.
 - `/memory/*` reads only the legacy `memory` table. `/api/brain/*` reads only `brain_entries`. A write to one surface is not automatically copied, migrated, or made visible through the other surface.
-- A legacy append without an idempotency key remains non-idempotent. A BrainEntry append without a valid idempotency key is rejected.
+- A legacy `/memory/append` request without an idempotency key remains non-idempotent. A canonical `/api/brain/entries` request without the optional header is accepted (201) but has no receiver-side replay receipt; callers must reconcile uncertain outcomes rather than retry blindly.
 - The separate tables preserve legacy compatibility; they do not establish unified search, cross-surface deduplication, or automatic data reconciliation. Any future unification requires an explicit migration/reconciliation design, collision policy, rollback plan, and approved contract change.
 
 The disposable PostgreSQL integration test verifies these boundaries by reusing the same key and payload identity across both APIs, replaying within each API, testing per-surface 409 conflicts, and proving that reads and persisted rows remain isolated.
