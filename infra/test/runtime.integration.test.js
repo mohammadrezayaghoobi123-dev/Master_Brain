@@ -259,6 +259,68 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.equal(persisted.rows[0].count, 1);
   });
 
+  await t.test('canonical BrainEntry validation rejects invalid field types without persistence', async () => {
+    const valid = {
+      type: 'decision',
+      content: 'invalid-type-matrix-baseline',
+      summary: 'type validation',
+      tags: ['integration'],
+      source: { tool: 'manual', project: 'runtime-ci' },
+      metadata: {}
+    };
+    const cases = [
+      { name: 'array request body', body: [] },
+      { name: 'unsupported entry type', patch: { type: 'unsupported-type' } },
+      { name: 'non-string type', patch: { type: 42 } },
+      { name: 'non-string content', patch: { content: 42 } },
+      { name: 'non-string summary', patch: { summary: 42 } },
+      { name: 'non-array tags', patch: { tags: 'integration' } },
+      { name: 'non-string tag member', patch: { tags: ['integration', 42] } },
+      { name: 'empty tag member', patch: { tags: [''] } },
+      { name: 'array source', patch: { source: [] } },
+      { name: 'non-string source tool', patch: { source: { tool: 42 } } },
+      { name: 'non-string source project', patch: { source: { tool: 'manual', project: 42 } } },
+      { name: 'null metadata', patch: { metadata: null } },
+      { name: 'array metadata', patch: { metadata: [] } }
+    ];
+
+    const before = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM brain_entries) AS entries, ' +
+        '(SELECT COUNT(*)::int FROM brain_entry_idempotency) AS receipts'
+    );
+
+    for (let index = 0; index < cases.length; index += 1) {
+      const current = cases[index];
+      const body = current.body === undefined
+        ? { ...valid, ...current.patch, content: 'invalid-type-matrix-' + index }
+        : current.body;
+      const response = await fetch(baseUrl + '/api/brain/entries', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(body)
+      });
+      const result = await response.json();
+
+      assert.equal(response.status, 400, current.name);
+      assert.equal(typeof result.error, 'string', current.name + ' must return a structured validation error');
+    }
+
+    const after = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM brain_entries) AS entries, ' +
+        '(SELECT COUNT(*)::int FROM brain_entry_idempotency) AS receipts'
+    );
+    assert.deepEqual(after.rows[0], before.rows[0]);
+    const invalidRows = await pool.query(
+      "SELECT COUNT(*)::int AS count FROM brain_entries WHERE content LIKE 'invalid-type-matrix-%'"
+    );
+    assert.equal(invalidRows.rows[0].count, 0);
+  });
+
   await t.test('legacy Memory and canonical Brain use independent idempotency namespaces and isolated stores', async () => {
     const sharedKey = 'cross-surface-idempotency-001';
     const legacyPayload = {
