@@ -502,3 +502,13 @@ The root `Lint & Test` job reports a successful job outcome but its Node Setup, 
 - Hub integration remains pinned to Backend `main` `489d086d38f46165084c7b6c5bf918be83f9fa0a`; its independent one-test integration run verifies `main`, not this candidate branch.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** No main merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, external backup/restore, rollback rehearsal, Staging, or Production deployment was performed.
+
+
+## Exact PR-head verification after Legacy search semantic coverage — 2026-12-03
+
+- Pre-refresh PR HEAD: `1d0e2916d18b6249622a5ec389a3ac2a12b9480a`; current Backend `main`: `489d086d38f46165084c7b6c5bf918be83f9fa0a`; compare: **75 ahead / 0 behind**. The current audit-document refresh is a child commit and is documentation-only.
+- Runtime Build and Contract CI run `47102896533` on that exact pre-refresh HEAD: **41 passed / 0 failed / 0 skipped**. PostgreSQL 16 integration, dependency audit (0 vulnerabilities), Compose configuration validation, production container build, and health smoke succeeded.
+- Quality Gate `47102896464` and PR Quality Checks `47102896451`: SUCCESS.
+- Organization Policy `47102896447`: 46 Python guardrail tests passed; all non-release policy jobs passed; `ci:production-readiness` and aggregate `ci:gate` correctly failed because the checklist is 0 complete / 120 open.
+- Root CI `47102896445`: branch, secrets, guide, contracts, capabilities, structure and Core CI Gate passed; `Check Production Checklist` failed on 0/120 and Production Gate failed dependently. Root Node setup/install/lint/test steps were skipped, so no real lint run is claimed.
+- The four documentation files refreshed by this follow-on commit keep REL-012 PARTIAL, REL-016 OPEN, REL-092/097 OPEN, and Production NOT APPROVED. No source checklist items were checked, waived, deleted, or reclassified.
