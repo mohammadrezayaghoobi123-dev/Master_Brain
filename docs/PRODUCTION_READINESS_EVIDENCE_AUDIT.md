@@ -308,3 +308,47 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - No merge, production deployment, live migration, credential rotation/revocation, DNS/TLS change, monitoring deployment, or backup/restore exercise was performed.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. The code-level contract correction is verified in disposable CI, but the 120-item production gate, independent review, authority decisions, and real-environment proofs remain open.
+
+## Exact-head verification and evidence-integrity repair — 2026-12-03 (PR head `62bc18c`)
+
+### Branch and release state
+
+- Backend `main`: `489d086d38f46165084c7b6c5bf918be83f9fa0a` (unchanged).
+- PR #2 head: `62bc18cbb9ad48f88f9d96e07e0ca20185bd2a6b`; base is current `main`; exact comparison: **58 ahead / 0 behind**.
+- PR #2 remains **OPEN / DRAFT / unmerged**. Formal reviews and inline review threads: **0 / 0**.
+
+### Verified work since the prior snapshot
+
+- `scripts/ci/scan_secrets.py` now scans UTF-16/UTF-32 BOM-marked supported files and fails closed on unknown NUL-containing or invalidly encoded text files. Tests cover UTF-16, UTF-32, unknown-NUL, and invalid UTF-8.
+- `infra/README.md` and `infra/src/swagger.json` now agree with Runtime behavior: BrainEntry `Idempotency-Key` is optional; when absent, create is non-idempotent and produces no idempotency receipt. `infra/test/swagger-contract.test.js` guards the OpenAPI contract.
+- Runtime integration tests now cover 13 invalid BrainEntry request bodies and verify structured HTTP 400 responses without new `brain_entries` rows or idempotency receipts. This strengthens REL-012 but does not close query/read/search or legacy route validation gaps; REL-012 remains PARTIAL.
+- `guides/QUICK_START.md` now documents the unauthenticated health endpoints and a source-aligned FAQ for API scope, auth errors, rate limits, optional idempotency, and conflicts. The exact-head User Guide check passed. Matrix REL-109 is PASS; REL-110 remains OPEN because no authorized support owner/contact exists.
+- A matrix-evidence edit temporarily caused `test_type_check_evidence_describes_actual_typed_validation` to fail because its REL-012 evidence text no longer named `validateBrainEntryInput` / `typeof` / `Array.isArray`. The exact failing assertion was observed. Restoring those verified source references in the matrix (without changing the test or status) returned the 46-test Python guardrail suite to green.
+
+### Exact-head CI evidence
+
+| Run | Result | Exact scope / boundary |
+|---|---|---|
+| Push CI `47092824074` | PASS | Structure, contracts, capabilities, secrets scan, 46 Root guardrail tests, and core CI Gate. |
+| Push Runtime `47092823838` | PASS | Runtime and PostgreSQL contract, dependency audit, Compose validation, container build, and smoke test. |
+| PR Runtime `47092833696` | PASS | **36 tests passed / 0 failed / 0 skipped**, PostgreSQL 16, dependency audit 0 vulnerabilities, Compose validation, container build and smoke test. Disposable CI only. |
+| PR Quality Gate `47092833521` | PASS | Repository quality and secret scanning. |
+| PR Quality Checks `47092833790` | PASS | Project Brief and capabilities checks. |
+| PR Root CI `47092834174` | Core CI Gate PASS; overall FAIL | Production Checklist reports **0 complete / 120 open**; Production Gate correctly fails. |
+| Organization Policy `47092834008` | Non-release checks PASS; aggregate FAIL | Python guardrail suite **46 passed / 0 failed**; production-readiness fails on the same **0 complete / 120 open** checklist. |
+
+### Current checklist and evidence inventory
+
+- Source checklist remains **0 complete / 120 open**. No checkbox was changed, waived, or reclassified.
+- Current evidence inventory: **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**.
+- PASS remains narrowly scoped to the cited behavior/test. It does not mean the corresponding source checklist item is complete or that a live environment is ready.
+- `REL-012` remains PARTIAL; 13 invalid BrainEntry HTTP body cases are now covered, but query/read/search and legacy route validation are incomplete. `REL-016` remains OPEN pending owner-approved nested metadata bounds. `REL-109` is now PASS; `REL-110` remains OPEN.
+- The checklist and production-readiness failures are intentional. Do not mark the checklist complete, lower thresholds, or bypass the gate to obtain a green aggregate.
+
+### Environment, authority, and non-actions
+
+- Branch protection remains UNKNOWN because the connected integration received HTTP 403 for the permissioned endpoint.
+- No independent reviewer is recorded.
+- No merge to main, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore exercise, or Staging/Production deployment was performed.
+
+**Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. The exact-head engineering checks pass, but the 120-item release gate, authority decisions, independent review, and live-environment evidence remain outstanding.

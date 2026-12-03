@@ -42,20 +42,21 @@ The legacy `/memory/*` API writes to `memory` and uses `memory_idempotency`. The
 
 | Evidence | Exact revision / run | Result | Boundary |
 |---|---|---|---|
-| Backend `main` | `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Current main; unchanged by this PR work | Main branch was not written by this audit. |
-| PR #2 | `fix/governance-gates-20261201` at `03c5498454dbe68986169da0f6bcc31468d8252e` | OPEN / DRAFT / unmerged; 52 commits ahead, 0 behind current main | Merge-base drift has been reconciled; merge is still blocked by release readiness and review. |
-| Runtime Build and Contract CI (PR) | run `47091362531` on exact PR head | PASS; 35 tests, 0 failed; PostgreSQL 16; dependency audit 0 vulnerabilities; Compose validation; container build and smoke test | Disposable CI services only; no live deployment proof. |
-| Runtime Build and Contract CI (push) | run `47091347348` on exact PR head | PASS; same exact-head runtime verification | Disposable CI services only. |
-| Repository Python guardrails | Organization-policy run `47091362188`, unit job | PASS; 46 tests, 0 failed | Guardrail tests only; does not satisfy release checklist. |
-| Quality Gate / PR Quality | runs `47091362098` / `47091362067` | PASS | Repository quality and PR brief/capabilities checks only. |
-| Root PR CI | run `47091362069` | Core CI Gate PASS; overall FAIL because 0/120 checklist items are complete; Production Gate FAIL | The fail-closed release gate is working as configured. |
-| Organization policy | run `47091362188` | Non-release checks PASS; production-readiness and aggregate gate FAIL on 0/120 | No gate was bypassed or weakened. |
+| Backend `main` | `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Current main; unchanged | No write was made to main. |
+| PR #2 | `fix/governance-gates-20261201` at `62bc18cbb9ad48f88f9d96e07e0ca20185bd2a6b` | OPEN / DRAFT / unmerged; 58 commits ahead, 0 behind | Fully based on current main; still blocked by release readiness and independent review. |
+| PR Runtime Build and Contract CI | run `47092833696` on exact PR head | PASS; 36 tests, 0 failed / 0 skipped; PostgreSQL 16; dependency audit 0 vulnerabilities; Compose validation; container build and smoke | Disposable CI services only; no live deployment proof. |
+| Push Runtime Build and Contract CI | run `47092823838` on exact PR head | PASS | Disposable CI services only. |
+| Repository Python guardrails | Organization-policy run `47092834008`, unit job | PASS; 46 tests, 0 failed | Guardrail tests only; does not satisfy release readiness. |
+| Quality Gate / PR Quality Checks | runs `47092833521` / `47092833790` | PASS | Repository quality/secret scan and Project Brief/capabilities checks only. |
+| Root PR CI | run `47092834174` | Core CI Gate PASS; overall FAIL because 0/120 checklist items are complete; Production Gate FAIL | The fail-closed release gate is working as configured. |
+| Organization Policy | run `47092834008` | Non-release checks PASS; production-readiness and aggregate gate FAIL on 0/120 | No gate was bypassed or weakened. |
 | Production checklist | current source `PRODUCTION_CHECKLIST.md` | 0/120 complete; 120 open | No checkboxes were modified, waived, or reclassified. |
-| Independent review | PR #2 formal review submissions | 0 recorded | An independent review remains outstanding. |
-| Branch protection | GitHub API permission response | UNKNOWN | The connected integration received HTTP 403; protection is neither confirmed enabled nor disabled. |
+| Evidence matrix | current `docs/PRODUCTION_CHECKLIST_EVIDENCE_MATRIX.md` | 67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A | PASS is limited to cited source/test behavior; it does not mark checklist items complete. |
+| Independent review | PR #2 formal review submissions / review threads | 0 / 0 recorded | An independent review remains outstanding. |
+| Branch protection | GitHub API permission response | UNKNOWN | Connected integration received HTTP 403; protection is neither confirmed enabled nor disabled. |
 | Production deployment | No independently verifiable live environment | UNKNOWN | DNS/TLS, live secrets, production traffic, backup/restore, monitoring, and rollback remain unverified. |
 
-The exact PR branch is now based on current main (`behind_by = 0`). The merge commit `03c5498454dbe68986169da0f6bcc31468d8252e` has the prior PR head and current main as its two parents. It reconciles the one main-only documentation commit and adds the optional BrainEntry idempotency contract correction.
+The current PR branch is based on current main (`behind_by = 0`). PR #2 remains Draft/Open. The `REL-012` test matrix now covers 13 invalid BrainEntry request bodies and verifies no database or idempotency-receipt writes; it remains PARTIAL because query/read/search and legacy route validation coverage is incomplete. `REL-109` is PASS based on the source-aligned Quick Start FAQ; `REL-110` remains OPEN because no support owner/contact is authorized.
 
 **Release decision: NOT APPROVED for Production.** Keep PR #2 Draft/Open until the 120 requirements have evidence-backed closure or formally authorized scope dispositions, independent review is recorded, and real deployment controls are verified.
 
@@ -92,3 +93,4 @@ The root `PRODUCTION_CHECKLIST.md` contains 120 actual tasks and none are marked
 | 2026-12-02 | Replaced the empty template snapshot with repository facts and explicit evidence boundaries; no API, data, authentication, or production checklist changes. |
 | 2026-12-02 | Refreshed stale PR/base and Runtime CI references against current main; preserved the 120-item release block. |
 | 2026-12-03 | Reconciled PR #2 to current main, corrected the optional BrainEntry idempotency documentation/OpenAPI contract, added a regression test, and refreshed exact-head CI evidence; Production remains blocked at 0/120. |
+| 2026-12-03 | Added exact-head evidence for invalid BrainEntry input validation and Quick Start FAQ; repaired REL-012 traceability test regression without weakening assertions; refreshed the release snapshot at `62bc18c`. |

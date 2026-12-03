@@ -260,3 +260,18 @@ The item-level evidence inventory remains **66 PASS / 24 PARTIAL / 20 OPEN / 3 U
 - REL-109 is now PASS based on the dedicated source-aligned FAQ section and exact-head User Guide check. REL-110 remains OPEN because no support contact or owner is authorized or documented.
 - Checklist source blob remains 49d7482eff005e567d6cb83afe0bf63e4c7c4991 with 0 complete / 120 open. Evidence inventory is now 67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120.
 - No Production checklist checkbox was changed, no scope was waived, and no Staging/Production deployment or live database operation was performed.
+
+## Exact-head verification addendum — 2026-12-03 (`62bc18c`)
+
+- Current Backend `main`: `489d086d38f46165084c7b6c5bf918be83f9fa0a`.
+- Exact PR #2 head: `62bc18cbb9ad48f88f9d96e07e0ca20185bd2a6b`; comparison to current main: **58 ahead / 0 behind**. PR is OPEN / DRAFT / unmerged.
+- Python guardrail evidence on this head: **46 passed / 0 failed**. A traceability-test regression caused by a missing source reference in REL-012 evidence was observed and repaired by restoring `validateBrainEntryInput`, `typeof`, and `Array.isArray` references. The test itself was not weakened.
+- PR Runtime CI `47092833696`: **36 passed / 0 failed / 0 skipped**; PostgreSQL 16; dependency audit 0 vulnerabilities; Compose validation, production container build and smoke test passed. Disposable CI only.
+- Push CI `47092824074` core gate: PASS. PR Quality Gate `47092833521` and PR Quality Checks `47092833790`: PASS.
+- Root PR CI `47092834174`: Core CI Gate PASS; Production Checklist and dependent Production Gate fail because **0/120** source checklist items are complete.
+- Organization Policy `47092834008`: all non-release checks and 46 Python tests pass; Production Readiness and aggregate gate fail on **0/120**.
+- Current item-level inventory: **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. No item was bulk-checked or waived.
+- REL-012 remains PARTIAL: 13 invalid BrainEntry request body cases now prove HTTP 400 and zero persisted records/receipts, but other query/read/search and legacy route cases remain untested. REL-016 remains OPEN pending approved nested metadata limits. REL-109 is PASS due the FAQ; REL-110 remains OPEN because no support contact is authorized.
+- No main merge, production deployment, live migration, credential rotation, backup/restore, monitoring acceptance, or rollback rehearsal was performed.
+
+**Release decision: NOT APPROVED.** The 120-item Production Gate remains fail-closed; independent review and real environment evidence are still required.
