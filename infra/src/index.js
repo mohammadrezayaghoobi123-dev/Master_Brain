@@ -194,6 +194,14 @@ function parseBrainLimit(rawValue, fallback) {
   return Number.isSafeInteger(value) && value >= 1 && value <= 50 ? value : null;
 }
 
+function parseMemoryLimit(rawValue, fallback) {
+  if (rawValue === undefined) return fallback;
+  if (typeof rawValue !== 'string' || rawValue.length === 0 ||
+      !/^[0-9]+$/.test(rawValue)) return null;
+  const value = Number(rawValue);
+  return Number.isSafeInteger(value) && value >= 1 && value <= 100 ? value : null;
+}
+
 // Authentication is always fail-closed; createAuthMiddleware rejects missing configuration at startup.
 
 // API Documentation
@@ -574,8 +582,10 @@ app.post('/memory/append', auth, async (req, res) => {
 
 // Get recent memory entries
 app.get('/memory/recent', auth, async (req, res) => {
+  const limit = parseMemoryLimit(req.query.limit, 10);
+  if (limit === null) return res.status(400).json({ error: 'limit must be an integer between 1 and 100' });
+
   try {
-    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 100);
     const type = req.query.type;
 
     // Validate type if provided
@@ -608,7 +618,8 @@ app.get('/memory/recent', auth, async (req, res) => {
 app.get('/memory/search', auth, async (req, res) => {
   try {
     const { tag, q } = req.query;
-    const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100);
+    const limit = parseMemoryLimit(req.query.limit, 20);
+    if (limit === null) return res.status(400).json({ error: 'limit must be an integer between 1 and 100' });
 
     // Validate tag if provided
     if (tag && (typeof tag !== 'string' || tag.length > 255)) {
