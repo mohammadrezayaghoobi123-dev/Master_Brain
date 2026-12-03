@@ -1,6 +1,6 @@
 # Project State: Master_Brain
 
-**Snapshot date:** 2026-12-02  
+**Snapshot date:** 2026-12-03  
 **Repository:** `mohammadrezayaghoobi123-dev/Master_Brain`  
 **Status:** Active development; Production release not approved
 
@@ -40,15 +40,24 @@ The legacy `/memory/*` API writes to `memory` and uses `memory_idempotency`. The
 
 ## 5. Current Verification Snapshot
 
-| Evidence | Revision | Result | Boundary |
+| Evidence | Exact revision / run | Result | Boundary |
 |---|---|---|---|
-| Quality Gate | main `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104` | PASS, run `46874291185` | Repository quality and secret scan only |
-| Root CI | same main SHA | FAIL, run `46892192576` | No job records available; failure cause UNKNOWN |
-| Runtime Build and Contract CI | exact main `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104` | PASS, run `46892196352`; 34 passed / 0 skipped | Disposable PostgreSQL 16, dependency audit 0 vulnerabilities, Compose mapping, container build and health smoke only |
-| Production checklist | current main | 0/120 complete; 120 open | Production readiness gate remains blocked |
-| Production deployment | No verified live environment | UNKNOWN | No live DNS/TLS, secret, traffic, backup/restore, monitoring, or rollback evidence |
+| Backend `main` | `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Current main; unchanged by this PR work | Main branch was not written by this audit. |
+| PR #2 | `fix/governance-gates-20261201` at `03c5498454dbe68986169da0f6bcc31468d8252e` | OPEN / DRAFT / unmerged; 52 commits ahead, 0 behind current main | Merge-base drift has been reconciled; merge is still blocked by release readiness and review. |
+| Runtime Build and Contract CI (PR) | run `47091362531` on exact PR head | PASS; 35 tests, 0 failed; PostgreSQL 16; dependency audit 0 vulnerabilities; Compose validation; container build and smoke test | Disposable CI services only; no live deployment proof. |
+| Runtime Build and Contract CI (push) | run `47091347348` on exact PR head | PASS; same exact-head runtime verification | Disposable CI services only. |
+| Repository Python guardrails | Organization-policy run `47091362188`, unit job | PASS; 46 tests, 0 failed | Guardrail tests only; does not satisfy release checklist. |
+| Quality Gate / PR Quality | runs `47091362098` / `47091362067` | PASS | Repository quality and PR brief/capabilities checks only. |
+| Root PR CI | run `47091362069` | Core CI Gate PASS; overall FAIL because 0/120 checklist items are complete; Production Gate FAIL | The fail-closed release gate is working as configured. |
+| Organization policy | run `47091362188` | Non-release checks PASS; production-readiness and aggregate gate FAIL on 0/120 | No gate was bypassed or weakened. |
+| Production checklist | current source `PRODUCTION_CHECKLIST.md` | 0/120 complete; 120 open | No checkboxes were modified, waived, or reclassified. |
+| Independent review | PR #2 formal review submissions | 0 recorded | An independent review remains outstanding. |
+| Branch protection | GitHub API permission response | UNKNOWN | The connected integration received HTTP 403; protection is neither confirmed enabled nor disabled. |
+| Production deployment | No independently verifiable live environment | UNKNOWN | DNS/TLS, live secrets, production traffic, backup/restore, monitoring, and rollback remain unverified. |
 
-The open governance PR #2 branch `fix/governance-gates-20261201` was compared with current main immediately before this documentation refresh: **41 commits ahead / 0 behind**. Its Runtime `infra/src/index.js` blob is identical to current main, including the optional BrainEntry `Idempotency-Key` behavior. The earlier 23-ahead / 1-behind and required-header warning was stale. The pre-refresh candidate head `3634cb6af1ddc554fd4f651d94dc0f0a3beaab36` had Runtime CI, Quality Gate and PR Quality passing; root Production Checklist and organization Production Readiness correctly failed on 120 open tasks. New exact-head CI is required for this docs-only revision.
+The exact PR branch is now based on current main (`behind_by = 0`). The merge commit `03c5498454dbe68986169da0f6bcc31468d8252e` has the prior PR head and current main as its two parents. It reconciles the one main-only documentation commit and adds the optional BrainEntry idempotency contract correction.
+
+**Release decision: NOT APPROVED for Production.** Keep PR #2 Draft/Open until the 120 requirements have evidence-backed closure or formally authorized scope dispositions, independent review is recorded, and real deployment controls are verified.
 
 ## 6. Frozen Decisions
 
@@ -69,12 +78,12 @@ The root `PRODUCTION_CHECKLIST.md` contains 120 actual tasks and none are marked
 
 ## 8. Next Engineering Steps
 
-1. Keep PR #2 Draft and complete fresh exact-head CI after this documentation refresh; do not merge while the 120-item Production Gate is failing.
-2. Diagnose root CI run `46892192576`; keep its outcome UNKNOWN because GitHub returned no job records.
-3. Obtain an explicit authority decision for the discrepancy between the governance-only Project Brief and the implemented runtime service.
-4. Replace generic API/data contract placeholders only through the required authorization process.
-5. Continue requirement-level evidence closure; preserve unsupported items as OPEN, UNKNOWN, or authority-blocked.
-6. Verify external secret rotation, production topology, backup/restore, monitoring, and rollback before any release decision.
+1. Keep PR #2 Draft/Open; do not merge to Production while the 120-item release gate is failing.
+2. Close the 20 OPEN matrix requirements one by one with an implementation owner, exact exit test, and dependency; preserve UNKNOWN and authority-blocked items.
+3. Obtain the required owner decision for the discrepancy between the governance-only Project Brief and the implemented Runtime service, and for all scope-dependent N/A classifications.
+4. Verify provider-side credential revocation/rotation and repository-history exposure independently; current-tree redaction is not revocation.
+5. Verify an approved hosting topology, DNS/TLS, reverse-proxy client identity, live secret configuration, database migration, backup/restore, monitoring, and rollback in a real non-production environment.
+6. Obtain an authorized independent reviewer and verify branch protection/rulesets with a permissioned GitHub connection.
 
 ## 9. Changelog
 
@@ -82,3 +91,4 @@ The root `PRODUCTION_CHECKLIST.md` contains 120 actual tasks and none are marked
 |---|---|
 | 2026-12-02 | Replaced the empty template snapshot with repository facts and explicit evidence boundaries; no API, data, authentication, or production checklist changes. |
 | 2026-12-02 | Refreshed stale PR/base and Runtime CI references against current main; preserved the 120-item release block. |
+| 2026-12-03 | Reconciled PR #2 to current main, corrected the optional BrainEntry idempotency documentation/OpenAPI contract, added a regression test, and refreshed exact-head CI evidence; Production remains blocked at 0/120. |

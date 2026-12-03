@@ -270,3 +270,41 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - Runtime tuning settings are now wired and validated: `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`, `DB_POOL_MAX`, and `DB_QUERY_TIMEOUT_MS`. REL-002 in the evidence matrix is therefore PASS for code/config behavior. REL-003 remains PARTIAL because the real reverse-proxy topology and trusted client-IP semantics are unknown.
 - PR #2 candidate `5e4f3dec04f8a7ac22307c182521ffdd9bf2c662`: Root CI run `46910581627` passed the core CI Gate and failed only the Production Checklist/Production Gate; Organization Policy run `46910581742` passed 38 Python guardrail tests and failed the Production Readiness aggregate because the checklist still has 120 open items; Runtime CI `46910581770`, Quality Gate `46910581580`, and PR Quality `46910581734` succeeded.
 - This is a targeted evidence refresh, not a claim that the 120 requirements are complete. No source checklist item was checked, no gate weakened, no contract/schema changed, and no deployment or merge performed.
+
+## Exact-head integration and API-contract reconciliation — 2026-12-03
+
+### Branch and change integrity
+
+- Current Backend `main`: `489d086d38f46165084c7b6c5bf918be83f9fa0a`; `main` was not modified.
+- PR #2 head: `03c5498454dbe68986169da0f6bcc31468d8252e`; base is the same current `main` SHA.
+- Exact comparison: **52 commits ahead / 0 behind**. The prior one-commit base drift was reconciled in merge commit `03c5498454dbe68986169da0f6bcc31468d8252e`, whose parents are PR head `824c9f1b93341e866f138ec5c8cdd7d61014e11c` and current main `489d086d38f46165084c7b6c5bf918be83f9fa0a`.
+- PR #2 remains **OPEN / DRAFT / unmerged**. `mergeable=true` is only GitHub's mergeability calculation, not release approval.
+
+### Adversarial API-contract finding and repair
+
+- The canonical BrainEntry runtime accepts POST without `Idempotency-Key`; an absent header creates the entry without a replay receipt. A supplied valid key enables replay protection; invalid supplied values are rejected.
+- `infra/README.md` contained two contradictory statements claiming a missing key was rejected. `infra/src/swagger.json` also marked the header `required: true`.
+- Added `infra/test/swagger-contract.test.js`. The first exact-head Runtime CI run `47091109080` produced the expected RED result: **35 tests, 1 failure**, with `actual: true` and `expected: false` for `Idempotency-Key.required`. The failure was the contract mismatch, not test setup.
+- Corrected README and OpenAPI: header now `required: false`, 1–255 printable ASCII characters when supplied, with the no-header/non-idempotent behavior explicitly documented. Existing Runtime integration coverage also verifies a no-header request creates the row and does not create an idempotency receipt.
+- The earlier NUL/encoding secret-scanner repair remains in the same PR branch and its UTF-16, UTF-32, unknown-NUL, and invalid-UTF-8 tests are part of the Python guardrail suite.
+
+### Fresh exact-head CI evidence
+
+| Run | Result | Exact evidence / boundary |
+|---|---|---|
+| Push CI `47091347186` | PASS | Secrets, structure, capabilities, contracts, root guardrail test contract, and core CI Gate succeeded. |
+| Push Runtime `47091347348` | PASS | **35 tests passed / 0 failed**, PostgreSQL 16 integration, dependency audit 0 vulnerabilities, Compose validation, container build, and smoke test. |
+| PR Quality Gate `47091362098` | PASS | Repository quality and secret scan succeeded on exact PR head. |
+| PR Quality Checks `47091362067` | PASS | Project Brief and capabilities checks succeeded on exact PR head. |
+| PR Runtime `47091362531` | PASS | **35 tests passed / 0 failed**, PostgreSQL 16 integration, dependency audit 0 vulnerabilities, Compose validation, container build, and smoke test. |
+| PR Root CI `47091362069` | Core CI Gate PASS; overall FAIL | Production Checklist reports **0 complete / 120 open**; dependent Production Gate correctly fails. |
+| Organization Policy `47091362188` | Non-release checks PASS; aggregate FAIL | Python guardrail suite **46 passed / 0 failed**; production-readiness fails on the same **0 complete / 120 open** checklist. |
+
+### Governance and release boundary
+
+- Source checklist remains **0/120 complete / 120 open**. The evidence inventory remains 66 PASS / 24 PARTIAL / 20 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A. No row or checkbox was reclassified by this CI refresh.
+- Formal GitHub review submissions: **0**; inline review threads: **0**. Independent review remains outstanding.
+- Branch protection remains **UNKNOWN** because the connected integration received HTTP 403 for the permissioned endpoint.
+- No merge, production deployment, live migration, credential rotation/revocation, DNS/TLS change, monitoring deployment, or backup/restore exercise was performed.
+
+**Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. The code-level contract correction is verified in disposable CI, but the 120-item production gate, independent review, authority decisions, and real-environment proofs remain open.

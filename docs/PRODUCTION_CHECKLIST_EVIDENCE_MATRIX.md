@@ -225,3 +225,25 @@ This refresh is pinned to current `main` SHA `a2ac64f2b6d602059f7a3b2c9f31c7a4e6
 | Governance candidate | PR #2 head `5e4f3dec04f8a7ac22307c182521ffdd9bf2c662`; root CI `46910581627`; organization policy `46910581742`; Runtime PR CI `46910581770` | Core CI, 38 Python guardrail tests, Quality Gate, PR Quality and Runtime CI passed; Production Checklist / Production Readiness gates correctly failed | 120 real checklist items remain open. No checkbox was changed and no gate was weakened |
 
 The inventory now records **66 PASS / 24 PARTIAL / 20 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. The corrections move REL-012 from N/A_PENDING_AUTHORITY to PARTIAL based on existing source-level type checks with incomplete dedicated test coverage, and repair the unrelated evidence attached to REL-016 while retaining its OPEN status. The source checklist remains 0 complete / 120 open.
+
+## Addendum — current governance PR and exact-head evidence (2026-12-03)
+
+This addendum supplements the dated first-pass row inventory above. It does not silently rewrite the historical row evidence or change any source checklist status.
+
+- Current Backend `main`: `489d086d38f46165084c7b6c5bf918be83f9fa0a`.
+- Current PR #2 head: `03c5498454dbe68986169da0f6bcc31468d8252e`; base `main` is the same SHA; exact comparison is **52 ahead / 0 behind**.
+- PR #2 remains OPEN / DRAFT / unmerged. The branch is reconciled with current main, but release approval is not granted.
+- `infra/README.md` and `infra/src/swagger.json` now consistently describe BrainEntry `Idempotency-Key` as optional. Added `infra/test/swagger-contract.test.js`; the prior candidate failed on `required: true` as expected, and the repaired candidate passes.
+
+| Exact-head CI | Result | Evidence boundary |
+|---|---|---|
+| Runtime Build and Contract CI `47091362531` | PASS | 35/35 tests; PostgreSQL 16; dependency audit 0 vulnerabilities; Compose validation; container build and smoke. Disposable CI only. |
+| Python guardrail tests in Organization Policy `47091362188` | PASS | 46/46 tests; this does not close release checklist items. |
+| Quality Gate `47091362098` | PASS | Repository quality and secret scanning only. |
+| PR Quality Checks `47091362067` | PASS | Project Brief and capabilities checks only. |
+| Root CI / Production Gate `47091362069` | FAIL | Core CI Gate passes; checklist is 0 complete / 120 open, so release gate correctly fails. |
+| Organization Policy `47091362188` | FAIL aggregate | All non-release policy jobs pass; production readiness fails on the same 120 open tasks. |
+
+The item-level evidence inventory remains **66 PASS / 24 PARTIAL / 20 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. The source checklist remains **0 complete / 120 open**. No item was bulk-checked, waived, or reclassified.
+
+**Release decision remains NOT APPROVED.** No production deployment or live environment validation is claimed. Independent review and authorized branch-protection evidence remain outstanding.
