@@ -420,3 +420,15 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - Root cause was documentation wording only: the row summarized the validator as “type/shape checks” rather than preserving the concrete source guards that the evidence-integrity test requires.
 - The evidence text has been corrected to state that `validateBrainEntryInput` uses `typeof` and `Array.isArray`. The test file, assertion strength, source implementation, and `REL-012 = PARTIAL` status are unchanged.
 - The exact-head verification for this wording repair must confirm the complete Python guardrail suite returns to 46/46; until that run completes, this note records the repair but does not claim verification.
+
+
+## Legacy Memory append invalid-input coverage — 2026-12-03 (exact candidate `cdffc72117b368a9f35a8418d06d3d1a30739e9b`)
+
+- Added a coverage-only PostgreSQL HTTP test for 17 invalid `POST /memory/append` bodies: non-string/unsupported/empty type; non-string/empty/oversized content; non-array/null tags and refs; non-string or oversized array members; over-limit collection counts; and array request body.
+- Each request includes a unique valid `Idempotency-Key` to make unintended receipt writes observable. The test snapshots both `memory` and `memory_idempotency` row counts before and after the matrix and requires exact equality. No Runtime production code, API contract, schema, auth, or data model changed in this coverage-only step.
+- Exact PR Runtime run `47098674321`: **39 passed / 0 failed / 0 skipped**, PostgreSQL 16; dependency audit 0 vulnerabilities; Docker Compose validation, container build, and health smoke passed.
+- Root CI run `47098674268`: core CI Gate PASS; overall failure remains the intentional **0 complete / 120 open** Production Checklist gate. Organization Policy run `47098674376`: **46 Python guardrail tests passed**; all non-release checks passed; production-readiness/aggregate gate still fail on 0/120.
+- `REL-012` remains **PARTIAL** because broader Legacy `/memory/search` q/tag filter boundaries and some other query combinations remain incomplete. `REL-016` remains OPEN pending owner-approved nested metadata bounds.
+- Evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. Formal independent reviews remain zero. No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback, or Production/Staging deployment was performed.
+
+**Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open.
