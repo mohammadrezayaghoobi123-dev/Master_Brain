@@ -321,6 +321,50 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.equal(invalidRows.rows[0].count, 0);
   });
 
+  await t.test('query filters reject empty enum values and malformed canonical UUIDs', async () => {
+    const before = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM memory) AS legacy_entries, ' +
+        '(SELECT COUNT(*)::int FROM brain_entries) AS brain_entries'
+    );
+    const invalidRequests = [
+      { method: 'GET', path: '/memory/recent?type=', name: 'empty legacy Memory type' },
+      { method: 'GET', path: '/api/brain/recent?type=', name: 'empty canonical Brain type' },
+      { method: 'GET', path: '/api/brain/search?q=filter-validation&type=', name: 'empty canonical search type' },
+      { method: 'GET', path: '/api/brain/search?q=filter-validation&tags=one&tags=two', name: 'repeated canonical tags filter' },
+      { method: 'GET', path: '/memory/recent?type=note&type=task', name: 'repeated legacy Memory type filter' },
+      { method: 'DELETE', path: '/api/brain/entries/not-a-uuid', name: 'malformed canonical entry UUID' }
+    ];
+
+    for (const current of invalidRequests) {
+      const response = await fetch(baseUrl + current.path, {
+        method: current.method,
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      assert.equal(response.status, 400, current.name);
+      const body = await response.json();
+      assert.equal(typeof body.error, 'string', current.name + ' must return a structured error');
+    }
+
+    const validFilters = [
+      { path: '/memory/recent?type=note', name: 'valid legacy Memory enum' },
+      { path: '/api/brain/recent?type=decision', name: 'valid canonical Brain enum' }
+    ];
+    for (const current of validFilters) {
+      const response = await fetch(baseUrl + current.path, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      assert.equal(response.status, 200, current.name);
+    }
+
+    const after = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM memory) AS legacy_entries, ' +
+        '(SELECT COUNT(*)::int FROM brain_entries) AS brain_entries'
+    );
+    assert.deepEqual(after.rows[0], before.rows[0], 'invalid filters and malformed UUID must not mutate either store');
+  });
+
   await t.test('legacy Memory list and search reject non-integer and out-of-range limit values', async () => {
     const invalidLimits = [
       { name: 'zero', query: 'limit=0' },
