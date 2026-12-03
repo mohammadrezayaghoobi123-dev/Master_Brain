@@ -129,6 +129,47 @@ class SecretScannerTests(unittest.TestCase):
         self.assertIn("OPENROUTER_API_KEY", output.getvalue())
         self.assertNotIn(secret, output.getvalue())
 
+    def test_scans_utf16_env_instead_of_skipping_secret(self):
+        secret = "sk-or-v1-" + ("F" * 40)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / ".env.production").write_bytes(
+                ("OPENROUTER_API_KEY=" + secret + "\n").encode("utf-16")
+            )
+            findings = scan_repository(root)
+
+        self.assertEqual([(item.rule, item.line) for item in findings], [("OPENROUTER_API_KEY", 1)])
+        self.assertNotIn(secret, repr(findings))
+
+    def test_scans_utf32_env_instead_of_skipping_secret(self):
+        secret = "sk-or-v1-" + ("H" * 40)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / ".env.production").write_bytes(
+                ("OPENROUTER_API_KEY=" + secret + "\n").encode("utf-32")
+            )
+            findings = scan_repository(root)
+
+        self.assertEqual([(item.rule, item.line) for item in findings], [("OPENROUTER_API_KEY", 1)])
+        self.assertNotIn(secret, repr(findings))
+
+    def test_fails_closed_for_nul_file_without_supported_encoding_marker(self):
+        secret = "sk-or-v1-" + ("G" * 40)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / ".env").write_bytes(("OPENROUTER_API_KEY=" + secret).encode("utf-16-le"))
+            findings = scan_repository(root)
+
+        self.assertEqual([(item.rule, item.line) for item in findings], [("UNSCANNED_FILE_CONTAINS_NUL", 0)])
+        self.assertNotIn(secret, repr(findings))
+
+    def test_fails_closed_for_invalid_utf8_text_file(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / ".env").write_bytes(b"API_KEY=\xff\xfe\xfa")
+            findings = scan_repository(root)
+
+        self.assertEqual([(item.rule, item.line) for item in findings], [("UNSCANNED_FILE_INVALID_ENCODING", 0)])
 
 if __name__ == "__main__":
     unittest.main()

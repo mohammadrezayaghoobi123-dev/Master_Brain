@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 import os
 import re
 import sys
@@ -160,10 +161,26 @@ def scan_repository(root: Path) -> list[Finding]:
         except OSError as exc:
             raise OSError(f"Could not inspect file: {relative_path}") from exc
 
-        if b"\x00" in raw:
+        try:
+            if raw.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+                content = raw.decode("utf-32")
+            elif raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+                content = raw.decode("utf-16")
+            elif raw.startswith(codecs.BOM_UTF8):
+                content = raw.decode("utf-8-sig")
+            elif b"\x00" in raw:
+                findings.append(
+                    Finding(path=relative_path, line=0, rule="UNSCANNED_FILE_CONTAINS_NUL")
+                )
+                continue
+            else:
+                content = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            findings.append(
+                Finding(path=relative_path, line=0, rule="UNSCANNED_FILE_INVALID_ENCODING")
+            )
             continue
 
-        content = raw.decode("utf-8", errors="replace")
         findings.extend(scan_text(relative_path, content))
 
     return sorted(findings, key=lambda item: (item.path, item.line, item.rule))
