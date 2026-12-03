@@ -123,17 +123,17 @@ class ProductionChecklistEvidenceIntegrityTests(unittest.TestCase):
 
     def test_type_check_evidence_describes_actual_typed_validation(self):
         row = next(row for row in self.rows if row["id"] == "REL-012")
-        evidence = str(row["evidence"])
+        evidence = normalize_requirement(str(row["evidence"]))
 
         self.assertEqual(row["status"], "PARTIAL")
-        self.assertIn("validateBrainEntryInput", evidence)
+        self.assertIn("validatebrainentryinput", evidence)
         self.assertIn("typeof", evidence)
-        self.assertIn("Array.isArray", evidence)
-        self.assertNotIn("No email field", evidence)
+        self.assertIn("array isarray", evidence)
+        self.assertNotIn("no email field", evidence)
 
     def test_nested_object_evidence_describes_the_actual_bounds_gap(self):
         row = next(row for row in self.rows if row["id"] == "REL-016")
-        evidence = str(row["evidence"]).lower()
+        evidence = normalize_requirement(str(row["evidence"]))
 
         self.assertEqual(row["status"], "OPEN")
         self.assertIn("metadata", evidence)
