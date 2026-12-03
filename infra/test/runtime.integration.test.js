@@ -329,6 +329,8 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
       { name: 'fractional', query: 'limit=1.5' },
       { name: 'numeric prefix with suffix', query: 'limit=10abc' },
       { name: 'scientific notation', query: 'limit=1e1' },
+      { name: 'trailing line feed', query: 'limit=1%0A' },
+      { name: 'trailing carriage return', query: 'limit=1%0D' },
       { name: 'empty value', query: 'limit=' },
       { name: 'repeated values', query: 'limit=1&limit=2' }
     ];
