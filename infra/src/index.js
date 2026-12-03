@@ -589,7 +589,7 @@ app.get('/memory/recent', auth, async (req, res) => {
     const type = req.query.type;
 
     // Validate type if provided
-    if (type && !VALID_TYPES.includes(type)) {
+    if (type !== undefined && (typeof type !== 'string' || !VALID_TYPES.includes(type))) {
       return res.status(400).json({
         error: `Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`
       });
