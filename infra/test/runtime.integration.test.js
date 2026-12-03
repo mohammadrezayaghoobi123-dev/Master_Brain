@@ -448,6 +448,93 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.deepEqual(after.rows[0], before.rows[0], 'search filter validation must not mutate the Memory store');
   });
 
+  await t.test('legacy Memory search returns substring q, exact tag, and conjunctive filter results', async () => {
+    const fixtures = [
+      {
+        content: 'search-semantics-match alpha recovery plan',
+        tags: ['search-semantics-exact', 'search-semantics-combined']
+      },
+      {
+        content: 'search-semantics-match beta response plan',
+        tags: ['search-semantics-other']
+      },
+      {
+        content: 'search-semantics-unrelated gamma recovery plan',
+        tags: ['search-semantics-exact']
+      }
+    ];
+
+    const createdIds = [];
+    for (let index = 0; index < fixtures.length; index += 1) {
+      const current = fixtures[index];
+      const result = await append('legacy-search-semantics-' + index, {
+        type: 'note',
+        content: current.content,
+        tags: current.tags,
+        refs: ['runtime.integration.test.js']
+      });
+      assert.equal(result.status, 201, 'search fixture ' + index + ' must be created');
+      assert.equal(result.body.content, current.content);
+      createdIds.push(result.body.id);
+    }
+    assert.equal(new Set(createdIds).size, 3, 'each fixture must have a distinct persisted id');
+
+    async function search(query) {
+      const response = await fetch(baseUrl + '/memory/search?' + query, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      assert.equal(response.status, 200, 'valid search query must return HTTP 200: ' + query);
+      const result = await response.json();
+      assert.ok(Array.isArray(result), 'legacy search response must remain an array');
+      return result.map((entry) => entry.content).sort();
+    }
+
+    assert.deepEqual(
+      await search('q=search-semantics-match'),
+      [
+        'search-semantics-match alpha recovery plan',
+        'search-semantics-match beta response plan'
+      ].sort(),
+      'q-only search must return all substring matches and exclude unrelated content'
+    );
+
+    assert.deepEqual(
+      await search('tag=search-semantics-exact'),
+      [
+        'search-semantics-match alpha recovery plan',
+        'search-semantics-unrelated gamma recovery plan'
+      ].sort(),
+      'tag-only search must match the complete tag value'
+    );
+
+    assert.deepEqual(
+      await search('q=search-semantics-match&tag=search-semantics-combined'),
+      ['search-semantics-match alpha recovery plan'],
+      'combined q and tag filters must apply conjunctively'
+    );
+
+    assert.deepEqual(
+      await search('tag=search-semantics-exac'),
+      [],
+      'a tag prefix must not match a longer stored tag'
+    );
+    assert.deepEqual(
+      await search('q=search-semantics-missing'),
+      [],
+      'an unmatched text query must return an empty array'
+    );
+    assert.deepEqual(
+      await search('tag=search-semantics-missing'),
+      [],
+      'an unmatched tag query must return an empty array'
+    );
+
+    const persisted = await pool.query(
+      "SELECT COUNT(*)::int AS count FROM memory WHERE content LIKE 'search-semantics-%'"
+    );
+    assert.equal(persisted.rows[0].count, 3, 'search requests must not mutate the fixture rows');
+  });
+
   await t.test('legacy Memory append rejects invalid field shapes without persisting rows or receipts', async () => {
     const valid = {
       type: 'note',
