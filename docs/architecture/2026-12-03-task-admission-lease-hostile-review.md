@@ -2,7 +2,7 @@
 
 **Review date:** 2026-12-03  
 **Repository:** `mohammadrezayaghoobi123-dev/Master_Brain`  
-**Reviewed candidate:** `d417f3538633315a1a4387368d3c97bd4f2d9024`  
+**Reviewed candidate:** `2c9b95a6ec2ad6af97acbe68315bb9e97603db46`  
 **Review type:** Internal source-and-test review; not independent external assurance  
 **Outcome:** `NOT ESTABLISHED / NOT AUTHORIZED`
 
@@ -52,3 +52,40 @@ The following must be implemented and observed against the owning runtime before
 **OpenClaw privileged executor binding: NOT AUTHORIZED.**
 
 The next implementation step requires an explicit owner-approved identity/tenant and persistence contract. Until that decision exists, preserve the current frozen API and DB contracts and keep this work at design/evidence level.
+
+## Exact-head source verification addendum
+
+**Re-verified candidate:** `2c9b95a6ec2ad6af97acbe68315bb9e97603db46`  
+**Method:** Direct inspection of the exact candidate's source, schema, and tests; no runtime or database mutation.
+
+| Artifact | Blob SHA | Directly observed fact |
+|---|---|---|
+| `infra/src/auth.js` | `c0ebe53e86a45e0479a37bc375878becb7d1d6d9` | `createAuthMiddleware` accepts one configured `API_TOKEN`, compares the Bearer token, and calls `next()`; it does not construct a principal, tenant context, role, or scoped authorization object. |
+| `infra/src/index.js` | `d3cb6c62398e2998b2566454b4be8880dbbe5573` | The BrainEntry create route accepts optional request-body `source.user_id`; create, recent, search, stats, and delete queries contain no tenant predicate or principal-derived scope. The only write receipt is `brain_entry_idempotency`, keyed by the caller-supplied idempotency key. |
+| `infra/init.sql` | `8aeb9cc9ff6828e42633b4afbfe73cbe3434be85` | The canonical BrainEntry table has no `tenant_id`, owner/principal foreign key, RLS policy, task table, lease table, or result-receipt table. |
+| `infra/migrations/002_brain_entries_contract.sql` | `dc71907fbc5ceb18b025489339eb225f25b37032` | The additive migration reproduces the same shared BrainEntry and idempotency schema; it does not add tenant or execution authority. |
+| `infra/test/auth.test.js` | `75dedc45da46a6037b41b3b8861a190ec650f45e` | Auth tests establish missing/wrong Bearer rejection and token redaction. They do not establish user identity, tenant isolation, role checks, or scoped authorization. |
+| `infra/test/runtime.integration.test.js` | `73b8d66e9b011e754af327c1a1a967d2804fa3b7` | The BrainEntry integration test establishes same-key concurrent replay and payload-conflict behavior for one shared API token. It does not test tenant boundaries, task admission, lease generation, stale executors, or result receipt recovery. |
+
+### Hostile interpretation
+
+- **Workload authentication is not user authentication.** Constant-time comparison protects the shared secret comparison but does not create per-user identity or tenant authorization.
+- **Caller metadata is not authority.** A body field named `source.user_id` is data supplied by the caller; treating it as an authorization principal would be a privilege-escalation defect.
+- **Global idempotency is not tenant-safe idempotency.** The current primary key is global to the table and has no tenant namespace. A future multi-tenant contract must define server-derived scope and cross-tenant collision behavior before enabling tenants.
+- **Existing append replay proof is narrow.** It proves atomic persistence/replay for the current BrainEntry append contract when a key is supplied; it does not prove Task lifecycle semantics or exactly-once effects outside PostgreSQL.
+- **No safe implementation patch is inferred from this review.** Adding tenant IDs, principal derivation, RLS, task/lease tables, or new routes would change persistence and authorization contracts. These remain blocked pending an explicit owner-approved contract; no source, schema, or migration changes were made.
+
+### Updated disposition
+
+| Capability | Disposition |
+|---|---|
+| Shared service-token authentication | `PROVISIONALLY_SUPPORTED` for workload authentication only |
+| End-user principal derivation | `NOT ESTABLISHED` |
+| Tenant authorization and isolation | `NOT ESTABLISHED` |
+| Tenant-scoped idempotency | `NOT ESTABLISHED` |
+| Task Admission and atomic capacity control | `UNKNOWN / NOT AUTHORIZED` |
+| Receiver-side lease-generation fencing | `UNKNOWN / NOT AUTHORIZED` |
+| Stale executor/result rejection | `UNKNOWN / NOT AUTHORIZED` |
+| OpenClaw privileged execution | `NOT AUTHORIZED` |
+
+This addendum strengthens the source-level evidence only. It is not a deployment, penetration test, database isolation test, or external assurance report.
