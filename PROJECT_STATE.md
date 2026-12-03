@@ -1,3 +1,30 @@
+## Current-head verification addendum — 2026-12-03
+
+**Exact candidate HEAD after this documentation correction:** `241169e799f53dea2a8a1aa6d422ddd028280215` (parent `d417f3538633315a1a4387368d3c97bd4f2d9024`).  
+**Backend main:** `489d086d38f46165084c7b6c5bf918be83f9fa0a` — verified unchanged.  
+**Other protected main refs verified unchanged:** Chat-gpt `c17d5385a62d2d1ea3be7ff7577b52be7ffafb8b`; MCP Hub `07c0a5c392a50fbd1b4adde93be033f406e76243`; OpenClaw `2f5bb506ef61ab6e327df88133bfc68d95e0c90a`.
+
+### Exact-head CI for parent `d417f353...` (documentation-only child commit requires fresh CI)
+- Runtime Build and Contract CI (PR) `47170209650`: SUCCESS.
+- Runtime Build and Contract CI (push) `47170194993`: SUCCESS.
+- Quality Gate `47170209625`: SUCCESS.
+- PR Quality Checks `47170209613`: SUCCESS.
+- Root CI `47170209463`: FAILURE at the Production Checklist / Production Gate; parser reports **0 complete / 120 open**.
+- Organization Policy `47170209430`: FAILURE at the Production Readiness / aggregate gate; the same **0/120** release block remains.
+- Dashboard CI for Chat-gpt PR #561 head `7d37e518...`: `47161591187` SUCCESS, 20/20 tests, 0 failures, 0 skips. Full-history Gitleaks run `47161591073` SUCCESS, 6,308 commits scanned, no leaks; allowlist-necessity proof remains UNKNOWN / NOT RUN.
+
+These runs are for parent `d417f353...`, not the current child HEAD `241169e...`. A fresh exact-head CI run is required before claiming the documentation correction is verified.
+
+### Runtime authority findings at `d417f353...`
+- `infra/src/index.js` exposes health, BrainEntry CRUD/search/stats, and legacy Memory append/read/search/stats routes; no Task Admission, lease, executor, or task-result route was found.
+- `infra/src/auth.js` validates one configured static Bearer token. It does not derive end-user or tenant identity.
+- BrainEntry `source.user_id` is caller-supplied request metadata, not an authenticated principal.
+- `infra/init.sql` defines Legacy Memory and BrainEntry tables plus their idempotency receipts; it defines no task, lease, tenant-directory, executor-ownership, or task-result-receipt tables. No tenant key or row-level tenant policy was found in the reviewed schema.
+- Existing append idempotency is not Task Admission, lease-generation fencing, or an exactly-once external side-effect guarantee.
+- The detailed internal hostile review is recorded in `docs/architecture/2026-12-03-task-admission-lease-hostile-review.md`. Outcome: Task Admission UNKNOWN / NOT AUTHORIZED; receiver-side Lease Fencing UNKNOWN / NOT AUTHORIZED; tenant identity/isolation NOT ESTABLISHED; OpenClaw privileged executor binding NOT AUTHORIZED.
+
+The evidence table in Section 4 below is a historical snapshot for its explicitly named older parent and must not be interpreted as current-head CI evidence. The 120-item checklist remains unchanged and fail-closed. No API/DB/auth/tenant contract change, merge, deployment, or Production operation is authorized.
+
 # Project State: Master_Brain
 
 **Snapshot date:** 2026-12-03  
