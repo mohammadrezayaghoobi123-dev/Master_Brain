@@ -462,3 +462,43 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - Formal independent reviews: **0** submissions / **0** inline threads. Branch protection remains UNKNOWN (permission endpoint HTTP 403). PR #2 remains OPEN / DRAFT / unmerged.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback rehearsal, Staging, or Production deployment was performed.
+
+
+## Legacy Memory search result semantics and test-rate isolation — 2026-12-03 (exact candidate `3483aa539e7c1b2c760066dd39c845ce6171b365`)
+
+### Search contract coverage
+
+- Added one real HTTP/PostgreSQL integration test for Legacy `GET /memory/search`.
+- Three fixtures are created through the actual `POST /memory/append` route with unique idempotency keys and unique content/tags. The test verifies the API returns three distinct IDs before searching.
+- Assertions prove: (1) q-only case-insensitive substring results include exactly two fixture rows; (2) tag-only results match exactly the complete stored tag; (3) q plus tag uses conjunction and returns exactly the intersection; (4) tag-prefix lookalikes do not match; and (5) missing q and missing tag return empty arrays. The row count remains exactly three after all searches.
+- This is test-only characterization of existing query behavior. The Runtime SQL handler, API schema, database migrations, authentication, and response format were not changed.
+- The earlier boundary test remains in place: 8 malformed repeated/array/object/over-length q/tag forms return 400, while 4 documented optional/maximum-length values return 200.
+
+### Hostile failure analysis and test harness correction
+
+- First execution with the expanded test, exact run `47101697493` on commit `550155022953b0dd809793635d23c38a86ca0a71`, reported **39 passed / 2 failed**. The new search semantics test itself passed. A later existing append assertion failed with HTTP 429 rather than 201.
+- Root cause was traced to the single shared API server in `runtime.integration.test.js`: the default rate-limit window is 60 seconds with a maximum of 100 requests; the expanded integration suite exceeded that request budget before its final store-isolation test.
+- The test harness now sets `RATE_LIMIT_MAX=1000` only before requiring the app in `runtime.integration.test.js`. This remains a bounded test-only override and leaves all Runtime/Production defaults unchanged. Separate `auth.test.js:196-230` tests spawn their own child process with `RATE_LIMIT_MAX=1` and `RATE_LIMIT_WINDOW_MS=60000`, asserting a 401 followed by 429 on both `/memory/recent` and `/api/brain/recent`.
+- The exact corrected candidate Runtime run `47102000342` completed **41 passed / 0 failed / 0 skipped**. PostgreSQL 16 service, locked dependency installation, dependency audit (0 vulnerabilities), Compose configuration validation, production container build, and health smoke all succeeded.
+
+### Exact-candidate gates
+
+| Check | Run | Result |
+|---|---:|---|
+| PR Runtime Build and Contract CI | `47102000342` | **SUCCESS** — 41/41 tests; no skipped tests; PostgreSQL 16; 0 dependency vulnerabilities; Compose, image build, health smoke passed. |
+| Root CI | `47102000327` | Core CI Gate SUCCESS; overall FAILURE only because the source checklist reports **0 complete / 120 open** and Production Gate correctly fails. |
+| Organization Policy | `47102000419` | **46 Python guardrail tests passed**; non-release jobs PASS; production-readiness and aggregate gate correctly fail on **0/120**. |
+| Quality Gate / PR Quality Checks | `47102000414` / `47102000382` | SUCCESS. |
+
+The root `Lint & Test` job reports a successful job outcome but its Node Setup, dependency install, lint, and test steps are all SKIPPED because the repository root has no `package.json`. `infra/package.json` has no lint script either. No linter execution is claimed; REL-092 and REL-097 remain OPEN.
+
+### Residual state and disposition
+
+- `REL-012` remains **PARTIAL**. This slice closes the Legacy Memory search q/tag result semantics, not the complete API-wide type/shape/input matrix.
+- `REL-016` remains **OPEN** until approved metadata depth, key-count, per-value length, and aggregate-size bounds are defined.
+- Evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. Source checklist remains **0 complete / 120 open**; no checkboxes were changed, waived, or reclassified.
+- Backend `main` remains `489d086d38f46165084c7b6c5bf918be83f9fa0a` and unmodified. Current PR candidate compares **74 ahead / 0 behind**. PR #2 remains OPEN / DRAFT / unmerged.
+- Formal independent reviews remain **0** submissions / **0** inline threads. Branch protection remains UNKNOWN because the permission API returned HTTP 403.
+- Hub integration remains pinned to Backend `main` `489d086d38f46165084c7b6c5bf918be83f9fa0a`; its independent one-test integration run verifies `main`, not this candidate branch.
+
+**Disposition: NOT APPROVED for merge-to-production or deployment.** No main merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, external backup/restore, rollback rehearsal, Staging, or Production deployment was performed.
