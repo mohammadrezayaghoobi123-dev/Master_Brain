@@ -412,3 +412,11 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - Formal independent reviews: **0**; inline review threads: **0**. Branch protection remains UNKNOWN (permission endpoint HTTP 403). No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback rehearsal, or Production/Staging deployment was performed.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. All code-level evidence above is limited to the exact source and disposable CI environment.
+
+
+## Evidence-integrity regression and wording repair — 2026-12-03
+
+- The documentation refresh at `2cfbc2d5aa8e22f6f0b554b1af162d4233fa1571` triggered the repository's existing 46-test Python guardrail suite. That suite found one failed assertion: `test_type_check_evidence_describes_actual_typed_validation` could no longer find the normalized source terms `typeof` and `Array.isArray` in the `REL-012` evidence description.
+- Root cause was documentation wording only: the row summarized the validator as “type/shape checks” rather than preserving the concrete source guards that the evidence-integrity test requires.
+- The evidence text has been corrected to state that `validateBrainEntryInput` uses `typeof` and `Array.isArray`. The test file, assertion strength, source implementation, and `REL-012 = PARTIAL` status are unchanged.
+- The exact-head verification for this wording repair must confirm the complete Python guardrail suite returns to 46/46; until that run completes, this note records the repair but does not claim verification.

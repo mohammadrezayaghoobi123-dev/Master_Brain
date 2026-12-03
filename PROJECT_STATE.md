@@ -95,3 +95,4 @@ The root `PRODUCTION_CHECKLIST.md` contains 120 actual tasks and none are marked
 | 2026-12-03 | Added exact-head evidence for invalid BrainEntry input validation and Quick Start FAQ; repaired REL-012 traceability test regression without weakening assertions; refreshed the release snapshot at `62bc18c`. |
 | 2026-12-03 | Added test-first strict legacy `limit` validation for `/memory/recent` and `/memory/search`; verified 37/37 Runtime tests on PostgreSQL 16, preserved the 0/120 Production block, and refreshed exact-head evidence at `982f5cd`. |
 | 2026-12-03 | Added test-first Legacy/Canonical filter and UUID boundary coverage; corrected empty Legacy `type` filter handling; verified 38/38 Runtime tests on PostgreSQL 16 and refreshed `REL-012` without upgrading its PARTIAL status. |
+| 2026-12-03 | Restored the explicit `typeof` / `Array.isArray` source references required by the evidence-integrity guardrail; kept its assertions and REL-012 PARTIAL status unchanged. |
