@@ -402,6 +402,67 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     }
   });
 
+  await t.test('legacy Memory append rejects invalid field shapes without persisting rows or receipts', async () => {
+    const valid = {
+      type: 'note',
+      content: 'legacy-invalid-validation-baseline',
+      tags: [],
+      refs: []
+    };
+    const cases = [
+      { name: 'non-string type', patch: { type: 42 } },
+      { name: 'unsupported type', patch: { type: 'unsupported-type' } },
+      { name: 'empty type', patch: { type: '' } },
+      { name: 'non-string content', patch: { content: 42 } },
+      { name: 'empty content', patch: { content: '' } },
+      { name: 'oversized content', patch: { content: 'x'.repeat(50001) } },
+      { name: 'non-array tags', patch: { tags: 'integration' } },
+      { name: 'null tags', patch: { tags: null } },
+      { name: 'non-string tag member', patch: { tags: ['integration', 42] } },
+      { name: 'oversized tag member', patch: { tags: ['t'.repeat(256)] } },
+      { name: 'too many tags', patch: { tags: Array.from({ length: 21 }, (_, index) => 'tag-' + index) } },
+      { name: 'non-array refs', patch: { refs: 'reference' } },
+      { name: 'null refs', patch: { refs: null } },
+      { name: 'non-string ref member', patch: { refs: ['reference', 42] } },
+      { name: 'oversized ref member', patch: { refs: ['r'.repeat(256)] } },
+      { name: 'too many refs', patch: { refs: Array.from({ length: 21 }, (_, index) => 'ref-' + index) } },
+      { name: 'array request body', body: [] }
+    ];
+
+    const before = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM memory) AS entries, ' +
+        '(SELECT COUNT(*)::int FROM memory_idempotency) AS receipts'
+    );
+
+    for (let index = 0; index < cases.length; index += 1) {
+      const current = cases[index];
+      const body = current.body === undefined
+        ? { ...valid, content: 'legacy-invalid-validation-' + index, ...current.patch }
+        : current.body;
+      const response = await fetch(baseUrl + '/memory/append', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': 'legacy-invalid-validation-' + index
+        },
+        body: JSON.stringify(body)
+      });
+      const result = await response.json();
+
+      assert.equal(response.status, 400, current.name);
+      assert.equal(typeof result.error, 'string', current.name + ' must return a structured validation error');
+    }
+
+    const after = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM memory) AS entries, ' +
+        '(SELECT COUNT(*)::int FROM memory_idempotency) AS receipts'
+    );
+    assert.deepEqual(after.rows[0], before.rows[0], 'invalid Legacy Memory inputs must not create rows or idempotency receipts');
+  });
+
   await t.test('legacy Memory and canonical Brain use independent idempotency namespaces and isolated stores', async () => {
     const sharedKey = 'cross-surface-idempotency-001';
     const legacyPayload = {
