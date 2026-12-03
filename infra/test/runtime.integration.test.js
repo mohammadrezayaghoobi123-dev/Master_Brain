@@ -321,6 +321,41 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.equal(invalidRows.rows[0].count, 0);
   });
 
+  await t.test('legacy Memory list and search reject non-integer and out-of-range limit values', async () => {
+    const invalidLimits = [
+      { name: 'zero', query: 'limit=0' },
+      { name: 'above maximum', query: 'limit=101' },
+      { name: 'negative', query: 'limit=-1' },
+      { name: 'fractional', query: 'limit=1.5' },
+      { name: 'numeric prefix with suffix', query: 'limit=10abc' },
+      { name: 'scientific notation', query: 'limit=1e1' },
+      { name: 'empty value', query: 'limit=' },
+      { name: 'repeated values', query: 'limit=1&limit=2' }
+    ];
+    const routes = ['/memory/recent', '/memory/search'];
+
+    for (const route of routes) {
+      for (const current of invalidLimits) {
+        const response = await fetch(baseUrl + route + '?' + current.query, {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        assert.equal(response.status, 400, route + ' must reject ' + current.name);
+        assert.deepEqual(
+          await response.json(),
+          { error: 'limit must be an integer between 1 and 100' },
+          route + ' must return a stable limit validation error for ' + current.name
+        );
+      }
+
+      for (const validLimit of ['1', '100']) {
+        const response = await fetch(baseUrl + route + '?limit=' + validLimit, {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        assert.equal(response.status, 200, route + ' must accept boundary limit ' + validLimit);
+      }
+    }
+  });
+
   await t.test('legacy Memory and canonical Brain use independent idempotency namespaces and isolated stores', async () => {
     const sharedKey = 'cross-surface-idempotency-001';
     const legacyPayload = {
