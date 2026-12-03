@@ -351,7 +351,7 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - No independent human reviewer is required; internal hostile verification is the designated review method.
 - No merge to main, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore exercise, or Staging/Production deployment was performed.
 
-**Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. The exact-head engineering checks pass, but the 120-item release gate, authority decisions, independent review, and live-environment evidence remain outstanding.
+**Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. The exact-head engineering checks pass, but the 120-item release gate, authority decisions, internal hostile verification, and live-environment evidence remain outstanding.
 
 
 ## Exact-head legacy query validation repair — 2026-12-03 (PR #2 head `982f5cdf742a018571bea732aafe4f4dc4ad5662`)
@@ -409,7 +409,7 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - `REL-016` remains **OPEN** until approved nested metadata depth, key-count, per-value length, and aggregate-size bounds are defined; no arbitrary numeric limits were introduced.
 - The evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. The source checklist remains **0 complete / 120 open**. No checkbox, release threshold, or status was weakened.
 - Root `Lint & Test` is a successful workflow job, but the root Node setup/install/lint/test steps are **SKIPPED** because no root `package.json` exists; this is not proof of a real linter. `REL-092` and `REL-097` remain OPEN.
-- Formal independent reviews: **0**; inline review threads: **0**. Branch protection remains UNKNOWN (permission endpoint HTTP 403). No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback rehearsal, or Production/Staging deployment was performed.
+- Formal GitHub review submissions: **0**; inline review threads: **0** (not a release prerequisite under the current workflow directive). Internal hostile verification remains PARTIAL; branch protection remains UNKNOWN (permission endpoint HTTP 403). No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback rehearsal, or Production/Staging deployment was performed.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. All code-level evidence above is limited to the exact source and disposable CI environment.
 
@@ -429,7 +429,7 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - Exact PR Runtime run `47098674321`: **39 passed / 0 failed / 0 skipped**, PostgreSQL 16; dependency audit 0 vulnerabilities; Docker Compose validation, container build, and health smoke passed.
 - Root CI run `47098674268`: core CI Gate PASS; overall failure remains the intentional **0 complete / 120 open** Production Checklist gate. Organization Policy run `47098674376`: **46 Python guardrail tests passed**; all non-release checks passed; production-readiness/aggregate gate still fail on 0/120.
 - `REL-012` remains **PARTIAL** because broader Legacy `/memory/search` q/tag filter boundaries and some other query combinations remain incomplete. `REL-016` remains OPEN pending owner-approved nested metadata bounds.
-- Evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. Formal independent reviews remain zero. No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback, or Production/Staging deployment was performed.
+- Evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. No independent human review is required; internal hostile verification remains PARTIAL. No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback, or Production/Staging deployment was performed.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open.
 
@@ -459,7 +459,7 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - `REL-016` remains **OPEN** until approved nested metadata depth, key-count, per-value length, and aggregate-size bounds are defined.
 - The evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. The source checklist remains **0 complete / 120 open**. No checkbox, release threshold, or status was weakened.
 - Root lint evidence remains absent: root Node setup/install/lint/test steps were skipped, and `infra/package.json` has no lint script. `REL-092` and `REL-097` remain OPEN.
-- Formal independent reviews: **0** submissions / **0** inline threads. Branch protection remains UNKNOWN (permission endpoint HTTP 403). PR #2 remains OPEN / DRAFT / unmerged.
+- Formal human-review submissions: **0** (not a release prerequisite); internal hostile verification remains PARTIAL. Branch protection remains UNKNOWN (permission endpoint HTTP 403). PR #2 remains OPEN / DRAFT / unmerged.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback rehearsal, Staging, or Production deployment was performed.
 
@@ -498,7 +498,7 @@ The root `Lint & Test` job reports a successful job outcome but its Node Setup, 
 - `REL-016` remains **OPEN** until approved metadata depth, key-count, per-value length, and aggregate-size bounds are defined.
 - Evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. Source checklist remains **0 complete / 120 open**; no checkboxes were changed, waived, or reclassified.
 - Backend `main` remains `489d086d38f46165084c7b6c5bf918be83f9fa0a` and unmodified. Current PR candidate compares **74 ahead / 0 behind**. PR #2 remains OPEN / DRAFT / unmerged.
-- Formal independent reviews remain **0** submissions / **0** inline threads. Branch protection remains UNKNOWN because the permission API returned HTTP 403.
+- Formal human-review submissions remain **0** (not a release prerequisite); internal hostile verification remains PARTIAL. Branch protection remains UNKNOWN because the permission API returned HTTP 403.
 - Hub integration remains pinned to Backend `main` `489d086d38f46165084c7b6c5bf918be83f9fa0a`; its separate one-test integration run verifies `main`, not this candidate branch.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** No main merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, external backup/restore, rollback rehearsal, Staging, or Production deployment was performed.
