@@ -185,7 +185,7 @@ The line number is from the exact checklist blob SHA above. IDs are stable for t
 5. **Observability:** add explicit security-event logging and metrics/alerts only after privacy, retention, ownership, and production telemetry destination are approved. Do not log raw IP/PII or full errors without a redaction threat model.
 6. **Secrets incident:** candidate-branch redaction and a green current-tree scan are containment only. Verify provider-side revocation/rotation and repository-history exposure independently. Never paste or print the value.
 7. **Documentation and scope:** reconcile `docs/PROJECT_BRIEF.md`, the runtime-bearing repository tree, and the frozen contracts in `PROJECT_STATE.md`. Scope exclusions for UI screenshots, payment data, and end-user guides require owner approval.
-8. **Release governance:** verify branch protection with an authorized GitHub permission, establish required checks/review policy, and obtain independent review. The branch-protection endpoint was permission-denied in the latest audit; its state remains UNKNOWN.
+8. **Release governance:** verify branch protection with an authorized GitHub permission, establish required checks and record internal hostile-verification passes. Independent human review is not a prerequisite under the current workflow directive. The branch-protection endpoint was permission-denied in the latest audit; its state remains UNKNOWN.
 
 ## Adversarial acceptance rules
 
@@ -246,7 +246,7 @@ This addendum supplements the dated first-pass row inventory above. It does not 
 
 The item-level evidence inventory remains **66 PASS / 24 PARTIAL / 20 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. The source checklist remains **0 complete / 120 open**. No item was bulk-checked, waived, or reclassified.
 
-**Release decision remains NOT APPROVED.** No production deployment or live environment validation is claimed. Independent review and authorized branch-protection evidence remain outstanding.
+**Release decision remains NOT APPROVED.** No production deployment or live environment validation is claimed. Internal hostile verification is the designated review method; authorized branch-protection evidence remains outstanding.
 
 ## Current exact candidate evidence update — 2026-12-03
 
@@ -274,4 +274,4 @@ The item-level evidence inventory remains **66 PASS / 24 PARTIAL / 20 OPEN / 3 U
 - REL-012 remains PARTIAL: 13 invalid BrainEntry request body cases now prove HTTP 400 and zero persisted records/receipts, but other query/read/search and legacy route cases remain untested. REL-016 remains OPEN pending approved nested metadata limits. REL-109 is PASS due the FAQ; REL-110 remains OPEN because no support contact is authorized.
 - No main merge, production deployment, live migration, credential rotation, backup/restore, monitoring acceptance, or rollback rehearsal was performed.
 
-**Release decision: NOT APPROVED.** The 120-item Production Gate remains fail-closed; independent review and real environment evidence are still required.
+**Release decision: NOT APPROVED.** The 120-item Production Gate remains fail-closed; internal hostile verification and real environment evidence are still required.

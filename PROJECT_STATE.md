@@ -52,13 +52,13 @@ The legacy `/memory/*` API writes to `memory` and uses `memory_idempotency`. The
 | Root Node lint/test execution | Root CI run `47102896445`, `Lint & Test` job | Node setup, dependency install, lint, and test steps SKIPPED because no root `package.json` exists | This is not a real lint/test pass. `infra/package.json` also has no lint script; REL-092 and REL-097 remain OPEN. |
 | Production checklist | current source `PRODUCTION_CHECKLIST.md` | 0/120 complete; 120 open | No checkboxes were modified, waived, or reclassified. |
 | Evidence matrix | current `docs/PRODUCTION_CHECKLIST_EVIDENCE_MATRIX.md` | 67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A | PASS is limited to cited source/test behavior; it does not mark checklist items complete. |
-| Independent review | PR #2 formal review submissions / review threads | 0 / 0 recorded | An independent review remains outstanding. |
+| Internal hostile review | Recorded adversarial verification passes | PARTIAL | Source, contract, and CI evidence have been challenged; deployed runtime, concurrency, and live-environment proofs remain open. No independent human reviewer is required under the current workflow directive. |
 | Branch protection | GitHub API permission response | UNKNOWN | Connected integration received HTTP 403; protection is neither confirmed enabled nor disabled. |
 | Production deployment | No independently verifiable live environment | UNKNOWN | DNS/TLS, live secrets, production traffic, backup/restore, monitoring, and rollback remain unverified. |
 
 Pre-refresh PR HEAD `1d0e2916d18b6249622a5ec389a3ac2a12b9480a` was based on current Backend `main` `489d086d38f46165084c7b6c5bf918be83f9fa0a` (75 ahead / 0 behind); no write occurred to `main`. This evidence-only update is a child of that verified HEAD and does not change Runtime behavior. The latest Runtime test-source changes are at `3483aa539e7c1b2c760066dd39c845ce6171b365`; exact runtime CI run `47102896533` on pre-refresh HEAD passed 41/41. PR #2 remains Draft/Open. `REL-012` remains PARTIAL: exact Runtime evidence covers 13 invalid BrainEntry bodies, 10 malformed Legacy `limit` forms on both read routes, empty/repeated Legacy and Canonical enum filters, repeated Canonical tags, malformed UUIDs, 17 invalid Legacy `/memory/append` bodies with row/receipt count invariance, 8 invalid plus 4 valid Legacy `/memory/search` q/tag input boundaries, and real-result assertions for q-only substring match, exact tag match, q-and-tag conjunction, tag-prefix rejection, and unmatched q/tag results. Search fixture rows remain unchanged by search. The integration harness uses `RATE_LIMIT_MAX=1000` only for its shared test server to avoid exhausting the default 100-request window; `auth.test.js` independently verifies both API route families still return 429 after the first request with limit 1. This is a test-only setting, not a Runtime or Production change. `REL-016` remains OPEN pending owner-approved nested metadata bounds. `REL-092`/`REL-097` remain OPEN because no real linter ran. `REL-109` is PASS based on the source-aligned Quick Start FAQ; `REL-110` remains OPEN because no support owner/contact is authorized.
 
-**Release decision: NOT APPROVED for Production.** Keep PR #2 Draft/Open until the 120 requirements have evidence-backed closure or formally authorized scope dispositions, independent review is recorded, and real deployment controls are verified.
+**Release decision: NOT APPROVED for Production.** Keep PR #2 Draft/Open until the 120 requirements have evidence-backed closure or formally authorized scope dispositions, internal hostile verification is recorded for the exact candidate, and real deployment controls are verified.
 
 ## 6. Frozen Decisions
 
@@ -84,7 +84,7 @@ The root `PRODUCTION_CHECKLIST.md` contains 120 actual tasks and none are marked
 3. Obtain the required owner decision for the discrepancy between the governance-only Project Brief and the implemented Runtime service, and for all scope-dependent N/A classifications.
 4. Verify provider-side credential revocation/rotation and repository-history exposure independently; current-tree redaction is not revocation.
 5. Verify an approved hosting topology, DNS/TLS, reverse-proxy client identity, live secret configuration, database migration, backup/restore, monitoring, and rollback in a real non-production environment.
-6. Obtain an authorized independent reviewer and verify branch protection/rulesets with a permissioned GitHub connection.
+6. Complete and record the internal hostile-verification passes against the exact candidate, and verify branch protection/rulesets with a permissioned GitHub connection. Branch protection remains UNKNOWN until the required read access is available.
 
 ## 9. Changelog
 

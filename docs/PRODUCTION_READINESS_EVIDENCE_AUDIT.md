@@ -206,14 +206,14 @@ No Sentry-equivalent error tracking, metrics export, alerting rules, or deployme
 | P1 | Idempotency receipts grow indefinitely | Capacity forecast and explicit retention/guarantee decision |
 | P1 | No deterministic lint or coverage gate | CI-enforced lint and coverage threshold |
 | P1 | Exposed provider credential requires rotation | Provider-side revocation, replacement, and history verification |
-| P1 | No branch protection / independent review | Required status checks, independent review, protected main |
+| P1 | Branch protection and hostile-verification evidence | Required status checks, protected main, recorded internal hostile verification |
 | P2 | Monitoring absent | Staging telemetry, SLOs, alert test, incident runbook |
 
 ## Release decision
 
 **NOT APPROVED for merge-to-production or deployment.**
 
-Runtime CI is green for the tested code paths. That is not equivalent to production readiness. No staging deployment, live database migration, backup/restore exercise, external review, or production deployment has been performed. Keep the Runtime PR in Draft until remaining P0 controls, independent review, and repository release gates are satisfied.
+Runtime CI is green for the tested code paths. That is not equivalent to production readiness. No staging deployment, live database migration, backup/restore exercise, or production deployment has been performed. Internal hostile review is the designated review method; it does not replace missing environment proofs. Keep the Runtime PR in Draft until remaining P0 controls, internal hostile verification, and repository release gates are satisfied.
 
 ## Verification refresh — 2026-12-02
 
@@ -244,7 +244,7 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 ### Governance and adversarial boundary
 
 - Repository rulesets API returned an empty list. The branch-protection endpoint returned HTTP 403 (integration permission denied), so branch protection is **UNKNOWN / NOT VERIFIED** in this refresh; do not infer a definitive protection state from the denied request.
-- No independent reviewer evidence was added by these CI runs.
+- These CI runs are automation evidence only; they do not complete the required internal hostile-verification passes.
 - The checklist was not edited, no requirement was marked complete, and no gate was weakened.
 - No merge, deployment, live database migration, credential revocation, or Git-history rewrite was performed.
 - Provider-side revocation of the previously exposed credential remains unverified. Current-tree redaction is containment, not revocation or history remediation.
@@ -259,7 +259,7 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - Added `docs/PRODUCTION_CHECKLIST_EVIDENCE_MATRIX.md` containing one row for each of the **120** real checklist task lines, tied to the exact source line and checklist blob.
 - The matrix separates code/test PASS from deployment proof and preserves PARTIAL, OPEN, UNKNOWN, authority-blocked, external-blocked, and pending-scope classifications.
 - Candidate CI snapshot: `fb68158b832afef24380007693312c00c26a468c`. Root CI run `46855411241` and organization policy run `46855410267` correctly failed the Production Gate on 0 complete / 120 open; 25 Python guardrail tests passed. Runtime CI `46855410295` passed `npm test --prefix infra` with 0 skipped tests, PostgreSQL 16 integration/migrations, dependency audit (0 vulnerabilities), container build, and health smoke.
-- The matrix is an engineering evidence baseline, not a declaration that all assessments are final or a waiver of owner authority. Its new documentation commit will be tested independently; all earlier CI evidence remains pinned to the snapshot above.
+- The matrix is an engineering evidence baseline, not a declaration that all assessments are final or a waiver of owner authority. Its new documentation commit will be tested against its exact commit in CI; all earlier CI evidence remains pinned to the snapshot above.
 - No source checklist boxes changed. No Runtime contract/schema, production service, database, secret, branch protection, merge, or deployment was changed.
 
 
@@ -303,11 +303,11 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 ### Governance and release boundary
 
 - Source checklist remains **0/120 complete / 120 open**. The evidence inventory remains 66 PASS / 24 PARTIAL / 20 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A. No row or checkbox was reclassified by this CI refresh.
-- Formal GitHub review submissions: **0**; inline review threads: **0**. Independent review remains outstanding.
+- Formal GitHub review submissions: **0**; inline review threads: **0**. Independent human review is not required under the current workflow directive; internal hostile verification is the review method and remains PARTIAL until each pass is recorded.
 - Branch protection remains **UNKNOWN** because the connected integration received HTTP 403 for the permissioned endpoint.
 - No merge, production deployment, live migration, credential rotation/revocation, DNS/TLS change, monitoring deployment, or backup/restore exercise was performed.
 
-**Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. The code-level contract correction is verified in disposable CI, but the 120-item production gate, independent review, authority decisions, and real-environment proofs remain open.
+**Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. The code-level contract correction is verified in disposable CI, but the 120-item production gate, internal hostile verification, authority decisions, and real-environment proofs remain open.
 
 ## Exact-head verification and evidence-integrity repair — 2026-12-03 (PR head `62bc18c`)
 
@@ -348,7 +348,7 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 ### Environment, authority, and non-actions
 
 - Branch protection remains UNKNOWN because the connected integration received HTTP 403 for the permissioned endpoint.
-- No independent reviewer is recorded.
+- No independent human reviewer is required; internal hostile verification is the designated review method.
 - No merge to main, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore exercise, or Staging/Production deployment was performed.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. The exact-head engineering checks pass, but the 120-item release gate, authority decisions, independent review, and live-environment evidence remain outstanding.
@@ -380,7 +380,7 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - `REL-016` remains **OPEN** until approved nested metadata depth, key-count, per-value length, and aggregate-size bounds are defined; no arbitrary numeric limits were introduced.
 - The evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. The source checklist remains **0 complete / 120 open**. No checkbox, release threshold, or status was weakened.
 - Root `Lint & Test` reports a successful job, but the root Node setup/install/lint/test steps are **SKIPPED** because there is no root `package.json`; this is not proof of a real linter. `REL-092` and `REL-097` remain OPEN.
-- Formal independent reviews: **0**. Branch protection remains UNKNOWN (permission endpoint HTTP 403). No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback rehearsal, or Production/Staging deployment was performed.
+- Formal human-review submissions: **0** (not a release prerequisite); internal hostile verification remains PARTIAL. Branch protection remains UNKNOWN (permission endpoint HTTP 403). No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback rehearsal, or Production/Staging deployment was performed.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. All code-level evidence above is limited to the exact source and disposable CI environment.
 
@@ -499,7 +499,7 @@ The root `Lint & Test` job reports a successful job outcome but its Node Setup, 
 - Evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. Source checklist remains **0 complete / 120 open**; no checkboxes were changed, waived, or reclassified.
 - Backend `main` remains `489d086d38f46165084c7b6c5bf918be83f9fa0a` and unmodified. Current PR candidate compares **74 ahead / 0 behind**. PR #2 remains OPEN / DRAFT / unmerged.
 - Formal independent reviews remain **0** submissions / **0** inline threads. Branch protection remains UNKNOWN because the permission API returned HTTP 403.
-- Hub integration remains pinned to Backend `main` `489d086d38f46165084c7b6c5bf918be83f9fa0a`; its independent one-test integration run verifies `main`, not this candidate branch.
+- Hub integration remains pinned to Backend `main` `489d086d38f46165084c7b6c5bf918be83f9fa0a`; its separate one-test integration run verifies `main`, not this candidate branch.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** No main merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, external backup/restore, rollback rehearsal, Staging, or Production deployment was performed.
 
