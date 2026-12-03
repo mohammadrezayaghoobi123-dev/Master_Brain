@@ -352,3 +352,34 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - No merge to main, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore exercise, or Staging/Production deployment was performed.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. The exact-head engineering checks pass, but the 120-item release gate, authority decisions, independent review, and live-environment evidence remain outstanding.
+
+
+## Exact-head legacy query validation repair — 2026-12-03 (PR #2 head `982f5cdf742a018571bea732aafe4f4dc4ad5662`)
+
+### Scope and hostile finding
+
+- Backend `main`: `489d086d38f46165084c7b6c5bf918be83f9fa0a` (unchanged).
+- PR #2 is OPEN / DRAFT / unmerged; exact comparison to current main: **62 commits ahead / 0 behind**.
+- Hostile review found that legacy `/memory/recent` and `/memory/search` used `parseInt(...)` followed by clamping/defaulting. That accepted or silently transformed malformed values such as zero, a fractional value, a numeric prefix with suffix, or values above the documented maximum. The OpenAPI contract specifies an integer range of 1–100.
+- Test-first commit `1e1ea06521365f6b04a6b158c6803faa3feaa0e7` added the regression matrix. PR Runtime run `47095076703` demonstrated the expected red result: `/memory/recent?limit=0` was accepted instead of returning HTTP 400.
+- Implementation commit `f850a7e73f5f69ac65a87ec6aadcb5852aa292dc` adds a strict `parseMemoryLimit` parser and applies it to both legacy read routes. Omitted values retain the previous route-specific defaults (10 and 20); valid integer values 1–100 are accepted; malformed, duplicate, non-integer, zero, and out-of-range values return HTTP 400. No data model, auth, persistence, API path, or OpenAPI limit was changed.
+- Follow-up commit `982f5cdf742a018571bea732aafe4f4dc4ad5662` adds adversarial LF/CR query cases. They are rejected by the existing parser; no speculative parser change was made.
+
+### Exact-head verification
+
+| Check | Exact evidence | Result and boundary |
+|---|---|---|
+| PR Runtime Build and Contract CI | run `47095555794`, exact head `982f5cd` | **37 passed / 0 failed / 0 skipped**, PostgreSQL 16 disposable service; dependency audit 0 vulnerabilities; Compose validation, production container build, and health smoke passed. |
+| Root CI | run `47095555865` | Core CI Gate PASS; overall FAIL because source checklist is **0 complete / 120 open**; Production Gate correctly fails. |
+| Organization Policy | run `47095555809` | Python guardrail suite **46 passed / 0 failed**; non-release policy jobs PASS; production readiness and aggregate gate correctly fail on **0/120**. |
+| Quality Gate / Repository Quality and Secret Scan | runs `47095555705` / `47095555818` | PASS within the scope of those quality and secret-scan jobs. |
+
+### Residual gaps and release decision
+
+- `REL-012` remains **PARTIAL**. The new legacy query-limit coverage does not complete canonical/legacy query and filter combinations, malformed UUID coverage, or the legacy append field-type matrix. The 13 invalid BrainEntry body cases remain covered.
+- `REL-016` remains **OPEN** until approved nested metadata depth, key-count, per-value length, and aggregate-size bounds are defined; no arbitrary numeric limits were introduced.
+- The evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. The source checklist remains **0 complete / 120 open**. No checkbox, release threshold, or status was weakened.
+- Root `Lint & Test` reports a successful job, but the root Node setup/install/lint/test steps are **SKIPPED** because there is no root `package.json`; this is not proof of a real linter. `REL-092` and `REL-097` remain OPEN.
+- Formal independent reviews: **0**. Branch protection remains UNKNOWN (permission endpoint HTTP 403). No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback rehearsal, or Production/Staging deployment was performed.
+
+**Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open. All code-level evidence above is limited to the exact source and disposable CI environment.
