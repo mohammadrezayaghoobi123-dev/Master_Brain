@@ -1,6 +1,6 @@
 # Project Brief: Master_Brain
 
-> As-built repository snapshot: 2026-12-02. This describes observable source and CI evidence; it does not grant product-scope, API, data-model, authentication, or production-release approval.
+> As-built repository snapshot: 2026-12-03 (PR #2 source/test candidate). This describes observable source and CI evidence; it does not grant product-scope, API, data-model, authentication, or production-release approval.
 
 ## 1. Project Overview
 
@@ -48,7 +48,7 @@ The API uses a PostgreSQL connection pool with bounded connection and statement 
 | GET | `/memory/search` | Bearer token | Search legacy Memory records |
 | GET | `/memory/stats` | Bearer token | Legacy Memory statistics |
 
-On current `main` at `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`, `Idempotency-Key` is an optional extension for canonical BrainEntry POST: when supplied, receiver-side replay protection is applied; when omitted, the documented create request is accepted without that replay receipt. The governance PR branch was compared with current main immediately before this documentation refresh: **41 commits ahead / 0 behind**. Its `infra/src/index.js` blob is byte-identical to current main, including the optional-header behavior. The earlier branch-divergence warning is stale and no longer applies. Keep the PR Draft until fresh exact-head CI and all release/authority gates are satisfied.
+On current `main` at `489d086d38f46165084c7b6c5bf918be83f9fa0a`, `Idempotency-Key` is an optional extension for canonical BrainEntry POST: when supplied, receiver-side replay protection is applied; when omitted, the documented create request is accepted without that replay receipt. The governance PR source/test candidate `7de00c0b5de7c0e23885d5da9a7f07682215c6df` compares with current main as **71 commits ahead / 0 behind**. Its latest Runtime test commit changes the integration suite only; no write was made to current main. Keep the PR Draft until release/authority gates and independent review are satisfied.
 
 ## 6. Persistence Boundaries
 
@@ -77,11 +77,12 @@ The repository's freeze rule remains in force for API paths and names, database 
 
 ## 10. Verification and Release Status
 
-- The main checklist source contains 120 actual Markdown tasks; current main has 0 completed and 120 open.
-- The fail-closed production-readiness job correctly remains blocked while those tasks lack evidence. No checklist items are checked or waived by this documentation change.
-- Quality Gate run `46874291185` passed on main commit `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`.
-- The latest inspected root CI run on that main SHA, `46892192576`, failed, but GitHub returned no job records; the cause remains UNKNOWN and is not described as a successful CI result.
-- Runtime Build and Contract CI run `46892196352` passed on the exact current main SHA `a2ac64f2b6d602059f7a3b2c9f31c7a4e6bc8104`: **34 tests passed / 0 skipped**, PostgreSQL 16 integration/migrations, dependency audit with 0 vulnerabilities, Compose runtime-setting mapping assertions, Docker build, and container health smoke. This proves only the disposable CI environment, not a live deployment.
-- On the pre-refresh governance PR candidate `3634cb6af1ddc554fd4f651d94dc0f0a3beaab36`, Runtime CI `46916580226`, Quality Gate `46916580274`, and PR Quality `46916580344` passed; the root Production Checklist and organization Production Readiness gates correctly failed on 120 open items. The docs-only refresh triggers new exact-head runs.
+- Current Backend `main` is `489d086d38f46165084c7b6c5bf918be83f9fa0a`; it was not modified. PR #2 source/test candidate `7de00c0b5de7c0e23885d5da9a7f07682215c6df` compares 71 commits ahead / 0 behind.
+- Runtime Build and Contract CI run `47099573857` passed on that exact source/test candidate: **40 tests passed / 0 failed / 0 skipped**, PostgreSQL 16 integration, dependency audit with 0 vulnerabilities, Compose validation, production container build, and container health smoke. This proves only the disposable CI environment.
+- Organization Policy run `47099574031` passed all non-release checks, including **46 Python guardrail tests**; production readiness and the aggregate gate correctly failed because the checklist remains **0 complete / 120 open**.
+- Quality Gate run `47099573872` and PR Quality Checks run `47099574335` passed on the same candidate.
+- Root CI run `47099573821` passed the core CI Gate but failed the mandatory checklist and Production Gate on **0 complete / 120 open**. Its root Node Setup, Install, Lint, and Test steps were skipped because no root `package.json` exists. The Runtime package also has no lint script, so this is not evidence that a linter ran; REL-092 and REL-097 remain OPEN.
+- The latest Runtime test-only commit adds invalid and valid query-boundary coverage for Legacy `/memory/search`; it does not change Runtime source, API, schema, auth, or persistence. REL-012 remains PARTIAL pending broader positive q/tag result and combined-filter assertions. REL-016 remains OPEN pending authorized nested metadata bounds.
+- Formal independent reviews remain **0**; branch protection remains UNKNOWN because the connected permission endpoint returned HTTP 403. The source checklist remains **0/120** and no checkbox has been checked or waived.
 
-**Release decision: NOT APPROVED for Production.** Keep the governance PR Draft until fresh exact-head CI is complete, project-scope authority and frozen-contract consistency are resolved, and the 120-item evidence gate is satisfied.
+**Release decision: NOT APPROVED for Production.** Keep PR #2 Draft/Open until the readiness evidence is complete, authority decisions are recorded, an independent review is obtained, and real deployment controls are verified.

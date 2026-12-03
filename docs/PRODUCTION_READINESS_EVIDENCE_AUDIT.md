@@ -432,3 +432,33 @@ Some Runtime test logs intentionally contain simulated health-check failure and 
 - Evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. Formal independent reviews remain zero. No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback, or Production/Staging deployment was performed.
 
 **Disposition: NOT APPROVED for merge-to-production or deployment.** Keep PR #2 Draft/Open.
+
+
+## Legacy Memory search query-boundary coverage — 2026-12-03 (exact source/test candidate `7de00c0b5de7c0e23885d5da9a7f07682215c6df`)
+
+### Hostile source review and change scope
+
+- Current Backend `main`: `489d086d38f46165084c7b6c5bf918be83f9fa0a`; it was not modified. The exact source/test candidate compares **71 commits ahead / 0 behind**.
+- The latest candidate commit changes only `infra/test/runtime.integration.test.js`; it does not change Runtime production code, Swagger/OpenAPI, database migrations, API paths, authentication, or persistence.
+- Review of the Legacy `/memory/search` handler and OpenAPI contract confirmed that `q` and `tag` are optional string parameters with maximum lengths 500 and 255 and no `minLength`. Accordingly, empty supplied values remain accepted as documented optional-filter behavior. Repeated, array-shaped, object-shaped, and over-length values are rejected.
+- The new HTTP test covers 8 invalid q/tag forms (repeated q/tag, array q/tag, object q/tag, and over-length q/tag) and 4 valid boundaries (empty q, empty tag, q at 500 characters, and tag at 255 characters). It also snapshots the Legacy Memory row count and verifies search requests do not mutate it.
+- This is a coverage-only commit, not a red-green production bug fix. No test assertion was weakened and no implementation behavior was changed.
+
+### Exact-candidate CI evidence
+
+| Check | Exact evidence | Result and boundary |
+|---|---|---|
+| PR Runtime Build and Contract CI | run `47099573857`, exact candidate `7de00c0` | **40 passed / 0 failed / 0 skipped**, PostgreSQL 16 disposable service; dependency audit 0 vulnerabilities; Compose validation, production container build, and health smoke passed. |
+| Root CI | run `47099573821` | Core CI Gate PASS; overall FAIL because the source checklist is **0 complete / 120 open**; Production Gate correctly fails. Root Node Setup/Install/Lint/Test steps were SKIPPED because no root `package.json` exists. |
+| Organization Policy | run `47099574031` | **46 Python guardrail tests passed**; non-release policy jobs PASS; production-readiness and aggregate gate correctly fail on **0/120**. |
+| Quality Gate / PR Quality Checks | runs `47099573872` / `47099574335` | PASS within the scope of those quality checks. |
+
+### Residual gaps and release decision
+
+- `REL-012` remains **PARTIAL**. Input-shape and size boundaries for Legacy `/memory/search` are now covered, but exact q-only substring, tag-only exact-match, combined q-and-tag conjunction, and negative search-result semantics still need explicit HTTP assertions.
+- `REL-016` remains **OPEN** until approved nested metadata depth, key-count, per-value length, and aggregate-size bounds are defined.
+- The evidence inventory remains **67 PASS / 24 PARTIAL / 19 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. The source checklist remains **0 complete / 120 open**. No checkbox, release threshold, or status was weakened.
+- Root lint evidence remains absent: root Node setup/install/lint/test steps were skipped, and `infra/package.json` has no lint script. `REL-092` and `REL-097` remain OPEN.
+- Formal independent reviews: **0** submissions / **0** inline threads. Branch protection remains UNKNOWN (permission endpoint HTTP 403). PR #2 remains OPEN / DRAFT / unmerged.
+
+**Disposition: NOT APPROVED for merge-to-production or deployment.** No merge, live migration, credential rotation/revocation, DNS/TLS update, monitoring deployment, backup/restore, rollback rehearsal, Staging, or Production deployment was performed.
