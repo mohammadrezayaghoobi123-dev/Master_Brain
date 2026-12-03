@@ -293,7 +293,7 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     for (let index = 0; index < cases.length; index += 1) {
       const current = cases[index];
       const body = current.body === undefined
-        ? { ...valid, ...current.patch, content: 'invalid-type-matrix-' + index }
+        ? { ...valid, content: 'invalid-type-matrix-' + index, ...current.patch }
         : current.body;
       const response = await fetch(baseUrl + '/api/brain/entries', {
         method: 'POST',
