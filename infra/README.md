@@ -76,7 +76,7 @@ The PostgreSQL integration tests run when `RUN_DB_INTEGRATION_TESTS=1` and `DATA
 The /api/brain/* routes implement the Hub's BrainEntry contract independently of the legacy /memory/* API:
 
 - GET /api/brain/health — unauthenticated database readiness.
-- POST /api/brain/entries — authenticated full BrainEntry persistence. An Idempotency-Key is required; the key is bound to the canonical request hash and stored response in one PostgreSQL transaction. First write returns 201, same-key/same-request replay returns 200, and same-key/different-request reuse returns 409.
+- POST /api/brain/entries — authenticated full BrainEntry persistence. `Idempotency-Key` is an optional API extension, not a required request field. When supplied, the key is bound to the canonical request hash and stored response in one PostgreSQL transaction: the first write returns 201, same-key/same-request replay returns 200, and same-key/different-request reuse returns 409. Without the header, the API accepts the create request (201) but does not create an idempotency receipt, so the caller must not automatically retry an ambiguous write. The current Master Brain MCP Hub sends a deterministic idempotency key for each save.
 - GET /api/brain/recent, GET /api/brain/search, and GET /api/brain/stats — authenticated reads.
 - DELETE /api/brain/entries/:id — authenticated UUID deletion.
 
@@ -89,10 +89,10 @@ Search modes: keyword uses substring search; hybrid combines substring, PostgreS
 The legacy Memory API and the canonical Brain API are separate compatibility surfaces, not aliases over one shared record store.
 
 - `POST /memory/append` stores rows in `memory` and uses `memory_idempotency` when an optional key is supplied.
-- `POST /api/brain/entries` stores rows in `brain_entries` and requires a key recorded in `brain_entry_idempotency`.
+- `POST /api/brain/entries` stores rows in `brain_entries`; the `Idempotency-Key` header is optional, and when supplied its receipt is recorded in `brain_entry_idempotency`.
 - Idempotency keys are scoped to their API surface. Reusing the same key once on each API does not replay across surfaces and does not create a cross-surface conflict. Same-key replay and payload-conflict detection apply within each surface independently.
 - `/memory/*` reads only the legacy `memory` table. `/api/brain/*` reads only `brain_entries`. A write to one surface is not automatically copied, migrated, or made visible through the other surface.
-- A legacy append without an idempotency key remains non-idempotent. A BrainEntry append without a valid idempotency key is rejected.
+- A legacy append without an idempotency key remains non-idempotent. A BrainEntry append without the header also creates a row but has no idempotency receipt; an invalid supplied key is rejected. Callers must not automatically retry an ambiguous no-key write.
 - The separate tables preserve legacy compatibility; they do not establish unified search, cross-surface deduplication, or automatic data reconciliation. Any future unification requires an explicit migration/reconciliation design, collision policy, rollback plan, and approved contract change.
 
 The disposable PostgreSQL integration test verifies these boundaries by reusing the same key and payload identity across both APIs, replaying within each API, testing per-surface 409 conflicts, and proving that reads and persisted rows remain isolated.
