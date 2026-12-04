@@ -230,6 +230,7 @@ test('rate limiting applies to both legacy and canonical Brain API routes', () =
 });
 
 
+// Security audit events intentionally use only the socket peer, never untrusted forwarded headers.
 test('authentication failures emit a timestamped security audit event without credentials or query values', () => {
   const secret = 'auth-audit-secret-marker-2026';
   const queryMarker = 'auth-audit-query-marker-2026';
