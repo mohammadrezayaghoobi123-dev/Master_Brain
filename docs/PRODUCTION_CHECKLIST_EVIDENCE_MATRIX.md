@@ -1,10 +1,10 @@
 # Production Checklist Evidence Matrix
 
 - Repository: `mohammadrezayaghoobi123-dev/Master_Brain`
-- Branch: `fix/governance-gates-20261201`
-- CI evidence snapshot: `fb68158b832afef24380007693312c00c26a468c`
+- Branch: `fix/backend-security-audit-integrated-20261204`
+- CI evidence snapshot: `c6ede72f6cc5c97352e00d2ec53715459b0ce4a6`
 - Checklist source: `PRODUCTION_CHECKLIST.md`, blob `49d7482eff005e567d6cb83afe0bf63e4c7c4991`
-- Matrix revision: first evidence-mapping pass, 2026-12-02
+- Matrix revision: security audit event evidence update, 2026-12-04
 - Decision: **NOT APPROVED for production or merge-to-production**
 - Scope: all real Markdown task items outside fenced examples; parser-equivalent total **120**
 
@@ -34,6 +34,10 @@ A source file proves that code exists. A passing test proves only the tested inp
 | Runtime CI `46855410295` | `npm test --prefix infra` passed; **0 skipped**; PostgreSQL 16 migrations/integration passed; dependency audit reported 0 vulnerabilities; container build and health smoke passed | Isolated GitHub Actions environment only. The suite includes auth, CORS, validation, logging redaction, idempotency, DB timeout and shutdown behaviors. |
 | Quality Gate `46855410200` | SUCCESS | Candidate repository quality checks only. |
 | PR Quality `46855410447` | SUCCESS | Candidate PR checks only. |
+| PR #19 Runtime CI `47394862814` | 45 passed / 0 failed / 0 skipped; PostgreSQL 16 integration passed; `npm audit --omit=dev` reported 0 vulnerabilities; Compose mapping validation, production container build, and health smoke passed | Exact PR #19 head `c6ede72...`; isolated CI environment, not Production proof. |
+| PR #19 Quality Gate `47394914405` | SUCCESS | Repository quality gate and redacting secret scan passed on exact PR #19 head. |
+| PR #19 Root CI `47394914476` | CI Gate SUCCESS; structure, contracts, capabilities, branch-name, and secrets checks passed | Production checklist and Production Gate skipped because this PR does not modify the checklist. |
+| PR #19 Organization Policy `47394914420` | Structure, secrets, brief, unit tests, test plan, capabilities, quality gate, and aggregate gate passed | Production-readiness job skipped; this run does not approve the 120-item Production checklist. |
 
 ## Status inventory
 
@@ -43,9 +47,9 @@ A source file proves that code exists. A passing test proves only the tested inp
 | BLOCKED_EXTERNAL | 1 |
 | N/A | 1 |
 | N/A_PENDING_AUTHORITY | 4 |
-| OPEN | 19 |
-| PARTIAL | 24 |
-| PASS | 67 |
+| OPEN | 18 |
+| PARTIAL | 25 |
+| PASS | 68 |
 | UNKNOWN | 3 |
 | **Total** | **120** |
 
@@ -99,8 +103,8 @@ The line number is from the exact checklist blob SHA above. IDs are stable for t
 | REL-042 | 94 | 3.2 Was geloggt werden MUSS | Server Start mit Port | PASS | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
 | REL-043 | 95 | 3.2 Was geloggt werden MUSS | Alle Requests (Method, Path, Status, Duration) | PASS | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
 | REL-044 | 96 | 3.2 Was geloggt werden MUSS | Alle Errors mit Stack Trace (nur intern, nicht in Response) | PARTIAL | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. Safe error codes/status are logged; raw/full stack traces are intentionally not captured. The checklist's full-error requirement needs a redaction-safe design decision. | Close the specific gap above, add a negative/falsification test, and rerun the relevant CI on the exact candidate. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
-| REL-045 | 97 | 3.2 Was geloggt werden MUSS | Auth Failures (IP, Timestamp) | OPEN | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. No distinct auth-failure event with approved IP handling and timestamp is demonstrated. Do not start logging IPs without privacy/proxy policy. | Implement the missing control, add a deterministic regression test, and link its exact passing run. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
-| REL-046 | 98 | 3.2 Was geloggt werden MUSS | Rate Limit Hits | OPEN | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. No distinct rate-limit-hit security event is evidenced; generic request logging is not a classified rate-limit audit event. | Implement the missing control, add a deterministic regression test, and link its exact passing run. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
+| REL-045 | 97 | 3.2 Was geloggt werden MUSS | Auth Failures (IP, Timestamp) | PARTIAL | `infra/src/auth.js`; `infra/src/security-audit.js`; `infra/test/auth.test.js`; PR #19 Runtime CI `47394862814` (45/45 passed). Failed Bearer authentication now emits `security.auth_failure` with ISO timestamp, method, path, and a bounded reason. IP addresses are intentionally not logged because no approved privacy/retention and trusted-proxy policy exists. | Obtain an explicit privacy/retention and proxy-trust decision before adding client/peer IP or a pseudonymous substitute. Preserve the current no-IP/no-forwarded-header regression assertions. **Adversarial test:** Trigger missing, malformed, and invalid credentials; ensure secrets, query values, forwarded IPs, and socket IPs never enter the event. |
+| REL-046 | 98 | 3.2 Was geloggt werden MUSS | Rate Limit Hits | PASS | `infra/src/security-audit.js`; `infra/src/index.js`; `infra/test/auth.test.js`; PR #19 Runtime CI `47394862814` (45/45 passed). The rate-limit handler emits `security.rate_limit_exceeded` with timestamp, method, and path while preserving the existing HTTP 429 response body. The event excludes IPs, forwarded headers, query values, credentials, and request bodies. | Retain the exact 429 contract and no-sensitive-data regression test. **Adversarial test:** Hit both legacy and canonical routes above the configured limit; verify the event is emitted once per rejection and no secret-bearing fields are serialized. |
 | REL-047 | 99 | 3.2 Was geloggt werden MUSS | Database Errors | PASS | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
 | REL-048 | 100 | 3.2 Was geloggt werden MUSS | Graceful Shutdown | PASS | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
 | REL-049 | 103 | 3.3 Was NICHT geloggt werden darf | Passwörter | PASS | `infra/src/index.js`; `infra/test/auth.test.js`; secrets-scan result `46855411241`. The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Inject unique password, token, PII, and payment-data canaries into headers, query, path, and body; inspect stdout and stderr byte-for-byte. |
