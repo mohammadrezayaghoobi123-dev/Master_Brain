@@ -273,6 +273,46 @@ test('authentication failures emit timestamped audit metadata without credential
   assert.equal(JSON.stringify(events[0]).includes('192.0.2.10'), false);
 });
 
+test('missing and malformed Bearer credentials emit bounded auth-failure reasons without logging input', () => {
+  for (const authorization of [undefined, 'Basic attacker-controlled-secret', 'Bearer token with spaces']) {
+    const events = [];
+    const logger = { warn: (fields, message) => events.push({ fields, message }) };
+    const middleware = createAuthMiddleware('expected-secret-token', logger);
+    const req = {
+      headers: {
+        ...(authorization === undefined ? {} : { authorization }),
+        'x-forwarded-for': '203.0.113.99'
+      },
+      socket: { remoteAddress: '192.0.2.10' },
+      method: 'POST',
+      path: '/api/brain/entries'
+    };
+    const response = {
+      statusCode: null,
+      body: null,
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; }
+    };
+    let nextCalled = false;
+
+    middleware(req, response, () => { nextCalled = true; });
+
+    assert.equal(response.statusCode, 401);
+    assert.deepEqual(response.body, { error: 'Unauthorized' });
+    assert.equal(nextCalled, false);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].fields.event, 'security.auth_failure');
+    assert.equal(events[0].fields.reason, 'missing_or_malformed_authorization');
+    assert.equal(events[0].fields.method, 'POST');
+    assert.equal(events[0].fields.path, '/api/brain/entries');
+    assert.match(events[0].fields.occurredAt, /^\\d{4}-\\d{2}-\\d{2}T/);
+    const serialized = JSON.stringify(events[0]);
+    assert.equal(serialized.includes('attacker-controlled-secret'), false);
+    assert.equal(serialized.includes('203.0.113.99'), false);
+    assert.equal(serialized.includes('192.0.2.10'), false);
+  }
+});
+
 test('rate-limit handler emits timestamped audit metadata and preserves the 429 contract', () => {
   const events = [];
   const logger = { warn: (fields, message) => events.push({ fields, message }) };
