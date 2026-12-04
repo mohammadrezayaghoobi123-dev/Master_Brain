@@ -193,6 +193,7 @@ test('request logs omit query string values while retaining the path', () => {
   assert.equal(child.stdout.includes(marker), false, 'query string values must not appear in request logs');
   assert.equal(child.stderr.includes(marker), false, 'query string values must not appear in error logs');
   assert.equal(child.stdout.includes('/memory/recent'), true, 'request path should remain available in logs');
+  assert.equal(child.stdout.includes('127.0.0.1'), false, 'socket IP addresses must not appear in request logs without an approved privacy policy');
 });
 
 test('rate limiting applies to both legacy and canonical Brain API routes', () => {
