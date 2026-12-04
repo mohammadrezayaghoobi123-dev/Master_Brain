@@ -47,7 +47,7 @@ A source file proves that code exists. A passing test proves only the tested inp
 | BLOCKED_EXTERNAL | 1 |
 | N/A | 1 |
 | N/A_PENDING_AUTHORITY | 4 |
-| OPEN | 18 |
+| OPEN | 17 |
 | PARTIAL | 25 |
 | PASS | 68 |
 | UNKNOWN | 3 |
