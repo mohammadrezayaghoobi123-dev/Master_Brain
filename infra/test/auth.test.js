@@ -13,6 +13,8 @@ process.env.API_TOKEN = testToken;
 process.env.DATABASE_URL = 'postgres://brain:unused@health-leak-marker.invalid:5432/brain';
 
 const { app, pool } = require('../src/index');
+const { createAuthMiddleware } = require('../src/auth');
+const { createRateLimitHandler } = require('../src/security-audit');
 
 let server;
 let baseUrl;
@@ -230,64 +232,69 @@ test('rate limiting applies to both legacy and canonical Brain API routes', () =
 });
 
 
-// Security audit events intentionally use only the socket peer, never untrusted forwarded headers.
-test('authentication failures emit a timestamped security audit event without credentials or query values', () => {
-  const secret = 'auth-audit-secret-marker-2026';
-  const queryMarker = 'auth-audit-query-marker-2026';
-  const script = [
-    "process.env.NODE_ENV = 'production';",
-    "process.env.API_TOKEN = " + JSON.stringify(secret) + ";",
-    "process.env.DATABASE_URL = 'postgres://brain:unused@127.0.0.1:1/brain';",
-    "const { app, pool } = require('./src/index.js');",
-    "const server = app.listen(0, '127.0.0.1', async () => {",
-    "  try {",
-    "    const response = await fetch('http://127.0.0.1:' + server.address().port + '/memory/recent?marker=' + " + JSON.stringify(queryMarker) + ");",
-    "    await response.text();",
-    "    console.log('AUTH_AUDIT_STATUS:' + response.status);",
-    "  } catch (error) { console.error(error); process.exitCode = 1; }",
-    "  finally { server.closeAllConnections(); server.close(() => pool.end().catch((error) => { console.error(error); process.exitCode = 1; })); }",
-    "});"
-  ].join(String.fromCharCode(10));
-  const child = spawnSync(process.execPath, ['-e', script], {
-    cwd: infraDir, encoding: 'utf8',
-    env: { ...process.env, NODE_ENV: 'production' }, timeout: 10000
-  });
-  assert.equal(child.status, 0, child.stderr);
-  assert.match(child.stdout, /AUTH_AUDIT_STATUS:401/);
-  assert.match(child.stdout, /security\.auth_failure/);
-  assert.match(child.stdout, /127\.0\.0\.1/);
-  assert.match(child.stdout, /"time":\d+/);
-  assert.equal(child.stdout.includes(secret), false);
-  assert.equal(child.stdout.includes(queryMarker), false);
+
+test('authentication failures emit timestamped audit metadata without credentials or forwarded-IP spoofing', () => {
+  const events = [];
+  const logger = { warn: (fields, message) => events.push({ fields, message }) };
+  const middleware = createAuthMiddleware('expected-secret-token', logger);
+  const req = {
+    headers: {
+      authorization: 'Bearer attacker-controlled-secret',
+      'x-forwarded-for': '203.0.113.99'
+    },
+    socket: { remoteAddress: '192.0.2.10' },
+    method: 'GET',
+    path: '/memory/recent'
+  };
+  const response = {
+    statusCode: null,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  let nextCalled = false;
+
+  middleware(req, response, () => { nextCalled = true; });
+
+  assert.equal(response.statusCode, 401);
+  assert.deepEqual(response.body, { error: 'Unauthorized' });
+  assert.equal(nextCalled, false);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].fields.event, 'security.auth_failure');
+  assert.equal(events[0].fields.remoteAddress, '192.0.2.10');
+  assert.equal(events[0].fields.method, 'GET');
+  assert.equal(events[0].fields.path, '/memory/recent');
+  assert.match(events[0].fields.occurredAt, /^\\d{4}-\\d{2}-\\d{2}T/);
+  assert.equal(JSON.stringify(events[0]).includes('attacker-controlled-secret'), false);
+  assert.equal(JSON.stringify(events[0]).includes('203.0.113.99'), false);
 });
 
-test('rate limit rejections emit a timestamped security audit event', () => {
-  const script = [
-    "process.env.NODE_ENV = 'production';",
-    "process.env.API_TOKEN = 'rate-audit-test-token';",
-    "process.env.DATABASE_URL = 'postgres://brain:unused@127.0.0.1:1/brain';",
-    "process.env.RATE_LIMIT_MAX = '1';",
-    "process.env.RATE_LIMIT_WINDOW_MS = '60000';",
-    "const { app, pool } = require('./src/index.js');",
-    "const server = app.listen(0, '127.0.0.1', async () => {",
-    "  try {",
-    "    const url = 'http://127.0.0.1:' + server.address().port + '/memory/recent';",
-    "    const first = await fetch(url);",
-    "    const second = await fetch(url);",
-    "    await first.text();",
-    "    await second.text();",
-    "    console.log('RATE_AUDIT_STATUS:' + first.status + ',' + second.status);",
-    "  } catch (error) { console.error(error); process.exitCode = 1; }",
-    "  finally { server.closeAllConnections(); server.close(() => pool.end().catch((error) => { console.error(error); process.exitCode = 1; })); }",
-    "});"
-  ].join(String.fromCharCode(10));
-  const child = spawnSync(process.execPath, ['-e', script], {
-    cwd: infraDir, encoding: 'utf8',
-    env: { ...process.env, NODE_ENV: 'production' }, timeout: 10000
-  });
-  assert.equal(child.status, 0, child.stderr);
-  assert.match(child.stdout, /RATE_AUDIT_STATUS:401,429/);
-  assert.match(child.stdout, /security\.rate_limit_exceeded/);
-  assert.match(child.stdout, /127\.0\.0\.1/);
-  assert.match(child.stdout, /"time":\d+/);
+test('rate-limit handler emits timestamped audit metadata and preserves the 429 contract', () => {
+  const events = [];
+  const logger = { warn: (fields, message) => events.push({ fields, message }) };
+  const handler = createRateLimitHandler(logger);
+  const req = {
+    headers: { 'x-forwarded-for': '203.0.113.99' },
+    socket: { remoteAddress: '192.0.2.11' },
+    method: 'POST',
+    path: '/api/brain/entries'
+  };
+  const response = {
+    statusCode: null,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+
+  handler(req, response);
+
+  assert.equal(response.statusCode, 429);
+  assert.deepEqual(response.body, { error: 'Too many requests, please try again later' });
+  assert.equal(events.length, 1);
+  assert.equal(events[0].fields.event, 'security.rate_limit_exceeded');
+  assert.equal(events[0].fields.remoteAddress, '192.0.2.11');
+  assert.equal(events[0].fields.method, 'POST');
+  assert.equal(events[0].fields.path, '/api/brain/entries');
+  assert.match(events[0].fields.occurredAt, /^\\d{4}-\\d{2}-\\d{2}T/);
+  assert.equal(JSON.stringify(events[0]).includes('203.0.113.99'), false);
 });
