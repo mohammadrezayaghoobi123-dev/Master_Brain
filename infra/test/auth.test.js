@@ -14,7 +14,7 @@ process.env.DATABASE_URL = 'postgres://brain:unused@health-leak-marker.invalid:5
 
 const { app, pool } = require('../src/index');
 const { createAuthMiddleware } = require('../src/auth');
-const { createRateLimitHandler } = require('../src/security-audit');
+const { createRateLimitHandler } = require('../src/index');
 
 let server;
 let baseUrl;
@@ -272,6 +272,7 @@ test('authentication failures emit timestamped audit metadata without credential
 test('rate-limit handler emits timestamped audit metadata and preserves the 429 contract', () => {
   const events = [];
   const logger = { warn: (fields, message) => events.push({ fields, message }) };
+  assert.equal(typeof createRateLimitHandler, 'function', 'runtime must expose the configured rate-limit audit handler');
   const handler = createRateLimitHandler(logger);
   const req = {
     headers: { 'x-forwarded-for': '203.0.113.99' },
