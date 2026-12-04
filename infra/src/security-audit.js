@@ -7,16 +7,13 @@ const RATE_LIMIT_RESPONSE = Object.freeze({
 function recordSecurityAuditEvent(logger, event, req) {
   if (!logger || typeof logger.warn !== 'function') return;
 
-  const remoteAddress = req && req.socket && typeof req.socket.remoteAddress === 'string'
-    ? req.socket.remoteAddress
-    : null;
+  // IP addresses are intentionally excluded until retention and proxy-trust policy is approved.
   const method = req && typeof req.method === 'string' ? req.method : null;
   const path = req && typeof req.path === 'string' ? req.path : null;
 
   logger.warn({
     event,
     occurredAt: new Date().toISOString(),
-    remoteAddress,
     method,
     path
   }, event);
