@@ -261,6 +261,7 @@ test('authentication failures emit timestamped audit metadata without credential
   assert.equal(nextCalled, false);
   assert.equal(events.length, 1);
   assert.equal(events[0].fields.event, 'security.auth_failure');
+  assert.equal(events[0].fields.reason, 'invalid_bearer_token');
   assert.equal(Object.hasOwn(events[0].fields, 'remoteAddress'), false);
   assert.equal(events[0].fields.method, 'GET');
   assert.equal(events[0].fields.path, '/memory/recent');
