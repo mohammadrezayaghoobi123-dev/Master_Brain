@@ -21,7 +21,7 @@ function createAuthMiddleware(configuredToken, logger) {
       : null;
 
     if (!match) {
-      recordSecurityAuditEvent(logger, 'security.auth_failure', req);
+      recordSecurityAuditEvent(logger, 'security.auth_failure', req, 'missing_or_malformed_authorization');
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
@@ -30,7 +30,7 @@ function createAuthMiddleware(configuredToken, logger) {
       timingSafeEqual(suppliedToken, expectedToken);
 
     if (!matches) {
-      recordSecurityAuditEvent(logger, 'security.auth_failure', req);
+      recordSecurityAuditEvent(logger, 'security.auth_failure', req, 'invalid_bearer_token');
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
