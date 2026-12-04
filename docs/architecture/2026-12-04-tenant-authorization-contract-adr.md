@@ -88,11 +88,35 @@ Tests must prove both allowed and denied behavior:
 7. Connection-pool reuse cannot leak transaction-local tenant context.
 8. Missing or malformed identity assertion, wrong issuer/audience, expired assertion, and replayed assertion are rejected.
 9. A stale executor, wrong lease generation, wrong owner, wrong task, wrong project, or expired lease cannot commit a result.
-10. Concurrent membership revocation and write operations have a documented serializable authorization outcome.
+10. Concurrent membership revocation and write operations have a documented, receiver-linearized outcome. Because TenantDirectory and Ledger are separate Durable Objects, they cannot share one ACID transaction. Do not claim cross-object serializability. The Ledger commit that installs the revocation fence is the linearization point for Ledger-owned completion writes. A write committed before that fence is ordered before revocation; a write attempted after that fence must reject the old authorization epoch.
 11. Every negative test asserts no partial write, receipt, task, lease, or side effect remains.
 12. Audit records contain decision provenance but no bearer token or secret.
 
-## 7. Rollout and rollback gates
+## 7A. Cross-Durable-Object revocation protocol
+
+The TenantDirectory is the grant-intent and membership authority. The Ledger is the commit authority for completion-review state. They are separate Durable Objects; no design may imply a distributed ACID transaction between them.
+
+Use a durable, signed, idempotent transition protocol:
+
+1. **Prepare intent:** TenantDirectory records `REVOCATION_PENDING`, blocks issuance of new assertions for the affected membership, and persists one immutable transition ID with the previous and next membership versions and authorization epochs.
+2. **Authorize transition:** A dedicated, domain-separated transition signer signs the canonical transition envelope. The envelope binds tenant, project scope where applicable, principal, membership ID, action, previous/next versions, previous/next authorization epochs, transition ID, issued-at, and signer key ID. Reviewer assertion keys must not be reused as transition keys.
+3. **Fence at Ledger:** Ledger verifies the transition signature, signer key status, exact scope, monotonic previous/next epoch, and transition-ID payload digest. In one Ledger transaction it advances the authorization epoch, fences affected review leases, and writes an immutable transition receipt/deduplication record.
+4. **Finalize directory:** Only after Ledger confirms the fence receipt does TenantDirectory mark the membership revoked and record the receipt reference.
+5. **Recover:** Retries reuse the same transition ID and canonical payload. Same ID plus same digest returns the same receipt; same ID plus different digest is rejected. A reconciler resumes pending transitions after process or response loss.
+
+**Failure semantics:**
+- If TenantDirectory is unavailable before intent is durable, no revocation is claimed.
+- If Ledger is unavailable after intent, membership remains pending and new assertion issuance remains blocked; old Ledger authorization remains effective until the fence commits. Report `REVOCATION_PENDING`, not `REVOKED`.
+- If Ledger commits the fence but the response is lost, retry returns the same immutable receipt.
+- If TenantDirectory is unavailable after the Ledger fence, the Ledger fence remains authoritative for completion writes; directory finalization is retried.
+- A completion submission committed before the Ledger fence is ordered before revocation. A submission after the fence using the old epoch is denied.
+- Stale, skipped, out-of-order, cross-tenant, cross-project, cross-principal, or altered-payload transitions are rejected.
+
+**Key lifecycle:** Key activation, suspension, rotation, and revocation require an equivalent versioned transition/fencing protocol. Key states and semantics must distinguish active signing, verification of historical receipts, and fully revoked keys. No environment-only mutable key list may be the sole durable revocation authority.
+
+**Required fault injection:** crash after intent; Ledger timeout before commit; Ledger commit with lost response; directory outage after fence; duplicate identical transition; duplicate ID with altered payload; stale/skipped epoch; cross-scope transition; old assertion before/after fence race; stale review lease generation; signer key rotation and historical receipt verification.
+
+## 8. Rollout and rollback gates
 
 Implementation must be split into independently reviewable atomic changes:
 
@@ -107,7 +131,7 @@ Implementation must be split into independently reviewable atomic changes:
 
 No step in this document authorizes a live migration, credential issuance, Worker binding change, deployment, or Production operation.
 
-## 8. Evidence labels and release disposition
+## 9. Evidence labels and release disposition
 
 - `PROVISIONALLY_SUPPORTED`: shared-token workload authentication exists.
 - `NOT ESTABLISHED`: end-user principal provenance and tenant membership enforcement.
@@ -117,9 +141,9 @@ No step in this document authorizes a live migration, credential issuance, Worke
 
 Unknown evidence is neither a pass nor a failure. No claim of production readiness follows from successful transport, replay, or unit tests outside the stated scope.
 
-## 9. Exit criteria
+## 10. Exit criteria
 
-This proposal can move to implementation only after the owner selects the identity issuer, tenant-directory authority, project permission model, and database isolation strategy. The selected design must then be converted into a versioned API contract, migration plan, threat model, and executable hostile tests.
+The cross-object revocation protocol above is a proposed consistency contract, not implemented behavior. It can move to runtime implementation only after the owner selects the identity issuer, tenant-directory authority, project permission model, database isolation strategy, and transition-signing key custody/rotation owner. Before any live use, implement and independently reproduce the fault-injection matrix. The first implementation slice must be isolated and fail closed; no membership may be reported fully revoked until the Ledger fence receipt exists.
 
 ---
 **Safety boundary:** This is a documentation-only proposal. It intentionally does not modify runtime behavior or Production state.
