@@ -8,6 +8,9 @@ const assert = require('node:assert/strict');
 process.env.NODE_ENV = 'test';
 process.env.API_TOKEN = process.env.API_TOKEN || 'runtime-integration-test-token-2026';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://brain:brain_test_password@127.0.0.1:5432/brain_test';
+// The integration suite shares one API server across more than 100 protected requests.
+// Rate-limit enforcement itself is tested separately in auth.test.js with a limit of 1.
+process.env.RATE_LIMIT_MAX = '1000';
 
 const { app, pool } = require('../src/index');
 
@@ -257,6 +260,343 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
       [payload.content]
     );
     assert.equal(persisted.rows[0].count, 1);
+  });
+
+  await t.test('canonical BrainEntry validation rejects invalid field types without persistence', async () => {
+    const valid = {
+      type: 'decision',
+      content: 'invalid-type-matrix-baseline',
+      summary: 'type validation',
+      tags: ['integration'],
+      source: { tool: 'manual', project: 'runtime-ci' },
+      metadata: {}
+    };
+    const cases = [
+      { name: 'array request body', body: [] },
+      { name: 'unsupported entry type', patch: { type: 'unsupported-type' } },
+      { name: 'non-string type', patch: { type: 42 } },
+      { name: 'non-string content', patch: { content: 42 } },
+      { name: 'non-string summary', patch: { summary: 42 } },
+      { name: 'non-array tags', patch: { tags: 'integration' } },
+      { name: 'non-string tag member', patch: { tags: ['integration', 42] } },
+      { name: 'empty tag member', patch: { tags: [''] } },
+      { name: 'array source', patch: { source: [] } },
+      { name: 'non-string source tool', patch: { source: { tool: 42 } } },
+      { name: 'non-string source project', patch: { source: { tool: 'manual', project: 42 } } },
+      { name: 'null metadata', patch: { metadata: null } },
+      { name: 'array metadata', patch: { metadata: [] } }
+    ];
+
+    const before = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM brain_entries) AS entries, ' +
+        '(SELECT COUNT(*)::int FROM brain_entry_idempotency) AS receipts'
+    );
+
+    for (let index = 0; index < cases.length; index += 1) {
+      const current = cases[index];
+      const body = current.body === undefined
+        ? { ...valid, content: 'invalid-type-matrix-' + index, ...current.patch }
+        : current.body;
+      const response = await fetch(baseUrl + '/api/brain/entries', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(body)
+      });
+      const result = await response.json();
+
+      assert.equal(response.status, 400, current.name);
+      assert.equal(typeof result.error, 'string', current.name + ' must return a structured validation error');
+    }
+
+    const after = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM brain_entries) AS entries, ' +
+        '(SELECT COUNT(*)::int FROM brain_entry_idempotency) AS receipts'
+    );
+    assert.deepEqual(after.rows[0], before.rows[0]);
+    const invalidRows = await pool.query(
+      "SELECT COUNT(*)::int AS count FROM brain_entries WHERE content LIKE 'invalid-type-matrix-%'"
+    );
+    assert.equal(invalidRows.rows[0].count, 0);
+  });
+
+  await t.test('query filters reject empty enum values and malformed canonical UUIDs', async () => {
+    const before = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM memory) AS legacy_entries, ' +
+        '(SELECT COUNT(*)::int FROM brain_entries) AS brain_entries'
+    );
+    const invalidRequests = [
+      { method: 'GET', path: '/memory/recent?type=', name: 'empty legacy Memory type' },
+      { method: 'GET', path: '/api/brain/recent?type=', name: 'empty canonical Brain type' },
+      { method: 'GET', path: '/api/brain/search?q=filter-validation&type=', name: 'empty canonical search type' },
+      { method: 'GET', path: '/api/brain/search?q=filter-validation&tags=one&tags=two', name: 'repeated canonical tags filter' },
+      { method: 'GET', path: '/memory/recent?type=note&type=task', name: 'repeated legacy Memory type filter' },
+      { method: 'DELETE', path: '/api/brain/entries/not-a-uuid', name: 'malformed canonical entry UUID' }
+    ];
+
+    for (const current of invalidRequests) {
+      const response = await fetch(baseUrl + current.path, {
+        method: current.method,
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      assert.equal(response.status, 400, current.name);
+      const body = await response.json();
+      assert.equal(typeof body.error, 'string', current.name + ' must return a structured error');
+    }
+
+    const validFilters = [
+      { path: '/memory/recent?type=note', name: 'valid legacy Memory enum' },
+      { path: '/api/brain/recent?type=decision', name: 'valid canonical Brain enum' }
+    ];
+    for (const current of validFilters) {
+      const response = await fetch(baseUrl + current.path, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      assert.equal(response.status, 200, current.name);
+    }
+
+    const after = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM memory) AS legacy_entries, ' +
+        '(SELECT COUNT(*)::int FROM brain_entries) AS brain_entries'
+    );
+    assert.deepEqual(after.rows[0], before.rows[0], 'invalid filters and malformed UUID must not mutate either store');
+  });
+
+  await t.test('legacy Memory list and search reject non-integer and out-of-range limit values', async () => {
+    const invalidLimits = [
+      { name: 'zero', query: 'limit=0' },
+      { name: 'above maximum', query: 'limit=101' },
+      { name: 'negative', query: 'limit=-1' },
+      { name: 'fractional', query: 'limit=1.5' },
+      { name: 'numeric prefix with suffix', query: 'limit=10abc' },
+      { name: 'scientific notation', query: 'limit=1e1' },
+      { name: 'trailing line feed', query: 'limit=1%0A' },
+      { name: 'trailing carriage return', query: 'limit=1%0D' },
+      { name: 'empty value', query: 'limit=' },
+      { name: 'repeated values', query: 'limit=1&limit=2' }
+    ];
+    const routes = ['/memory/recent', '/memory/search'];
+
+    for (const route of routes) {
+      for (const current of invalidLimits) {
+        const response = await fetch(baseUrl + route + '?' + current.query, {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        assert.equal(response.status, 400, route + ' must reject ' + current.name);
+        assert.deepEqual(
+          await response.json(),
+          { error: 'limit must be an integer between 1 and 100' },
+          route + ' must return a stable limit validation error for ' + current.name
+        );
+      }
+
+      for (const validLimit of ['1', '100']) {
+        const response = await fetch(baseUrl + route + '?limit=' + validLimit, {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        assert.equal(response.status, 200, route + ' must accept boundary limit ' + validLimit);
+      }
+    }
+  });
+
+  await t.test('legacy Memory search enforces q and tag scalar length boundaries', async () => {
+    const invalidQueries = [
+      { name: 'repeated q values', query: 'q=one&q=two' },
+      { name: 'repeated tag values', query: 'tag=one&tag=two' },
+      { name: 'array q value', query: 'q%5B%5D=one' },
+      { name: 'array tag value', query: 'tag%5B%5D=one' },
+      { name: 'object q value', query: 'q%5Bterm%5D=one' },
+      { name: 'object tag value', query: 'tag%5Bterm%5D=one' },
+      { name: 'q exceeds maximum', query: 'q=' + 'x'.repeat(501) },
+      { name: 'tag exceeds maximum', query: 'tag=' + 't'.repeat(256) }
+    ];
+
+    const before = await pool.query(
+      'SELECT COUNT(*)::int AS entries FROM memory'
+    );
+
+    for (const current of invalidQueries) {
+      const response = await fetch(baseUrl + '/memory/search?' + current.query, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      assert.equal(response.status, 400, current.name);
+      const body = await response.json();
+      assert.equal(typeof body.error, 'string', current.name + ' must return a structured validation error');
+    }
+
+    const validQueries = [
+      { name: 'empty q is accepted by the optional schema', query: 'q=' },
+      { name: 'empty tag is accepted by the optional schema', query: 'tag=' },
+      { name: 'q exactly at maxLength', query: 'q=' + 'x'.repeat(500) },
+      { name: 'tag exactly at maxLength', query: 'tag=' + 't'.repeat(255) }
+    ];
+
+    for (const current of validQueries) {
+      const response = await fetch(baseUrl + '/memory/search?' + current.query, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      assert.equal(response.status, 200, current.name);
+      assert.ok(Array.isArray(await response.json()), current.name + ' must preserve the legacy array response');
+    }
+
+    const after = await pool.query(
+      'SELECT COUNT(*)::int AS entries FROM memory'
+    );
+    assert.deepEqual(after.rows[0], before.rows[0], 'search filter validation must not mutate the Memory store');
+  });
+
+  await t.test('legacy Memory search returns substring q, exact tag, and conjunctive filter results', async () => {
+    const fixtures = [
+      {
+        content: 'search-semantics-match alpha recovery plan',
+        tags: ['search-semantics-exact', 'search-semantics-combined']
+      },
+      {
+        content: 'search-semantics-match beta response plan',
+        tags: ['search-semantics-other']
+      },
+      {
+        content: 'search-semantics-unrelated gamma recovery plan',
+        tags: ['search-semantics-exact']
+      }
+    ];
+
+    const createdIds = [];
+    for (let index = 0; index < fixtures.length; index += 1) {
+      const current = fixtures[index];
+      const result = await append('legacy-search-semantics-' + index, {
+        type: 'note',
+        content: current.content,
+        tags: current.tags,
+        refs: ['runtime.integration.test.js']
+      });
+      assert.equal(result.status, 201, 'search fixture ' + index + ' must be created');
+      assert.equal(result.body.content, current.content);
+      createdIds.push(result.body.id);
+    }
+    assert.equal(new Set(createdIds).size, 3, 'each fixture must have a distinct persisted id');
+
+    async function search(query) {
+      const response = await fetch(baseUrl + '/memory/search?' + query, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      assert.equal(response.status, 200, 'valid search query must return HTTP 200: ' + query);
+      const result = await response.json();
+      assert.ok(Array.isArray(result), 'legacy search response must remain an array');
+      return result.map((entry) => entry.content).sort();
+    }
+
+    assert.deepEqual(
+      await search('q=search-semantics-match'),
+      [
+        'search-semantics-match alpha recovery plan',
+        'search-semantics-match beta response plan'
+      ].sort(),
+      'q-only search must return all substring matches and exclude unrelated content'
+    );
+
+    assert.deepEqual(
+      await search('tag=search-semantics-exact'),
+      [
+        'search-semantics-match alpha recovery plan',
+        'search-semantics-unrelated gamma recovery plan'
+      ].sort(),
+      'tag-only search must match the complete tag value'
+    );
+
+    assert.deepEqual(
+      await search('q=search-semantics-match&tag=search-semantics-combined'),
+      ['search-semantics-match alpha recovery plan'],
+      'combined q and tag filters must apply conjunctively'
+    );
+
+    assert.deepEqual(
+      await search('tag=search-semantics-exac'),
+      [],
+      'a tag prefix must not match a longer stored tag'
+    );
+    assert.deepEqual(
+      await search('q=search-semantics-missing'),
+      [],
+      'an unmatched text query must return an empty array'
+    );
+    assert.deepEqual(
+      await search('tag=search-semantics-missing'),
+      [],
+      'an unmatched tag query must return an empty array'
+    );
+
+    const persisted = await pool.query(
+      "SELECT COUNT(*)::int AS count FROM memory WHERE content LIKE 'search-semantics-%'"
+    );
+    assert.equal(persisted.rows[0].count, 3, 'search requests must not mutate the fixture rows');
+  });
+
+  await t.test('legacy Memory append rejects invalid field shapes without persisting rows or receipts', async () => {
+    const valid = {
+      type: 'note',
+      content: 'legacy-invalid-validation-baseline',
+      tags: [],
+      refs: []
+    };
+    const cases = [
+      { name: 'non-string type', patch: { type: 42 } },
+      { name: 'unsupported type', patch: { type: 'unsupported-type' } },
+      { name: 'empty type', patch: { type: '' } },
+      { name: 'non-string content', patch: { content: 42 } },
+      { name: 'empty content', patch: { content: '' } },
+      { name: 'oversized content', patch: { content: 'x'.repeat(50001) } },
+      { name: 'non-array tags', patch: { tags: 'integration' } },
+      { name: 'null tags', patch: { tags: null } },
+      { name: 'non-string tag member', patch: { tags: ['integration', 42] } },
+      { name: 'oversized tag member', patch: { tags: ['t'.repeat(256)] } },
+      { name: 'too many tags', patch: { tags: Array.from({ length: 21 }, (_, index) => 'tag-' + index) } },
+      { name: 'non-array refs', patch: { refs: 'reference' } },
+      { name: 'null refs', patch: { refs: null } },
+      { name: 'non-string ref member', patch: { refs: ['reference', 42] } },
+      { name: 'oversized ref member', patch: { refs: ['r'.repeat(256)] } },
+      { name: 'too many refs', patch: { refs: Array.from({ length: 21 }, (_, index) => 'ref-' + index) } },
+      { name: 'array request body', body: [] }
+    ];
+
+    const before = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM memory) AS entries, ' +
+        '(SELECT COUNT(*)::int FROM memory_idempotency) AS receipts'
+    );
+
+    for (let index = 0; index < cases.length; index += 1) {
+      const current = cases[index];
+      const body = current.body === undefined
+        ? { ...valid, content: 'legacy-invalid-validation-' + index, ...current.patch }
+        : current.body;
+      const response = await fetch(baseUrl + '/memory/append', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': 'legacy-invalid-validation-' + index
+        },
+        body: JSON.stringify(body)
+      });
+      const result = await response.json();
+
+      assert.equal(response.status, 400, current.name);
+      assert.equal(typeof result.error, 'string', current.name + ' must return a structured validation error');
+    }
+
+    const after = await pool.query(
+      'SELECT ' +
+        '(SELECT COUNT(*)::int FROM memory) AS entries, ' +
+        '(SELECT COUNT(*)::int FROM memory_idempotency) AS receipts'
+    );
+    assert.deepEqual(after.rows[0], before.rows[0], 'invalid Legacy Memory inputs must not create rows or idempotency receipts');
   });
 
   await t.test('legacy Memory and canonical Brain use independent idempotency namespaces and isolated stores', async () => {

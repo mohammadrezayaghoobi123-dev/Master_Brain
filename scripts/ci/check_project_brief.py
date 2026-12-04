@@ -35,8 +35,8 @@ TODO_MARKERS = [
 
 # Pflicht-Abschnitte (Regex für Markdown Headers)
 REQUIRED_SECTIONS = [
-    r"##\s*\d*\.?\s*Projekt-Übersicht",
-    r"##\s*\d*\.?\s*Zweck",
+    r"##\s*\d*\.?\s*(?:Project Overview|Projekt-Übersicht)",
+    r"##\s*\d*\.?\s*(?:Purpose|Zweck)",
 ]
 
 # Pflichtfelder in der Übersicht

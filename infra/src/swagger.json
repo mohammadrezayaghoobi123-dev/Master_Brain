@@ -388,6 +388,7 @@
     "/api/brain/entries": {
       "post": {
         "summary": "Create or replay a canonical BrainEntry",
+        "description": "Create an authenticated BrainEntry. Idempotency-Key is an optional extension: when supplied, same-key/same-request retries replay the original response and reuse with a different request returns 409. Without the header, the entry is created normally (201) with no idempotency receipt; callers must not automatically retry an ambiguous write.",
         "security": [
           {
             "BearerAuth": []
@@ -397,7 +398,8 @@
           {
             "in": "header",
             "name": "Idempotency-Key",
-            "required": true,
+            "required": false,
+            "description": "Optional 1-255 printable ASCII key. When supplied, it enables receiver-side replay protection; when omitted, the create request is non-idempotent.",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -437,7 +439,7 @@
             }
           },
           "400": {
-            "description": "Invalid request or idempotency key"
+            "description": "Invalid request or supplied idempotency key"
           },
           "401": {
             "description": "Unauthorized"

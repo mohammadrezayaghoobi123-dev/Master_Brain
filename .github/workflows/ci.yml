@@ -2,10 +2,17 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, staging]
+    branches: [main, staging, 'fix/governance-gates-20261201']
   push:
-    branches: [main, staging]
-    # agent/* Branches können frei pushen - keine CI-Blockade dort
+    branches:
+      - main
+      - staging
+      - 'feature/**'
+      - 'fix/**'
+      - 'hotfix/**'
+      - 'release/**'
+      - 'agent/**'
+      - 'security/**'
 
 jobs:
   # ═══════════════════════════════════════════════════════════════
@@ -153,18 +160,19 @@ jobs:
     if: github.event_name == 'pull_request'
     steps:
       - name: Validate branch name
+        env:
+          BRANCH: ${{ github.head_ref }}
         run: |
-          BRANCH="${{ github.head_ref }}"
           echo "🔍 Prüfe Branch-Name: $BRANCH"
 
           # Erlaubte Patterns
-          if [[ "$BRANCH" =~ ^(feature|fix|hotfix|agent|release)/.+ ]]; then
+          if [[ "$BRANCH" =~ ^(feature|fix|hotfix|agent|release|security)/.+ ]]; then
             echo "✅ Branch-Name OK: $BRANCH"
           elif [[ "$BRANCH" == "staging" ]] || [[ "$BRANCH" == "main" ]]; then
             echo "✅ Branch-Name OK (Hauptbranch): $BRANCH"
           else
             echo "❌ Branch-Name entspricht nicht der Konvention!"
-            echo "   Erlaubt: feature/*, fix/*, hotfix/*, agent/*, release/*"
+            echo "   Erlaubt: feature/*, fix/*, hotfix/*, agent/*, release/*, security/*"
             echo "   Gefunden: $BRANCH"
             exit 1
           fi
@@ -179,39 +187,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Scan for secrets
-        run: |
-          echo "Scanning for potential secrets..."
-
-          # Patterns die auf Secrets hindeuten
-          patterns=(
-            'sk-[a-zA-Z0-9]{20,}'      # OpenAI
-            'ghp_[a-zA-Z0-9]{36,}'     # GitHub Token
-            'gho_[a-zA-Z0-9]{36,}'     # GitHub OAuth
-            'glpat-[a-zA-Z0-9]{20,}'   # GitLab Token
-            'PRIVATE KEY'              # Private Keys
-          )
-
-          # Dateien die ausgeschlossen werden
-          exclude_files=".env.example|.github/workflows|node_modules"
-
-          found=0
-          for pattern in "${patterns[@]}"; do
-            matches=$(grep -rn "$pattern" --include="*.js" --include="*.ts" --include="*.json" --include="*.md" --include="*.yml" --include="*.yaml" . 2>/dev/null | grep -vE "$exclude_files" || true)
-            if [ -n "$matches" ]; then
-              echo "⚠️ Potential secret pattern found: $pattern"
-              echo "$matches"
-              found=$((found + 1))
-            fi
-          done
-
-          if [ $found -gt 0 ]; then
-            echo ""
-            echo "❌ SECRETS GEFUNDEN! Push/Merge blockiert."
-            echo "   Bitte Secrets entfernen und .env nutzen."
-            exit 1
-          else
-            echo "✅ No obvious secrets found"
-          fi
+        run: python scripts/ci/scan_secrets.py --root .
 
   # ═══════════════════════════════════════════════════════════════
   # Lint & Test (falls package.json vorhanden)
@@ -219,23 +195,38 @@ jobs:
   test:
     name: "Lint & Test"
     runs-on: ubuntu-latest
-    if: hashFiles('package.json') != ''
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate root CI workflow guardrails
+        run: python3 -m unittest discover -s tests/ci -v
+
+      - name: Detect root Node.js project
+        id: root-project
+        run: |
+          if [ -f package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No root package.json; root Node.js tests are not configured."
+          fi
+
       - name: Setup Node.js
+        if: steps.root-project.outputs.present == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '26'
-          cache: 'npm'
 
       - name: Install dependencies
+        if: steps.root-project.outputs.present == 'true'
         run: npm ci
 
       - name: Lint
+        if: steps.root-project.outputs.present == 'true'
         run: npm run lint --if-present
 
       - name: Test
+        if: steps.root-project.outputs.present == 'true'
         run: npm test --if-present
 
   # ═══════════════════════════════════════════════════════════════
@@ -249,33 +240,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Validate PRODUCTION_CHECKLIST.md
-        run: |
-          echo "🔍 Prüfe PRODUCTION_CHECKLIST.md (PR zu main)..."
-
-          if [ ! -f "PRODUCTION_CHECKLIST.md" ]; then
-            echo "❌ PRODUCTION_CHECKLIST.md nicht gefunden!"
-            exit 1
-          fi
-
-          # Zähle offene [ ] und erledigte [x] Items
-          open_items=$(grep -c "\[ \]" PRODUCTION_CHECKLIST.md || echo "0")
-          done_items=$(grep -c "\[x\]" PRODUCTION_CHECKLIST.md || echo "0")
-
-          echo "   Erledigt: $done_items"
-          echo "   Offen: $open_items"
-
-          if [ "$open_items" -gt 0 ]; then
-            echo ""
-            echo "❌ PRODUCTION_CHECKLIST nicht komplett!"
-            echo "   $open_items Punkte sind noch offen."
-            echo ""
-            echo "Offene Punkte:"
-            grep "\[ \]" PRODUCTION_CHECKLIST.md | head -10
-            exit 1
-          else
-            echo ""
-            echo "✅ PRODUCTION_CHECKLIST komplett!"
-          fi
+        run: python scripts/ci/check_production_checklist.py --file PRODUCTION_CHECKLIST.md
 
   # ═══════════════════════════════════════════════════════════════
   # User Guide Check (nur bei PR zu main)
@@ -303,11 +268,10 @@ jobs:
 
           echo "✅ guides/QUICK_START.md vorhanden"
 
-          # Prüfe ob es mehr als nur Template-Platzhalter enthält
-          if grep -q "\[Feature-Name\]\|\[Erster Schritt\]\|screenshot_beispiel.png" guides/QUICK_START.md; then
-            echo "⚠️ QUICK_START.md enthält noch Platzhalter!"
-            echo "   Bitte alle [Platzhalter] ersetzen und echte Screenshots einfügen."
-            # Warnung, aber kein Block
+          # Release documentation must not contain template placeholders or sample assets.
+          if grep -niE '\[(Feature-Name|Erster Schritt|Hauptfunktion der App|Aktion)\]|screenshot_[A-Za-z0-9_-]+\.png|support@example\.com|\[Platzhalter\]' guides/QUICK_START.md; then
+            echo "❌ QUICK_START.md still contains template content or sample screenshots."
+            exit 1
           fi
 
           # Zähle Guide-Dateien
@@ -319,24 +283,64 @@ jobs:
   # ═══════════════════════════════════════════════════════════════
   gate:
     name: "CI Gate"
-    needs: [structure, contracts, capabilities, secrets-scan]
+    if: always()
+    needs: [structure, contracts, capabilities, secrets-scan, branch-name, test]
     runs-on: ubuntu-latest
     steps:
-      - name: All checks passed
+      - name: Require all core checks
+        env:
+          STRUCTURE: ${{ needs.structure.result }}
+          CONTRACTS: ${{ needs.contracts.result }}
+          CAPABILITIES: ${{ needs.capabilities.result }}
+          SECRETS_SCAN: ${{ needs.secrets-scan.result }}
+          BRANCH_NAME: ${{ needs.branch-name.result }}
+          TEST: ${{ needs.test.result }}
         run: |
-          echo "✅ All CI checks passed"
-          echo "Ready for review"
+          failed=0
+          for result in "$STRUCTURE" "$CONTRACTS" "$CAPABILITIES" "$SECRETS_SCAN"; do
+            if [ "$result" != "success" ]; then
+              echo "Required core check did not pass: $result"
+              failed=1
+            fi
+          done
+
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$BRANCH_NAME" != "success" ]; then
+            echo "Branch-name validation did not pass: $BRANCH_NAME"
+            failed=1
+          elif [ "$GITHUB_EVENT_NAME" != "pull_request" ] && [ "$BRANCH_NAME" != "skipped" ]; then
+            echo "Unexpected branch-name result: $BRANCH_NAME"
+            failed=1
+          fi
+
+          if [ "$TEST" != "success" ]; then
+            echo "Root Node.js project check did not pass: $TEST"
+            failed=1
+          fi
+
+          if [ "$failed" -ne 0 ]; then
+            echo "CI Gate: FAILED"
+            exit 1
+          fi
+          echo "CI Gate: PASS"
 
   # ═══════════════════════════════════════════════════════════════
   # Production Gate (zusätzlich für main)
   # ═══════════════════════════════════════════════════════════════
   production-gate:
     name: "Production Gate"
+    if: always() && github.base_ref == 'main'
     needs: [gate, production-checklist, user-guide]
     runs-on: ubuntu-latest
-    if: github.base_ref == 'main'
     steps:
-      - name: Production ready
+      - name: Require release readiness checks
+        env:
+          CORE_GATE: ${{ needs.gate.result }}
+          CHECKLIST: ${{ needs.production-checklist.result }}
+          USER_GUIDE: ${{ needs.user-guide.result }}
         run: |
-          echo "✅ All production checks passed"
-          echo "Ready for deployment to main"
+          if [ "$CORE_GATE" != "success" ] || [ "$CHECKLIST" != "success" ] || [ "$USER_GUIDE" != "success" ]; then
+            echo "Production Gate: FAILED"
+            echo "Core gate=$CORE_GATE checklist=$CHECKLIST user-guide=$USER_GUIDE"
+            exit 1
+          fi
+          echo "Production Gate: PASS"

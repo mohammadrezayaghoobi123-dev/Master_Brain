@@ -6,6 +6,7 @@ Quality Gate for KB Documents
 - Logs conflicts/mixed vendors to ops/OPEN_QUESTIONS.md
 """
 
+import argparse
 import json
 import os
 import re
@@ -47,7 +48,7 @@ VENDOR_NAMES = ["openai", "anthropic", "sipgate"]
 
 CONFLICT_MARKERS = ["CONFLICT:", "TODO: verify", "NEEDS_VERIFICATION"]
 
-TEXT_EXTENSIONS = [".md", ".yml", ".yaml", ".json", ".py", ".txt", ".js", ".ts"]
+
 
 OPEN_QUESTIONS_PATH = Path("ops/OPEN_QUESTIONS.md")
 
@@ -63,6 +64,18 @@ def get_staged_files():
     )
     return [f.strip() for f in result.stdout.strip().split("\n") if f.strip()]
 
+
+def get_tracked_files():
+    """Return repository-tracked files for CI scans."""
+    result = subprocess.run(
+        ["git", "ls-files", "-z"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError("Could not enumerate tracked files for CI quality scan")
+    return [path for path in result.stdout.split("\0") if path]
 
 def read_file_content(filepath):
     """Read file content, return None if binary or error."""
@@ -127,12 +140,24 @@ def log_open_question(filepath, issue_type, details):
 # CHECKS
 # =============================================================================
 
+def is_kb_article(filepath):
+    """Return whether a Markdown file is an article requiring KB metadata."""
+    normalized = Path(filepath).as_posix()
+    return (
+        normalized.endswith(".md")
+        and (
+            normalized.startswith("kb/vendors/")
+            or normalized.startswith("kb/internal/")
+        )
+    )
+
+
 def check_frontmatter(staged_files):
-    """Check KB markdown files have required frontmatter."""
+    """Check KB article files have required frontmatter; exempt indexes/templates."""
     errors = []
 
     for filepath in staged_files:
-        if not filepath.startswith("kb/") or not filepath.endswith(".md"):
+        if not is_kb_article(filepath):
             continue
 
         content = read_file_content(filepath)
@@ -153,22 +178,27 @@ def check_frontmatter(staged_files):
 
 
 def check_secrets(staged_files):
-    """Scan for secrets in staged text files."""
+    """Scan selected text files using the central redacting secret scanner."""
     errors = []
 
+    try:
+        repo_root = Path(__file__).resolve().parents[1]
+        if str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+        from scripts.ci.scan_secrets import is_supported_text_file, scan_text
+    except Exception:
+        return ["  Secret scanner unavailable; refusing to pass the quality gate."]
+
     for filepath in staged_files:
-        ext = Path(filepath).suffix
-        if ext not in TEXT_EXTENSIONS:
+        if not is_supported_text_file(Path(filepath)):
             continue
 
         content = read_file_content(filepath)
         if content is None:
             continue
 
-        for pattern in SECRET_PATTERNS:
-            if re.search(pattern, content):
-                errors.append(f"  {filepath}: Potential secret detected (pattern: {pattern[:30]}...)")
-                break  # One error per file is enough
+        for finding in scan_text(filepath, content):
+            errors.append(f"  {finding.path}:{finding.line}: {finding.rule}")
 
     return errors
 
@@ -204,7 +234,7 @@ def check_run_reports(staged_files):
     return errors
 
 
-def check_vendor_mixing(staged_files):
+def check_vendor_mixing(staged_files, write_open_questions=True):
     """Check for vendor mixing and conflict markers, log warnings."""
     warnings = []
 
@@ -231,14 +261,16 @@ def check_vendor_mixing(staged_files):
         if other_vendors:
             issue = f"Mentions other vendor(s): {', '.join(other_vendors)}"
             warnings.append(f"  {filepath}: {issue}")
-            log_open_question(filepath, "Vendor Mixing", issue)
+            if write_open_questions:
+                log_open_question(filepath, "Vendor Mixing", issue)
 
         # Check for conflict markers
         for marker in CONFLICT_MARKERS:
             if marker.lower() in content_lower:
                 issue = f"Contains conflict marker: {marker}"
                 warnings.append(f"  {filepath}: {issue}")
-                log_open_question(filepath, "Conflict Marker", issue)
+                if write_open_questions:
+                    log_open_question(filepath, "Conflict Marker", issue)
                 break
 
     return warnings
@@ -248,61 +280,76 @@ def check_vendor_mixing(staged_files):
 # MAIN
 # =============================================================================
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Quality Gate for repository content")
+    parser.add_argument(
+        "--ci",
+        action="store_true",
+        help="Scan all tracked files; intended for CI and read-only execution.",
+    )
+    args = parser.parse_args(argv)
+
     print("=" * 60)
     print("Quality Gate Check")
     print("=" * 60)
 
-    staged_files = get_staged_files()
+    try:
+        selected_files = get_tracked_files() if args.ci else get_staged_files()
+    except RuntimeError as exc:
+        print(f"Quality Gate: FAILED - {exc}")
+        return 2
 
-    if not staged_files:
+    if not selected_files:
+        if args.ci:
+            print("No tracked files found; refusing to report a CI pass.")
+            return 2
         print("No staged files to check.")
         return 0
 
-    print(f"\nChecking {len(staged_files)} staged file(s)...\n")
+    scope = "tracked" if args.ci else "staged"
+    print(f"\nChecking {len(selected_files)} {scope} file(s)...\n")
 
     exit_code = 0
 
-    # A) Frontmatter check (BLOCKING)
     print("[A] KB Frontmatter Check...")
-    fm_errors = check_frontmatter(staged_files)
+    fm_errors = check_frontmatter(selected_files)
     if fm_errors:
         print("  FAILED - Missing frontmatter:")
-        for e in fm_errors:
-            print(e)
+        for error in fm_errors:
+            print(error)
         exit_code = 1
     else:
         print("  PASSED")
 
-    # B) Secrets scan (BLOCKING)
     print("\n[B] Secrets Scan...")
-    secret_errors = check_secrets(staged_files)
+    secret_errors = check_secrets(selected_files)
     if secret_errors:
-        print("  FAILED - Potential secrets detected:")
-        for e in secret_errors:
-            print(e)
+        print("  FAILED - Potential secrets detected or scanner unavailable:")
+        for error in secret_errors:
+            print(error)
         exit_code = 1
     else:
         print("  PASSED")
 
-    # C) Run Report Validation (BLOCKING)
     print("\n[C] Run Report Validation...")
-    run_errors = check_run_reports(staged_files)
+    run_errors = check_run_reports(selected_files)
     if run_errors:
         print("  FAILED - Invalid run reports:")
-        for e in run_errors:
-            print(e)
+        for error in run_errors:
+            print(error)
         exit_code = 1
     else:
         print("  PASSED")
 
-    # D) Vendor mixing / conflict markers (WARNING only)
     print("\n[D] Vendor Mixing / Conflict Markers...")
-    mix_warnings = check_vendor_mixing(staged_files)
+    mix_warnings = check_vendor_mixing(
+        selected_files,
+        write_open_questions=not args.ci,
+    )
     if mix_warnings:
-        print("  WARNINGS logged to ops/OPEN_QUESTIONS.md:")
-        for w in mix_warnings:
-            print(w)
+        print("  WARNINGS:")
+        for warning in mix_warnings:
+            print(warning)
     else:
         print("  PASSED (no issues)")
 
@@ -310,11 +357,10 @@ def main():
     if exit_code == 0:
         print("Quality Gate: PASSED")
     else:
-        print("Quality Gate: FAILED - Commit blocked")
+        print("Quality Gate: FAILED")
     print("=" * 60)
 
     return exit_code
-
 
 if __name__ == "__main__":
     sys.exit(main())
