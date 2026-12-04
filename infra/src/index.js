@@ -2,6 +2,7 @@ const express = require('express');
 const { Pool } = require('pg');
 const { createHash } = require('node:crypto');
 const { createAuthMiddleware } = require('./auth');
+const { createRateLimitHandler } = require('./security-audit');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const pino = require('pino');
@@ -73,6 +74,7 @@ const limiter = rateLimit({
   windowMs: rateLimitWindowMs,
   max: rateLimitMax,
   message: { error: 'Too many requests, please try again later' },
+  handler: createRateLimitHandler(logger),
   standardHeaders: true,
   legacyHeaders: false
 });
@@ -97,7 +99,7 @@ pool.on('error', (err) => {
   logger.error({ code: err && err.code }, 'Unexpected database pool error');
 });
 
-const auth = createAuthMiddleware(process.env.API_TOKEN);
+const auth = createAuthMiddleware(process.env.API_TOKEN, logger);
 
 // Input Validation Helpers
 const validateString = (value, fieldName, minLen = 1, maxLen = 10000) => {
@@ -741,7 +743,7 @@ const startServer = (port = process.env.PORT || 8080) => {
 };
 
 // Export for testing and controlled startup
-module.exports = { app, pool, logger, startServer, shutdown };
+module.exports = { app, pool, logger, startServer, shutdown, createRateLimitHandler };
 
 // Start server only if not in test mode
 if (process.env.NODE_ENV !== 'test') {
