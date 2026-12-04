@@ -244,7 +244,7 @@ test('authentication failures emit a timestamped security audit event without cr
     "    const response = await fetch('http://127.0.0.1:' + server.address().port + '/memory/recent?marker=' + " + JSON.stringify(queryMarker) + ");",
     "    console.log('AUTH_AUDIT_STATUS:' + response.status);",
     "  } catch (error) { console.error(error); process.exitCode = 1; }",
-    "  finally { server.close(() => pool.end().catch((error) => { console.error(error); process.exitCode = 1; })); }",
+    "  finally { server.closeAllConnections(); server.close(() => pool.end().catch((error) => { console.error(error); process.exitCode = 1; })); }",
     "});"
   ].join(String.fromCharCode(10));
   const child = spawnSync(process.execPath, ['-e', script], {
@@ -275,7 +275,7 @@ test('rate limit rejections emit a timestamped security audit event', () => {
     "    const second = await fetch(url);",
     "    console.log('RATE_AUDIT_STATUS:' + first.status + ',' + second.status);",
     "  } catch (error) { console.error(error); process.exitCode = 1; }",
-    "  finally { server.close(() => pool.end().catch((error) => { console.error(error); process.exitCode = 1; })); }",
+    "  finally { server.closeAllConnections(); server.close(() => pool.end().catch((error) => { console.error(error); process.exitCode = 1; })); }",
     "});"
   ].join(String.fromCharCode(10));
   const child = spawnSync(process.execPath, ['-e', script], {
