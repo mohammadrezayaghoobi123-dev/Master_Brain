@@ -261,12 +261,14 @@ test('authentication failures emit timestamped audit metadata without credential
   assert.equal(nextCalled, false);
   assert.equal(events.length, 1);
   assert.equal(events[0].fields.event, 'security.auth_failure');
-  assert.equal(events[0].fields.remoteAddress, '192.0.2.10');
+  assert.equal(Object.hasOwn(events[0].fields, 'remoteAddress'), false);
   assert.equal(events[0].fields.method, 'GET');
   assert.equal(events[0].fields.path, '/memory/recent');
   assert.match(events[0].fields.occurredAt, /^\\d{4}-\\d{2}-\\d{2}T/);
   assert.equal(JSON.stringify(events[0]).includes('attacker-controlled-secret'), false);
   assert.equal(JSON.stringify(events[0]).includes('203.0.113.99'), false);
+  assert.equal(JSON.stringify(events[0]).includes('192.0.2.11'), false);
+  assert.equal(JSON.stringify(events[0]).includes('192.0.2.10'), false);
 });
 
 test('rate-limit handler emits timestamped audit metadata and preserves the 429 contract', () => {
@@ -293,7 +295,7 @@ test('rate-limit handler emits timestamped audit metadata and preserves the 429 
   assert.deepEqual(response.body, { error: 'Too many requests, please try again later' });
   assert.equal(events.length, 1);
   assert.equal(events[0].fields.event, 'security.rate_limit_exceeded');
-  assert.equal(events[0].fields.remoteAddress, '192.0.2.11');
+  assert.equal(Object.hasOwn(events[0].fields, 'remoteAddress'), false);
   assert.equal(events[0].fields.method, 'POST');
   assert.equal(events[0].fields.path, '/api/brain/entries');
   assert.match(events[0].fields.occurredAt, /^\\d{4}-\\d{2}-\\d{2}T/);
