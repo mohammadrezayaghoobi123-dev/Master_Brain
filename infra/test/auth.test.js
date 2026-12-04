@@ -228,3 +228,62 @@ test('rate limiting applies to both legacy and canonical Brain API routes', () =
     assert.match(child.stdout, /RATE_LIMIT_RESULTS:401,429/, route + ' must be rate limited before authentication');
   }
 });
+
+
+test('authentication failures emit a timestamped security audit event without credentials or query values', () => {
+  const secret = 'auth-audit-secret-marker-2026';
+  const queryMarker = 'auth-audit-query-marker-2026';
+  const script = [
+    "process.env.NODE_ENV = 'production';",
+    "process.env.API_TOKEN = " + JSON.stringify(secret) + ";",
+    "process.env.DATABASE_URL = 'postgres://brain:unused@127.0.0.1:1/brain';",
+    "const { app, pool } = require('./src/index.js');",
+    "const server = app.listen(0, '127.0.0.1', async () => {",
+    "  try {",
+    "    const response = await fetch('http://127.0.0.1:' + server.address().port + '/memory/recent?marker=' + " + JSON.stringify(queryMarker) + ");",
+    "    console.log('AUTH_AUDIT_STATUS:' + response.status);",
+    "  } catch (error) { console.error(error); process.exitCode = 1; }",
+    "  finally { server.close(() => pool.end().catch((error) => { console.error(error); process.exitCode = 1; })); }",
+    "});"
+  ].join(String.fromCharCode(10));
+  const child = spawnSync(process.execPath, ['-e', script], {
+    cwd: infraDir, encoding: 'utf8',
+    env: { ...process.env, NODE_ENV: 'production' }, timeout: 10000
+  });
+  assert.equal(child.status, 0, child.stderr);
+  assert.match(child.stdout, /AUTH_AUDIT_STATUS:401/);
+  assert.match(child.stdout, /security\.auth_failure/);
+  assert.match(child.stdout, /127\.0\.0\.1/);
+  assert.match(child.stdout, /"time":\d+/);
+  assert.equal(child.stdout.includes(secret), false);
+  assert.equal(child.stdout.includes(queryMarker), false);
+});
+
+test('rate limit rejections emit a timestamped security audit event', () => {
+  const script = [
+    "process.env.NODE_ENV = 'production';",
+    "process.env.API_TOKEN = 'rate-audit-test-token';",
+    "process.env.DATABASE_URL = 'postgres://brain:unused@127.0.0.1:1/brain';",
+    "process.env.RATE_LIMIT_MAX = '1';",
+    "process.env.RATE_LIMIT_WINDOW_MS = '60000';",
+    "const { app, pool } = require('./src/index.js');",
+    "const server = app.listen(0, '127.0.0.1', async () => {",
+    "  try {",
+    "    const url = 'http://127.0.0.1:' + server.address().port + '/memory/recent';",
+    "    const first = await fetch(url);",
+    "    const second = await fetch(url);",
+    "    console.log('RATE_AUDIT_STATUS:' + first.status + ',' + second.status);",
+    "  } catch (error) { console.error(error); process.exitCode = 1; }",
+    "  finally { server.close(() => pool.end().catch((error) => { console.error(error); process.exitCode = 1; })); }",
+    "});"
+  ].join(String.fromCharCode(10));
+  const child = spawnSync(process.execPath, ['-e', script], {
+    cwd: infraDir, encoding: 'utf8',
+    env: { ...process.env, NODE_ENV: 'production' }, timeout: 10000
+  });
+  assert.equal(child.status, 0, child.stderr);
+  assert.match(child.stdout, /RATE_AUDIT_STATUS:401,429/);
+  assert.match(child.stdout, /security\.rate_limit_exceeded/);
+  assert.match(child.stdout, /127\.0\.0\.1/);
+  assert.match(child.stdout, /"time":\d+/);
+});
