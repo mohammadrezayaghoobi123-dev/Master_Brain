@@ -4,7 +4,7 @@ const RATE_LIMIT_RESPONSE = Object.freeze({
   error: 'Too many requests, please try again later'
 });
 
-function recordSecurityAuditEvent(logger, event, req) {
+function recordSecurityAuditEvent(logger, event, req, reason) {
   if (!logger || typeof logger.warn !== 'function') return;
 
   // IP addresses are intentionally excluded until retention and proxy-trust policy is approved.
@@ -15,7 +15,8 @@ function recordSecurityAuditEvent(logger, event, req) {
     event,
     occurredAt: new Date().toISOString(),
     method,
-    path
+    path,
+    ...(reason ? { reason } : {})
   }, event);
 }
 
