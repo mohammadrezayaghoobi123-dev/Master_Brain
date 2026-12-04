@@ -305,7 +305,7 @@ test('missing and malformed Bearer credentials emit bounded auth-failure reasons
     assert.equal(events[0].fields.reason, 'missing_or_malformed_authorization');
     assert.equal(events[0].fields.method, 'POST');
     assert.equal(events[0].fields.path, '/api/brain/entries');
-    assert.match(events[0].fields.occurredAt, /^\\d{4}-\\d{2}-\\d{2}T/);
+    assert.match(events[0].fields.occurredAt, /^\d{4}-\d{2}-\d{2}T/);
     const serialized = JSON.stringify(events[0]);
     assert.equal(serialized.includes('attacker-controlled-secret'), false);
     assert.equal(serialized.includes('203.0.113.99'), false);
