@@ -267,7 +267,6 @@ test('authentication failures emit timestamped audit metadata without credential
   assert.match(events[0].fields.occurredAt, /^\\d{4}-\\d{2}-\\d{2}T/);
   assert.equal(JSON.stringify(events[0]).includes('attacker-controlled-secret'), false);
   assert.equal(JSON.stringify(events[0]).includes('203.0.113.99'), false);
-  assert.equal(JSON.stringify(events[0]).includes('192.0.2.11'), false);
   assert.equal(JSON.stringify(events[0]).includes('192.0.2.10'), false);
 });
 
@@ -300,4 +299,5 @@ test('rate-limit handler emits timestamped audit metadata and preserves the 429 
   assert.equal(events[0].fields.path, '/api/brain/entries');
   assert.match(events[0].fields.occurredAt, /^\\d{4}-\\d{2}-\\d{2}T/);
   assert.equal(JSON.stringify(events[0]).includes('203.0.113.99'), false);
+  assert.equal(JSON.stringify(events[0]).includes('192.0.2.11'), false);
 });
