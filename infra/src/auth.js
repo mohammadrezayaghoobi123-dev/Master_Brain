@@ -1,8 +1,9 @@
 'use strict';
 
 const { timingSafeEqual } = require('node:crypto');
+const { recordSecurityAuditEvent } = require('./security-audit');
 
-function createAuthMiddleware(configuredToken) {
+function createAuthMiddleware(configuredToken, logger) {
   if (
     typeof configuredToken !== 'string' ||
     configuredToken.length === 0 ||
@@ -20,6 +21,7 @@ function createAuthMiddleware(configuredToken) {
       : null;
 
     if (!match) {
+      recordSecurityAuditEvent(logger, 'security.auth_failure', req);
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
@@ -28,6 +30,7 @@ function createAuthMiddleware(configuredToken) {
       timingSafeEqual(suppliedToken, expectedToken);
 
     if (!matches) {
+      recordSecurityAuditEvent(logger, 'security.auth_failure', req);
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
