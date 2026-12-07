@@ -1,10 +1,10 @@
 # Production Checklist Evidence Matrix
 
 - Repository: `mohammadrezayaghoobi123-dev/Master_Brain`
-- Branch: `fix/governance-gates-20261201`
-- CI evidence snapshot: `fb68158b832afef24380007693312c00c26a468c`
+- Branch: `fix/backend-security-audit-integrated-20261204`
+- CI evidence snapshot: `5befeb7d08cc9c268e8025b8ff49d2c649268453` (exact PR #19 head; Runtime CI run `47760757475`)
 - Checklist source: `PRODUCTION_CHECKLIST.md`, blob `49d7482eff005e567d6cb83afe0bf63e4c7c4991`
-- Matrix revision: first evidence-mapping pass, 2026-12-02
+- Matrix revision: exact PR #19 head verification and access-log privacy evidence update, 2026-12-07
 - Decision: **NOT APPROVED for production or merge-to-production**
 - Scope: all real Markdown task items outside fenced examples; parser-equivalent total **120**
 
@@ -34,6 +34,11 @@ A source file proves that code exists. A passing test proves only the tested inp
 | Runtime CI `46855410295` | `npm test --prefix infra` passed; **0 skipped**; PostgreSQL 16 migrations/integration passed; dependency audit reported 0 vulnerabilities; container build and health smoke passed | Isolated GitHub Actions environment only. The suite includes auth, CORS, validation, logging redaction, idempotency, DB timeout and shutdown behaviors. |
 | Quality Gate `46855410200` | SUCCESS | Candidate repository quality checks only. |
 | PR Quality `46855410447` | SUCCESS | Candidate PR checks only. |
+| PR #19 Runtime CI `47403443226` | 46 passed / 0 failed / 0 skipped; PostgreSQL 16 integration passed; `npm audit --omit=dev` reported 0 vulnerabilities; Compose mapping validation, production container build, and health smoke passed | Historical predecessor source snapshot `42ddab7...`; superseded by exact current-head run below. |\n| PR #19 Runtime Build and Contract CI `47760757475` | **46 passed / 0 failed / 0 skipped**; PostgreSQL 16 integration passed; `npm audit --omit=dev` reported 0 vulnerabilities; Compose mapping validation, production container build, and health smoke passed | Exact PR #19 head `5befeb7d08cc`; push-triggered Runtime CI. Disposable CI only, not Production proof. |\n| PR #19 Root CI push `47760757435` | CI Gate SUCCESS; structure, secrets, capabilities, contracts and Lint & Test job passed | Checklist, User Guide and branch-name jobs skipped; no production approval. |\n| PR #19 Root CI PR `47403690974` | CI Gate SUCCESS | Production Checklist, Production Gate and User Guide jobs skipped; no production approval. |\n| PR #19 Organization Policy `47403690912` | 46 Python guardrail tests passed; all non-release policy jobs passed | Production-readiness job skipped; no production approval. |\n| PR #19 Quality Gate `47403691013` | SUCCESS | Repository quality and secret scan only. |
+| PR #19 Root CI push `47403443182` | SUCCESS | Push-triggered CI and secrets checks on exact head. |
+| PR #19 Root CI PR `47403453056` | CI Gate SUCCESS; structure, contracts, capabilities, branch-name, and secrets checks passed | Production checklist and Production Gate skipped because this PR does not modify the checklist. |
+| PR #19 Quality Gate `47403453155` | SUCCESS | Repository quality gate and redacting secret scan passed on exact PR #19 head. |
+| PR #19 Organization Policy `47403453069` | Structure, secrets, brief, unit tests, test plan, capabilities, quality gate, and aggregate gate passed | Production-readiness job skipped; this run does not approve the 120-item Production checklist. |
 
 ## Status inventory
 
@@ -43,9 +48,9 @@ A source file proves that code exists. A passing test proves only the tested inp
 | BLOCKED_EXTERNAL | 1 |
 | N/A | 1 |
 | N/A_PENDING_AUTHORITY | 4 |
-| OPEN | 19 |
-| PARTIAL | 24 |
-| PASS | 67 |
+| OPEN | 17 |
+| PARTIAL | 25 |
+| PASS | 68 |
 | UNKNOWN | 3 |
 | **Total** | **120** |
 
@@ -99,8 +104,8 @@ The line number is from the exact checklist blob SHA above. IDs are stable for t
 | REL-042 | 94 | 3.2 Was geloggt werden MUSS | Server Start mit Port | PASS | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
 | REL-043 | 95 | 3.2 Was geloggt werden MUSS | Alle Requests (Method, Path, Status, Duration) | PASS | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
 | REL-044 | 96 | 3.2 Was geloggt werden MUSS | Alle Errors mit Stack Trace (nur intern, nicht in Response) | PARTIAL | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. Safe error codes/status are logged; raw/full stack traces are intentionally not captured. The checklist's full-error requirement needs a redaction-safe design decision. | Close the specific gap above, add a negative/falsification test, and rerun the relevant CI on the exact candidate. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
-| REL-045 | 97 | 3.2 Was geloggt werden MUSS | Auth Failures (IP, Timestamp) | OPEN | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. No distinct auth-failure event with approved IP handling and timestamp is demonstrated. Do not start logging IPs without privacy/proxy policy. | Implement the missing control, add a deterministic regression test, and link its exact passing run. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
-| REL-046 | 98 | 3.2 Was geloggt werden MUSS | Rate Limit Hits | OPEN | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. No distinct rate-limit-hit security event is evidenced; generic request logging is not a classified rate-limit audit event. | Implement the missing control, add a deterministic regression test, and link its exact passing run. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
+| REL-045 | 97 | 3.2 Was geloggt werden MUSS | Auth Failures (IP, Timestamp) | PARTIAL | `infra/src/auth.js`; `infra/src/security-audit.js`; `infra/src/index.js`; `infra/test/auth.test.js`; PR #19 Runtime Build and Contract CI `47760757475` (46/46 passed, 0 skipped; exact current head `5befeb7d08cc`). Missing, malformed, and invalid Bearer authentication emit `security.auth_failure` with ISO timestamp, method, path, and bounded reason. Both the security event and generic Pino request serializer omit socket peer IP/port; IP capture remains intentionally disabled pending approved privacy/retention and trusted-proxy policy. | Obtain an explicit privacy/retention and proxy-trust decision before adding client/peer IP or a pseudonymous substitute. Preserve the no-IP/no-forwarded-header regression assertions. **Adversarial test:** Trigger missing, malformed, and invalid credentials; ensure secrets, query values, forwarded headers, socket address and port never enter the event or access-log serializer. |
+| REL-046 | 98 | 3.2 Was geloggt werden MUSS | Rate Limit Hits | PASS | `infra/src/security-audit.js`; `infra/src/index.js`; `infra/test/auth.test.js`; PR #19 Runtime CI `47397487776` (45/45 passed). The rate-limit handler emits `security.rate_limit_exceeded` with timestamp, method, and path while preserving the existing HTTP 429 response body. Security events exclude IPs, forwarded headers, query values, credentials, and request bodies. | Retain the exact 429 contract and no-sensitive-data regression test. **Adversarial test:** Hit both legacy and canonical routes above the configured limit; verify the event is emitted once per rejection and no secret-bearing fields are serialized. |
 | REL-047 | 99 | 3.2 Was geloggt werden MUSS | Database Errors | PASS | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
 | REL-048 | 100 | 3.2 Was geloggt werden MUSS | Graceful Shutdown | PASS | `infra/src/index.js`; `infra/src/shutdown.js`; `infra/test/auth.test.js`. The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Trigger success, 401, 429, database failure, malformed input, and shutdown; assert required event fields while checking that secret-bearing values are absent. |
 | REL-049 | 103 | 3.3 Was NICHT geloggt werden darf | Passwörter | PASS | `infra/src/index.js`; `infra/test/auth.test.js`; secrets-scan result `46855411241`. The cited implementation is present and the candidate's targeted CI evidence passed for this behavior. | Keep the cited regression test; no Production claim follows from this status. **Adversarial test:** Inject unique password, token, PII, and payment-data canaries into headers, query, path, and body; inspect stdout and stderr byte-for-byte. |
@@ -275,3 +280,15 @@ The item-level evidence inventory remains **66 PASS / 24 PARTIAL / 20 OPEN / 3 U
 - No main merge, production deployment, live migration, credential rotation, backup/restore, monitoring acceptance, or rollback rehearsal was performed.
 
 **Release decision: NOT APPROVED.** The 120-item Production Gate remains fail-closed; internal hostile verification and real environment evidence are still required.
+
+
+## Exact PR #19 current-head verification — 2026-12-07
+
+- Current PR #19 head: `5befeb7d08cc9c268e8025b8ff49d2c649268453`; PR remains OPEN / DRAFT / unmerged.
+- Runtime Build and Contract CI push run `47760757475` tested that exact head. The job checked out the commit, initialized disposable PostgreSQL 16, ran the runtime/auth/integration suite (**46 passed / 0 failed / 0 skipped**), audited production dependencies (**0 vulnerabilities**), validated Compose mappings, built the production container, and passed the container health smoke test.
+- The runtime log explicitly includes the newly added `missing and malformed Bearer credentials` regression test. The test verifies HTTP 401, no middleware continuation, one bounded `security.auth_failure` event, timestamp/method/path, and exclusion of attacker-controlled Authorization content, `X-Forwarded-For`, and socket peer address.
+- Commit comparison from the runtime-tested source snapshot `42ddab71249c` to current head `5befeb7d08cc` is **4 ahead / 0 behind**. The only changed files are `docs/PRODUCTION_CHECKLIST_EVIDENCE_MATRIX.md` and `infra/test/auth.test.js`; production source blobs for `infra/src/auth.js`, `infra/src/security-audit.js`, and `infra/src/index.js` are identical across the two commits. Therefore the exact current-head Runtime run is the governing evidence; the older 42ddab7 run is historical only.
+- Root CI push run `47760757435` passed its CI Gate, but User Guide, Production Checklist and branch-name jobs were skipped. PR-triggered root CI `47403690974` passed its CI Gate while Production Checklist, Production Gate and User Guide were skipped. Organization Policy `47403690912` passed 46 Python guardrail tests and all non-release jobs, while production-readiness was skipped. Quality Gate `47403691013` passed.
+- `REL-045` remains **PARTIAL**: auth-failure events include timestamp/method/path/reason, but IP is intentionally omitted pending privacy/retention and trusted-proxy authority. `REL-046` remains **PASS**: rate-limit rejections emit `security.rate_limit_exceeded` while preserving HTTP 429 and excluding sensitive fields.
+- Checklist source remains **0 complete / 120 open**. The item-level evidence inventory remains **68 PASS / 25 PARTIAL / 17 OPEN / 3 UNKNOWN / 1 BLOCKED_AUTHORITY / 1 BLOCKED_EXTERNAL / 4 N/A_PENDING_AUTHORITY / 1 N/A = 120**. No checkbox was marked, no requirement waived, and Production remains **NOT APPROVED**.
+- This addendum updates evidence only. No Runtime source, API contract, schema, migration, production secret, Main, database, or deployment was changed.

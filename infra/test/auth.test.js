@@ -13,6 +13,8 @@ process.env.API_TOKEN = testToken;
 process.env.DATABASE_URL = 'postgres://brain:unused@health-leak-marker.invalid:5432/brain';
 
 const { app, pool } = require('../src/index');
+const { createAuthMiddleware } = require('../src/auth');
+const { createRateLimitHandler } = require('../src/index');
 
 let server;
 let baseUrl;
@@ -191,6 +193,8 @@ test('request logs omit query string values while retaining the path', () => {
   assert.equal(child.stdout.includes(marker), false, 'query string values must not appear in request logs');
   assert.equal(child.stderr.includes(marker), false, 'query string values must not appear in error logs');
   assert.equal(child.stdout.includes('/memory/recent'), true, 'request path should remain available in logs');
+  assert.equal(child.stdout.includes('"remoteAddress"'), false, 'socket peer IP must not be serialized in request logs');
+  assert.equal(child.stdout.includes('"remotePort"'), false, 'socket peer port must not be serialized in request logs');
 });
 
 test('rate limiting applies to both legacy and canonical Brain API routes', () => {
@@ -227,4 +231,116 @@ test('rate limiting applies to both legacy and canonical Brain API routes', () =
     assert.equal(child.status, 0, child.stderr);
     assert.match(child.stdout, /RATE_LIMIT_RESULTS:401,429/, route + ' must be rate limited before authentication');
   }
+});
+
+
+
+test('authentication failures emit timestamped audit metadata without credentials or forwarded-IP spoofing', () => {
+  const events = [];
+  const logger = { warn: (fields, message) => events.push({ fields, message }) };
+  const middleware = createAuthMiddleware('expected-secret-token', logger);
+  const req = {
+    headers: {
+      authorization: 'Bearer attacker-controlled-secret',
+      'x-forwarded-for': '203.0.113.99'
+    },
+    socket: { remoteAddress: '192.0.2.10' },
+    method: 'GET',
+    path: '/memory/recent'
+  };
+  const response = {
+    statusCode: null,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  let nextCalled = false;
+
+  middleware(req, response, () => { nextCalled = true; });
+
+  assert.equal(response.statusCode, 401);
+  assert.deepEqual(response.body, { error: 'Unauthorized' });
+  assert.equal(nextCalled, false);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].fields.event, 'security.auth_failure');
+  assert.equal(events[0].fields.reason, 'invalid_bearer_token');
+  assert.equal(Object.hasOwn(events[0].fields, 'remoteAddress'), false);
+  assert.equal(events[0].fields.method, 'GET');
+  assert.equal(events[0].fields.path, '/memory/recent');
+  assert.match(events[0].fields.occurredAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(JSON.stringify(events[0]).includes('attacker-controlled-secret'), false);
+  assert.equal(JSON.stringify(events[0]).includes('203.0.113.99'), false);
+  assert.equal(JSON.stringify(events[0]).includes('192.0.2.10'), false);
+});
+
+test('missing and malformed Bearer credentials emit bounded auth-failure reasons without logging input', () => {
+  for (const authorization of [undefined, 'Basic attacker-controlled-secret', 'Bearer token with spaces']) {
+    const events = [];
+    const logger = { warn: (fields, message) => events.push({ fields, message }) };
+    const middleware = createAuthMiddleware('expected-secret-token', logger);
+    const req = {
+      headers: {
+        ...(authorization === undefined ? {} : { authorization }),
+        'x-forwarded-for': '203.0.113.99'
+      },
+      socket: { remoteAddress: '192.0.2.10' },
+      method: 'POST',
+      path: '/api/brain/entries'
+    };
+    const response = {
+      statusCode: null,
+      body: null,
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; }
+    };
+    let nextCalled = false;
+
+    middleware(req, response, () => { nextCalled = true; });
+
+    assert.equal(response.statusCode, 401);
+    assert.deepEqual(response.body, { error: 'Unauthorized' });
+    assert.equal(nextCalled, false);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].fields.event, 'security.auth_failure');
+    assert.equal(events[0].fields.reason, 'missing_or_malformed_authorization');
+    assert.equal(events[0].fields.method, 'POST');
+    assert.equal(events[0].fields.path, '/api/brain/entries');
+    assert.match(events[0].fields.occurredAt, /^\d{4}-\d{2}-\d{2}T/);
+    const serialized = JSON.stringify(events[0]);
+    assert.equal(serialized.includes('attacker-controlled-secret'), false);
+    assert.equal(serialized.includes('203.0.113.99'), false);
+    assert.equal(serialized.includes('192.0.2.10'), false);
+  }
+});
+
+test('rate-limit handler emits timestamped audit metadata and preserves the 429 contract', () => {
+  const events = [];
+  const logger = { warn: (fields, message) => events.push({ fields, message }) };
+  assert.equal(typeof createRateLimitHandler, 'function', 'runtime must expose the configured rate-limit audit handler');
+  const handler = createRateLimitHandler(logger);
+  const req = {
+    headers: { 'x-forwarded-for': '203.0.113.99' },
+    socket: { remoteAddress: '192.0.2.11' },
+    method: 'POST',
+    path: '/api/brain/entries'
+  };
+  const response = {
+    statusCode: null,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+
+  handler(req, response);
+
+  assert.equal(response.statusCode, 429);
+  assert.deepEqual(response.body, { error: 'Too many requests, please try again later' });
+  assert.equal(events.length, 1);
+  assert.equal(events[0].fields.event, 'security.rate_limit_exceeded');
+  assert.equal(Object.hasOwn(events[0].fields, 'remoteAddress'), false);
+  assert.equal(events[0].fields.method, 'POST');
+  assert.equal(events[0].fields.path, '/api/brain/entries');
+  assert.match(events[0].fields.occurredAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(JSON.stringify(events[0]).includes('203.0.113.99'), false);
+  assert.equal(JSON.stringify(events[0]).includes('192.0.2.11'), false);
 });
