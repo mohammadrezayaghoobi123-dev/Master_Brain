@@ -607,6 +607,192 @@ test('an acknowledged-commit loss is recovered from the atomic applied ledger ro
   }
 });
 
+
+test('server-side disconnect during advisory lock acquisition closes the session without starting a migration', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_lock_disconnect_probe';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']: 'CREATE TABLE public.migration_lock_disconnect_probe (id INTEGER PRIMARY KEY);\\n'
+  });
+  const lockHolder = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await lockHolder.connect();
+  await admin.connect();
+  t.after(() => lockHolder.end());
+  t.after(() => admin.end());
+
+  await lockHolder.query('SELECT pg_advisory_lock(1296127041, 1)');
+  const runnerUrl = new URL(process.env.MIGRATOR_DATABASE_URL);
+  runnerUrl.searchParams.set('application_name', 'brain_lock_disconnect_probe');
+  const pending = runMigrations({ connectionString: runnerUrl.toString(), migrationsDir: directory });
+  const outcome = pending.then(
+    (value) => ({ kind: 'resolved', value }),
+    (error) => ({ kind: 'rejected', error })
+  );
+
+  try {
+    let backend;
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      const activity = await admin.query(
+        'SELECT pid, query FROM pg_stat_activity WHERE application_name = $1 AND pid <> pg_backend_pid()',
+        ['brain_lock_disconnect_probe']
+      );
+      backend = activity.rows.find((row) => row.query.includes('pg_try_advisory_lock'));
+      if (backend) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.ok(backend, 'runner must reach the non-blocking advisory lock attempt');
+    const terminated = await admin.query('SELECT pg_terminate_backend($1) AS terminated', [backend.pid]);
+    assert.equal(terminated.rows[0].terminated, true);
+
+    const result = await outcome;
+    assert.equal(result.kind, 'rejected');
+    const ledger = await admin.query(
+      'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+      [migrationId]
+    );
+    assert.equal(ledger.rowCount, 0);
+  } finally {
+    await lockHolder.query('SELECT pg_advisory_unlock(1296127041, 1)');
+  }
+
+  const retry = await runMigrations({ migrationsDir: directory });
+  assert.deepEqual(retry, {
+    applied: [migrationId],
+    skipped: expectedMigrationIds
+  });
+  const owner = await connectAsOwner(t);
+  await removeMigrationArtifacts(owner, migrationId, ['migration_lock_disconnect_probe']);
+});
+
+test('server-side disconnect after the durable started row leaves a retryable migration', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_started_disconnect_probe';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']:
+      'SELECT pg_sleep(15);\\n' +
+      'CREATE TABLE public.migration_started_disconnect_probe (id INTEGER PRIMARY KEY);\\n'
+  });
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await admin.connect();
+  t.after(() => admin.end());
+
+  const runnerUrl = new URL(process.env.MIGRATOR_DATABASE_URL);
+  runnerUrl.searchParams.set('application_name', 'brain_started_disconnect_probe');
+  const pending = runMigrations({ connectionString: runnerUrl.toString(), migrationsDir: directory });
+  const outcome = pending.then(
+    (value) => ({ kind: 'resolved', value }),
+    (error) => ({ kind: 'rejected', error })
+  );
+
+  let backend;
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const activity = await admin.query(
+      'SELECT pid, query FROM pg_stat_activity WHERE application_name = $1 AND pid <> pg_backend_pid()',
+      ['brain_started_disconnect_probe']
+    );
+    backend = activity.rows.find((row) => row.query.includes('pg_sleep(15)'));
+    if (backend) break;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.ok(backend, 'runner must enter migration SQL after persisting started');
+  const terminated = await admin.query('SELECT pg_terminate_backend($1) AS terminated', [backend.pid]);
+  assert.equal(terminated.rows[0].terminated, true);
+
+  const result = await outcome;
+  assert.equal(result.kind, 'rejected');
+  const ledger = await admin.query(
+    'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+    [migrationId]
+  );
+  assert.equal(ledger.rows[0].status, 'started');
+  const relation = await admin.query(
+    "SELECT to_regclass('public.migration_started_disconnect_probe') AS relation"
+  );
+  assert.equal(relation.rows[0].relation, null);
+
+  const retry = await runMigrations({ migrationsDir: directory });
+  assert.deepEqual(retry, {
+    applied: [migrationId],
+    skipped: expectedMigrationIds
+  });
+  const owner = await connectAsOwner(t);
+  await removeMigrationArtifacts(owner, migrationId, ['migration_started_disconnect_probe']);
+});
+
+test('server-side disconnect during COMMIT preserves an atomic retryable migration state', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_commit_disconnect_probe';
+  const functionName = 'migration_commit_disconnect_probe_fn';
+  const tableName = 'migration_commit_disconnect_probe';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']: [
+      'CREATE TABLE public.' + tableName + ' (id INTEGER PRIMARY KEY);',
+      'CREATE FUNCTION public.' + functionName + '() RETURNS trigger',
+      'LANGUAGE plpgsql AS $fn$ BEGIN PERFORM pg_sleep(8); RETURN NEW; END $fn$;',
+      'CREATE CONSTRAINT TRIGGER migration_commit_disconnect_probe_trigger',
+      'AFTER INSERT ON public.' + tableName,
+      'DEFERRABLE INITIALLY DEFERRED FOR EACH ROW',
+      'EXECUTE FUNCTION public.' + functionName + '();',
+      'INSERT INTO public.' + tableName + ' (id) VALUES (1);'
+    ].join('\\n')
+  });
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await admin.connect();
+  t.after(() => admin.end());
+
+  const runnerUrl = new URL(process.env.MIGRATOR_DATABASE_URL);
+  runnerUrl.searchParams.set('application_name', 'brain_commit_disconnect_probe');
+  const pending = runMigrations({ connectionString: runnerUrl.toString(), migrationsDir: directory });
+  const outcome = pending.then(
+    (value) => ({ kind: 'resolved', value }),
+    (error) => ({ kind: 'rejected', error })
+  );
+
+  let backend;
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    const activity = await admin.query(
+      'SELECT pid, query FROM pg_stat_activity WHERE application_name = $1 AND pid <> pg_backend_pid()',
+      ['brain_commit_disconnect_probe']
+    );
+    backend = activity.rows.find((row) => row.query.trim().toUpperCase() === 'COMMIT');
+    if (backend) break;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.ok(backend, 'runner must reach COMMIT with the deferred trigger pending');
+  const terminated = await admin.query('SELECT pg_terminate_backend($1) AS terminated', [backend.pid]);
+  assert.equal(terminated.rows[0].terminated, true);
+
+  const result = await outcome;
+  assert.equal(result.kind, 'rejected');
+  assert.equal(result.error.code, 'MIGRATION_COMMIT_OUTCOME_UNKNOWN');
+
+  const ledger = await admin.query(
+    'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+    [migrationId]
+  );
+  assert.equal(ledger.rows[0].status, 'started');
+  const relation = await admin.query(
+    "SELECT to_regclass('public.migration_commit_disconnect_probe') AS relation"
+  );
+  assert.equal(relation.rows[0].relation, null);
+
+  const retry = await runMigrations({ migrationsDir: directory });
+  assert.deepEqual(retry, {
+    applied: [migrationId],
+    skipped: expectedMigrationIds
+  });
+  const owner = await connectAsOwner(t);
+  await removeMigrationArtifacts(owner, migrationId, [tableName]);
+  await owner.query('DROP FUNCTION IF EXISTS public.' + functionName + '()');
+});
+
 test('a failed migration can be retried unchanged after its external prerequisite is repaired', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
