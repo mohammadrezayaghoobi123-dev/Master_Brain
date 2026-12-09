@@ -751,6 +751,7 @@ test('bootstrap removes dependent role memberships delegated with ADMIN OPTION',
   await admin.query('SET ROLE brain_runtime_admin_probe');
   await admin.query('GRANT brain_runtime TO brain_runtime_downstream_probe');
   await admin.query('RESET ROLE');
+  await admin.query('GRANT brain_runtime TO brain_runtime_downstream_probe');
 
   const { runBootstrap } = require('../src/bootstrap');
   await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
