@@ -736,6 +736,21 @@ test('migration runner rejects the Runtime database identity', {
 
 
 
+
+test('migration runner rejects an explicitly invalid connection string instead of falling back to the environment', async () => {
+  assert.ok(
+    process.env.MIGRATOR_DATABASE_URL,
+    'MIGRATOR_DATABASE_URL must be present to verify explicit-option precedence'
+  );
+
+  for (const connectionString of ['', null]) {
+    await assert.rejects(
+      runMigrations({ connectionString }),
+      (error) => error && error.code === 'MIGRATOR_DATABASE_URL_REQUIRED'
+    );
+  }
+});
+
 test('migration runner rejects invalid migrator credentials without changing the ledger or retaining its lock', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
