@@ -735,6 +735,44 @@ test('migration runner rejects the Runtime database identity', {
 });
 
 
+
+test('migration runner rejects invalid migrator credentials without changing the ledger or retaining its lock', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  assert.ok(
+    process.env.TEST_TERMINATOR_DATABASE_URL,
+    'TEST_TERMINATOR_DATABASE_URL must be provisioned by the isolated CI harness'
+  );
+  const observer = new Client({
+    connectionString: process.env.TEST_TERMINATOR_DATABASE_URL
+  });
+  await observer.connect();
+  t.after(() => observer.end());
+
+  const before = await observer.query(
+    'SELECT COUNT(*)::integer AS count FROM brain_meta.schema_migrations'
+  );
+
+  const invalidCredentials = new URL(process.env.MIGRATOR_DATABASE_URL);
+  invalidCredentials.password = 'invalid_migrator_test_password';
+
+  await assert.rejects(
+    runMigrations({ connectionString: invalidCredentials.toString() }),
+    (error) => error && error.code === '28P01'
+  );
+
+  const lockProbe = await observer.query(
+    'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
+  );
+  assert.equal(lockProbe.rows[0].acquired, true);
+  await observer.query('SELECT pg_advisory_unlock(1296127041, 1)');
+
+  const after = await observer.query(
+    'SELECT COUNT(*)::integer AS count FROM brain_meta.schema_migrations'
+  );
+  assert.equal(after.rows[0].count, before.rows[0].count);
+});
+
 test('migration SQL validation ignores comments and quoted SQL payloads', async (t) => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'brain-safe-sql-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
