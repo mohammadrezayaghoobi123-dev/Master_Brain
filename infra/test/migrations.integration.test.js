@@ -781,7 +781,9 @@ test('migration SQL validation rejects transaction-prohibited PostgreSQL stateme
     ['advisory_unlock_shared', 'SELECT pg_advisory_unlock_shared(1296127041, 1);'],
     ['advisory_unlock_all', 'SELECT pg_advisory_unlock_all();'],
     ['advisory_unlock_in_cte', 'WITH released AS (SELECT pg_advisory_unlock_all()) SELECT * FROM released;'],
-    ['advisory_unlock_after_sql_comment', 'SELECT 1; /* lock control */ SELECT pg_advisory_unlock(1296127041, 1);']
+    ['advisory_unlock_after_sql_comment', 'SELECT 1; /* lock control */ SELECT pg_advisory_unlock(1296127041, 1);'],
+    ['advisory_unlock_schema_qualified', 'SELECT pg_catalog.pg_advisory_unlock_all();'],
+    ['advisory_unlock_quoted_identifier', 'SELECT "pg_advisory_unlock_all"();']
   ];
 
   for (const [migrationId, sql] of cases) {
