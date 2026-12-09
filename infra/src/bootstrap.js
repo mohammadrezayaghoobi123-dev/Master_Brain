@@ -38,41 +38,64 @@ async function createOrAlterRole(client, roleName, attributes, password) {
   await client.query(statement);
 }
 
+async function revokeMembershipAsGrantor(client, grantedRole, memberName, grantorName) {
+  const setRole = await client.query(
+    "SELECT format('SET ROLE %I', $1::text) AS statement",
+    [grantorName]
+  );
+  await client.query(setRole.rows[0].statement);
+
+  const revoke = await client.query(
+    "SELECT format('REVOKE %I FROM %I CASCADE', $1::text, $2::text) AS statement",
+    [grantedRole, memberName]
+  );
+  await client.query(revoke.rows[0].statement);
+  await client.query('RESET ROLE');
+}
+
 async function revokeRoleMemberships(client, memberName) {
   const memberships = await client.query(
-    `SELECT granted.rolname AS granted_role
+    `SELECT granted.rolname AS granted_role,
+            grantor.rolname AS grantor_name
      FROM pg_auth_members membership
      JOIN pg_roles member ON member.oid = membership.member
      JOIN pg_roles granted ON granted.oid = membership.roleid
-     WHERE member.rolname = $1`,
+     JOIN pg_roles grantor ON grantor.oid = membership.grantor
+     WHERE member.rolname = $1
+     ORDER BY grantor.rolname, granted.rolname`,
     [memberName]
   );
 
   for (const membership of memberships.rows) {
-    const formatted = await client.query(
-      "SELECT format('REVOKE %I FROM %I', $1::text, $2::text) AS statement",
-      [membership.granted_role, memberName]
+    await revokeMembershipAsGrantor(
+      client,
+      membership.granted_role,
+      memberName,
+      membership.grantor_name
     );
-    await client.query(formatted.rows[0].statement);
   }
 }
 
 async function revokeRoleMembers(client, roleName) {
   const members = await client.query(
-    `SELECT member.rolname AS member_name
+    `SELECT member.rolname AS member_name,
+            grantor.rolname AS grantor_name
      FROM pg_auth_members membership
      JOIN pg_roles member ON member.oid = membership.member
      JOIN pg_roles granted ON granted.oid = membership.roleid
-     WHERE granted.rolname = $1`,
+     JOIN pg_roles grantor ON grantor.oid = membership.grantor
+     WHERE granted.rolname = $1
+     ORDER BY grantor.rolname, member.rolname`,
     [roleName]
   );
 
   for (const membership of members.rows) {
-    const formatted = await client.query(
-      "SELECT format('REVOKE %I FROM %I', $1::text, $2::text) AS statement",
-      [roleName, membership.member_name]
+    await revokeMembershipAsGrantor(
+      client,
+      roleName,
+      membership.member_name,
+      membership.grantor_name
     );
-    await client.query(formatted.rows[0].statement);
   }
 }
 
