@@ -25,6 +25,14 @@ Runtime grants are intentionally narrow:
 - Runtime has no UPDATE/TRUNCATE on `brain_entries`, no table ownership, and no membership in owner/migrator roles.
 - Bootstrap normalizes the entire membership graph: `brain_owner` has no memberships and only `brain_migrator` may be its member; `brain_migrator` has exactly one INHERIT-false, SET-true, ADMIN-false membership in `brain_owner` and no inbound members; `brain_runtime` has no memberships and no inbound members.
 
+### Database-level privileges
+
+- Bootstrap revokes **all** database ACL privileges from `PUBLIC`, `brain_owner`, `brain_runtime`, and `brain_migrator` on the database to which it is connected.
+- It then grants only `CONNECT` directly to `brain_runtime` and `brain_migrator`. `brain_owner` is `NOLOGIN` and receives no independent Database CONNECT; migrations use the Migrator session followed by explicit `SET ROLE brain_owner`.
+- No application role receives Database `CREATE` or `TEMPORARY`. `CREATE` on the `public` schema is a separate, narrower privilege granted only to `brain_owner`; that role can create application objects in the schema without being able to create a new schema or publication at the Database level.
+- The one-shot `brain` bootstrap administrator is a superuser and retains its superuser capability; it is not an application connection identity. The API receives only the Runtime URL, and the Migrator service receives its own Migrator URL.
+- The repository's 21 Backend source, migration, and test files were scanned for temporary-table usage; no `CREATE TEMP/TEMPORARY TABLE` or `pg_temp` use was found. Do not re-grant Database `TEMPORARY`, `CREATE`, or PUBLIC `CONNECT` without a reviewed requirement and positive/negative PostgreSQL privilege tests.
+
 Version 1 is Single Workspace. `source.user_id` is untrusted metadata, not authenticated identity. No tenant isolation or RLS is claimed.
 
 ## 2. Secrets
@@ -149,7 +157,9 @@ Do not manually execute `infra/init.sql`; it is intentionally retired and fails 
 
 ### Runtime grants for new migration objects
 
-The default-privilege policy is intentionally **fail-closed**. Bootstrap resets the full PostgreSQL 16 default-ACL surface for objects created by `brain_owner`:
+The database-level ACL policy above is separate from object default privileges. Database `CONNECT` is granted only to Runtime and Migrator; Database `CREATE` and `TEMPORARY` are not granted to `PUBLIC` or any application role.
+
+The object default-privilege policy is intentionally **fail-closed**. Bootstrap resets the full PostgreSQL 16 default-ACL surface for objects created by `brain_owner`:
 
 - Global and `public`-schema defaults for `TABLES`, `SEQUENCES`, `FUNCTIONS` (which includes procedures), and `TYPES` (including domains).
 - Global defaults for `SCHEMAS`. PostgreSQL does not support an `IN SCHEMA` clause for schema default privileges, so schema ACL normalization is global-only.
