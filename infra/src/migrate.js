@@ -8,14 +8,21 @@ const { Client } = require('pg');
 const ADVISORY_LOCK_CLASS = 1296127041;
 const ADVISORY_LOCK_OBJECT = 1;
 const MIGRATION_FILE_PATTERN = /^(\d{3}_[a-z0-9_]+)\.sql$/;
-const REQUIRED_LEDGER_COLUMNS = [
-  'migration_id',
-  'checksum',
-  'status',
-  'started_at',
-  'completed_at',
-  'error_code',
-  'execution_mode'
+const LEDGER_COLUMN_CONTRACT = [
+  { column_name: 'migration_id', data_type: 'text', not_null: true, default_expression: null },
+  { column_name: 'checksum', data_type: 'character(64)', not_null: true, default_expression: null },
+  { column_name: 'status', data_type: 'text', not_null: true, default_expression: null },
+  { column_name: 'started_at', data_type: 'timestamp with time zone', not_null: true, default_expression: 'now()' },
+  { column_name: 'completed_at', data_type: 'timestamp with time zone', not_null: false, default_expression: null },
+  { column_name: 'error_code', data_type: 'text', not_null: false, default_expression: null },
+  { column_name: 'execution_mode', data_type: 'text', not_null: true, default_expression: null }
+];
+const REQUIRED_LEDGER_CHECKS = [
+  ['migration_id', '~', '^[0-9]{3}_[a-z0-9_]+'],
+  ['checksum', '~', '^[0-9a-f]{64}'],
+  ['status', 'started', 'failed', 'applied'],
+  ['execution_mode', 'transactional'],
+  ['status', 'applied', 'completed_at', 'error_code']
 ];
 const UNSUPPORTED_SQL_PATTERNS = [
   /^\s*(?:BEGIN|COMMIT|ROLLBACK)\s*;/im,
@@ -158,6 +165,59 @@ async function verifyMigratorIdentity(client) {
   }
 }
 
+function validateMigrationLedgerSchema(columns, constraints) {
+  const invalid = () => {
+    throw migrationError('MIGRATION_LEDGER_SCHEMA_INVALID');
+  };
+
+  if (
+    !Array.isArray(columns) ||
+    columns.length !== LEDGER_COLUMN_CONTRACT.length ||
+    !Array.isArray(constraints)
+  ) {
+    invalid();
+  }
+
+  for (let index = 0; index < LEDGER_COLUMN_CONTRACT.length; index += 1) {
+    const expected = LEDGER_COLUMN_CONTRACT[index];
+    const actual = columns[index];
+    const actualDefault = actual && actual.default_expression !== null
+      ? String(actual.default_expression).trim().toLowerCase()
+      : null;
+
+    if (
+      !actual ||
+      actual.column_name !== expected.column_name ||
+      actual.data_type !== expected.data_type ||
+      actual.not_null !== expected.not_null ||
+      actualDefault !== expected.default_expression
+    ) {
+      invalid();
+    }
+  }
+
+  const hasPrimaryKey = constraints.some((constraint) =>
+    constraint.contype === 'p' &&
+    Array.isArray(constraint.columns) &&
+    constraint.columns.length === 1 &&
+    constraint.columns[0] === 'migration_id'
+  );
+  if (!hasPrimaryKey) invalid();
+
+  const checkDefinitions = constraints
+    .filter((constraint) => constraint.contype === 'c' && typeof constraint.definition === 'string')
+    .map((constraint) => constraint.definition.toLowerCase().replace(/\\s+/g, ' '));
+
+  for (const requiredParts of REQUIRED_LEDGER_CHECKS) {
+    const present = checkDefinitions.some((definition) =>
+      requiredParts.every((part) => definition.includes(part))
+    );
+    if (!present) invalid();
+  }
+
+  return true;
+}
+
 async function ensureMigrationLedger(client) {
   await client.query(
     `CREATE TABLE IF NOT EXISTS brain_meta.schema_migrations (
@@ -186,15 +246,36 @@ async function ensureMigrationLedger(client) {
   }
 
   const columns = await client.query(
-    `SELECT column_name
-     FROM information_schema.columns
-     WHERE table_schema = 'brain_meta'
-       AND table_name = 'schema_migrations'`
+    `SELECT attribute.attname AS column_name,
+            format_type(attribute.atttypid, attribute.atttypmod) AS data_type,
+            attribute.attnotnull AS not_null,
+            pg_get_expr(defaults.adbin, defaults.adrelid) AS default_expression
+     FROM pg_attribute AS attribute
+     LEFT JOIN pg_attrdef AS defaults
+       ON defaults.adrelid = attribute.attrelid
+      AND defaults.adnum = attribute.attnum
+     WHERE attribute.attrelid = 'brain_meta.schema_migrations'::regclass
+       AND attribute.attnum > 0
+       AND NOT attribute.attisdropped
+     ORDER BY attribute.attnum`
   );
-  const actual = new Set(columns.rows.map((row) => row.column_name));
-  if (REQUIRED_LEDGER_COLUMNS.some((column) => !actual.has(column))) {
-    throw migrationError('MIGRATION_LEDGER_SCHEMA_INVALID');
-  }
+
+  const constraints = await client.query(
+    `SELECT constraint_row.contype,
+            pg_get_constraintdef(constraint_row.oid) AS definition,
+            ARRAY(
+              SELECT attribute.attname
+              FROM unnest(constraint_row.conkey) WITH ORDINALITY AS key_column(attnum, ordinal)
+              JOIN pg_attribute AS attribute
+                ON attribute.attrelid = constraint_row.conrelid
+               AND attribute.attnum = key_column.attnum
+              ORDER BY key_column.ordinal
+            ) AS columns
+     FROM pg_constraint AS constraint_row
+     WHERE constraint_row.conrelid = 'brain_meta.schema_migrations'::regclass`
+  );
+
+  validateMigrationLedgerSchema(columns.rows, constraints.rows);
 
   await client.query(
     'REVOKE ALL PRIVILEGES ON TABLE brain_meta.schema_migrations FROM PUBLIC, brain_runtime, brain_migrator'
