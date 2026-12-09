@@ -132,3 +132,34 @@ test('brain_migrator can SET ROLE brain_owner without inheriting owner privilege
   const resetIdentity = await client.query('SELECT current_user AS role_name');
   assert.equal(resetIdentity.rows[0].role_name, 'brain_migrator');
 });
+
+test('bootstrap removes stale direct table and sequence grants from brain_migrator', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await admin.connect();
+  t.after(() => admin.end());
+
+  await admin.query('GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO brain_migrator');
+  await admin.query('GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO brain_migrator');
+
+  const { runBootstrap } = require('../src/bootstrap');
+  await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
+
+  const directTableGrants = await admin.query(
+    `SELECT
+       has_table_privilege('brain_migrator', 'public.memory', 'SELECT') AS memory_select,
+       has_table_privilege('brain_migrator', 'public.memory', 'INSERT') AS memory_insert,
+       has_table_privilege('brain_migrator', 'public.brain_entries', 'UPDATE') AS entries_update,
+       has_table_privilege('brain_migrator', 'public.brain_entries', 'TRUNCATE') AS entries_truncate,
+       has_sequence_privilege('brain_migrator', pg_get_serial_sequence('public.memory', 'id'), 'USAGE') AS memory_sequence_usage
+    `
+  );
+  assert.deepEqual(directTableGrants.rows[0], {
+    memory_select: false,
+    memory_insert: false,
+    entries_update: false,
+    entries_truncate: false,
+    memory_sequence_usage: false
+  });
+});
