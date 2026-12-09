@@ -292,6 +292,18 @@ function hasUnsupportedSqlStatement(sql) {
       }
     }
 
+    // PostgreSQL U&"..." identifiers can encode function names with Unicode escapes.
+    // This conservative guard rejects that identifier form rather than risk bypassing
+    // the advisory-unlock denylist with an alternate spelling or UESCAPE clause.
+    if (
+      (character === 'u' || character === 'U') &&
+      next === '&' &&
+      sql[index + 2] === '"' &&
+      (index === 0 || !isIdentifierContinuation(sql[index - 1]))
+    ) {
+      throw migrationError('MIGRATION_NON_TRANSACTIONAL_SQL_UNSUPPORTED');
+    }
+
     if (/[a-zA-Z_]/.test(character)) {
       const start = index;
       index += 1;
