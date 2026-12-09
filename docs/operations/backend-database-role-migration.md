@@ -148,25 +148,32 @@ Do not manually execute `infra/init.sql`; it is intentionally retired and fails 
 
 ### Runtime grants for new migration objects
 
-The default-privilege policy is intentionally **fail-closed**. Bootstrap configures default privileges for objects created by `brain_owner` in `public` so that new tables and sequences do not grant privileges to `PUBLIC`, `brain_runtime`, or `brain_migrator` automatically. The migration runner executes each migration after `SET ROLE brain_owner`, so this policy applies to migration-created objects.
+The default-privilege policy is intentionally **fail-closed**. Bootstrap resets both global and `public`-schema default ACLs for objects created by `brain_owner`: `TABLES`, `SEQUENCES`, and `FUNCTIONS` (PostgreSQL's `FUNCTIONS` class also covers procedures). It removes default grants to `PUBLIC`, `brain_runtime`, and `brain_migrator`. Both levels matter: PostgreSQL adds per-schema default privileges to global defaults, so a schema-scoped `REVOKE` cannot cancel a global grant. The migration runner executes each migration after `SET ROLE brain_owner`, so this policy applies to migration-created objects.
 
-**Every migration that adds an application table must explicitly grant only the operations required by the API to `brain_runtime`, in the same migration transaction.** Do not add blanket schema-wide grants or rely on privileges inherited from an older object.
+**Every migration that adds an application object must explicitly grant only the operations required by the API to `brain_runtime`, in the same migration transaction.** Do not add blanket schema-wide grants or rely on privileges inherited from an older object. Objects not required by Runtime receive no Runtime grant.
 
-For a table, use the narrow table-level pattern below and replace the example privileges with the endpoint's proven requirements:
+For a table, replace the example privileges with the endpoint's proven requirements:
 
 ```sql
-REVOKE ALL PRIVILEGES ON TABLE public.example_records FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON TABLE public.example_records FROM PUBLIC, brain_runtime, brain_migrator;
 GRANT SELECT, INSERT ON TABLE public.example_records TO brain_runtime;
 ```
 
-If Runtime must call `nextval`/ `currval` on a sequence, explicitly grant only the required sequence access in that migration. The current policy uses `USAGE`:
+If Runtime must call `nextval`/`currval` on a sequence, explicitly grant only the required sequence access. The current policy uses `USAGE`:
 
 ```sql
-REVOKE ALL PRIVILEGES ON SEQUENCE public.example_records_id_seq FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON SEQUENCE public.example_records_id_seq FROM PUBLIC, brain_runtime, brain_migrator;
 GRANT USAGE ON SEQUENCE public.example_records_id_seq TO brain_runtime;
 ```
 
-Do not grant sequence access when Runtime does not need it. Keep ownership with `brain_owner`; never grant object ownership, schema `CREATE`, or migration-ledger access to Runtime. Include privilege assertions for every new table and sequence in PostgreSQL integration tests, including negative assertions for unneeded privileges. Existing-volume bootstrap reconciliation is a separate adoption path and does not replace explicit grants in future migration files.
+If Runtime must execute a stored function or procedure, explicitly grant `EXECUTE` to Runtime only after reviewing its body and security mode:
+
+```sql
+REVOKE ALL PRIVILEGES ON FUNCTION public.example_function(integer) FROM PUBLIC, brain_runtime, brain_migrator;
+GRANT EXECUTE ON FUNCTION public.example_function(integer) TO brain_runtime;
+```
+
+Do not grant sequence access or function execution when Runtime does not need it. Keep ownership with `brain_owner`; never grant object ownership, schema `CREATE`, or migration-ledger access to Runtime. Include privilege assertions for every new table, sequence, and function/procedure in PostgreSQL integration tests, including negative assertions for unneeded privileges. Existing-volume bootstrap reconciliation is a separate adoption path and does not replace explicit grants in future migration files.
 
 ## 6. Rollback boundaries
 

@@ -18,6 +18,7 @@
 - Version 1 is Single Workspace; do not add tenant identity, `tenant_id`, or RLS.
 - Runtime must not be SUPERUSER, BYPASSRLS, object owner, migrator, or schema creator.
 - Only transactional migrations are supported in v1; a lexical PostgreSQL 16 guard rejects transaction-prohibited forms while preserving explicit transaction-safe subscription/REINDEX options; checksum mismatch fails closed.
+- Bootstrap must neutralize global and `public`-schema default ACLs for tables, sequences, functions, and procedures created by `brain_owner`; each future object receives only explicit same-transaction Runtime grants.
 - The SQL guard is not a full parser or catalog-aware analyzer; partitioned-object REINDEX and procedural/dynamic SQL remain PostgreSQL-runtime validated.
 - All credentials are environment-supplied; none are committed.
 - Keep `mode=semantic` returning the existing 501 contract.
@@ -25,6 +26,7 @@
 ## Review Focus
 
 - A pre-existing persistent volume has tables and sequences owned by the old bootstrap role; adoption must transfer ownership without data loss.
+- A pre-existing global or schema-level default ACL must not leak table, sequence, or function/procedure privileges to `PUBLIC`, Runtime, or Migrator when a future migration object is created.
 - A process crash after a migration starts but before commit must leave a safely retryable state.
 - A process crash after commit but before the client receives confirmation must not reapply the migration.
 - A changed migration file must fail closed rather than silently alter an applied migration.
@@ -131,11 +133,20 @@ Commit message: `feat(backend): provision least-privilege database roles`.
 
 **Execution evidence (2026-12-09):** The legacy-volume fixture was built from the exact pre-runner `infra/init.sql` at PR #19 HEAD and seeded with marker rows in `memory`, `memory_idempotency`, `brain_entries`, and `brain_entry_idempotency`. Runtime CI run `48301033960` on commit `8ed0f518cf14a81a0f6d96a2e3b8534b1c72f5fa` passed **59/59 tests, 0 failed, 0 skipped**. The disposable existing-volume test created a separate database, ran role bootstrap and all three migrations, verified legacy row preservation, verified the seed was not duplicated, verified table and sequence ownership by `brain_owner`, verified the Runtime grant matrix and private ledger, and dropped the disposable database. Root CI run `48301033975` also succeeded. The operations runbook was added; no live database was touched.
 
+## Follow-up hardening: inherited default ACLs
+
+- Added a disposable PostgreSQL regression that injects global default grants on tables and sequences for `PUBLIC`, `brain_runtime`, and `brain_migrator`, reruns bootstrap, then creates a `BIGSERIAL` table as `brain_owner`. The initial probe on commit `6711f9eac1d9f3cb4abc87dd3c4ebce53910a115` exposed all six expected privilege leaks: Runtime table SELECT, Migrator table INSERT, and sequence USAGE for both roles plus both PUBLIC ACLs. Runtime CI `48330816498`: **104 passed / 1 failed / 0 skipped**.
+- Commit `48f681b310765298c43e4c22641ccc7d4a675056` added global revocation for table and sequence default privileges while retaining the per-schema revocations. Runtime CI `48331268817`: **105 passed / 0 failed / 0 skipped**; Root CI `48331268975` passed; dependency audit reported zero vulnerabilities, all three migrations applied, production image build and container health smoke passed.
+- Added a second disposable regression seeding global and `public`-schema `EXECUTE` defaults for functions, then creating a function under `brain_owner`. Runtime CI `48331650151` on test commit `213c7952860d908a513ed97714f31db2e904f4c8` recorded **105 passed / 1 failed / 0 skipped**; Runtime and Migrator could execute the function and PUBLIC retained EXECUTE.
+- Commit `1a7abcf53d90485104ff2effe1b866a8f4f84255` added global and `public`-schema revocations for `FUNCTIONS` (including procedures). Runtime CI `48331956176`: **106 passed / 0 failed / 0 skipped**; Root CI `48331956487` passed; zero dependency vulnerabilities, three migrations applied, production image build and container health smoke passed. Production Gate was skipped; this is not production approval.
+- An initial test-only commit `ed1ffd1ef1a3a55d1844c28e3bc2d31fcf7a3af8` had a JavaScript SQL-string quoting error (Runtime CI `48330706717`); the test quoting was corrected in `6711f9e...` before the intended PostgreSQL privilege regression was accepted as RED. This did not change production code.
+- Bootstrap now revokes risky default privileges at both global and schema levels for tables, sequences, and functions/procedures. Future migration objects must explicitly grant Runtime access in the same transaction, with tests for both positive and negative privileges.
 ## Completion contract
 
 - Every new behavior has a test observed failing first for the intended reason and then passing.
 - Full Runtime CI runs PostgreSQL integration tests with zero skips.
 - Runtime effective privileges match the matrix in the design doc.
+- Global and `public`-schema default ACLs for tables, sequences, functions, and procedures fail closed; new Runtime access is explicitly granted and integration-tested.
 - Fresh install and legacy-volume adoption both pass.
 - PR #19 remains unchanged and Draft/Open/Unmerged.
 - No merge, deployment, or live database operation occurs.
