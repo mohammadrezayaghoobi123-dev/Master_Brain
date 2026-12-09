@@ -745,6 +745,9 @@ async function runMigrations(options = {}) {
   const migrations = await loadMigrations(migrationsDir);
   const lockTimeoutMs = requiredAdvisoryLockTimeout(options.lockTimeoutMs);
   const client = new Client({ connectionString });
+  client.on('error', () => {
+    // The active query reports connection failures; handle pg's separate EventEmitter error as well.
+  });
   let connected = false;
   let lockAcquired = false;
 
