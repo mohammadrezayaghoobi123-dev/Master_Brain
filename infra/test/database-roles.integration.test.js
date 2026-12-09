@@ -345,6 +345,62 @@ test('new brain_owner tables and sequences fail closed until Runtime grants are 
 });
 
 
+test('bootstrap removes global and schema default USAGE from future custom types', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  const creator = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
+  await admin.connect();
+  await creator.connect();
+
+  t.after(async () => {
+    await creator.query('ROLLBACK').catch(() => {});
+    await creator.end();
+    await admin.query(
+      'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner REVOKE ALL ON TYPES FROM PUBLIC, brain_runtime, brain_migrator'
+    ).catch(() => {});
+    await admin.query(
+      'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner IN SCHEMA public REVOKE ALL ON TYPES FROM PUBLIC, brain_runtime, brain_migrator'
+    ).catch(() => {});
+    await admin.end();
+  });
+
+  await admin.query(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner GRANT USAGE ON TYPES TO PUBLIC, brain_runtime, brain_migrator'
+  );
+  await admin.query(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner IN SCHEMA public GRANT USAGE ON TYPES TO PUBLIC, brain_runtime, brain_migrator'
+  );
+
+  const { runBootstrap } = require('../src/bootstrap');
+  await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
+
+  await creator.query('BEGIN');
+  await creator.query('SET ROLE brain_owner');
+  await creator.query(
+    "CREATE TYPE public.runtime_default_type_probe AS ENUM ('ready', 'blocked')"
+  );
+
+  const result = await creator.query(
+    'SELECT ' +
+      "has_type_privilege('brain_runtime', 'public.runtime_default_type_probe', 'USAGE') AS runtime_usage, " +
+      "has_type_privilege('brain_migrator', 'public.runtime_default_type_probe', 'USAGE') AS migrator_usage, " +
+      'NOT EXISTS (' +
+        "SELECT 1 FROM aclexplode(COALESCE(type_row.typacl, acldefault('T', type_row.typowner))) privilege " +
+        'WHERE privilege.grantee = 0' +
+      ') AS no_public_usage ' +
+    'FROM pg_type type_row ' +
+    "WHERE type_row.oid = to_regtype('public.runtime_default_type_probe')"
+  );
+
+  assert.deepEqual(result.rows[0], {
+    runtime_usage: false,
+    migrator_usage: false,
+    no_public_usage: true
+  });
+});
+
+
 test('bootstrap removes unintended members from Runtime and Migrator principals', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
