@@ -17,7 +17,8 @@
 - No merge, deployment, production connection, or live migration.
 - Version 1 is Single Workspace; do not add tenant identity, `tenant_id`, or RLS.
 - Runtime must not be SUPERUSER, BYPASSRLS, object owner, migrator, or schema creator.
-- Only transactional migrations are supported in v1; checksum mismatch fails closed.
+- Only transactional migrations are supported in v1; a lexical PostgreSQL 16 guard rejects transaction-prohibited forms while preserving explicit transaction-safe subscription/REINDEX options; checksum mismatch fails closed.
+- The SQL guard is not a full parser or catalog-aware analyzer; partitioned-object REINDEX and procedural/dynamic SQL remain PostgreSQL-runtime validated.
 - All credentials are environment-supplied; none are committed.
 - Keep `mode=semantic` returning the existing 501 contract.
 
