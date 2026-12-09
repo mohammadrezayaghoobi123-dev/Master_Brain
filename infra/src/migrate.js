@@ -248,6 +248,11 @@ async function markMigrationStarted(client, migration) {
       throw migrationError('MIGRATION_CHECKSUM_MISMATCH');
     }
 
+    if (existing.rowCount === 1 && existing.rows[0].status === 'applied') {
+      await client.query('COMMIT');
+      return false;
+    }
+
     if (existing.rowCount === 0) {
       await client.query(
         `INSERT INTO brain_meta.schema_migrations
@@ -255,7 +260,7 @@ async function markMigrationStarted(client, migration) {
          VALUES ($1, $2, 'started', NOW(), NULL, NULL, 'transactional')`,
         [migration.migrationId, migration.checksum]
       );
-    } else if (existing.rows[0].status !== 'applied') {
+    } else {
       await client.query(
         `UPDATE brain_meta.schema_migrations
          SET status = 'started',
@@ -269,6 +274,7 @@ async function markMigrationStarted(client, migration) {
     }
 
     await client.query('COMMIT');
+    return true;
   } catch (error) {
     try {
       await client.query('ROLLBACK');
@@ -301,7 +307,8 @@ async function markMigrationFailed(client, migration, error) {
 }
 
 async function applyMigration(client, migration) {
-  await markMigrationStarted(client, migration);
+  const shouldApply = await markMigrationStarted(client, migration);
+  if (!shouldApply) return false;
 
   let transactionStarted = false;
   try {
@@ -339,6 +346,7 @@ async function applyMigration(client, migration) {
 
   try {
     await client.query('COMMIT');
+    return true;
   } catch (error) {
     // COMMIT outcome can be ambiguous after a connection failure. Do not mark failed:
     // a retry will inspect the atomic ledger row and either skip or safely re-run.
@@ -388,8 +396,9 @@ async function runMigrations(options = {}) {
         continue;
       }
 
-      await applyMigration(client, migration);
-      applied.push(migration.migrationId);
+      const didApply = await applyMigration(client, migration);
+      if (didApply) applied.push(migration.migrationId);
+      else skipped.push(migration.migrationId);
     }
 
     return { applied, skipped };
