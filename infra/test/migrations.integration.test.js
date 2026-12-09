@@ -770,6 +770,7 @@ test('migration SQL validation rejects transaction-prohibited PostgreSQL stateme
     ['reindex_system', 'REINDEX SYSTEM brain;'],
     ['create_database', 'CREATE DATABASE runtime_probe;'],
     ['drop_database', 'DROP DATABASE runtime_probe;'],
+    ['create_subscription_default_replication_slot', "CREATE SUBSCRIPTION runtime_probe CONNECTION 'host=publisher' PUBLICATION runtime_publication;"],
     ['create_tablespace', "CREATE TABLESPACE runtime_probe LOCATION '/tmp/brain-runtime-probe';"],
     ['drop_tablespace', 'DROP TABLESPACE runtime_probe;'],
     ['alter_database_set_tablespace', 'ALTER DATABASE brain SET TABLESPACE runtime_probe;'],
@@ -810,6 +811,33 @@ test('migration SQL validation allows explicit transaction-safe opt-outs and nes
   );
 
   await assert.doesNotReject(loadMigrations(directory));
+});
+
+
+test('migration SQL validation permits CREATE SUBSCRIPTION when it does not create a remote slot', async (t) => {
+  const cases = [
+    [
+      'create_slot_false',
+      "CREATE SUBSCRIPTION runtime_probe CONNECTION 'host=publisher' PUBLICATION runtime_publication WITH (create_slot = false);"
+    ],
+    [
+      'connect_false',
+      "CREATE SUBSCRIPTION runtime_probe CONNECTION 'host=publisher' PUBLICATION runtime_publication WITH (connect = false);"
+    ],
+    [
+      'slot_name_none',
+      "CREATE SUBSCRIPTION runtime_probe CONNECTION 'host=publisher' PUBLICATION runtime_publication WITH (slot_name = NONE, create_slot = false, enabled = false);"
+    ]
+  ];
+
+  for (const [mode, sql] of cases) {
+    await t.test(mode, async (subtest) => {
+      const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'brain-safe-subscription-'));
+      subtest.after(() => fs.rm(directory, { recursive: true, force: true }));
+      await fs.writeFile(path.join(directory, '003_subscription_' + mode + '.sql'), sql, 'utf8');
+      await assert.doesNotReject(loadMigrations(directory));
+    });
+  }
 });
 
 
