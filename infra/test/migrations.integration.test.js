@@ -855,19 +855,25 @@ test('a lost advisory-lock acquisition acknowledgement releases the session lock
 }, async (t) => {
   const migrationId = '900_lock_ack_loss_probe';
   const directory = await makeMigrationDirectory(t, {
-    [migrationId + '.sql']: 'CREATE TABLE public.migration_lock_ack_loss_probe (id INTEGER PRIMARY KEY);\\n'
+    [migrationId + '.sql']: 'CREATE TABLE public.migration_lock_ack_loss_probe (id INTEGER PRIMARY KEY);\n'
   });
   const observer = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
   await observer.connect();
   t.after(() => observer.end());
 
+  const runnerUrl = new URL(process.env.MIGRATOR_DATABASE_URL);
+  runnerUrl.searchParams.set('application_name', 'brain_lock_ack_loss_probe');
   const originalQuery = Client.prototype.query;
   let acknowledgementLost = false;
   try {
     Client.prototype.query = async function (...args) {
       const query = typeof args[0] === 'string' ? args[0] : args[0] && args[0].text;
       const result = await originalQuery.apply(this, args);
-      if (query && query.includes('pg_try_advisory_lock') && !acknowledgementLost) {
+      if (
+        this.connectionParameters.application_name === 'brain_lock_ack_loss_probe' &&
+        query && query.includes('pg_try_advisory_lock') &&
+        !acknowledgementLost
+      ) {
         acknowledgementLost = true;
         throw new Error('SIMULATED_ADVISORY_LOCK_ACKNOWLEDGEMENT_LOSS');
       }
@@ -875,7 +881,7 @@ test('a lost advisory-lock acquisition acknowledgement releases the session lock
     };
 
     await assert.rejects(
-      runMigrations({ migrationsDir: directory }),
+      runMigrations({ connectionString: runnerUrl.toString(), migrationsDir: directory }),
       (error) => error && error.message === 'SIMULATED_ADVISORY_LOCK_ACKNOWLEDGEMENT_LOSS'
     );
   } finally {
