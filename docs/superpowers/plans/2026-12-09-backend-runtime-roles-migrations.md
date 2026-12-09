@@ -1,0 +1,132 @@
+# Backend Runtime Roles and Migration Lifecycle Implementation Plan
+
+> **For agentic workers:** Use the host's available task-by-task implementation workflow. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Replace the API's PostgreSQL superuser connection with a least-privilege runtime role and introduce an auditable transactional migration lifecycle.
+
+**Architecture:** A one-shot administrator bootstrap provisions dedicated owner, migrator, and runtime roles and adopts existing application objects. A separate Node.js migration runner uses a session advisory lock, checksum validation, and an atomic ledger; Compose and CI run it before starting/testing the API.
+
+**Tech Stack:** Node.js 26, PostgreSQL 16, `pg`, Docker Compose, GitHub Actions, Node.js built-in test runner.
+
+**Spec:** `docs/superpowers/specs/2026-12-09-backend-runtime-roles-migrations-design.md`
+
+## Global Constraints
+
+- Work only on `fix/backend-runtime-roles-migrations-20261209`, based on PR #19 HEAD `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`.
+- Keep PR #19 unchanged and Draft/Open/Unmerged.
+- No merge, deployment, production connection, or live migration.
+- Version 1 is Single Workspace; do not add tenant identity, `tenant_id`, or RLS.
+- Runtime must not be SUPERUSER, BYPASSRLS, object owner, migrator, or schema creator.
+- Only transactional migrations are supported in v1; checksum mismatch fails closed.
+- All credentials are environment-supplied; none are committed.
+- Keep `mode=semantic` returning the existing 501 contract.
+
+## Review Focus
+
+- A pre-existing persistent volume has tables and sequences owned by the old bootstrap role; adoption must transfer ownership without data loss.
+- A process crash after a migration starts but before commit must leave a safely retryable state.
+- A process crash after commit but before the client receives confirmation must not reapply the migration.
+- A changed migration file must fail closed rather than silently alter an applied migration.
+- Runtime must not gain privileges through PUBLIC grants, role membership, schema ownership, or default privileges.
+
+---
+
+### Task 1: Provision least-privilege database roles
+
+**Files:**
+- Create: `infra/src/bootstrap.js`
+- Create: `infra/test/database-roles.integration.test.js`
+- Modify: `infra/test/runtime.integration.test.js`
+- Modify: `.github/workflows/runtime-ci.yml`
+
+**Interfaces:**
+- Bootstrap consumes `DATABASE_ADMIN_URL`, `BRAIN_RUNTIME_DB_PASSWORD`, and `BRAIN_MIGRATOR_DB_PASSWORD`; exits non-zero without logging credentials if provisioning fails.
+- Runtime uses `DATABASE_URL` as `brain_runtime`.
+- Integration cleanup uses `TEST_ADMIN_DATABASE_URL`; application requests and read assertions use the API Runtime pool.
+
+- [ ] **Step 1: Add a failing runtime identity test**
+
+Add a PostgreSQL integration test asserting `current_user = 'brain_runtime'`, Runtime role attributes are all least-privilege, Runtime is not a member of owner/migrator, Runtime does not own application tables, and it has exactly the required table/sequence/schema permissions.
+
+- [ ] **Step 2: Verify RED on the current workflow**
+
+Run: GitHub Actions workflow `Runtime Build and Contract CI` on this branch after pushing only the test change.  
+Expected: the new assertion fails because the current API connection reports `brain`, not `brain_runtime`; no unrelated setup/import failure.
+
+- [ ] **Step 3: Implement idempotent bootstrap**
+
+Create/normalize `brain_owner`, `brain_migrator`, and `brain_runtime` using safely quoted password literals; grant `brain_owner` membership to `brain_migrator` with INHERIT FALSE and SET TRUE; create `brain_meta`; revoke Runtime/PUBLIC broad rights on the four known application tables; transfer existing table and owned-sequence ownership; apply the exact Runtime grant matrix. Keep all bootstrap work in one transaction.
+
+- [ ] **Step 4: Move CI Runtime traffic to the restricted role**
+
+Set CI `DATABASE_URL` to `brain_runtime`, keep administrator credentials in `DATABASE_ADMIN_URL` and test cleanup only, run bootstrap after the legacy schema setup, and change the integration test's initial TRUNCATE to use the test-only admin pool.
+
+- [ ] **Step 5: Verify GREEN**
+
+Run: `Runtime Build and Contract CI` on the exact new commit.  
+Expected: role contract, runtime integration, auth, Docker build/smoke, and dependency audit pass with no skipped database integration tests.
+
+- [ ] **Step 6: Commit the independently passing role deliverable**
+
+Commit message: `feat(backend): provision least-privilege database roles`.
+
+### Task 2: Add the transactional migration runner
+
+**Files:**
+- Create: `infra/src/migrate.js`
+- Create: `infra/test/migrations.integration.test.js`
+- Create: `infra/migrations/000_legacy_memory_baseline.sql`
+- Modify: `infra/migrations/001_idempotency.sql`
+- Modify: `infra/migrations/002_brain_entries_contract.sql`
+- Modify: `infra/package.json`
+
+**Interfaces:**
+- Export `runMigrations({ connectionString, migrationsDir })`; production defaults to `MIGRATOR_DATABASE_URL` and `infra/migrations`.
+- Runner connects as `brain_migrator`, acquires a session advisory lock, executes `SET ROLE brain_owner`, and stores ledger state in `brain_meta.schema_migrations`.
+- Migration filename contract: `NNN_[a-z0-9_]+.sql`; execution mode is `transactional`.
+
+- [ ] **Step 1: Add failing tests** for ordered application, idempotent second run, checksum mismatch rejection, transactional rollback, and retry of a matching `started` ledger row.
+- [ ] **Step 2: Verify RED** with `npm test --prefix infra -- --test-name-pattern=migration`; expected failure is the missing runner export/behavior, not a syntax or dependency error.
+- [ ] **Step 3: Implement runner** with SHA-256 checksums, session advisory lock, committed `started` state, atomic DDL + `applied` update, rollback + sanitized `failed` state, retry of matching `started/failed`, and fail-closed checksum mismatch. Reject unsupported non-transactional statements.
+- [ ] **Step 4: Add baseline migration** for legacy `memory`, its indexes, idempotent seed, and exact Runtime grants. Add exact Runtime grants to migrations 001 and 002.
+- [ ] **Step 5: Verify GREEN** with focused migration tests and full `npm test --prefix infra`; expected: all tests pass, PostgreSQL integration tests run with zero skips.
+- [ ] **Step 6: Commit** as `feat(backend): add transactional migration runner`.
+
+### Task 3: Wire Compose and CI to bootstrap and migrate before API startup
+
+**Files:**
+- Modify: `infra/docker-compose.yml`
+- Modify: `infra/.env.example`
+- Modify: `.github/workflows/runtime-ci.yml`
+- Modify: `infra/init.sql`
+
+- [ ] **Step 1: Add failing Compose contract assertions** proving API receives only Runtime DB credentials and depends on a successful one-shot migrator.
+- [ ] **Step 2: Verify RED** with the existing Compose validation step; expected failure is missing migrator service / admin credential isolation.
+- [ ] **Step 3: Implement orchestration**: add `brain-migrator` one-shot service; run bootstrap then migrations; make API depend on successful completion; remove the schema init mount; keep admin and migrator credentials out of API environment; add URL-safe password placeholders to `.env.example`.
+- [ ] **Step 4: Switch CI initialization** from direct `psql -f init.sql` and manual migration execution to bootstrap + migration runner. Keep PostgreSQL admin URL only in setup and test cleanup. Add a legacy-volume fixture path to validate adoption.
+- [ ] **Step 5: Retire duplicate schema DDL** from `init.sql` with an explicit fail-closed message directing operators to the migration runner.
+- [ ] **Step 6: Verify GREEN** with Compose JSON assertions, Runtime Build and Contract CI, and all repository CI checks on the exact branch commit.
+- [ ] **Step 7: Commit** as `feat(backend): gate API startup on database migrations`.
+
+### Task 4: Document operational adoption and hostile-review evidence
+
+**Files:**
+- Create: `infra/test/fixtures/legacy-existing-volume.sql`
+- Create: `docs/operations/backend-database-role-migration.md`
+- Modify: `docs/architecture/2026-12-05-atomic-integration-hostile-audit.md` only if the existing path is present at the implementation base; otherwise add a dated Backend evidence note.
+
+- [ ] **Step 1: Add failing existing-volume acceptance test** that creates a disposable database with the pre-runner schema, runs bootstrap/migrations, and verifies rows, ownership, and Runtime permissions remain valid.
+- [ ] **Step 2: Verify RED** before adding the adoption behavior; expected failure must identify missing ownership transfer or migration ledger adoption.
+- [ ] **Step 3: Implement fixture and operations guide** covering backup/restore preconditions, existing-volume bootstrap, role/password inputs, migration state recovery, rollback boundaries, and explicit prohibition on running against production from this branch.
+- [ ] **Step 4: Verify GREEN** with fresh-install and existing-volume CI paths, full Runtime suite, Compose validation, and repository CI.
+- [ ] **Step 5: Perform hostile review** of privileges, PUBLIC grants, role membership, checksum drift, lock release, transaction boundaries, startup ordering, credential exposure, and rollback.
+- [ ] **Step 6: Commit** as `docs(backend): document database migration operations`.
+
+## Completion contract
+
+- Every new behavior has a test observed failing first for the intended reason and then passing.
+- Full Runtime CI runs PostgreSQL integration tests with zero skips.
+- Runtime effective privileges match the matrix in the design doc.
+- Fresh install and legacy-volume adoption both pass.
+- PR #19 remains unchanged and Draft/Open/Unmerged.
+- No merge, deployment, or live database operation occurs.
