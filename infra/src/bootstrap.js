@@ -135,6 +135,10 @@ async function applyRuntimeGrants(client) {
   await client.query(
     'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner REVOKE ALL ON TYPES FROM PUBLIC, brain_runtime, brain_migrator'
   );
+  // Schema default privileges are global-only; no IN SCHEMA variant exists.
+  await client.query(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner REVOKE ALL ON SCHEMAS FROM PUBLIC, brain_runtime, brain_migrator'
+  );
   await client.query(
     'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, brain_runtime, brain_migrator'
   );
