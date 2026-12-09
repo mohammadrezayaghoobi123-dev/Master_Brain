@@ -52,7 +52,20 @@ function unsupportedSqlStatement(tokens) {
   if (first === 'START' && second === 'TRANSACTION') return true;
   if (first === 'PREPARE' && second === 'TRANSACTION') return true;
   if (first === 'VACUUM' || (first === 'DISCARD' && second === 'ALL')) return true;
-  if ((first === 'CREATE' || first === 'DROP') && ['DATABASE', 'TABLESPACE', 'SUBSCRIPTION'].includes(second)) {
+  if ((first === 'CREATE' || first === 'DROP') && ['DATABASE', 'TABLESPACE'].includes(second)) {
+    return true;
+  }
+  if (first === 'CREATE' && second === 'SUBSCRIPTION') {
+    const optionIsDisabled = (optionName) => {
+      const optionPosition = tokens.lastIndexOf(optionName);
+      return optionPosition !== -1 &&
+        ['FALSE', 'OFF', '0'].includes(tokens[optionPosition + 1]);
+    };
+    if (!optionIsDisabled('CREATE_SLOT') && !optionIsDisabled('CONNECT')) return true;
+  }
+  if (first === 'DROP' && second === 'SUBSCRIPTION') {
+    // Slot ownership and remote synchronization state are catalog/runtime facts;
+    // without them, a migration cannot prove that the remote slot is absent.
     return true;
   }
   if (first === 'ALTER' && second === 'SYSTEM') return true;
