@@ -228,3 +228,13 @@ Commit message: `feat(backend): provision least-privilege database roles`.
 - [x] Verify exact-head Root CI run `48390725256`: CI Gate and all applicable checks passed; Production Gate skipped.
 - [x] Hostile review: omitted and `undefined` options retain environment fallback; `''` and `null` no longer select another credential source; invalid credentials are separately tested to return SQLSTATE `28P01` without ledger mutation or a retained advisory lock.
 - [x] Confirm PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`. No merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.
+
+## Follow-up hardening: whitespace-only connection strings
+
+- [x] Add a behavioral regression requiring a whitespace-only connection string to fail before DNS/TCP connection attempts.
+- [x] Observe RED on `8642bc712611dddc0a81668032c3e9dc44dac96f`: **130 passed / 1 failed / 0 skipped**; the invalid value reached DNS resolution and produced `EAI_AGAIN` instead of `MIGRATOR_DATABASE_URL_REQUIRED`.
+- [x] Implement the minimal validation fix in `fd94bb6386886ceebd3dcbd763931f3390eafb95`: reject values when `value.trim().length === 0`; preserve nonblank URL bytes exactly.
+- [x] Verify exact HEAD `fd94bb6386886ceebd3dcbd763931f3390eafb95`: Runtime CI run `48392096737` passed **131 / 131 tests, 0 failed, 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed.
+- [x] Verify exact-head Root CI run `48392096413`: CI Gate and all applicable checks passed; Production Gate skipped.
+- [x] Hostile review: omitted/undefined still uses the environment fallback; explicit empty, null, and whitespace-only values fail closed; nonblank URLs are passed unchanged; invalid credentials are separately verified to return `28P01` without ledger mutation or a retained lock.
+- [x] Confirm PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`. No merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.

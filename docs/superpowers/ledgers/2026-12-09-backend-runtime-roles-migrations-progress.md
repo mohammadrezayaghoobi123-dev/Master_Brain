@@ -225,3 +225,12 @@
 - Exact-head Runtime CI run `48390725407` on `7b16bed7d3ae6a2e631ed17644e9f5094492050d`: **130 passed / 0 failed / 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed.
 - Exact-head Root CI run `48390725256`: CI Gate and all applicable checks passed; Production Gate skipped.
 - PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`. No merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.
+
+## Follow-up hardening: whitespace-only connection strings
+
+- Test-only commit `8642bc712611dddc0a81668032c3e9dc44dac96f` added a regression requiring whitespace-only migrator URLs to fail validation before DNS or TCP connection attempts.
+- RED was observed on exact SHA `8642bc712611dddc0a81668032c3e9dc44dac96f`: **130 passed / 1 failed / 0 skipped**. The runner accepted the whitespace string and attempted DNS resolution, producing `EAI_AGAIN` rather than the required `MIGRATOR_DATABASE_URL_REQUIRED`.
+- Minimal fix commit `fd94bb6386886ceebd3dcbd763931f3390eafb95` changed `requiredConnectionString` to reject values whose `trim().length` is zero. It does not trim or rewrite nonblank connection strings.
+- Exact-head Runtime CI run `48392096737` on `fd94bb6386886ceebd3dcbd763931f3390eafb95`: **131 passed / 0 failed / 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed.
+- Exact-head Root CI run `48392096413`: CI Gate and all applicable checks passed; Production Gate skipped.
+- PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`. No merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.
