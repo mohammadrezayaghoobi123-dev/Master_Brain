@@ -186,7 +186,8 @@ function hasUnsupportedSqlStatement(sql) {
     }
 
     if (character === dollarChar && (index === 0 || !isIdentifierContinuation(sql[index - 1]))) {
-      const delimiterPattern = new RegExp('^' + dollarChar + '(?:[a-zA-Z_][a-zA-Z0-9_]*)?' + dollarChar);
+      const escapedDollar = String.fromCharCode(92) + dollarChar;
+      const delimiterPattern = new RegExp('^' + escapedDollar + '(?:[a-zA-Z_][a-zA-Z0-9_]*)?' + escapedDollar);
       const delimiter = sql.slice(index).match(delimiterPattern);
       if (delimiter) {
         const closingIndex = sql.indexOf(delimiter[0], index + delimiter[0].length);
