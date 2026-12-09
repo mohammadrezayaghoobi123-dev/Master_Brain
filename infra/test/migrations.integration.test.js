@@ -1031,10 +1031,10 @@ test('server-side termination after durable started state releases the session l
     const deadline = Date.now() + 10000;
     while (Date.now() < deadline) {
       const result = await controller.query(
-        \`SELECT pid, state, query
+        `SELECT pid, state, query
          FROM pg_stat_activity
          WHERE application_name = 'brain_server_terminate_started_probe'
-           AND pid <> pg_backend_pid()\`
+           AND pid <> pg_backend_pid()`
       );
       if (predicate(result.rows)) return result.rows;
       await new Promise((resolve) => setTimeout(resolve, 25));
