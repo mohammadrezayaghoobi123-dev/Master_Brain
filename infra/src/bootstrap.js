@@ -78,7 +78,9 @@ async function revokeRoleMemberships(client, memberName) {
 
 async function revokeRoleMembers(client, roleName) {
   const members = await client.query(
-    `SELECT member.rolname AS member_name,
+    `SELECT membership.member AS member_oid,
+            membership.grantor AS grantor_oid,
+            member.rolname AS member_name,
             grantor.rolname AS grantor_name
      FROM pg_auth_members membership
      JOIN pg_roles member ON member.oid = membership.member
@@ -89,7 +91,47 @@ async function revokeRoleMembers(client, roleName) {
     [roleName]
   );
 
-  for (const membership of members.rows) {
+  // A membership granted by member A to member B depends on A's membership
+  // with ADMIN OPTION. Revoke leaf grants before revoking their grantors.
+  // This avoids stale-snapshot CASCADE revocations after the parent grantor
+  // has already lost ADMIN OPTION. Keep independent grantors as separate rows.
+  const pending = members.rows;
+  const remainingChildren = pending.map((membership) =>
+    pending.filter((child) => child.grantor_oid === membership.member_oid).length
+  );
+  const ready = pending
+    .map((membership, index) => ({ membership, index }))
+    .filter(({ index }) => remainingChildren[index] === 0)
+    .sort((left, right) =>
+      left.membership.grantor_name.localeCompare(right.membership.grantor_name) ||
+      left.membership.member_name.localeCompare(right.membership.member_name)
+    );
+  const ordered = [];
+
+  while (ready.length > 0) {
+    const { membership, index } = ready.shift();
+    ordered.push(membership);
+
+    for (let parentIndex = 0; parentIndex < pending.length; parentIndex += 1) {
+      if (pending[parentIndex].member_oid !== membership.grantor_oid) continue;
+      remainingChildren[parentIndex] -= 1;
+      if (remainingChildren[parentIndex] === 0) {
+        ready.push({ membership: pending[parentIndex], index: parentIndex });
+        ready.sort((left, right) =>
+          left.membership.grantor_name.localeCompare(right.membership.grantor_name) ||
+          left.membership.member_name.localeCompare(right.membership.member_name)
+        );
+      }
+    }
+  }
+
+  if (ordered.length !== pending.length) {
+    const error = new Error('Role membership grantor graph is cyclic or inconsistent');
+    error.code = 'BOOTSTRAP_ROLE_MEMBERSHIP_GRAPH_INVALID';
+    throw error;
+  }
+
+  for (const membership of ordered) {
     await revokeMembershipAsGrantor(
       client,
       roleName,
