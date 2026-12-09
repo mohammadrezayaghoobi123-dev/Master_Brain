@@ -764,6 +764,63 @@ test('migration runner rejects whitespace-only connection strings before opening
   );
 });
 
+test('migration runner handles initial PostgreSQL connection failure without an unhandled Client error', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  assert.ok(process.env.MIGRATOR_DATABASE_URL);
+  assert.ok(process.env.TEST_TERMINATOR_DATABASE_URL);
+
+  const observer = new Client({
+    connectionString: process.env.TEST_TERMINATOR_DATABASE_URL
+  });
+  await observer.connect();
+  t.after(() => observer.end());
+
+  const before = await observer.query(
+    'SELECT COUNT(*)::integer AS count FROM brain_meta.schema_migrations'
+  );
+
+  const unavailable = new URL(process.env.MIGRATOR_DATABASE_URL);
+  unavailable.hostname = '127.0.0.1';
+  unavailable.port = '1';
+  unavailable.searchParams.set('connect_timeout', '2');
+
+  const childScript = [
+    "const { runMigrations } = require(" + JSON.stringify(path.resolve(__dirname, '../src/migrate')) + ");",
+    "runMigrations({ connectionString: process.env.TEST_UNAVAILABLE_DATABASE_URL })",
+    "  .then(() => process.exit(2))",
+    "  .catch((error) => process.exit(error && error.code === 'ECONNREFUSED' ? 0 : 1));"
+  ].join('\\n');
+  const child = spawn(process.execPath, ['-e', childScript], {
+    env: { ...process.env, TEST_UNAVAILABLE_DATABASE_URL: unavailable.toString() },
+    stdio: 'ignore'
+  });
+
+  const exit = await new Promise((resolve) => {
+    const timeout = setTimeout(() => {
+      child.kill('SIGKILL');
+      resolve({ code: null, signal: 'SIGKILL', timedOut: true });
+    }, 5000);
+    child.once('exit', (code, signal) => {
+      clearTimeout(timeout);
+      resolve({ code, signal, timedOut: false });
+    });
+  });
+  assert.equal(exit.timedOut, false);
+  assert.equal(exit.code, 0);
+
+  const after = await observer.query(
+    'SELECT COUNT(*)::integer AS count FROM brain_meta.schema_migrations'
+  );
+  assert.equal(after.rows[0].count, before.rows[0].count);
+
+  const lockProbe = await observer.query(
+    'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
+  );
+  assert.equal(lockProbe.rows[0].acquired, true);
+  await observer.query('SELECT pg_advisory_unlock(1296127041, 1)');
+});
+
 test('migration runner rejects invalid migrator credentials without changing the ledger or retaining its lock', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
