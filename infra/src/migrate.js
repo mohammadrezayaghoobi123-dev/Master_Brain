@@ -51,8 +51,10 @@ function unsupportedSqlStatement(tokens) {
   if (['BEGIN', 'COMMIT', 'END', 'ROLLBACK', 'ABORT'].includes(first)) return true;
   if (first === 'START' && second === 'TRANSACTION') return true;
   if (first === 'PREPARE' && second === 'TRANSACTION') return true;
-  if (first === 'VACUUM') return true;
-  if ((first === 'CREATE' || first === 'DROP') && second === 'DATABASE') return true;
+  if (first === 'VACUUM' || (first === 'DISCARD' && second === 'ALL')) return true;
+  if ((first === 'CREATE' || first === 'DROP') && ['DATABASE', 'TABLESPACE', 'SUBSCRIPTION'].includes(second)) {
+    return true;
+  }
   if (first === 'ALTER' && second === 'SYSTEM') return true;
   if (
     first === 'REFRESH' &&
@@ -66,16 +68,44 @@ function unsupportedSqlStatement(tokens) {
   if (first === 'CREATE' || first === 'DROP') {
     const indexPosition = tokens.indexOf('INDEX');
     if (indexPosition !== -1 && tokens[indexPosition + 1] === 'CONCURRENTLY') return true;
-    if (second === 'SUBSCRIPTION') return true;
   }
 
-  if (first === 'ALTER' && second === 'SUBSCRIPTION' && tokens.includes('REFRESH')) return true;
+  if (first === 'ALTER' && second === 'DATABASE') {
+    if (tokens.includes('SET') && tokens.includes('TABLESPACE')) return true;
+  }
+
+  if (first === 'ALTER' && second === 'SUBSCRIPTION') {
+    const refreshPublication = tokens.some((token, index) =>
+      index > 1 && token === 'REFRESH' && tokens[index + 1] === 'PUBLICATION'
+    );
+    if (refreshPublication) return true;
+
+    const publicationMutation = tokens.some((token, index) =>
+      index > 2 && ['SET', 'ADD', 'DROP'].includes(token) && tokens[index + 1] === 'PUBLICATION'
+    );
+    if (publicationMutation) {
+      const refreshOption = tokens.lastIndexOf('REFRESH');
+      const refreshDisabled = refreshOption !== -1 &&
+        ['FALSE', 'OFF', '0'].includes(tokens[refreshOption + 1]);
+      if (!refreshDisabled) return true;
+    }
+  }
 
   if (first === 'REINDEX') {
     const objectPosition = tokens.findIndex((token, index) =>
       index > 0 && ['INDEX', 'TABLE', 'SCHEMA', 'DATABASE', 'SYSTEM'].includes(token)
     );
-    if (objectPosition !== -1 && tokens[objectPosition + 1] === 'CONCURRENTLY') return true;
+    if (objectPosition === -1) return false;
+
+    const objectType = tokens[objectPosition];
+    if (['SCHEMA', 'DATABASE', 'SYSTEM'].includes(objectType)) return true;
+
+    const concurrentOption = tokens.indexOf('CONCURRENTLY', 1);
+    if (concurrentOption !== -1) {
+      if (concurrentOption > objectPosition) return true;
+      const optionValue = tokens[concurrentOption + 1];
+      if (!['FALSE', 'OFF', '0'].includes(optionValue)) return true;
+    }
   }
 
   return false;
