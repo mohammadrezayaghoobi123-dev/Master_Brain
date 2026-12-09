@@ -790,7 +790,7 @@ test('migration runner handles initial PostgreSQL connection failure without an 
     "runMigrations({ connectionString: process.env.TEST_UNAVAILABLE_DATABASE_URL })",
     "  .then(() => process.exit(2))",
     "  .catch((error) => process.exit(error && error.code === 'ECONNREFUSED' ? 0 : 1));"
-  ].join('\\n');
+  ].join('\n');
   const child = spawn(process.execPath, ['-e', childScript], {
     env: { ...process.env, TEST_UNAVAILABLE_DATABASE_URL: unavailable.toString() },
     stdio: 'ignore'
