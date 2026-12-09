@@ -231,3 +231,8 @@ This repository change does not implement automatic down migrations.
 ## Initial migrator connection failure
 
 The runner installs a PostgreSQL Client `error` listener before calling `connect()`. The active `connect()` Promise remains the authoritative rejection path. A CI integration regression starts the runner in a child process against an unavailable loopback endpoint, verifies the child exits promptly with the expected `ECONNREFUSED` classification rather than an unhandled EventEmitter crash, and confirms the protected migration ledger is unchanged and the migration advisory lock remains available.
+
+
+### Advisory-lock timeout clock source
+
+The advisory-lock contention deadline is measured with Node.js `performance.now()`, not wall-clock time. This is intentional: wall-clock corrections (including NTP adjustments or manual clock changes) must not extend or prematurely expire a duration-based lock wait. The configured `lockTimeoutMs` remains a duration in milliseconds; the monotonic clock changes only deadline measurement, not the retry cadence, error code, or lock-release behavior. A PostgreSQL 16 integration regression moves `Date.now()` backward while a competing session holds the advisory lock and requires the runner to reject with `MIGRATION_LOCK_TIMEOUT` within a bounded interval, then verifies that the runner's dedicated connection released its lock resources. This is CI/disposable-database evidence, not a production rollout claim.
