@@ -775,3 +775,42 @@ test('migration SQL validation rejects prohibited top-level statements regardles
     );
   }
 });
+
+
+test('migration runner releases its advisory lock after post-acquisition ledger validation failure', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const owner = await connectAsOwner(t);
+  const observer = new Client({
+    connectionString: process.env.TEST_ADMIN_DATABASE_URL
+  });
+  await observer.connect();
+  t.after(() => observer.end());
+
+  await owner.query(
+    'ALTER TABLE brain_meta.schema_migrations DROP CONSTRAINT schema_migrations_checksum_check'
+  );
+
+  try {
+    await assert.rejects(
+      runMigrations(),
+      (error) => error && error.code === 'MIGRATION_LEDGER_SCHEMA_INVALID'
+    );
+
+    const lockProbe = await observer.query(
+      'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
+    );
+    assert.equal(lockProbe.rows[0].acquired, true);
+
+    const released = await observer.query(
+      'SELECT pg_advisory_unlock(1296127041, 1) AS released'
+    );
+    assert.equal(released.rows[0].released, true);
+  } finally {
+    await owner.query(
+      `ALTER TABLE brain_meta.schema_migrations
+       ADD CONSTRAINT schema_migrations_checksum_check
+       CHECK (checksum ~ '^[0-9a-f]{64}$')`
+    );
+  }
+});
