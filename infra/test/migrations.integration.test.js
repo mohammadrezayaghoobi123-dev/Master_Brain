@@ -760,7 +760,14 @@ test('migration SQL validation rejects prohibited top-level statements regardles
     ['rollback_after_comment', 'SELECT 1; /* separator */ ROLLBACK;'],
     ['start_transaction', 'SELECT 1; START TRANSACTION;'],
     ['refresh_materialized_view_concurrently', 'REFRESH MATERIALIZED VIEW CONCURRENTLY public.runtime_probe;'],
-    ['reindex_with_options_concurrently', 'REINDEX (VERBOSE) TABLE CONCURRENTLY public.runtime_probe;']
+    ['reindex_with_options_concurrently', 'REINDEX (VERBOSE) TABLE CONCURRENTLY public.runtime_probe;'],
+    ['create_tablespace', "CREATE TABLESPACE runtime_probe LOCATION '/tmp/brain-runtime-probe';"],
+    ['drop_tablespace', 'DROP TABLESPACE runtime_probe;'],
+    ['discard_all', 'DISCARD ALL;'],
+    ['reindex_concurrently_option', 'REINDEX (CONCURRENTLY) TABLE public.runtime_probe;'],
+    ['reindex_concurrently_true_option', 'REINDEX (CONCURRENTLY TRUE, VERBOSE) TABLE public.runtime_probe;'],
+    ['alter_subscription_default_refresh', 'ALTER SUBSCRIPTION runtime_probe SET PUBLICATION runtime_publication;'],
+    ['alter_subscription_implicit_refresh_true', 'ALTER SUBSCRIPTION runtime_probe ADD PUBLICATION runtime_publication WITH (refresh = true);']
   ];
 
   for (const [migrationId, sql] of cases) {
@@ -774,6 +781,24 @@ test('migration SQL validation rejects prohibited top-level statements regardles
       migrationId + ' must be rejected before the migration runner opens a transaction'
     );
   }
+});
+
+
+test('migration SQL validation allows explicit transaction-safe opt-outs and nested statements', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'brain-safe-migration-modes-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+
+  await fs.writeFile(
+    path.join(directory, '003_safe_modes.sql'),
+    [
+      'ALTER SUBSCRIPTION runtime_probe SET PUBLICATION runtime_publication WITH (refresh = false);',
+      'REINDEX (CONCURRENTLY FALSE, VERBOSE TRUE) TABLE public.runtime_probe;',
+      'WITH nested AS (SELECT (1 + (2)) AS value) SELECT * FROM nested;'
+    ].join('\\n'),
+    'utf8'
+  );
+
+  await assert.doesNotReject(loadMigrations(directory));
 });
 
 
