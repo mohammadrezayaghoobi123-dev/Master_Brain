@@ -165,6 +165,76 @@ test('bootstrap removes stale direct table and sequence grants from brain_migrat
 });
 
 
+test('bootstrap removes unsafe global default privileges before future brain_owner objects are created', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  const creator = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
+  await admin.connect();
+  await creator.connect();
+
+  t.after(async () => {
+    await creator.query('ROLLBACK').catch(() => {});
+    await creator.end();
+    await admin.query(
+      'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner REVOKE ALL ON TABLES FROM PUBLIC, brain_runtime, brain_migrator'
+    ).catch(() => {});
+    await admin.query(
+      'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner REVOKE ALL ON SEQUENCES FROM PUBLIC, brain_runtime, brain_migrator'
+    ).catch(() => {});
+    await admin.end();
+  });
+
+  await admin.query(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner GRANT SELECT ON TABLES TO PUBLIC, brain_runtime'
+  );
+  await admin.query(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner GRANT INSERT ON TABLES TO brain_migrator'
+  );
+  await admin.query(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner GRANT USAGE ON SEQUENCES TO PUBLIC, brain_runtime, brain_migrator'
+  );
+
+  const { runBootstrap } = require('../src/bootstrap');
+  await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
+
+  await creator.query('BEGIN');
+  await creator.query('SET ROLE brain_owner');
+  await creator.query(
+    'CREATE TABLE public.runtime_global_default_probe (id BIGSERIAL PRIMARY KEY)'
+  );
+
+  const result = await creator.query(
+    'SELECT ' +
+      'has_table_privilege(''brain_runtime'', ''public.runtime_global_default_probe'', ''SELECT'') AS runtime_table_select, ' +
+      'has_table_privilege(''brain_migrator'', ''public.runtime_global_default_probe'', ''INSERT'') AS migrator_table_insert, ' +
+      'NOT EXISTS (' +
+        'SELECT 1 FROM aclexplode(COALESCE(table_class.relacl, acldefault(''r'', table_class.relowner))) privilege ' +
+        'WHERE privilege.grantee = 0' +
+      ') AS no_public_table_grants, ' +
+      'has_sequence_privilege(''brain_runtime'', ''public.runtime_global_default_probe_id_seq'', ''USAGE'') AS runtime_sequence_usage, ' +
+      'has_sequence_privilege(''brain_migrator'', ''public.runtime_global_default_probe_id_seq'', ''USAGE'') AS migrator_sequence_usage, ' +
+      'NOT EXISTS (' +
+        'SELECT 1 FROM aclexplode(COALESCE(sequence_class.relacl, acldefault(''S'', sequence_class.relowner))) privilege ' +
+        'WHERE privilege.grantee = 0' +
+      ') AS no_public_sequence_grants ' +
+    'FROM pg_class table_class ' +
+    'JOIN pg_class sequence_class ' +
+      'ON sequence_class.oid = to_regclass(''public.runtime_global_default_probe_id_seq'') ' +
+    'WHERE table_class.oid = to_regclass(''public.runtime_global_default_probe'')'
+  );
+
+  assert.deepEqual(result.rows[0], {
+    runtime_table_select: false,
+    migrator_table_insert: false,
+    no_public_table_grants: true,
+    runtime_sequence_usage: false,
+    migrator_sequence_usage: false,
+    no_public_sequence_grants: true
+  });
+});
+
+
 test('new brain_owner tables and sequences fail closed until Runtime grants are explicit', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
