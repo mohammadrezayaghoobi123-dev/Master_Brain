@@ -196,9 +196,9 @@ test('a killed migration process leaves a retryable ledger row and releases its 
       'CREATE TABLE public.migration_crash_probe (id INTEGER PRIMARY KEY);\n'
   });
 
-  const observer = new Client({
-    connectionString: process.env.MIGRATOR_DATABASE_URL
-  });
+  const observerUrl = new URL(process.env.MIGRATOR_DATABASE_URL);
+  observerUrl.searchParams.set('application_name', 'brain_migration_crash_observer');
+  const observer = new Client({ connectionString: observerUrl.toString() });
   await observer.connect();
   t.after(() => observer.end());
 
@@ -218,9 +218,15 @@ test('a killed migration process leaves a retryable ledger row and releases its 
     },
     stdio: 'ignore'
   });
-  t.after(() => {
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-  });
+
+  const waitForChildExit = async () => {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      return { code: child.exitCode, signal: child.signalCode };
+    }
+    return new Promise((resolve) => {
+      child.once('exit', (code, signal) => resolve({ code, signal }));
+    });
+  };
 
   const waitFor = async (predicate, description) => {
     const deadline = Date.now() + 10000;
@@ -228,7 +234,8 @@ test('a killed migration process leaves a retryable ledger row and releases its 
       const result = await observer.query(
         `SELECT pid, state, wait_event_type, wait_event, query
          FROM pg_stat_activity
-         WHERE application_name = 'brain_migration_crash_probe'`
+         WHERE application_name = 'brain_migration_crash_probe'
+           AND pid <> pg_backend_pid()`
       );
       if (predicate(result.rows)) return result.rows;
       await new Promise((resolve) => setTimeout(resolve, 25));
@@ -236,48 +243,72 @@ test('a killed migration process leaves a retryable ledger row and releases its 
     assert.fail('Timed out waiting for PostgreSQL state: ' + description);
   };
 
-  const active = await waitFor(
-    (rows) => rows.some((row) =>
-      row.state === 'active' && row.query.includes('pg_sleep(30)')
-    ),
-    'child process to enter migration SQL after committing the started ledger row'
-  );
-  assert.equal(active.length, 1);
+  let owner;
+  try {
+    const active = await waitFor(
+      (rows) => rows.some((row) =>
+        row.state === 'active' && row.query.includes('pg_sleep(30)')
+      ),
+      'child process to enter migration SQL after committing the started ledger row'
+    );
+    assert.equal(active.length, 1);
+    const childPid = active[0].pid;
 
-  child.kill('SIGKILL');
-  const exit = await new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
-  assert.equal(exit.signal, 'SIGKILL');
+    child.kill('SIGKILL');
+    const exit = await waitForChildExit();
+    assert.equal(exit.signal, 'SIGKILL');
 
-  await waitFor(
-    (rows) => rows.length === 0,
-    'PostgreSQL to observe the killed session closing and releasing its advisory lock'
-  );
+    await waitFor(
+      (rows) => rows.every((row) => row.pid !== childPid),
+      'PostgreSQL to observe the killed backend exit and release its session lock'
+    );
 
-  const owner = await connectAsOwner(t);
-  const interrupted = await owner.query(
-    'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
-    [migrationId]
-  );
-  assert.equal(interrupted.rows[0].status, 'started');
+    owner = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
+    await owner.connect();
+    await owner.query('SET ROLE brain_owner');
 
-  const relationBeforeRetry = await owner.query(
-    "SELECT to_regclass('public.migration_crash_probe') AS relation"
-  );
-  assert.equal(relationBeforeRetry.rows[0].relation, null);
+    const interrupted = await owner.query(
+      'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+      [migrationId]
+    );
+    assert.equal(interrupted.rows[0].status, 'started');
 
-  const retried = await runMigrations({ migrationsDir: directory });
-  assert.deepEqual(retried, {
-    applied: [migrationId],
-    skipped: expectedMigrationIds
-  });
+    const relationBeforeRetry = await owner.query(
+      "SELECT to_regclass('public.migration_crash_probe') AS relation"
+    );
+    assert.equal(relationBeforeRetry.rows[0].relation, null);
 
-  const recovered = await owner.query(
-    'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
-    [migrationId]
-  );
-  assert.equal(recovered.rows[0].status, 'applied');
+    const retried = await runMigrations({ migrationsDir: directory });
+    assert.deepEqual(retried, {
+      applied: [migrationId],
+      skipped: expectedMigrationIds
+    });
 
-  await removeMigrationArtifacts(owner, migrationId, ['migration_crash_probe']);
+    const recovered = await owner.query(
+      'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+      [migrationId]
+    );
+    assert.equal(recovered.rows[0].status, 'applied');
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL');
+      await waitForChildExit();
+    }
+
+    const cleanup = owner || new Client({
+      connectionString: process.env.MIGRATOR_DATABASE_URL
+    });
+    try {
+      if (!owner) {
+        await cleanup.connect();
+        await cleanup.query('SET ROLE brain_owner');
+      }
+      await removeMigrationArtifacts(cleanup, migrationId, ['migration_crash_probe']);
+    } finally {
+      if (owner) await owner.end();
+      else await cleanup.end();
+    }
+  }
 });
 
 test('a failed migration can be retried unchanged after its external prerequisite is repaired', {
