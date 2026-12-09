@@ -158,6 +158,17 @@ Do not manually execute `infra/init.sql`; it is intentionally retired and fails 
 - A changed checksum, missing migration file, or order gap fails closed. Never edit an applied migration. A failed/started migration with a changed checksum requires explicit ledger reconciliation under a reviewed recovery procedure; do not bypass the check.
 - If COMMIT outcome is ambiguous because the connection drops, rerun the same migration runner. The ledger determines whether it was applied or remains safely retryable.
 
+### Server-side termination and recovery evidence
+
+Two PostgreSQL 16 integration regressions exercise real backend termination through the isolated CI-only test controller:
+
+- **After durable `started`:** the controller terminates the runner while migration SQL is active. PostgreSQL rolls back the migration transaction; the committed ledger row remains `started`; migration DDL is absent; the dedicated session closes and releases its advisory lock; an unchanged retry applies the migration and transitions the ledger to `applied`.
+- **While waiting for the advisory lock:** a separate session holds the migration lock. The test pauses the runner only after PostgreSQL has returned `false` from `pg_try_advisory_lock`, then terminates that backend. The test verifies that no migration ledger row was created, the holder still owns the lock, and the lock becomes available after the holder releases it.
+
+The controller role exists only in the ephemeral PostgreSQL CI service and is provisioned with the minimum test permissions needed to inspect backend activity, terminate the test runner, and read the migration ledger. It is not a Runtime, Migrator, or Production credential.
+
+A server-side termination during the actual `COMMIT` operation remains unverified. The separate ambiguous-COMMIT-acknowledgement test simulates acknowledgement loss after the server commits; it is not equivalent to killing the backend during commit.
+
 ### Runtime grants for new migration objects
 
 The database-level ACL policy above is separate from object default privileges. Database `CONNECT` is granted only to Runtime and Migrator; Database `CREATE` and `TEMPORARY` are not granted to `PUBLIC` or any application role.
