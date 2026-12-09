@@ -96,3 +96,16 @@
 - Exact-head Runtime CI run `48314870197`: SUCCESS; **64 passed / 0 failed / 0 skipped**; three baseline migrations applied; dependency audit reported zero vulnerabilities; production container build and health smoke passed.
 - Exact-head root CI run `48314870217`: SUCCESS; CI Gate passed. Production Gate was skipped, so this is not production approval.
 - PR #19 remains OPEN / DRAFT / UNMERGED. No merge, deployment, production database access, or live volume mutation occurred.
+
+
+## Follow-up hardening: missing-file and ledger-order-gap guards
+
+- Added disposable PostgreSQL integration coverage for both fail-closed paths:
+  - Removing a migration file already represented in the ledger returns `MIGRATION_FILE_MISSING`.
+  - Marking an earlier migration `failed` while a later migration remains `applied` returns `MIGRATION_ORDER_GAP`.
+- The order-gap test restores the original `applied` ledger state in a `finally` block, so the shared disposable CI database is not left corrupted if the assertion fails.
+- No production migration logic changed; this commit characterizes and protects the existing validation contract.
+- Test commit: `1854b24154d9cfee4e2f9c3339106d894b2107fa`.
+- Exact-head Runtime CI run `48315674137`: SUCCESS; **66 passed / 0 failed / 0 skipped**. Missing-file, order-gap, killed-process recovery, ambiguous-COMMIT recovery, and concurrent-runner tests all passed. Three baseline migrations applied; dependency audit reported zero vulnerabilities; production container build and health smoke passed.
+- Exact-head root CI run `48315674430`: SUCCESS; CI Gate passed. Production Gate was skipped.
+- PR #19 remains OPEN / DRAFT / UNMERGED; no merge, deployment, production database access, or live volume mutation occurred.
