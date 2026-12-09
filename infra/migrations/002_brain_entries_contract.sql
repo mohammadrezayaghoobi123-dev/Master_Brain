@@ -31,3 +31,7 @@ CREATE TABLE IF NOT EXISTS brain_entry_idempotency (
 
 COMMENT ON TABLE brain_entries IS 'Canonical Hub BrainEntry records, isolated from the legacy memory table.';
 COMMENT ON TABLE brain_entry_idempotency IS 'Durable idempotency receipts for POST /api/brain/entries; retained indefinitely.';
+
+REVOKE ALL PRIVILEGES ON TABLE brain_entries, brain_entry_idempotency FROM PUBLIC;
+GRANT SELECT, INSERT, DELETE ON TABLE brain_entries TO brain_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE brain_entry_idempotency TO brain_runtime;

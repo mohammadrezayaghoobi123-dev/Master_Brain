@@ -56,16 +56,11 @@ jobs:
       - name: Install locked runtime dependencies
         run: npm ci --prefix infra
 
-      - name: Initialize disposable PostgreSQL schema
-        env:
-          PGPASSWORD: brain_test_password
-        run: |
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/init.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/001_idempotency.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/002_brain_entries_contract.sql
-
       - name: Bootstrap least-privilege database roles
         run: node infra/src/bootstrap.js
+
+      - name: Apply versioned database migrations
+        run: node infra/src/migrate.js
 
       - name: Verify bootstrap idempotency
         run: node infra/src/bootstrap.js

@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "bootstrap": "node src/bootstrap.js",
+    "migrate": "node src/migrate.js"
   },
   "dependencies": {
     "cors": "2.8.6",
