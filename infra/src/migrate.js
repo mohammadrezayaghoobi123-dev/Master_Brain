@@ -212,15 +212,22 @@ function validateMigrationLedgerSchema(columns, constraints) {
   );
   if (!hasPrimaryKey) invalid('LEDGER_PRIMARY_KEY_MISSING');
 
-  const checkDefinitions = constraints
+  const unmatchedCheckDefinitions = constraints
     .filter((constraint) => constraint.contype === 'c' && typeof constraint.definition === 'string')
     .map((constraint) => constraint.definition.toLowerCase().replace(/\s+/g, ' '));
 
   for (const requiredParts of REQUIRED_LEDGER_CHECKS) {
-    const present = checkDefinitions.some((definition) =>
+    const index = unmatchedCheckDefinitions.findIndex((definition) =>
       requiredParts.every((part) => definition.includes(part))
     );
-    if (!present) invalid('LEDGER_CHECK_MISSING_' + requiredParts[0].toUpperCase());
+    if (index === -1) {
+      invalid('LEDGER_CHECK_MISSING_' + requiredParts[0].toUpperCase());
+    }
+    unmatchedCheckDefinitions.splice(index, 1);
+  }
+
+  if (unmatchedCheckDefinitions.length !== 0) {
+    invalid('LEDGER_CHECK_SET_MISMATCH');
   }
 
   return true;
