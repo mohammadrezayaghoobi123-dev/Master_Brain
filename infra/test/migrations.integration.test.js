@@ -986,3 +986,239 @@ test('migration runner fails closed when the session advisory lock wait exceeds 
     'SELECT pg_advisory_unlock(1296127041, 1)'
   );
 });
+
+
+test('server-side termination after durable started state releases the session lock and permits retry', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_server_terminate_started_probe';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']:
+      'SELECT pg_sleep(30);\n' +
+      'CREATE TABLE public.migration_server_terminate_started_probe (id INTEGER PRIMARY KEY);\n'
+  });
+
+  assert.ok(
+    process.env.TEST_TERMINATOR_DATABASE_URL,
+    'TEST_TERMINATOR_DATABASE_URL must be provisioned by the isolated CI harness'
+  );
+  const controller = new Client({
+    connectionString: process.env.TEST_TERMINATOR_DATABASE_URL
+  });
+  await controller.connect();
+  t.after(() => controller.end());
+
+  const childScript = [
+    "const { runMigrations } = require(" + JSON.stringify(path.resolve(__dirname, '../src/migrate')) + ");",
+    "const connection = new URL(process.env.MIGRATOR_DATABASE_URL);",
+    "connection.searchParams.set('application_name', 'brain_server_terminate_started_probe');",
+    "runMigrations({ connectionString: connection.toString(), migrationsDir: process.env.TEST_MIGRATIONS_DIR })",
+    "  .then(() => process.exit(0))",
+    "  .catch((error) => { process.stderr.write((error && error.code) || 'MIGRATION_FAILED'); process.exit(1); });"
+  ].join('\n');
+
+  const child = spawn(process.execPath, ['-e', childScript], {
+    env: { ...process.env, TEST_MIGRATIONS_DIR: directory },
+    stdio: 'ignore'
+  });
+  const waitForChildExit = async () => {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      return { code: child.exitCode, signal: child.signalCode };
+    }
+    return new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
+  };
+  const waitFor = async (predicate, description) => {
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      const result = await controller.query(
+        `SELECT pid, state, query
+         FROM pg_stat_activity
+         WHERE application_name = 'brain_server_terminate_started_probe'
+           AND pid <> pg_backend_pid()`
+      );
+      if (predicate(result.rows)) return result.rows;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.fail('Timed out waiting for PostgreSQL state: ' + description);
+  };
+
+  let terminatedPid;
+  let owner;
+  try {
+    const active = await waitFor(
+      (rows) => rows.some((row) =>
+        row.state === 'active' && row.query.includes('pg_sleep(30)')
+      ),
+      'runner to execute migration SQL after committing started'
+    );
+    assert.equal(active.length, 1);
+    terminatedPid = active[0].pid;
+
+    const termination = await controller.query(
+      'SELECT pg_terminate_backend($1) AS terminated',
+      [terminatedPid]
+    );
+    assert.equal(termination.rows[0].terminated, true);
+
+    const childExit = await waitForChildExit();
+    assert.equal(childExit.code, 1);
+    await waitFor(
+      (rows) => rows.every((row) => row.pid !== terminatedPid),
+      'terminated PostgreSQL backend to disappear'
+    );
+
+    const ledger = await controller.query(
+      'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+      [migrationId]
+    );
+    assert.equal(ledger.rows[0].status, 'started');
+    const relation = await controller.query(
+      "SELECT to_regclass('public.migration_server_terminate_started_probe') AS relation"
+    );
+    assert.equal(relation.rows[0].relation, null);
+
+    const observer = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
+    await observer.connect();
+    try {
+      const lock = await observer.query(
+        'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
+      );
+      assert.equal(lock.rows[0].acquired, true);
+      const unlock = await observer.query(
+        'SELECT pg_advisory_unlock(1296127041, 1) AS released'
+      );
+      assert.equal(unlock.rows[0].released, true);
+    } finally {
+      await observer.end();
+    }
+
+    const retry = await runMigrations({ migrationsDir: directory });
+    assert.deepEqual(retry, {
+      applied: [migrationId],
+      skipped: expectedMigrationIds
+    });
+    const recovered = await controller.query(
+      'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+      [migrationId]
+    );
+    assert.equal(recovered.rows[0].status, 'applied');
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      if (terminatedPid) {
+        await controller.query('SELECT pg_terminate_backend($1)', [terminatedPid]).catch(() => {});
+      }
+      child.kill('SIGKILL');
+      await waitForChildExit();
+    }
+    owner = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
+    try {
+      await owner.connect();
+      await owner.query('SET ROLE brain_owner');
+      await removeMigrationArtifacts(
+        owner,
+        migrationId,
+        ['migration_server_terminate_started_probe']
+      );
+    } finally {
+      await owner.end();
+    }
+  }
+});
+
+test('server-side termination while waiting for the advisory lock leaves the holder intact and applies no migration', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_server_terminate_lock_wait_probe';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']: 'CREATE TABLE public.migration_server_terminate_lock_wait_probe (id INTEGER PRIMARY KEY);\\n'
+  });
+  assert.ok(
+    process.env.TEST_TERMINATOR_DATABASE_URL,
+    'TEST_TERMINATOR_DATABASE_URL must be provisioned by the isolated CI harness'
+  );
+
+  const controller = new Client({ connectionString: process.env.TEST_TERMINATOR_DATABASE_URL });
+  const holder = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
+  await controller.connect();
+  await holder.connect();
+  t.after(async () => {
+    await holder.end().catch(() => {});
+    await controller.end().catch(() => {});
+  });
+
+  await holder.query('SELECT pg_advisory_lock(1296127041, 1)');
+  const childScript = [
+    "const { runMigrations } = require(" + JSON.stringify(path.resolve(__dirname, '../src/migrate')) + ");",
+    "const connection = new URL(process.env.MIGRATOR_DATABASE_URL);",
+    "connection.searchParams.set('application_name', 'brain_server_terminate_lock_wait_probe');",
+    "runMigrations({ connectionString: connection.toString(), migrationsDir: process.env.TEST_MIGRATIONS_DIR })",
+    "  .then(() => process.exit(0))",
+    "  .catch((error) => { process.stderr.write((error && error.code) || 'MIGRATION_FAILED'); process.exit(1); });"
+  ].join('\\n');
+  const child = spawn(process.execPath, ['-e', childScript], {
+    env: { ...process.env, TEST_MIGRATIONS_DIR: directory },
+    stdio: 'ignore'
+  });
+  const waitForChildExit = async () => {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      return { code: child.exitCode, signal: child.signalCode };
+    }
+    return new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
+  };
+  const waitForBackend = async () => {
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      const result = await controller.query(
+        "SELECT pid FROM pg_stat_activity WHERE application_name = 'brain_server_terminate_lock_wait_probe' AND pid <> pg_backend_pid()"
+      );
+      if (result.rows.length === 1) return result.rows[0].pid;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.fail('Timed out waiting for runner backend to enter advisory-lock wait');
+  };
+
+  let terminatedPid;
+  try {
+    terminatedPid = await waitForBackend();
+    const termination = await controller.query(
+      'SELECT pg_terminate_backend($1) AS terminated',
+      [terminatedPid]
+    );
+    assert.equal(termination.rows[0].terminated, true);
+    const childExit = await waitForChildExit();
+    assert.equal(childExit.code, 1);
+
+    const backend = await controller.query(
+      'SELECT 1 FROM pg_stat_activity WHERE pid = $1',
+      [terminatedPid]
+    );
+    assert.equal(backend.rowCount, 0);
+
+    const holderStillOwnsLock = await holder.query(
+      'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
+    );
+    assert.equal(holderStillOwnsLock.rows[0].acquired, true);
+    await holder.query('SELECT pg_advisory_unlock(1296127041, 1)');
+
+    const ledger = await controller.query(
+      'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+      [migrationId]
+    );
+    assert.equal(ledger.rowCount, 0);
+
+    const lockAvailable = await controller.query(
+      'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
+    );
+    assert.equal(lockAvailable.rows[0].acquired, true);
+    await controller.query('SELECT pg_advisory_unlock(1296127041, 1)');
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      if (terminatedPid) {
+        await controller.query('SELECT pg_terminate_backend($1)', [terminatedPid]).catch(() => {});
+      }
+      child.kill('SIGKILL');
+      await waitForChildExit();
+    }
+    await holder.query('SELECT pg_advisory_unlock(1296127041, 1)').catch(() => {});
+  }
+});
