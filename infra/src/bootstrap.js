@@ -255,11 +255,16 @@ async function runBootstrap(options = {}) {
     await revokeRoleMembers(client, 'brain_migrator');
     await client.query('GRANT brain_owner TO brain_migrator');
     const currentDatabase = await client.query('SELECT current_database() AS database_name');
-    const revokeDatabaseCreate = await client.query(
-      "SELECT format('REVOKE CREATE, TEMPORARY ON DATABASE %I FROM PUBLIC, brain_owner, brain_runtime, brain_migrator', $1::text) AS statement",
+    const revokeDatabasePrivileges = await client.query(
+      "SELECT format('REVOKE ALL PRIVILEGES ON DATABASE %I FROM PUBLIC, brain_owner, brain_runtime, brain_migrator', $1::text) AS statement",
       [currentDatabase.rows[0].database_name]
     );
-    await client.query(revokeDatabaseCreate.rows[0].statement);
+    await client.query(revokeDatabasePrivileges.rows[0].statement);
+    const grantServiceConnect = await client.query(
+      "SELECT format('GRANT CONNECT ON DATABASE %I TO brain_runtime, brain_migrator', $1::text) AS statement",
+      [currentDatabase.rows[0].database_name]
+    );
+    await client.query(grantServiceConnect.rows[0].statement);
 
     await client.query('CREATE SCHEMA IF NOT EXISTS brain_meta AUTHORIZATION brain_owner');
     await client.query('ALTER SCHEMA brain_meta OWNER TO brain_owner');
