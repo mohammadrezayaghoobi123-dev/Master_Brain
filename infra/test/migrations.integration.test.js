@@ -1111,6 +1111,48 @@ test('migration runner fails closed when the session advisory lock wait exceeds 
 });
 
 
+test('migration advisory-lock timeout uses a monotonic clock when wall time is stationary', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const observer = new Client({
+    connectionString: process.env.MIGRATOR_DATABASE_URL
+  });
+  await observer.connect();
+  t.after(() => observer.end());
+
+  await observer.query('SELECT pg_advisory_lock(1296127041, 1)');
+
+  const originalNow = Date.now;
+  let observedRun;
+  let outcome;
+  try {
+    Date.now = () => originalNow() - 60000;
+    observedRun = runMigrations({ lockTimeoutMs: 100 }).then(
+      (value) => ({ kind: 'resolved', value }),
+      (error) => ({ kind: 'rejected', error })
+    );
+    outcome = await Promise.race([
+      observedRun,
+      new Promise((resolve) => setTimeout(() => resolve({ kind: 'timeout' }), 500))
+    ]);
+  } finally {
+    Date.now = originalNow;
+    await observer.query('SELECT pg_advisory_unlock(1296127041, 1)');
+  }
+
+  const completed = await observedRun;
+  assert.equal(outcome.kind, 'rejected');
+  assert.equal(completed.kind, 'rejected');
+  assert.equal(completed.error.code, 'MIGRATION_LOCK_TIMEOUT');
+
+  const lockAvailable = await observer.query(
+    'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
+  );
+  assert.equal(lockAvailable.rows[0].acquired, true);
+  await observer.query('SELECT pg_advisory_unlock(1296127041, 1)');
+});
+
+
 test('server-side termination after durable started state releases the session lock and permits retry', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
