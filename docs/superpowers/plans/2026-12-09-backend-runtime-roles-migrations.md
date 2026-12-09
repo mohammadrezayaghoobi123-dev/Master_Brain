@@ -159,3 +159,12 @@ Commit message: `feat(backend): provision least-privilege database roles`.
 - Fresh install and legacy-volume adoption both pass.
 - PR #19 remains unchanged and Draft/Open/Unmerged.
 - No merge, deployment, or live database operation occurs.
+
+## Follow-up hardening: grantor-aware role membership graph
+
+- [x] Add regression coverage for delegated `ADMIN OPTION` memberships and independent grantors for one downstream member.
+- [x] Observe the initial implementation fail on PostgreSQL 16: Runtime CI `48354050903` on `b40ab5d8a408dab408d5b0e61094e96df27e7bce`, **120 passed / 1 failed / 0 skipped**, with `permission denied to revoke role "brain_runtime"` after the parent membership had been revoked.
+- [x] Revoke delegated membership edges in leaf-first topological order, as each recorded grantor, using `CASCADE`; reject an inconsistent/cyclic graph transactionally.
+- [x] Verify GREEN on exact implementation SHA `1707756139d8646d49c4c2b35cec2aa57f26a6d5`: Runtime CI `48355381988`, **121 passed / 0 failed / 0 skipped**; 3 migrations applied; zero dependency vulnerabilities; Compose validation, container build, and health smoke passed; applicable Root CI checks passed.
+- [x] Extend the regression to a three-level delegated chain plus an independent direct grant; exact test commit `1528b615beb6e7f635da5f3ab193688744f20753` passed its PostgreSQL integration step and all applicable Root CI checks. Final check-run evidence is recorded on that SHA.
+- [ ] Refresh documentation evidence after final exact-head run completion and re-check PR #19 remains unchanged.
