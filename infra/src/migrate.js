@@ -3,6 +3,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
+const { performance } = require('node:perf_hooks');
 const { Client } = require('pg');
 
 const ADVISORY_LOCK_CLASS = 1296127041;
@@ -59,7 +60,7 @@ function requiredAdvisoryLockTimeout(value) {
 }
 
 async function acquireAdvisoryLock(client, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
+  const deadline = performance.now() + timeoutMs;
 
   while (true) {
     const result = await client.query(
@@ -68,7 +69,7 @@ async function acquireAdvisoryLock(client, timeoutMs) {
     );
     if (result.rows[0] && result.rows[0].acquired === true) return;
 
-    const remaining = deadline - Date.now();
+    const remaining = deadline - performance.now();
     if (remaining <= 0) throw migrationError('MIGRATION_LOCK_TIMEOUT');
 
     await new Promise((resolve) => {
