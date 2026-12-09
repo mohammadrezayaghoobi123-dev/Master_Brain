@@ -519,6 +519,52 @@ test('bootstrap removes TEMPORARY database grants from PUBLIC and all applicatio
 });
 
 
+test('bootstrap removes implicit PUBLIC and Migrator USAGE on the public schema', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await admin.connect();
+  t.after(() => admin.end());
+
+  const { runBootstrap } = require('../src/bootstrap');
+  await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
+
+  const result = await admin.query(
+    'SELECT ' +
+      "has_schema_privilege('brain_runtime', 'public', 'USAGE') AS runtime_usage, " +
+      "has_schema_privilege('brain_runtime', 'public', 'CREATE') AS runtime_create, " +
+      "has_schema_privilege('brain_migrator', 'public', 'USAGE') AS migrator_usage, " +
+      "has_schema_privilege('brain_migrator', 'public', 'CREATE') AS migrator_create, " +
+      "has_schema_privilege('brain_owner', 'public', 'USAGE') AS owner_usage, " +
+      "has_schema_privilege('brain_owner', 'public', 'CREATE') AS owner_create, " +
+      'NOT EXISTS (' +
+        "SELECT 1 FROM pg_namespace namespace_row, " +
+        "LATERAL aclexplode(COALESCE(namespace_row.nspacl, acldefault('n', namespace_row.nspowner))) privilege " +
+        "WHERE namespace_row.nspname = 'public' AND privilege.grantee = 0" +
+      ') AS no_public_schema_acl, ' +
+      'NOT EXISTS (' +
+        "SELECT 1 FROM pg_namespace namespace_row, " +
+        "LATERAL aclexplode(COALESCE(namespace_row.nspacl, acldefault('n', namespace_row.nspowner))) privilege " +
+        "WHERE namespace_row.nspname = 'public' " +
+        "AND privilege.grantee = (SELECT oid FROM pg_roles WHERE rolname = 'brain_migrator')" +
+      ') AS no_migrator_schema_acl ' +
+    'FROM pg_namespace target_schema ' +
+    "WHERE target_schema.nspname = 'public'"
+  );
+
+  assert.deepEqual(result.rows[0], {
+    runtime_usage: true,
+    runtime_create: false,
+    migrator_usage: false,
+    migrator_create: false,
+    owner_usage: true,
+    owner_create: true,
+    no_public_schema_acl: true,
+    no_migrator_schema_acl: true
+  });
+});
+
+
 test('bootstrap removes database CREATE grants from PUBLIC and all application roles', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
