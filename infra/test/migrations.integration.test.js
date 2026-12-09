@@ -1260,6 +1260,7 @@ test('server-side termination during COMMIT rolls back the migration transaction
   let child;
   let terminatedPid;
   let pauseLockHeld = false;
+  let childStderr = '';
   const waitForChildExit = async () => {
     if (child.exitCode !== null || child.signalCode !== null) {
       return { code: child.exitCode, signal: child.signalCode };
@@ -1311,8 +1312,10 @@ test('server-side termination during COMMIT rolls back the migration transaction
     ].join('\n');
     child = spawn(process.execPath, ['-e', childScript], {
       env: { ...process.env, TEST_MIGRATIONS_DIR: directory },
-      stdio: 'ignore'
+      stdio: ['ignore', 'ignore', 'pipe']
     });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk) => { childStderr += chunk; });
 
     const waiting = await waitForCommitWait();
     terminatedPid = waiting.pid;
@@ -1326,7 +1329,8 @@ test('server-side termination during COMMIT rolls back the migration transaction
     );
     assert.equal(termination.rows[0].terminated, true);
     const childExit = await waitForChildExit();
-    assert.equal(childExit.code, 42);
+    assert.equal(childExit.code, 1, childStderr);
+    assert.match(childStderr, /MIGRATION_COMMIT_OUTCOME_UNKNOWN/);
 
     const backend = await controller.query(
       'SELECT 1 FROM pg_stat_activity WHERE pid = $1',
