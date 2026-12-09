@@ -734,3 +734,44 @@ test('migration runner rejects the Runtime database identity', {
     (error) => error && error.code === 'MIGRATOR_ROLE_INVALID'
   );
 });
+
+
+test('migration SQL validation ignores comments and quoted SQL payloads', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'brain-safe-sql-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+
+  await fs.writeFile(
+    path.join(directory, '003_quoted_sql.sql'),
+    [
+      '-- CREATE INDEX CONCURRENTLY comment_probe_idx ON public.brain_entries(created_at);',
+      "SELECT 'VACUUM; COMMIT; ALTER SYSTEM SET work_mem = 1';",
+      'SELECT $$CREATE INDEX CONCURRENTLY quoted_probe_idx ON public.brain_entries(created_at);$$;',
+      "DO $body$ BEGIN RAISE NOTICE 'DROP DATABASE quoted_database'; END $body$;"
+    ].join('\\n'),
+    'utf8'
+  );
+
+  await assert.doesNotReject(loadMigrations(directory));
+});
+
+test('migration SQL validation rejects prohibited top-level statements regardless of line layout', async (t) => {
+  const cases = [
+    ['commit_after_statement', 'SELECT 1; COMMIT; SELECT 2;'],
+    ['rollback_after_comment', 'SELECT 1; /* separator */ ROLLBACK;'],
+    ['start_transaction', 'SELECT 1; START TRANSACTION;'],
+    ['refresh_materialized_view_concurrently', 'REFRESH MATERIALIZED VIEW CONCURRENTLY public.runtime_probe;'],
+    ['reindex_with_options_concurrently', 'REINDEX (VERBOSE) TABLE CONCURRENTLY public.runtime_probe;']
+  ];
+
+  for (const [migrationId, sql] of cases) {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'brain-unsafe-sql-'));
+    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    await fs.writeFile(path.join(directory, '003_' + migrationId + '.sql'), sql, 'utf8');
+
+    await assert.rejects(
+      loadMigrations(directory),
+      (error) => error && error.code === 'MIGRATION_NON_TRANSACTIONAL_SQL_UNSUPPORTED',
+      migrationId + ' must be rejected before the migration runner opens a transaction'
+    );
+  }
+});
