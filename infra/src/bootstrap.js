@@ -133,6 +133,9 @@ async function applyRuntimeGrants(client) {
     'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner REVOKE ALL ON FUNCTIONS FROM PUBLIC, brain_runtime, brain_migrator'
   );
   await client.query(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner REVOKE ALL ON TYPES FROM PUBLIC, brain_runtime, brain_migrator'
+  );
+  await client.query(
     'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, brain_runtime, brain_migrator'
   );
   await client.query(
@@ -140,6 +143,9 @@ async function applyRuntimeGrants(client) {
   );
   await client.query(
     'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM PUBLIC, brain_runtime, brain_migrator'
+  );
+  await client.query(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner IN SCHEMA public REVOKE ALL ON TYPES FROM PUBLIC, brain_runtime, brain_migrator'
   );
 
   for (const table of APPLICATION_TABLES) {
