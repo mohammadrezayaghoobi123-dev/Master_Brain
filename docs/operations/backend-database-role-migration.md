@@ -167,7 +167,9 @@ Two PostgreSQL 16 integration regressions exercise real backend termination thro
 
 The controller role exists only in the ephemeral PostgreSQL CI service and is provisioned with the minimum test permissions needed to inspect backend activity, terminate the test runner, and read the migration ledger. It is not a Runtime, Migrator, or Production credential.
 
-A server-side termination during the actual `COMMIT` operation remains unverified. The separate ambiguous-COMMIT-acknowledgement test simulates acknowledgement loss after the server commits; it is not equivalent to killing the backend during commit.
+- **During `COMMIT`:** a test-only deferred constraint trigger waits on a second advisory lock held by the isolated controller. The controller waits until `pg_stat_activity` reports the runner's `COMMIT` query blocked on an advisory lock, then terminates that backend. The test verifies `MIGRATION_COMMIT_OUTCOME_UNKNOWN`, durable ledger status `started`, absence of migration DDL, release of the runner's session lock, and successful retry after removing the test trigger.
+- The migration runner's dedicated PostgreSQL Client now handles the driver's separate `error` EventEmitter event. The active query Promise remains the authoritative operation-error path, so a connection loss during COMMIT is reported as `MIGRATION_COMMIT_OUTCOME_UNKNOWN` rather than crashing the Node.js process with an unhandled EventEmitter error.
+- This server-side COMMIT termination test is distinct from the existing simulated post-commit acknowledgement-loss test; both failure modes have separate coverage.
 
 ### Runtime grants for new migration objects
 
