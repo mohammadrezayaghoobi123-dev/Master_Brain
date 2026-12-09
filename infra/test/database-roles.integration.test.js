@@ -163,3 +163,57 @@ test('bootstrap removes stale direct table and sequence grants from brain_migrat
     memory_sequence_usage: false
   });
 });
+
+
+test('new brain_owner tables and sequences fail closed until Runtime grants are explicit', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const client = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
+  await client.connect();
+  t.after(() => client.end());
+
+  await client.query('BEGIN');
+  try {
+    await client.query('SET ROLE brain_owner');
+    await client.query(
+      'CREATE TABLE public.runtime_default_privilege_probe (id BIGSERIAL PRIMARY KEY)'
+    );
+
+    const result = await client.query(
+      `SELECT
+         pg_get_userbyid(table_class.relowner) AS table_owner,
+         has_table_privilege('brain_runtime', 'public.runtime_default_privilege_probe', 'SELECT') AS runtime_table_select,
+         has_table_privilege('brain_migrator', 'public.runtime_default_privilege_probe', 'SELECT') AS migrator_table_select,
+         NOT EXISTS (
+           SELECT 1
+           FROM aclexplode(COALESCE(table_class.relacl, acldefault('r', table_class.relowner))) privilege
+           WHERE privilege.grantee = 0
+         ) AS no_public_table_grants,
+         pg_get_userbyid(sequence_class.relowner) AS sequence_owner,
+         has_sequence_privilege('brain_runtime', 'public.runtime_default_privilege_probe_id_seq', 'USAGE') AS runtime_sequence_usage,
+         has_sequence_privilege('brain_migrator', 'public.runtime_default_privilege_probe_id_seq', 'USAGE') AS migrator_sequence_usage,
+         NOT EXISTS (
+           SELECT 1
+           FROM aclexplode(COALESCE(sequence_class.relacl, acldefault('S', sequence_class.relowner))) privilege
+           WHERE privilege.grantee = 0
+         ) AS no_public_sequence_grants
+       FROM pg_class table_class
+       JOIN pg_class sequence_class
+         ON sequence_class.oid = to_regclass('public.runtime_default_privilege_probe_id_seq')
+       WHERE table_class.oid = to_regclass('public.runtime_default_privilege_probe')`
+    );
+
+    assert.deepEqual(result.rows[0], {
+      table_owner: 'brain_owner',
+      runtime_table_select: false,
+      migrator_table_select: false,
+      no_public_table_grants: true,
+      sequence_owner: 'brain_owner',
+      runtime_sequence_usage: false,
+      migrator_sequence_usage: false,
+      no_public_sequence_grants: true
+    });
+  } finally {
+    await client.query('ROLLBACK');
+  }
+});
