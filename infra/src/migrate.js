@@ -319,6 +319,25 @@ async function verifyMigratorIdentity(client) {
     throw migrationError('MIGRATION_OWNER_ROLE_INVALID');
   }
 
+  const ownerMembershipCount = await client.query(
+    `SELECT COUNT(*)::int AS count
+     FROM pg_auth_members
+     WHERE member = (SELECT oid FROM pg_roles WHERE rolname = 'brain_owner')`
+  );
+  if (ownerMembershipCount.rows[0].count !== 0) {
+    throw migrationError('MIGRATION_OWNER_ROLE_MEMBERSHIP_INVALID');
+  }
+
+  const ownerExtraMemberCount = await client.query(
+    `SELECT COUNT(*)::int AS count
+     FROM pg_auth_members
+     WHERE roleid = (SELECT oid FROM pg_roles WHERE rolname = 'brain_owner')
+       AND member <> (SELECT oid FROM pg_roles WHERE rolname = 'brain_migrator')`
+  );
+  if (ownerExtraMemberCount.rows[0].count !== 0) {
+    throw migrationError('MIGRATION_OWNER_EXTRA_MEMBER');
+  }
+
   const membership = await client.query(
     `SELECT inherit_option, set_option, admin_option
      FROM pg_auth_members
