@@ -1130,7 +1130,7 @@ test('server-side termination while waiting for the advisory lock leaves the hol
 }, async (t) => {
   const migrationId = '900_server_terminate_lock_wait_probe';
   const directory = await makeMigrationDirectory(t, {
-    [migrationId + '.sql']: 'CREATE TABLE public.migration_server_terminate_lock_wait_probe (id INTEGER PRIMARY KEY);\\n'
+    [migrationId + '.sql']: 'CREATE TABLE public.migration_server_terminate_lock_wait_probe (id INTEGER PRIMARY KEY);\n'
   });
   assert.ok(
     process.env.TEST_TERMINATOR_DATABASE_URL,
@@ -1154,7 +1154,7 @@ test('server-side termination while waiting for the advisory lock leaves the hol
     "runMigrations({ connectionString: connection.toString(), migrationsDir: process.env.TEST_MIGRATIONS_DIR })",
     "  .then(() => process.exit(0))",
     "  .catch((error) => { process.stderr.write((error && error.code) || 'MIGRATION_FAILED'); process.exit(1); });"
-  ].join('\\n');
+  ].join('\n');
   const child = spawn(process.execPath, ['-e', childScript], {
     env: { ...process.env, TEST_MIGRATIONS_DIR: directory },
     stdio: 'ignore'
