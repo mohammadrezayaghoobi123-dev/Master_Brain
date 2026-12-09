@@ -83,3 +83,5 @@ test('API database connection uses the least-privilege brain_runtime role', {
     migrator_member: false
   });
 });
+
+// This regression test must fail until Runtime is separated from the bootstrap role.
