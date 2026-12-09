@@ -47,6 +47,16 @@ function requiredConnectionString(value) {
 }
 
 function unsupportedSqlStatement(tokens) {
+  const advisoryUnlockNames = [
+    'PG_ADVISORY_UNLOCK',
+    'PG_ADVISORY_UNLOCK_SHARED',
+    'PG_ADVISORY_UNLOCK_ALL'
+  ];
+  if (tokens.some((token) =>
+    advisoryUnlockNames.includes(token) ||
+    advisoryUnlockNames.includes(token.replace(/^QUOTED_IDENTIFIER:/, ''))
+  )) return true;
+
   const [first, second, third, fourth] = tokens;
   if (['BEGIN', 'COMMIT', 'END', 'ROLLBACK', 'ABORT'].includes(first)) return true;
   if (first === 'START' && second === 'TRANSACTION') return true;
@@ -211,9 +221,11 @@ function hasUnsupportedSqlStatement(sql) {
     if (character === '"') {
       index += 1;
       let closed = false;
+      let identifier = '';
       while (index < sql.length) {
         if (sql[index] === '"') {
           if (sql[index + 1] === '"') {
+            identifier += '"';
             index += 2;
             continue;
           }
@@ -221,10 +233,11 @@ function hasUnsupportedSqlStatement(sql) {
           closed = true;
           break;
         }
+        identifier += sql[index];
         index += 1;
       }
       if (!closed) throw migrationError('MIGRATION_SQL_LEXICAL_ERROR');
-      tokens.push('\u0000');
+      tokens.push('QUOTED_IDENTIFIER:' + identifier.toUpperCase());
       continue;
     }
 
