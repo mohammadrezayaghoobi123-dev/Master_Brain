@@ -166,8 +166,10 @@ async function verifyMigratorIdentity(client) {
 }
 
 function validateMigrationLedgerSchema(columns, constraints) {
-  const invalid = () => {
-    throw migrationError('MIGRATION_LEDGER_SCHEMA_INVALID');
+  const invalid = (detail) => {
+    const error = migrationError('MIGRATION_LEDGER_SCHEMA_INVALID');
+    error.details = detail;
+    throw error;
   };
 
   if (
@@ -175,7 +177,7 @@ function validateMigrationLedgerSchema(columns, constraints) {
     columns.length !== LEDGER_COLUMN_CONTRACT.length ||
     !Array.isArray(constraints)
   ) {
-    invalid();
+    invalid('LEDGER_COLUMN_SET_MISMATCH');
   }
 
   for (let index = 0; index < LEDGER_COLUMN_CONTRACT.length; index += 1) {
@@ -192,7 +194,7 @@ function validateMigrationLedgerSchema(columns, constraints) {
       actual.not_null !== expected.not_null ||
       actualDefault !== expected.default_expression
     ) {
-      invalid();
+      invalid('LEDGER_COLUMN_CONTRACT_' + expected.column_name.toUpperCase());
     }
   }
 
@@ -202,7 +204,7 @@ function validateMigrationLedgerSchema(columns, constraints) {
     constraint.columns.length === 1 &&
     constraint.columns[0] === 'migration_id'
   );
-  if (!hasPrimaryKey) invalid();
+  if (!hasPrimaryKey) invalid('LEDGER_PRIMARY_KEY_MISSING');
 
   const checkDefinitions = constraints
     .filter((constraint) => constraint.contype === 'c' && typeof constraint.definition === 'string')
@@ -212,7 +214,7 @@ function validateMigrationLedgerSchema(columns, constraints) {
     const present = checkDefinitions.some((definition) =>
       requiredParts.every((part) => definition.includes(part))
     );
-    if (!present) invalid();
+    if (!present) invalid('LEDGER_CHECK_MISSING_' + requiredParts[0].toUpperCase());
   }
 
   return true;
@@ -517,7 +519,10 @@ if (require.main === module) {
       const code = /^[A-Z0-9_]+$/.test(error && error.code || '')
         ? error.code
         : 'MIGRATION_FAILED';
-      process.stderr.write('Migration runner failed: ' + code + '\n');
+      const detail = error && typeof error.details === 'string' && /^[A-Z0-9_]+$/.test(error.details)
+        ? ' (' + error.details + ')'
+        : '';
+      process.stderr.write('Migration runner failed: ' + code + detail + '\n');
       process.exitCode = 1;
     });
 }
