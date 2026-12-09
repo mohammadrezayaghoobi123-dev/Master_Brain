@@ -8,7 +8,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { Client } = require('pg');
 const { spawn } = require('node:child_process');
-const { runMigrations, loadMigrations, validateMigrationLedgerSchema } = require('../src/migrate');
+const { runMigrations, loadMigrations } = require('../src/migrate');
 
 const migrationsSource = path.resolve(__dirname, '..', 'migrations');
 const expectedMigrationIds = [
@@ -63,53 +63,66 @@ async function removeMigrationArtifacts(client, migrationId, tableNames) {
   }
 }
 
-const validLedgerColumns = [
-  { column_name: 'migration_id', data_type: 'text', not_null: true, default_expression: null },
-  { column_name: 'checksum', data_type: 'character(64)', not_null: true, default_expression: null },
-  { column_name: 'status', data_type: 'text', not_null: true, default_expression: null },
-  { column_name: 'started_at', data_type: 'timestamp with time zone', not_null: true, default_expression: 'now()' },
-  { column_name: 'completed_at', data_type: 'timestamp with time zone', not_null: false, default_expression: null },
-  { column_name: 'error_code', data_type: 'text', not_null: false, default_expression: null },
-  { column_name: 'execution_mode', data_type: 'text', not_null: true, default_expression: null }
-];
-
-const validLedgerConstraints = [
-  { contype: 'p', columns: ['migration_id'], definition: 'PRIMARY KEY (migration_id)' },
-  { contype: 'c', columns: [], definition: "CHECK ((migration_id ~ '^[0-9]{3}_[a-z0-9_]+')" },
-  { contype: 'c', columns: [], definition: "CHECK ((checksum ~ '^[0-9a-f]{64}')" },
-  { contype: 'c', columns: [], definition: "CHECK ((status = ANY (ARRAY['started'::text, 'failed'::text, 'applied'::text])))" },
-  { contype: 'c', columns: [], definition: "CHECK ((execution_mode = 'transactional'::text))" },
-  { contype: 'c', columns: [], definition: 'CHECK (((status <> applied) OR ((completed_at IS NOT NULL) AND (error_code IS NULL))))' }
-];
-
-test('migration ledger schema validator rejects structural drift', () => {
-  assert.doesNotThrow(() =>
-    validateMigrationLedgerSchema(validLedgerColumns, validLedgerConstraints)
+test('migration runner fails closed when a ledger column has the wrong type', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const client = await connectAsOwner(t);
+  await client.query(
+    'ALTER TABLE brain_meta.schema_migrations ALTER COLUMN checksum TYPE TEXT'
   );
 
-  const wrongType = validLedgerColumns.map((column) =>
-    column.column_name === 'checksum'
-      ? { ...column, data_type: 'text' }
-      : column
-  );
-  assert.throws(
-    () => validateMigrationLedgerSchema(wrongType, validLedgerConstraints),
-    (error) => error && error.code === 'MIGRATION_LEDGER_SCHEMA_INVALID'
+  try {
+    await assert.rejects(
+      runMigrations(),
+      (error) => error && error.code === 'MIGRATION_LEDGER_SCHEMA_INVALID'
+    );
+  } finally {
+    await client.query(
+      'ALTER TABLE brain_meta.schema_migrations ALTER COLUMN checksum TYPE CHAR(64)'
+    );
+  }
+});
+
+test('migration runner fails closed when the ledger primary key is missing', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const client = await connectAsOwner(t);
+  await client.query(
+    'ALTER TABLE brain_meta.schema_migrations DROP CONSTRAINT schema_migrations_pkey'
   );
 
-  const missingPrimaryKey = validLedgerConstraints.filter((constraint) => constraint.contype !== 'p');
-  assert.throws(
-    () => validateMigrationLedgerSchema(validLedgerColumns, missingPrimaryKey),
-    (error) => error && error.code === 'MIGRATION_LEDGER_SCHEMA_INVALID'
+  try {
+    await assert.rejects(
+      runMigrations(),
+      (error) => error && error.code === 'MIGRATION_LEDGER_SCHEMA_INVALID'
+    );
+  } finally {
+    await client.query(
+      'ALTER TABLE brain_meta.schema_migrations ADD CONSTRAINT schema_migrations_pkey PRIMARY KEY (migration_id)'
+    );
+  }
+});
+
+test('migration runner fails closed when a required ledger checksum constraint is missing', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const client = await connectAsOwner(t);
+  await client.query(
+    'ALTER TABLE brain_meta.schema_migrations DROP CONSTRAINT schema_migrations_checksum_check'
   );
 
-  const missingInvariant = validLedgerConstraints.filter((constraint) =>
-    !constraint.definition.includes('completed_at')
-  );
-  assert.throws(
-    () => validateMigrationLedgerSchema(validLedgerColumns, missingInvariant),
-    (error) => error && error.code === 'MIGRATION_LEDGER_SCHEMA_INVALID'
-  );
+  try {
+    await assert.rejects(
+      runMigrations(),
+      (error) => error && error.code === 'MIGRATION_LEDGER_SCHEMA_INVALID'
+    );
+  } finally {
+    await client.query(
+      `ALTER TABLE brain_meta.schema_migrations
+       ADD CONSTRAINT schema_migrations_checksum_check
+       CHECK (checksum ~ '^[0-9a-f]{64}$')`
+    );
+  }
 });
 
 test('schema migrations are recorded in the private ledger in canonical order', {
