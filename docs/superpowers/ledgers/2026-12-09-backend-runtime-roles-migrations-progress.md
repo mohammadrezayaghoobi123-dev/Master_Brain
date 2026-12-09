@@ -236,3 +236,13 @@
 - PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`. No merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.
 
 - Documentation-head revalidation on exact SHA `e675b58a9a80c16d57e596650c043e6006a21898`: Runtime CI run `48392568338` passed **131 / 131 tests, 0 failed, 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed. Root CI run `48392568286`: CI Gate and all applicable checks passed; Production Gate skipped. PR #19 remained OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`.
+
+
+## Follow-up hardening: initial migrator connection failure
+
+- Test-only commit `d91b6dfc9031d5f34e98b2060113216c3b1c0817` added a child-process regression for initial TCP connection failure. Its first exact-head run failed because the child script was joined with a literal backslash-n sequence; this was a test-harness construction defect, not evidence of a runner failure.
+- Harness correction commit `49dc70ad889df0a6b9fe92cd23ce033b3348f73e` uses actual newline separators so the child executes the intended `runMigrations` call.
+- Exact-head Runtime CI run `48394178927`: **132 passed / 0 failed / 0 skipped**; the initial-connection-failure regression passed, the child exited with the expected `ECONNREFUSED` classification, the ledger count remained unchanged, and the advisory lock was available. 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed.
+- Exact-head Root CI run `48394178890`: CI Gate and all applicable checks passed; Production Gate skipped.
+- Hostile review: the failure is isolated in a child process; a 5-second parent-side timeout prevents a leaked child from hanging CI; the test verifies the primary connection error is handled, no ledger mutation occurs, and no migration lock is retained.
+- PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`; no merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.

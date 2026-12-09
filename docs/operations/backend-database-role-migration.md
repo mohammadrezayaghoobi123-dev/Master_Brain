@@ -226,3 +226,8 @@ This repository change does not implement automatic down migrations.
 - No merge, deployment, or live volume mutation was performed.
 - No multi-tenant isolation is implemented.
 - Semantic/vector search remains unavailable; the existing semantic mode continues to return HTTP 501.
+
+
+## Initial migrator connection failure
+
+The runner installs a PostgreSQL Client `error` listener before calling `connect()`. The active `connect()` Promise remains the authoritative rejection path. A CI integration regression starts the runner in a child process against an unavailable loopback endpoint, verifies the child exits promptly with the expected `ECONNREFUSED` classification rather than an unhandled EventEmitter crash, and confirms the protected migration ledger is unchanged and the migration advisory lock remains available.

@@ -240,3 +240,13 @@ Commit message: `feat(backend): provision least-privilege database roles`.
 - [x] Confirm PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`. No merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.
 
 - [x] Revalidate this documentation head on exact SHA `e675b58a9a80c16d57e596650c043e6006a21898`: Runtime CI run `48392568338` passed **131 / 131 tests, 0 failed, 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed. Root CI run `48392568286`: CI Gate and all applicable checks passed; Production Gate skipped. PR #19 remains OPEN / DRAFT / UNMERGED with original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`.
+
+
+## Follow-up hardening: initial migrator connection failure
+
+- [x] Add an isolated child-process integration test for an unavailable loopback PostgreSQL endpoint; assert prompt exit with `ECONNREFUSED`, unchanged migration ledger, and advisory-lock availability.
+- [x] Correct the test harness newline construction after the first run exposed a malformed child script; do not treat that initial harness failure as a product defect.
+- [x] Verify exact-head Runtime CI run `48394178927`: **132 passed / 0 failed / 0 skipped**; the initial connection failure regression passed; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed.
+- [x] Verify exact-head Root CI run `48394178890`: CI Gate and all applicable checks passed; Production Gate skipped.
+- [x] Hostile review: the child process is bounded by a 5-second timeout; the test proves the connection failure does not crash Node through an unhandled Client event, and does not mutate the ledger or retain the migration lock.
+- [ ] Revalidate the documentation head on exact SHA and reconfirm PR #19 remains unchanged.
