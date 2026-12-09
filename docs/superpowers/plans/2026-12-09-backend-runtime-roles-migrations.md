@@ -177,3 +177,13 @@ Commit message: `feat(backend): provision least-privilege database roles`.
 - [x] Update the concurrency regression to observe non-blocking retry attempts rather than waiting for a PostgreSQL advisory-lock wait event.
 - [x] Verify exact implementation/test head `ecd95b3b71bc0246c1600aa636d1e73d0efde7a9`: Runtime CI run `48358903781` passed **122 / 122 tests, 0 failed, 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed. Root CI run `48358903465` passed its applicable checks; Production Gate was skipped.
 - [x] Refresh documentation evidence after the exact documentation-head CI run and reconfirm PR #19 remains unchanged. Documentation-head Runtime CI run `48359424149`: **122 passed / 0 failed / 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed. Root CI run `48359424120`: CI Gate and all applicable checks passed; Production Gate was skipped. PR #19 remains OPEN / DRAFT / UNMERGED with original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`.
+
+
+## Follow-up hardening: prevent migration SQL from releasing the runner lock
+
+- [x] Add a regression for a PL/pgSQL dollar-quoted body that invokes `pg_advisory_unlock_all()` through dynamic `EXECUTE`.
+- [x] Observe RED on test-only commit `4b808490399b6126fb17e2b722c0f2d1f0c95aa8`: Runtime CI run `48361492643`, **121 passed / 2 failed / 0 skipped** (the nested assertion and its parent suite both report the same uncovered dynamic-unlock case).
+- [x] Extend the lexical preflight to reject raw references to all three advisory-unlock functions even inside comments/string literals, and reject `EXECUTE` inside dollar-quoted bodies. This prevents a migration's procedural dynamic SQL from releasing the same session lock held by the runner. The policy is deliberately conservative; it does not claim to analyze indirect calls into pre-existing stored routines.
+- [x] Verify corrected implementation on exact SHA `f69eefb659995459a84d21aa92093c16cb43e83c`: Runtime CI run `48361810517` passed **123 / 123 tests, 0 failed, 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed; applicable Root CI checks and CI Gate passed.
+- [x] Add an explicit regression that rejects otherwise harmless dynamic `EXECUTE` inside a dollar-quoted body, so the static-audit boundary is enforced independently of the unlock-name check.
+- [ ] Revalidate the documentation head on exact SHA after the run completes and reconfirm PR #19 remains unchanged.
