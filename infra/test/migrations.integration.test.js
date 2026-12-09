@@ -192,8 +192,8 @@ test('a killed migration process leaves a retryable ledger row and releases its 
   const migrationId = '900_crash_probe';
   const directory = await makeMigrationDirectory(t, {
     [migrationId + '.sql']:
-      'SELECT pg_sleep(30);\\n' +
-      'CREATE TABLE public.migration_crash_probe (id INTEGER PRIMARY KEY);\\n'
+      'SELECT pg_sleep(30);\n' +
+      'CREATE TABLE public.migration_crash_probe (id INTEGER PRIMARY KEY);\n'
   });
 
   const observer = new Client({
@@ -209,7 +209,7 @@ test('a killed migration process leaves a retryable ledger row and releases its 
     "runMigrations({ connectionString: connection.toString(), migrationsDir: process.env.TEST_MIGRATIONS_DIR })",
     "  .then(() => process.exit(0))",
     "  .catch((error) => { process.stderr.write((error && error.code) || 'MIGRATION_FAILED'); process.exit(1); });"
-  ].join('\\n');
+  ].join('\n');
 
   const child = spawn(process.execPath, ['-e', childScript], {
     env: {
