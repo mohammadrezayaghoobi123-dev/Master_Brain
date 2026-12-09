@@ -168,7 +168,7 @@ function unsupportedSqlStatement(tokens) {
 function hasUnsupportedSqlStatement(sql) {
   // Advisory unlock calls can be hidden in string literals used by PL/pgSQL EXECUTE.
   // Reject raw references conservatively before the token-based statement scan.
-  if (/\\bPG_ADVISORY_UNLOCK(?:_SHARED|_ALL)?\\b/i.test(sql)) return true;
+  if (/\bPG_ADVISORY_UNLOCK(?:_SHARED|_ALL)?\b/i.test(sql)) return true;
 
   const dollarChar = String.fromCharCode(36);
   const isIdentifierContinuation = (character) =>
@@ -285,7 +285,7 @@ function hasUnsupportedSqlStatement(sql) {
         if (closingIndex === -1) throw migrationError('MIGRATION_SQL_LEXICAL_ERROR');
         const dollarBody = sql.slice(index + delimiter[0].length, closingIndex);
         // Dynamic PL/pgSQL execution is not statically auditable by this lexical guard.
-        if (/\\bEXECUTE\\b/i.test(dollarBody)) return true;
+        if (/\bEXECUTE\b/i.test(dollarBody)) return true;
         index = closingIndex + delimiter[0].length;
         continue;
       }
