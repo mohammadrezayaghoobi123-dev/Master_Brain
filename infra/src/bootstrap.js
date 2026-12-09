@@ -270,7 +270,9 @@ async function runBootstrap(options = {}) {
     await client.query('ALTER SCHEMA brain_meta OWNER TO brain_owner');
     await client.query('REVOKE ALL ON SCHEMA brain_meta FROM PUBLIC, brain_runtime, brain_migrator');
 
-    await client.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC, brain_runtime, brain_migrator');
+    await client.query(
+      'REVOKE ALL PRIVILEGES ON SCHEMA public FROM PUBLIC, brain_owner, brain_runtime, brain_migrator'
+    );
     await client.query('GRANT USAGE, CREATE ON SCHEMA public TO brain_owner');
     await client.query('GRANT USAGE ON SCHEMA public TO brain_runtime');
 
