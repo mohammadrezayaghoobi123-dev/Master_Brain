@@ -401,6 +401,58 @@ test('bootstrap removes global and schema default USAGE from future custom types
 });
 
 
+test('bootstrap removes database CREATE grants from PUBLIC and all application roles', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await admin.connect();
+
+  t.after(async () => {
+    const revoke = await admin.query(
+      "SELECT format('REVOKE CREATE ON DATABASE %I FROM PUBLIC, brain_owner, brain_runtime, brain_migrator', current_database()) AS statement"
+    ).catch(() => null);
+    if (revoke && revoke.rows[0]) {
+      await admin.query(revoke.rows[0].statement).catch(() => {});
+    }
+    await admin.end();
+  });
+
+  const grant = await admin.query(
+    "SELECT format('GRANT CREATE ON DATABASE %I TO PUBLIC, brain_owner, brain_runtime, brain_migrator', current_database()) AS statement"
+  );
+  await admin.query(grant.rows[0].statement);
+
+  const { runBootstrap } = require('../src/bootstrap');
+  await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
+
+  const result = await admin.query(
+    'SELECT ' +
+      "has_database_privilege('brain_runtime', current_database(), 'CREATE') AS runtime_create, " +
+      "has_database_privilege('brain_migrator', current_database(), 'CREATE') AS migrator_create, " +
+      "has_database_privilege('brain_owner', current_database(), 'CREATE') AS owner_create, " +
+      'NOT EXISTS (' +
+        "SELECT 1 FROM aclexplode(COALESCE(database_row.datacl, acldefault('d', database_row.datdba))) privilege " +
+        "WHERE privilege.grantee = 0 AND privilege.privilege_type = 'CREATE'" +
+      ') AS no_public_database_create, ' +
+      'NOT EXISTS (' +
+        "SELECT 1 FROM aclexplode(COALESCE(database_row.datacl, acldefault('d', database_row.datdba))) privilege " +
+        "WHERE privilege.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('brain_owner', 'brain_runtime', 'brain_migrator')) " +
+        "AND privilege.privilege_type = 'CREATE'" +
+      ') AS no_application_role_database_create ' +
+    'FROM pg_database database_row ' +
+    'WHERE database_row.datname = current_database()'
+  );
+
+  assert.deepEqual(result.rows[0], {
+    runtime_create: false,
+    migrator_create: false,
+    owner_create: false,
+    no_public_database_create: true,
+    no_application_role_database_create: true
+  });
+});
+
+
 test('bootstrap removes unsafe global default privileges from future schemas', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
