@@ -415,11 +415,19 @@ test('bootstrap removes unsafe global default privileges from future schemas', {
     await admin.query(
       'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner REVOKE ALL ON SCHEMAS FROM PUBLIC, brain_runtime, brain_migrator'
     ).catch(() => {});
-    await admin.query('REVOKE CREATE ON DATABASE brain FROM brain_owner').catch(() => {});
+    const databaseRevoke = await admin.query(
+      "SELECT format('REVOKE CREATE ON DATABASE %I FROM brain_owner', current_database()) AS statement"
+    ).catch(() => null);
+    if (databaseRevoke && databaseRevoke.rows[0]) {
+      await admin.query(databaseRevoke.rows[0].statement).catch(() => {});
+    }
     await admin.end();
   });
 
-  await admin.query('GRANT CREATE ON DATABASE brain TO brain_owner');
+  const databaseGrant = await admin.query(
+    "SELECT format('GRANT CREATE ON DATABASE %I TO brain_owner', current_database()) AS statement"
+  );
+  await admin.query(databaseGrant.rows[0].statement);
   await admin.query(
     'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner GRANT USAGE, CREATE ON SCHEMAS TO PUBLIC, brain_runtime, brain_migrator'
   );
