@@ -57,6 +57,25 @@ async function revokeRoleMemberships(client, memberName) {
   }
 }
 
+async function revokeRoleMembers(client, roleName) {
+  const members = await client.query(
+    `SELECT member.rolname AS member_name
+     FROM pg_auth_members membership
+     JOIN pg_roles member ON member.oid = membership.member
+     JOIN pg_roles granted ON granted.oid = membership.roleid
+     WHERE granted.rolname = $1`,
+    [roleName]
+  );
+
+  for (const membership of members.rows) {
+    const formatted = await client.query(
+      "SELECT format('REVOKE %I FROM %I', $1::text, $2::text) AS statement",
+      [roleName, membership.member_name]
+    );
+    await client.query(formatted.rows[0].statement);
+  }
+}
+
 async function transferExistingApplicationOwnership(client) {
   for (const table of APPLICATION_TABLES) {
     const exists = await client.query(
@@ -205,6 +224,8 @@ async function runBootstrap(options = {}) {
       runtimePassword
     );
 
+    await revokeRoleMemberships(client, 'brain_owner');
+    await revokeRoleMembers(client, 'brain_owner');
     await revokeRoleMemberships(client, 'brain_runtime');
     await revokeRoleMemberships(client, 'brain_migrator');
     await client.query('GRANT brain_owner TO brain_migrator');
