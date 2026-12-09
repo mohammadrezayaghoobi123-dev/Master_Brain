@@ -145,7 +145,7 @@ async function applyRuntimeGrants(client) {
      WHERE sequence_class.relkind = 'S'
        AND table_schema.nspname = 'public'
        AND table_class.relname = ANY($1::text[])`,
-    [['memory']]
+    [APPLICATION_TABLES.map((table) => table.name)]
   );
 
   for (const sequence of sequences.rows) {
