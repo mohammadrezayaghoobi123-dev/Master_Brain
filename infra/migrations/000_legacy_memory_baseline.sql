@@ -11,11 +11,11 @@ CREATE TABLE IF NOT EXISTS memory (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_memory_tags ON memory USING GIN(tags);
+CREATE INDEX IF NOT EXISTS idx_memory_tags ON public.memory USING GIN(tags);
 CREATE INDEX IF NOT EXISTS idx_memory_type ON memory(type);
 CREATE INDEX IF NOT EXISTS idx_memory_created_at ON memory(created_at DESC);
 
-INSERT INTO memory (type, content, tags, refs)
+INSERT INTO public.memory (type, content, tags, refs)
 SELECT
     'policy',
     'B2C Outbound nur mit nachweisbarem Consent.',
@@ -23,14 +23,14 @@ SELECT
     ARRAY['ops/POLICY.md']
 WHERE NOT EXISTS (
     SELECT 1
-    FROM memory
+    FROM public.memory
     WHERE type = 'policy'
       AND content = 'B2C Outbound nur mit nachweisbarem Consent.'
       AND tags = ARRAY['policy', 'consent', 'b2c']::text[]
       AND refs = ARRAY['ops/POLICY.md']::text[]
 );
 
-REVOKE ALL PRIVILEGES ON TABLE memory FROM PUBLIC;
-GRANT SELECT, INSERT ON TABLE memory TO brain_runtime;
-REVOKE ALL PRIVILEGES ON SEQUENCE memory_id_seq FROM PUBLIC;
-GRANT USAGE ON SEQUENCE memory_id_seq TO brain_runtime;
+REVOKE ALL PRIVILEGES ON TABLE public.memory FROM PUBLIC;
+GRANT SELECT, INSERT ON TABLE public.memory TO brain_runtime;
+REVOKE ALL PRIVILEGES ON SEQUENCE public.memory_id_seq FROM PUBLIC;
+GRANT USAGE ON SEQUENCE public.memory_id_seq TO brain_runtime;
