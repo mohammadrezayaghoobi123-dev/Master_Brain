@@ -1,7 +1,7 @@
 -- Baseline for the legacy /memory API.
 -- This migration is idempotent so it can adopt databases initialized by the retired init.sql.
 
-CREATE TABLE IF NOT EXISTS memory (
+CREATE TABLE IF NOT EXISTS public.memory (
     id SERIAL PRIMARY KEY,
     type VARCHAR(50) NOT NULL,
     content TEXT NOT NULL,
@@ -12,8 +12,8 @@ CREATE TABLE IF NOT EXISTS memory (
 );
 
 CREATE INDEX IF NOT EXISTS idx_memory_tags ON public.memory USING GIN(tags);
-CREATE INDEX IF NOT EXISTS idx_memory_type ON memory(type);
-CREATE INDEX IF NOT EXISTS idx_memory_created_at ON memory(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_memory_type ON public.memory(type);
+CREATE INDEX IF NOT EXISTS idx_memory_created_at ON public.memory(created_at DESC);
 
 INSERT INTO public.memory (type, content, tags, refs)
 SELECT

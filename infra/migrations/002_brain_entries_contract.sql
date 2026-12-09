@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.brain_entries (
 
 CREATE INDEX IF NOT EXISTS idx_brain_entries_created_at ON public.brain_entries(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_brain_entries_type_created_at ON public.brain_entries(type, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_brain_entries_tags ON brain_entries USING GIN(tags);
+CREATE INDEX IF NOT EXISTS idx_brain_entries_tags ON public.brain_entries USING GIN(tags);
 CREATE INDEX IF NOT EXISTS idx_brain_entries_source_tool ON public.brain_entries((source->>'tool'));
 
 CREATE TABLE IF NOT EXISTS public.brain_entry_idempotency (

@@ -13,4 +13,4 @@ COMMENT ON TABLE public.memory_idempotency IS
     'Durable append idempotency receipts; retention is indefinite to prevent an old retry from duplicating a write.';
 
 REVOKE ALL PRIVILEGES ON TABLE public.memory_idempotency FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE memory_idempotency TO brain_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.memory_idempotency TO brain_runtime;
