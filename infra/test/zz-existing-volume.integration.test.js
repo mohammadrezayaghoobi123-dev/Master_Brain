@@ -101,6 +101,26 @@ test('existing-volume bootstrap preserves legacy rows and adopts least-privilege
     false,
     'bootstrap must revoke stale Migrator grants on sequences owned by every managed table'
   );
+  const managedSequenceAccess = await sequenceAuditClient.query(
+    `SELECT pg_get_userbyid(sequence_class.relowner) AS owner,
+            has_sequence_privilege(
+              'brain_runtime',
+              'public.memory_idempotency_legacy_sequence',
+              'USAGE'
+            ) AS runtime_usage,
+            has_sequence_privilege(
+              'brain_migrator',
+              'public.memory_idempotency_legacy_sequence',
+              'USAGE'
+            ) AS migrator_usage
+     FROM pg_class sequence_class
+     WHERE sequence_class.oid = 'public.memory_idempotency_legacy_sequence'::regclass`
+  );
+  assert.deepEqual(managedSequenceAccess.rows[0], {
+    owner: 'brain_owner',
+    runtime_usage: true,
+    migrator_usage: false
+  });
   const migrationResult = await runMigrations({ connectionString: migratorUrl });
   assert.deepEqual(migrationResult, {
     applied: EXPECTED_MIGRATIONS,
