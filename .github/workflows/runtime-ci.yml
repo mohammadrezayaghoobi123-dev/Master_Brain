@@ -67,7 +67,9 @@ jobs:
 
       - name: Validate Docker Compose configuration
         env:
-          BRAIN_DB_PASSWORD: runtime-ci-compose-password
+          BRAIN_DB_PASSWORD: runtime-ci-admin-password
+          BRAIN_RUNTIME_DB_PASSWORD: runtime-ci-runtime-password
+          BRAIN_MIGRATOR_DB_PASSWORD: runtime-ci-migrator-password
           BRAIN_API_TOKEN: runtime-ci-compose-token
           BRAIN_CORS_ORIGIN: "https://app.example,https://admin.example"
           RATE_LIMIT_WINDOW_MS: "90000"

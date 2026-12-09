@@ -1,5 +1,3 @@
-version: "3.8"
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -11,7 +9,6 @@ services:
       POSTGRES_DB: brain
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U brain -d brain"]
       interval: 10s
@@ -20,6 +17,23 @@ services:
     expose:
       - "5432"
 
+  brain-migrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: brain-migrator
+    restart: "no"
+    environment:
+      DATABASE_ADMIN_URL: postgres://brain:${BRAIN_DB_PASSWORD:?BRAIN_DB_PASSWORD must be set}@postgres:5432/brain
+      MIGRATOR_DATABASE_URL: postgres://brain_migrator:${BRAIN_MIGRATOR_DB_PASSWORD:?BRAIN_MIGRATOR_DB_PASSWORD must be set}@postgres:5432/brain
+      BRAIN_RUNTIME_DB_PASSWORD: ${BRAIN_RUNTIME_DB_PASSWORD:?BRAIN_RUNTIME_DB_PASSWORD must be set}
+      BRAIN_MIGRATOR_DB_PASSWORD: ${BRAIN_MIGRATOR_DB_PASSWORD:?BRAIN_MIGRATOR_DB_PASSWORD must be set}
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-c", "node src/bootstrap.js && node src/migrate.js"]
+
   brain-api:
     build:
       context: .
@@ -27,7 +41,7 @@ services:
     container_name: brain-api
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://brain:${BRAIN_DB_PASSWORD}@postgres:5432/brain
+      DATABASE_URL: postgres://brain_runtime:${BRAIN_RUNTIME_DB_PASSWORD:?BRAIN_RUNTIME_DB_PASSWORD must be set}@postgres:5432/brain
       API_TOKEN: ${BRAIN_API_TOKEN:?BRAIN_API_TOKEN must be set}
       CORS_ORIGIN: ${BRAIN_CORS_ORIGIN:-}
       RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
@@ -38,6 +52,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      brain-migrator:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
