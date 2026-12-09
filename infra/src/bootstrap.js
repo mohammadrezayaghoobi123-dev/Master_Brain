@@ -240,7 +240,9 @@ async function runBootstrap(options = {}) {
     await revokeRoleMemberships(client, 'brain_owner');
     await revokeRoleMembers(client, 'brain_owner');
     await revokeRoleMemberships(client, 'brain_runtime');
+    await revokeRoleMembers(client, 'brain_runtime');
     await revokeRoleMemberships(client, 'brain_migrator');
+    await revokeRoleMembers(client, 'brain_migrator');
     await client.query('GRANT brain_owner TO brain_migrator');
 
     await client.query('CREATE SCHEMA IF NOT EXISTS brain_meta AUTHORIZATION brain_owner');
