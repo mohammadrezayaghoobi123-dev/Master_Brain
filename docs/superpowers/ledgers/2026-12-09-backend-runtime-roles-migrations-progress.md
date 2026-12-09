@@ -21,6 +21,16 @@
 - Runtime acceptance covers non-superuser/non-BYPASSRLS attributes, no Runtime membership in owner/migrator, exact table/schema/sequence grants, no Runtime ownership, and explicit SET-only Migrator membership.
 - No live database, production credential, merge, or deployment was touched.
 
-## Task 2: pending
+## Task 2: complete
 
-- Deliverable: transactional migration runner with session advisory lock, SHA-256 checksum ledger, recoverable started/failed/applied states, baseline legacy-memory migration, and exact per-migration Runtime grants.
+- Regression test RED: commit `7def5e9465e7f352086d52c349a566eaf46e0e4e`; Runtime CI run `48297490610`; expected PostgreSQL `42P01` because `brain_meta.schema_migrations` did not exist.
+- Implementation: `infra/src/migrate.js`; migration files `000_legacy_memory_baseline.sql`, `001_idempotency.sql`, and `002_brain_entries_contract.sql`; package scripts `bootstrap` and `migrate`; CI now provisions roles and applies versioned migrations instead of executing schema SQL directly.
+- Runner controls: dedicated `brain_migrator` identity; session advisory lock; `SET ROLE brain_owner`; strict migration filename ordering; SHA-256 checksum enforcement; private `brain_meta.schema_migrations`; durable `started`, `failed`, and `applied` states; transactional DDL + applied-ledger update; safe retry after a started/failed state; fail-closed checksum drift and unknown/missing migration files; rejection of non-transactional SQL.
+- Hostile-review corrections: fully qualify application objects because `pg_catalog` precedes `public` in the migration search path; narrow transaction-control detection so PL/pgSQL `DO` blocks are not misclassified; avoid reapplying a row that became applied between ledger inspection and start transition.
+- Extended integration coverage includes migration idempotency, checksum mismatch, transactional rollback, SQLSTATE recording, started-state retry, failed-state retry, unsupported concurrent index creation, and rejection of Runtime credentials.
+- Final GREEN: commit `a2ba8c963080bf58e60eb8b987f111434fd1430a`; Runtime CI run `48299159792`: **56 passed / 0 failed / 0 skipped**. It applied 3 migrations, ran bootstrap twice, validated Compose, built the production image, and passed the container health smoke. Root CI run `48299160257` succeeded.
+- No live database or production credentials were used.
+
+## Task 3: pending
+
+- Deliverable: Compose one-shot migrator service, runtime-only API environment, URL-safe role credentials, CI service ordering, and retirement of duplicate schema DDL from `infra/init.sql`.

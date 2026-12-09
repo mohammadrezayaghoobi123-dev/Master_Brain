@@ -87,12 +87,14 @@ Commit message: `feat(backend): provision least-privilege database roles`.
 - Runner connects as `brain_migrator`, acquires a session advisory lock, executes `SET ROLE brain_owner`, and stores ledger state in `brain_meta.schema_migrations`.
 - Migration filename contract: `NNN_[a-z0-9_]+.sql`; execution mode is `transactional`.
 
-- [ ] **Step 1: Add failing tests** for ordered application, idempotent second run, checksum mismatch rejection, transactional rollback, and retry of a matching `started` ledger row.
-- [ ] **Step 2: Verify RED** with `npm test --prefix infra -- --test-name-pattern=migration`; expected failure is the missing runner export/behavior, not a syntax or dependency error.
-- [ ] **Step 3: Implement runner** with SHA-256 checksums, session advisory lock, committed `started` state, atomic DDL + `applied` update, rollback + sanitized `failed` state, retry of matching `started/failed`, and fail-closed checksum mismatch. Reject unsupported non-transactional statements.
-- [ ] **Step 4: Add baseline migration** for legacy `memory`, its indexes, idempotent seed, and exact Runtime grants. Add exact Runtime grants to migrations 001 and 002.
-- [ ] **Step 5: Verify GREEN** with focused migration tests and full `npm test --prefix infra`; expected: all tests pass, PostgreSQL integration tests run with zero skips.
-- [ ] **Step 6: Commit** as `feat(backend): add transactional migration runner`.
+- [x] **Step 1: Add failing tests** for ordered application, idempotent second run, checksum mismatch rejection, transactional rollback, and retry of a matching `started` ledger row.
+- [x] **Step 2: Verify RED** with `npm test --prefix infra -- --test-name-pattern=migration`; expected failure is the missing runner export/behavior, not a syntax or dependency error.
+- [x] **Step 3: Implement runner** with SHA-256 checksums, session advisory lock, committed `started` state, atomic DDL + `applied` update, rollback + sanitized `failed` state, retry of matching `started/failed`, and fail-closed checksum mismatch. Reject unsupported non-transactional statements.
+- [x] **Step 4: Add baseline migration** for legacy `memory`, its indexes, idempotent seed, and exact Runtime grants. Add exact Runtime grants to migrations 001 and 002.
+- [x] **Step 5: Verify GREEN** with focused migration tests and full `npm test --prefix infra`; expected: all tests pass, PostgreSQL integration tests run with zero skips.
+- [x] **Step 6: Commit** as `feat(backend): add transactional migration runner`.
+
+**Execution evidence (2026-12-09):** RED was observed on commit `7def5e9465e7` in Runtime CI run `48297490610`: 48 passed, 1 failed, 0 skipped; the expected missing-ledger error was PostgreSQL `42P01`. The runner and baseline migrations were implemented, then corrected after CI exposed an unsafe `pg_catalog`-first search path for unqualified CREATE statements. Migration DDL is now explicitly schema-qualified. A second hostile test pass exposed a false positive where the transaction-control validator treated a PL/pgSQL `DO ... BEGIN` block as a top-level transaction command; the validator was narrowed to require a transaction-control semicolon, and a race guard was added for an already-applied row. Final GREEN: commit `a2ba8c963080` in Runtime CI run `48299159792`: **56 passed / 0 failed / 0 skipped**; 3 migrations applied; checksum mismatch, non-transactional rejection, failure rollback, started-state recovery, failed-state retry, runtime-role rejection, and repeated-run idempotency tests passed. Root CI run `48299160257` also succeeded. Docker Compose validation, production image build, and container health smoke passed.
 
 ### Task 3: Wire Compose and CI to bootstrap and migrate before API startup
 
