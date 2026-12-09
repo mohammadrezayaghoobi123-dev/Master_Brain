@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { Client } = require('pg');
+const { spawn } = require('node:child_process');
 const { runMigrations, loadMigrations } = require('../src/migrate');
 
 const migrationsSource = path.resolve(__dirname, '..', 'migrations');
@@ -183,6 +184,100 @@ test('a matching started ledger row is safely retried after an interrupted run',
   assert.equal(state.rows[0].status, 'applied');
 
   await removeMigrationArtifacts(client, migrationId, ['migration_started_probe']);
+});
+
+test('a killed migration process leaves a retryable ledger row and releases its session lock', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_crash_probe';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']:
+      'SELECT pg_sleep(30);\\n' +
+      'CREATE TABLE public.migration_crash_probe (id INTEGER PRIMARY KEY);\\n'
+  });
+
+  const observer = new Client({
+    connectionString: process.env.MIGRATOR_DATABASE_URL
+  });
+  await observer.connect();
+  t.after(() => observer.end());
+
+  const childScript = [
+    "const { runMigrations } = require(" + JSON.stringify(path.resolve(__dirname, '../src/migrate')) + ");",
+    "const connection = new URL(process.env.MIGRATOR_DATABASE_URL);",
+    "connection.searchParams.set('application_name', 'brain_migration_crash_probe');",
+    "runMigrations({ connectionString: connection.toString(), migrationsDir: process.env.TEST_MIGRATIONS_DIR })",
+    "  .then(() => process.exit(0))",
+    "  .catch((error) => { process.stderr.write((error && error.code) || 'MIGRATION_FAILED'); process.exit(1); });"
+  ].join('\\n');
+
+  const child = spawn(process.execPath, ['-e', childScript], {
+    env: {
+      ...process.env,
+      TEST_MIGRATIONS_DIR: directory
+    },
+    stdio: 'ignore'
+  });
+  t.after(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+  });
+
+  const waitFor = async (predicate, description) => {
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      const result = await observer.query(
+        `SELECT pid, state, wait_event_type, wait_event, query
+         FROM pg_stat_activity
+         WHERE application_name = 'brain_migration_crash_probe'`
+      );
+      if (predicate(result.rows)) return result.rows;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.fail('Timed out waiting for PostgreSQL state: ' + description);
+  };
+
+  const active = await waitFor(
+    (rows) => rows.some((row) =>
+      row.state === 'active' && row.query.includes('pg_sleep(30)')
+    ),
+    'child process to enter migration SQL after committing the started ledger row'
+  );
+  assert.equal(active.length, 1);
+
+  child.kill('SIGKILL');
+  const exit = await new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
+  assert.equal(exit.signal, 'SIGKILL');
+
+  await waitFor(
+    (rows) => rows.length === 0,
+    'PostgreSQL to observe the killed session closing and releasing its advisory lock'
+  );
+
+  const owner = await connectAsOwner(t);
+  const interrupted = await owner.query(
+    'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+    [migrationId]
+  );
+  assert.equal(interrupted.rows[0].status, 'started');
+
+  const relationBeforeRetry = await owner.query(
+    "SELECT to_regclass('public.migration_crash_probe') AS relation"
+  );
+  assert.equal(relationBeforeRetry.rows[0].relation, null);
+
+  const retried = await runMigrations({ migrationsDir: directory });
+  assert.deepEqual(retried, {
+    applied: [migrationId],
+    skipped: expectedMigrationIds
+  });
+
+  const recovered = await owner.query(
+    'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+    [migrationId]
+  );
+  assert.equal(recovered.rows[0].status, 'applied');
+
+  await removeMigrationArtifacts(owner, migrationId, ['migration_crash_probe']);
 });
 
 test('a failed migration can be retried unchanged after its external prerequisite is repaired', {
