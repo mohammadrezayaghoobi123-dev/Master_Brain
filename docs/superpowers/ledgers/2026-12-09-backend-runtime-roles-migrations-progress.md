@@ -77,7 +77,7 @@
 ## Follow-up hardening: abrupt runner termination and lock recovery
 
 - Added an integration test that starts a real child Node.js Migration Runner, waits until its migration SQL is active after the durable `started` ledger transition, and terminates the child with `SIGKILL`.
-- The test then uses the disposable CI database administrator connection to terminate the orphaned PostgreSQL backend deterministically. This models backend/session termination without depending on CI network-disconnect timing; it does not claim that a client-process kill alone synchronously terminates a remote PostgreSQL backend.
+- After the child receives `SIGKILL`, the test waits for the exact PostgreSQL backend PID to disappear. The probe migration uses a bounded three-second `pg_sleep`, allowing PostgreSQL to finish the active statement, observe the closed client socket, roll back the open transaction, and release the session advisory lock. No administrator connection or `pg_terminate_backend` is used.
 - Verified that backend termination releases the session advisory lock, rolls back the in-flight DDL, and preserves the committed `started` ledger state. A subsequent runner invocation applies the same checksum unchanged and records `applied`.
 - The test uses only the disposable PostgreSQL 16 service configured by `runtime-ci.yml`; it does not use a production connection or credential.
 - The crash-recovery test and its fixture/cleanup corrections are recorded in commits `af369348a384edd8121317930388c3b2047150a6`, `48f4c5298a0c287b7b20bfd8d847d04236633dd3`, `dc409e392e274e4a7162d9ba3bf2500d3fd2d374`, and `9bca79b64fe397f305dc40ce83a98873dbdb3abf`.
