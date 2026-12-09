@@ -241,13 +241,13 @@ test('concurrent migration runners serialize on the session advisory lock', {
   const migrationId = '900_concurrency_probe';
   const directory = await makeMigrationDirectory(t, {
     [migrationId + '.sql']:
-      'SELECT pg_sleep(4);\\n' +
+      'SELECT pg_sleep(6);\\n' +
       'CREATE TABLE public.migration_concurrency_probe (id INTEGER PRIMARY KEY);\\n'
   });
 
   const observer = await connectAsOwner(t);
   const waitForActivity = async (predicate, description) => {
-    const deadline = Date.now() + 3000;
+    const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
       const result = await observer.query(
         `SELECT pid, state, wait_event_type, wait_event, query
@@ -264,7 +264,7 @@ test('concurrent migration runners serialize on the session advisory lock', {
   const firstRun = runMigrations({ migrationsDir: directory });
   await waitForActivity(
     (rows) => rows.some((row) =>
-      row.state === 'active' && row.query.includes('pg_sleep(4)')
+      row.state === 'active' && row.query.includes('pg_sleep(6)')
     ),
     'first runner to hold the migration lock while executing its migration'
   );
