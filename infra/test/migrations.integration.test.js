@@ -2,19 +2,70 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { Client } = require('pg');
+const { runMigrations, loadMigrations } = require('../src/migrate');
+
+const migrationsSource = path.resolve(__dirname, '..', 'migrations');
+const expectedMigrationIds = [
+  '000_legacy_memory_baseline',
+  '001_idempotency',
+  '002_brain_entries_contract'
+];
+
+async function makeMigrationDirectory(t, additions = {}, overrides = {}) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'brain-migrations-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+
+  const sourceFiles = await fs.readdir(migrationsSource);
+  for (const filename of sourceFiles.filter((name) => name.endsWith('.sql'))) {
+    const content = Object.prototype.hasOwnProperty.call(overrides, filename)
+      ? overrides[filename]
+      : await fs.readFile(path.join(migrationsSource, filename), 'utf8');
+    await fs.writeFile(path.join(directory, filename), content, 'utf8');
+  }
+
+  for (const [filename, content] of Object.entries(additions)) {
+    await fs.writeFile(path.join(directory, filename), content, 'utf8');
+  }
+
+  return directory;
+}
+
+async function connectAsOwner(t) {
+  const client = new Client({
+    connectionString: process.env.MIGRATOR_DATABASE_URL
+  });
+  await client.connect();
+  await client.query('SET ROLE brain_owner');
+  t.after(() => client.end());
+  return client;
+}
+
+async function removeMigrationArtifacts(client, migrationId, tableNames) {
+  await client.query('BEGIN');
+  try {
+    for (const tableName of tableNames) {
+      await client.query('DROP TABLE IF EXISTS public.' + tableName + ' CASCADE');
+    }
+    await client.query(
+      'DELETE FROM brain_meta.schema_migrations WHERE migration_id = $1',
+      [migrationId]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
 
 test('schema migrations are recorded in the private ledger in canonical order', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
-  const client = new Client({
-    connectionString: process.env.MIGRATOR_DATABASE_URL
-  });
-
-  await client.connect();
-  t.after(() => client.end());
-  await client.query('SET ROLE brain_owner');
-
+  const client = await connectAsOwner(t);
   const result = await client.query(
     `SELECT migration_id, checksum, status, execution_mode
      FROM brain_meta.schema_migrations
@@ -23,11 +74,7 @@ test('schema migrations are recorded in the private ledger in canonical order', 
 
   assert.deepEqual(
     result.rows.map((row) => row.migration_id),
-    [
-      '000_legacy_memory_baseline',
-      '001_idempotency',
-      '002_brain_entries_contract'
-    ]
+    expectedMigrationIds
   );
 
   for (const row of result.rows) {
@@ -35,4 +82,164 @@ test('schema migrations are recorded in the private ledger in canonical order', 
     assert.equal(row.status, 'applied');
     assert.equal(row.execution_mode, 'transactional');
   }
+});
+
+test('migration runner skips already-applied files on a repeated run', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async () => {
+  const result = await runMigrations();
+  assert.deepEqual(result, {
+    applied: [],
+    skipped: expectedMigrationIds
+  });
+});
+
+test('migration runner fails closed when an applied migration checksum changes', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const directory = await makeMigrationDirectory(t, {}, {
+    '000_legacy_memory_baseline.sql': '-- tampered applied migration\nSELECT 1;\n'
+  });
+
+  await assert.rejects(
+    runMigrations({ migrationsDir: directory }),
+    (error) => error && error.code === 'MIGRATION_CHECKSUM_MISMATCH'
+  );
+});
+
+test('migration runner rejects non-transactional migration statements', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'brain-invalid-migration-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  await fs.writeFile(
+    path.join(directory, '003_nontransactional_index.sql'),
+    'CREATE INDEX CONCURRENTLY invalid_probe_idx ON public.brain_entries(created_at);\n'
+  );
+
+  await assert.rejects(
+    loadMigrations(directory),
+    (error) => error && error.code === 'MIGRATION_NON_TRANSACTIONAL_SQL_UNSUPPORTED'
+  );
+});
+
+test('failed migration rolls back DDL and records a sanitized failure state', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_failure_probe';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']:
+      'CREATE TABLE public.migration_rollback_probe (id INTEGER PRIMARY KEY);\n' +
+      'SELECT 1 / 0;\n'
+  });
+
+  await assert.rejects(
+    runMigrations({ migrationsDir: directory }),
+    (error) => error && error.code === 'MIGRATION_EXECUTION_FAILED'
+  );
+
+  const client = await connectAsOwner(t);
+  const state = await client.query(
+    'SELECT status, error_code FROM brain_meta.schema_migrations WHERE migration_id = $1',
+    [migrationId]
+  );
+  assert.equal(state.rows[0].status, 'failed');
+  assert.equal(state.rows[0].error_code, '22012');
+
+  const relation = await client.query(
+    "SELECT to_regclass('public.migration_rollback_probe') AS relation"
+  );
+  assert.equal(relation.rows[0].relation, null);
+
+  await removeMigrationArtifacts(client, migrationId, ['migration_rollback_probe']);
+});
+
+test('a matching started ledger row is safely retried after an interrupted run', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_started_probe';
+  const sql = 'CREATE TABLE public.migration_started_probe (id INTEGER PRIMARY KEY);\n';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']: sql
+  });
+  const checksum = createHash('sha256').update(sql, 'utf8').digest('hex');
+  const client = await connectAsOwner(t);
+
+  await client.query(
+    `INSERT INTO brain_meta.schema_migrations
+       (migration_id, checksum, status, started_at, completed_at, error_code, execution_mode)
+     VALUES ($1, $2, 'started', NOW(), NULL, NULL, 'transactional')`,
+    [migrationId, checksum]
+  );
+
+  const result = await runMigrations({ migrationsDir: directory });
+  assert.deepEqual(result, {
+    applied: [migrationId],
+    skipped: expectedMigrationIds
+  });
+
+  const state = await client.query(
+    'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+    [migrationId]
+  );
+  assert.equal(state.rows[0].status, 'applied');
+
+  await removeMigrationArtifacts(client, migrationId, ['migration_started_probe']);
+});
+
+test('a failed migration can be retried unchanged after its external prerequisite is repaired', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_retry_probe';
+  const sql =
+    `DO $$
+     BEGIN
+       IF to_regclass('public.migration_retry_gate') IS NULL THEN
+         RAISE EXCEPTION 'retry prerequisite is absent';
+       END IF;
+     END
+     $$;
+     CREATE TABLE public.migration_retry_probe (id INTEGER PRIMARY KEY);
+    `;
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']: sql
+  });
+
+  await assert.rejects(
+    runMigrations({ migrationsDir: directory }),
+    (error) => error && error.code === 'MIGRATION_EXECUTION_FAILED'
+  );
+
+  const client = await connectAsOwner(t);
+  const failed = await client.query(
+    'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+    [migrationId]
+  );
+  assert.equal(failed.rows[0].status, 'failed');
+
+  await client.query('CREATE TABLE public.migration_retry_gate (id INTEGER PRIMARY KEY)');
+  const retried = await runMigrations({ migrationsDir: directory });
+  assert.deepEqual(retried, {
+    applied: [migrationId],
+    skipped: expectedMigrationIds
+  });
+
+  const applied = await client.query(
+    'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+    [migrationId]
+  );
+  assert.equal(applied.rows[0].status, 'applied');
+
+  await removeMigrationArtifacts(
+    client,
+    migrationId,
+    ['migration_retry_probe', 'migration_retry_gate']
+  );
+});
+
+test('migration runner rejects the Runtime database identity', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async () => {
+  await assert.rejects(
+    runMigrations({ connectionString: process.env.DATABASE_URL }),
+    (error) => error && error.code === 'MIGRATOR_ROLE_INVALID'
+  );
 });
