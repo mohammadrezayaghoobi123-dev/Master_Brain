@@ -729,6 +729,45 @@ test('bootstrap removes unintended members from Runtime and Migrator principals'
 });
 
 
+
+test('bootstrap removes dependent role memberships delegated with ADMIN OPTION', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await admin.connect();
+
+  t.after(async () => {
+    await admin.query('REVOKE brain_runtime FROM brain_runtime_admin_probe CASCADE').catch(() => {});
+    await admin.query('DROP ROLE IF EXISTS brain_runtime_downstream_probe').catch(() => {});
+    await admin.query('DROP ROLE IF EXISTS brain_runtime_admin_probe').catch(() => {});
+    await admin.end();
+  });
+
+  await admin.query('DROP ROLE IF EXISTS brain_runtime_downstream_probe');
+  await admin.query('DROP ROLE IF EXISTS brain_runtime_admin_probe');
+  await admin.query('CREATE ROLE brain_runtime_admin_probe NOLOGIN');
+  await admin.query('CREATE ROLE brain_runtime_downstream_probe NOLOGIN');
+  await admin.query('GRANT brain_runtime TO brain_runtime_admin_probe WITH ADMIN OPTION');
+  await admin.query('SET ROLE brain_runtime_admin_probe');
+  await admin.query('GRANT brain_runtime TO brain_runtime_downstream_probe');
+  await admin.query('RESET ROLE');
+
+  const { runBootstrap } = require('../src/bootstrap');
+  await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
+
+  const remaining = await admin.query(
+    'SELECT granted.rolname AS granted_role, member.rolname AS member_name ' +
+    'FROM pg_auth_members membership ' +
+    'JOIN pg_roles granted ON granted.oid = membership.roleid ' +
+    'JOIN pg_roles member ON member.oid = membership.member ' +
+    "WHERE granted.rolname = 'brain_runtime' " +
+    "AND member.rolname IN ('brain_runtime_admin_probe', 'brain_runtime_downstream_probe') " +
+    'ORDER BY member.rolname'
+  );
+
+  assert.deepEqual(remaining.rows, []);
+});
+
 test('bootstrap normalizes the complete brain_owner role membership graph', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
