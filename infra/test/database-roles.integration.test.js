@@ -401,6 +401,67 @@ test('bootstrap removes global and schema default USAGE from future custom types
 });
 
 
+test('bootstrap removes unsafe global default privileges from future schemas', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  const creator = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
+  await admin.connect();
+  await creator.connect();
+
+  t.after(async () => {
+    await creator.query('ROLLBACK').catch(() => {});
+    await creator.end();
+    await admin.query(
+      'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner REVOKE ALL ON SCHEMAS FROM PUBLIC, brain_runtime, brain_migrator'
+    ).catch(() => {});
+    await admin.query('REVOKE CREATE ON DATABASE brain FROM brain_owner').catch(() => {});
+    await admin.end();
+  });
+
+  await admin.query('GRANT CREATE ON DATABASE brain TO brain_owner');
+  await admin.query(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner GRANT USAGE, CREATE ON SCHEMAS TO PUBLIC, brain_runtime, brain_migrator'
+  );
+
+  const { runBootstrap } = require('../src/bootstrap');
+  await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
+
+  await creator.query('BEGIN');
+  await creator.query('SET ROLE brain_owner');
+  await creator.query('CREATE SCHEMA runtime_default_schema_probe');
+
+  const result = await creator.query(
+    'SELECT ' +
+      "has_schema_privilege('brain_runtime', 'runtime_default_schema_probe', 'USAGE') AS runtime_usage, " +
+      "has_schema_privilege('brain_runtime', 'runtime_default_schema_probe', 'CREATE') AS runtime_create, " +
+      "has_schema_privilege('brain_migrator', 'runtime_default_schema_probe', 'USAGE') AS migrator_usage, " +
+      "has_schema_privilege('brain_migrator', 'runtime_default_schema_probe', 'CREATE') AS migrator_create, " +
+      'NOT EXISTS (' +
+        "SELECT 1 FROM aclexplode(COALESCE(namespace_row.nspacl, acldefault('n', namespace_row.nspowner))) privilege " +
+        'WHERE privilege.grantee = 0' +
+      ') AS no_public_schema_grants, ' +
+      'NOT EXISTS (' +
+        "SELECT 1 FROM aclexplode(COALESCE(namespace_row.nspacl, acldefault('n', namespace_row.nspowner))) privilege " +
+        'WHERE privilege.grantee IN (' +
+          "(SELECT oid FROM pg_roles WHERE rolname IN ('brain_runtime', 'brain_migrator'))" +
+        ')' +
+      ') AS no_application_role_schema_grants ' +
+    'FROM pg_namespace namespace_row ' +
+    "WHERE namespace_row.nspname = 'runtime_default_schema_probe'"
+  );
+
+  assert.deepEqual(result.rows[0], {
+    runtime_usage: false,
+    runtime_create: false,
+    migrator_usage: false,
+    migrator_create: false,
+    no_public_schema_grants: true,
+    no_application_role_schema_grants: true
+  });
+});
+
+
 test('bootstrap removes unintended members from Runtime and Migrator principals', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
