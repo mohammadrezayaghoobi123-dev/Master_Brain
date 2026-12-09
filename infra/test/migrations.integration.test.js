@@ -192,7 +192,7 @@ test('a killed migration process leaves a retryable ledger row and releases its 
   const migrationId = '900_crash_probe';
   const directory = await makeMigrationDirectory(t, {
     [migrationId + '.sql']:
-      'SELECT pg_sleep(30);\n' +
+      'SELECT pg_sleep(3);\n' +
       'CREATE TABLE public.migration_crash_probe (id INTEGER PRIMARY KEY);\n'
   });
 
@@ -247,7 +247,7 @@ test('a killed migration process leaves a retryable ledger row and releases its 
   try {
     const active = await waitFor(
       (rows) => rows.some((row) =>
-        row.state === 'active' && row.query.includes('pg_sleep(30)')
+        row.state === 'active' && row.query.includes('pg_sleep(3)')
       ),
       'child process to enter migration SQL after committing the started ledger row'
     );
