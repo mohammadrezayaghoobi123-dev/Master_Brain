@@ -217,3 +217,54 @@ test('new brain_owner tables and sequences fail closed until Runtime grants are 
     await client.query('ROLLBACK');
   }
 });
+
+
+test('bootstrap normalizes the complete brain_owner role membership graph', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await admin.connect();
+
+  t.after(async () => {
+    await admin.query('REVOKE brain_owner FROM brain_owner_membership_probe').catch(() => {});
+    await admin.query('REVOKE pg_read_all_data FROM brain_owner').catch(() => {});
+    await admin.query('DROP ROLE IF EXISTS brain_owner_membership_probe').catch(() => {});
+    await admin.end();
+  });
+
+  await admin.query('DROP ROLE IF EXISTS brain_owner_membership_probe');
+  await admin.query('CREATE ROLE brain_owner_membership_probe NOLOGIN');
+  await admin.query('GRANT pg_read_all_data TO brain_owner');
+  await admin.query('GRANT brain_owner TO brain_owner_membership_probe');
+
+  const { runBootstrap } = require('../src/bootstrap');
+  await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
+
+  const ownerGrantedMembers = await admin.query(
+    `SELECT member.rolname AS member_name,
+            membership.inherit_option,
+            membership.set_option,
+            membership.admin_option
+     FROM pg_auth_members membership
+     JOIN pg_roles granted ON granted.oid = membership.roleid
+     JOIN pg_roles member ON member.oid = membership.member
+     WHERE granted.rolname = 'brain_owner'
+     ORDER BY member.rolname`
+  );
+
+  assert.deepEqual(ownerGrantedMembers.rows, [{
+    member_name: 'brain_migrator',
+    inherit_option: false,
+    set_option: true,
+    admin_option: false
+  }]);
+
+  const ownerGrantedRoles = await admin.query(
+    `SELECT granted.rolname AS granted_role
+     FROM pg_auth_members membership
+     JOIN pg_roles member ON member.oid = membership.member
+     JOIN pg_roles granted ON granted.oid = membership.roleid
+     WHERE member.rolname = 'brain_owner'`
+  );
+  assert.deepEqual(ownerGrantedRoles.rows, []);
+});
