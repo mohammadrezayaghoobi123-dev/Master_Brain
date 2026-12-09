@@ -1231,3 +1231,171 @@ test('server-side termination while waiting for the advisory lock leaves the hol
     await holder.query('SELECT pg_advisory_unlock(1296127041, 1)').catch(() => {});
   }
 });
+
+
+test('server-side termination during COMMIT rolls back the migration transaction and preserves retryable started state', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_server_terminate_commit_probe';
+  const migrationTable = 'migration_server_terminate_commit_probe';
+  const gateTable = 'migration_commit_pause_gate';
+  const triggerName = 'migration_commit_pause_gate_trigger';
+  const functionName = 'migration_commit_pause_gate';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']: [
+      'CREATE TABLE public.' + migrationTable + ' (id INTEGER PRIMARY KEY);',
+      'INSERT INTO public.' + gateTable + ' (id) VALUES (1);'
+    ].join('\n')
+  });
+
+  assert.ok(
+    process.env.TEST_TERMINATOR_DATABASE_URL,
+    'TEST_TERMINATOR_DATABASE_URL must be provisioned by the isolated CI harness'
+  );
+  const owner = await connectAsOwner(t);
+  const controller = new Client({ connectionString: process.env.TEST_TERMINATOR_DATABASE_URL });
+  await controller.connect();
+  t.after(() => controller.end());
+
+  let child;
+  let terminatedPid;
+  let pauseLockHeld = false;
+  const waitForChildExit = async () => {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      return { code: child.exitCode, signal: child.signalCode };
+    }
+    return new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
+  };
+  const waitForCommitWait = async () => {
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      const result = await controller.query(
+        "SELECT pid, query, wait_event_type, wait_event FROM pg_stat_activity WHERE application_name = 'brain_server_terminate_commit_probe' AND state = 'active' AND query = 'COMMIT' AND wait_event_type = 'Lock' AND wait_event = 'advisory' AND pid <> pg_backend_pid()"
+      );
+      if (result.rows.length === 1) return result.rows[0];
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.fail('Timed out waiting for COMMIT to block in the deferred advisory-lock trigger');
+  };
+
+  try {
+    await owner.query('CREATE TABLE public.' + gateTable + ' (id INTEGER PRIMARY KEY)');
+    await owner.query([
+      'CREATE FUNCTION public.' + functionName + '() RETURNS trigger',
+      'LANGUAGE plpgsql',
+      'AS $pause$',
+      'BEGIN',
+      '  PERFORM pg_advisory_lock(1296127041, 2);',
+      '  RETURN NEW;',
+      'END',
+      '$pause$'
+    ].join('\n'));
+    await owner.query([
+      'CREATE CONSTRAINT TRIGGER ' + triggerName,
+      'AFTER INSERT ON public.' + gateTable,
+      'DEFERRABLE INITIALLY DEFERRED',
+      'FOR EACH ROW',
+      'EXECUTE FUNCTION public.' + functionName + '()'
+    ].join('\n'));
+
+    await controller.query('SELECT pg_advisory_lock(1296127041, 2)');
+    pauseLockHeld = true;
+
+    const childScript = [
+      "const { runMigrations } = require(" + JSON.stringify(path.resolve(__dirname, '../src/migrate')) + ");",
+      "const connection = new URL(process.env.MIGRATOR_DATABASE_URL);",
+      "connection.searchParams.set('application_name', 'brain_server_terminate_commit_probe');",
+      "runMigrations({ connectionString: connection.toString(), migrationsDir: process.env.TEST_MIGRATIONS_DIR })",
+      "  .then(() => process.exit(0))",
+      "  .catch((error) => process.exit(error && error.code === 'MIGRATION_COMMIT_OUTCOME_UNKNOWN' ? 42 : 1));"
+    ].join('\n');
+    child = spawn(process.execPath, ['-e', childScript], {
+      env: { ...process.env, TEST_MIGRATIONS_DIR: directory },
+      stdio: 'ignore'
+    });
+
+    const waiting = await waitForCommitWait();
+    terminatedPid = waiting.pid;
+    assert.equal(waiting.query, 'COMMIT');
+    assert.equal(waiting.wait_event_type, 'Lock');
+    assert.equal(waiting.wait_event, 'advisory');
+
+    const termination = await controller.query(
+      'SELECT pg_terminate_backend($1) AS terminated',
+      [terminatedPid]
+    );
+    assert.equal(termination.rows[0].terminated, true);
+    const childExit = await waitForChildExit();
+    assert.equal(childExit.code, 42);
+
+    const backend = await controller.query(
+      'SELECT 1 FROM pg_stat_activity WHERE pid = $1',
+      [terminatedPid]
+    );
+    assert.equal(backend.rowCount, 0);
+
+    const ledger = await controller.query(
+      'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+      [migrationId]
+    );
+    assert.equal(ledger.rows[0].status, 'started');
+
+    const relation = await controller.query(
+      "SELECT to_regclass('public." + migrationTable + "') AS relation"
+    );
+    assert.equal(relation.rows[0].relation, null);
+
+    const runnerLockAvailable = await controller.query(
+      'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
+    );
+    assert.equal(runnerLockAvailable.rows[0].acquired, true);
+    await controller.query('SELECT pg_advisory_unlock(1296127041, 1)');
+
+    const gateRows = await owner.query('SELECT count(*)::integer AS count FROM public.' + gateTable);
+    assert.equal(gateRows.rows[0].count, 0);
+
+    const pauseUnlock = await controller.query(
+      'SELECT pg_advisory_unlock(1296127041, 2) AS released'
+    );
+    assert.equal(pauseUnlock.rows[0].released, true);
+    pauseLockHeld = false;
+
+    await owner.query('DROP TRIGGER ' + triggerName + ' ON public.' + gateTable);
+    await owner.query('DROP FUNCTION public.' + functionName + '()');
+
+    const retry = await runMigrations({ migrationsDir: directory });
+    assert.deepEqual(retry, {
+      applied: [migrationId],
+      skipped: expectedMigrationIds
+    });
+
+    const recovered = await controller.query(
+      'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+      [migrationId]
+    );
+    assert.equal(recovered.rows[0].status, 'applied');
+
+    const recoveredRelation = await controller.query(
+      "SELECT to_regclass('public." + migrationTable + "') AS relation"
+    );
+    assert.equal(recoveredRelation.rows[0].relation, migrationTable);
+  } finally {
+    if (child && child.exitCode === null && child.signalCode === null) {
+      if (terminatedPid) {
+        await controller.query('SELECT pg_terminate_backend($1)', [terminatedPid]).catch(() => {});
+      }
+      child.kill('SIGKILL');
+      await waitForChildExit();
+    }
+    if (pauseLockHeld) {
+      await controller.query('SELECT pg_advisory_unlock(1296127041, 2)').catch(() => {});
+    }
+    await owner.query('DROP TRIGGER IF EXISTS ' + triggerName + ' ON public.' + gateTable).catch(() => {});
+    await owner.query('DROP FUNCTION IF EXISTS public.' + functionName + '()').catch(() => {});
+    await removeMigrationArtifacts(
+      owner,
+      migrationId,
+      [migrationTable, gateTable]
+    ).catch(() => {});
+  }
+});
