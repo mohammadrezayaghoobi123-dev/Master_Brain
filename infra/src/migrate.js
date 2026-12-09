@@ -7,6 +7,8 @@ const { Client } = require('pg');
 
 const ADVISORY_LOCK_CLASS = 1296127041;
 const ADVISORY_LOCK_OBJECT = 1;
+const DEFAULT_ADVISORY_LOCK_TIMEOUT_MS = 30000;
+const ADVISORY_LOCK_RETRY_INTERVAL_MS = 100;
 const MIGRATION_FILE_PATTERN = /^(\d{3}_[a-z0-9_]+)\.sql$/;
 const LEDGER_COLUMN_CONTRACT = [
   { column_name: 'migration_id', data_type: 'text', not_null: true, default_expression: null },
@@ -44,6 +46,35 @@ function requiredConnectionString(value) {
     throw migrationError('MIGRATOR_DATABASE_URL_REQUIRED');
   }
   return value;
+}
+
+function requiredAdvisoryLockTimeout(value) {
+  const timeout = value === undefined
+    ? DEFAULT_ADVISORY_LOCK_TIMEOUT_MS
+    : value;
+  if (!Number.isSafeInteger(timeout) || timeout < 0 || timeout > 600000) {
+    throw migrationError('MIGRATION_LOCK_TIMEOUT_INVALID');
+  }
+  return timeout;
+}
+
+async function acquireAdvisoryLock(client, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+
+  while (true) {
+    const result = await client.query(
+      'SELECT pg_try_advisory_lock($1::integer, $2::integer) AS acquired',
+      [ADVISORY_LOCK_CLASS, ADVISORY_LOCK_OBJECT]
+    );
+    if (result.rows[0] && result.rows[0].acquired === true) return;
+
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw migrationError('MIGRATION_LOCK_TIMEOUT');
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, Math.min(ADVISORY_LOCK_RETRY_INTERVAL_MS, remaining));
+    });
+  }
 }
 
 function unsupportedSqlStatement(tokens) {
@@ -705,6 +736,7 @@ async function runMigrations(options = {}) {
   );
   const migrationsDir = options.migrationsDir || path.resolve(__dirname, '..', 'migrations');
   const migrations = await loadMigrations(migrationsDir);
+  const lockTimeoutMs = requiredAdvisoryLockTimeout(options.lockTimeoutMs);
   const client = new Client({ connectionString });
   let connected = false;
   let lockAcquired = false;
@@ -714,10 +746,7 @@ async function runMigrations(options = {}) {
     connected = true;
 
     await verifyMigratorIdentity(client);
-    await client.query(
-      'SELECT pg_advisory_lock($1::integer, $2::integer)',
-      [ADVISORY_LOCK_CLASS, ADVISORY_LOCK_OBJECT]
-    );
+    await acquireAdvisoryLock(client, lockTimeoutMs);
     lockAcquired = true;
 
     await client.query('SET ROLE brain_owner');
