@@ -241,8 +241,8 @@ test('concurrent migration runners serialize on the session advisory lock', {
   const migrationId = '900_concurrency_probe';
   const directory = await makeMigrationDirectory(t, {
     [migrationId + '.sql']:
-      'SELECT pg_sleep(6);\\n' +
-      'CREATE TABLE public.migration_concurrency_probe (id INTEGER PRIMARY KEY);\\n'
+      'SELECT pg_sleep(6);\n' +
+      'CREATE TABLE public.migration_concurrency_probe (id INTEGER PRIMARY KEY);\n'
   });
 
   const observer = await connectAsOwner(t);
