@@ -31,6 +31,17 @@
 - Final GREEN: commit `a2ba8c963080bf58e60eb8b987f111434fd1430a`; Runtime CI run `48299159792`: **56 passed / 0 failed / 0 skipped**. It applied 3 migrations, ran bootstrap twice, validated Compose, built the production image, and passed the container health smoke. Root CI run `48299160257` succeeded.
 - No live database or production credentials were used.
 
-## Task 3: pending
+## Task 3: complete
 
-- Deliverable: Compose one-shot migrator service, runtime-only API environment, URL-safe role credentials, CI service ordering, and retirement of duplicate schema DDL from `infra/init.sql`.
+- Compose contract RED: commit `2da37895832e90bde16b0e507dffd2066b7ecfcf`; Runtime CI run `48299730302`: 56 passed / 2 failed / 0 skipped. The failures correctly identified missing independent database passwords and the absent one-shot `brain-migrator` service.
+- Implementation commit: `476bf53ae28d89e915820eb29c184613b1915524`.
+- `brain-migrator` now receives the administrator URL and migrator URL plus the two provisioning passwords; it runs `bootstrap.js` then `migrate.js`, with `restart: no`.
+- `brain-api` receives only `DATABASE_URL` for `brain_runtime`; it depends on PostgreSQL health and successful migrator completion.
+- Removed the `init.sql` mount. The old schema DDL file is now a fail-closed retirement notice; migration files are the only schema source of truth.
+- Added separate URL-safe admin/runtime/migrator password entries to `.env.example` and Compose contract assertions.
+- Final GREEN: Runtime CI `48300153726`: **58 passed / 0 failed / 0 skipped**, three migrations applied, bootstrap rerun succeeded, Compose validation passed, image build and container health smoke passed. Root CI `48300153708` succeeded.
+- No production Compose stack or live database was started or modified.
+
+## Task 4: pending
+
+- Deliverable: disposable existing-volume adoption test, data-preservation/ownership/grant verification, and operator runbook with backup, restore, rollback, and deployment boundaries.

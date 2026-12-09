@@ -104,13 +104,15 @@ Commit message: `feat(backend): provision least-privilege database roles`.
 - Modify: `.github/workflows/runtime-ci.yml`
 - Modify: `infra/init.sql`
 
-- [ ] **Step 1: Add failing Compose contract assertions** proving API receives only Runtime DB credentials and depends on a successful one-shot migrator.
-- [ ] **Step 2: Verify RED** with the existing Compose validation step; expected failure is missing migrator service / admin credential isolation.
-- [ ] **Step 3: Implement orchestration**: add `brain-migrator` one-shot service; run bootstrap then migrations; make API depend on successful completion; remove the schema init mount; keep admin and migrator credentials out of API environment; add URL-safe password placeholders to `.env.example`.
-- [ ] **Step 4: Switch CI initialization** from direct `psql -f init.sql` and manual migration execution to bootstrap + migration runner. Keep PostgreSQL admin URL only in setup and test cleanup. Add a legacy-volume fixture path to validate adoption.
-- [ ] **Step 5: Retire duplicate schema DDL** from `init.sql` with an explicit fail-closed message directing operators to the migration runner.
-- [ ] **Step 6: Verify GREEN** with Compose JSON assertions, Runtime Build and Contract CI, and all repository CI checks on the exact branch commit.
-- [ ] **Step 7: Commit** as `feat(backend): gate API startup on database migrations`.
+- [x] **Step 1: Add failing Compose contract assertions** proving API receives only Runtime DB credentials and depends on a successful one-shot migrator.
+- [x] **Step 2: Verify RED** with the existing Compose validation step; expected failure is missing migrator service / admin credential isolation.
+- [x] **Step 3: Implement orchestration**: add `brain-migrator` one-shot service; run bootstrap then migrations; make API depend on successful completion; remove the schema init mount; keep admin and migrator credentials out of API environment; add URL-safe password placeholders to `.env.example`.
+- [x] **Step 4: Switch CI initialization** from direct `psql -f init.sql` and manual migration execution to bootstrap + migration runner. Keep PostgreSQL admin URL only in setup and test cleanup. Add a legacy-volume fixture path to validate adoption.
+- [x] **Step 5: Retire duplicate schema DDL** from `init.sql` with an explicit fail-closed message directing operators to the migration runner.
+- [x] **Step 6: Verify GREEN** with Compose JSON assertions, Runtime Build and Contract CI, and all repository CI checks on the exact branch commit.
+- [x] **Step 7: Commit** as `feat(backend): gate API startup on database migrations`.
+
+**Execution evidence (2026-12-09):** RED was observed on commit `2da37895832e` in Runtime CI run `48299730302`: 56 passed, 2 failed, 0 skipped; the expected contract failures were missing runtime/migrator credentials in `.env.example` and the absent `brain-migrator` Compose service. GREEN: commit `476bf53ae28d89e915820eb29c184613b1915524`, Runtime CI run `48300153726`: **58 passed / 0 failed / 0 skipped**; 3 migrations applied, bootstrap completed twice, Compose validation passed, production image built, and container health smoke passed. Root CI run `48300153708` also succeeded.
 
 ### Task 4: Document operational adoption and hostile-review evidence
 
