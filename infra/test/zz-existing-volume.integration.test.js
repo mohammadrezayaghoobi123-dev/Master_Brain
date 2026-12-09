@@ -76,10 +76,27 @@ test('existing-volume bootstrap preserves legacy rows and adopts least-privilege
     'utf8'
   );
   await fixtureClient.query(fixture);
+  // Simulate a legacy-owned sequence attached to a second managed table.
+  await fixtureClient.query('ALTER TABLE public.memory_idempotency ADD COLUMN legacy_sequence_id integer');
+  await fixtureClient.query('CREATE SEQUENCE public.memory_idempotency_legacy_sequence');
+  await fixtureClient.query('ALTER SEQUENCE public.memory_idempotency_legacy_sequence OWNED BY public.memory_idempotency.legacy_sequence_id');
+  await fixtureClient.query('GRANT ALL PRIVILEGES ON SEQUENCE public.memory_idempotency_legacy_sequence TO brain_migrator');
   await closeClient(fixtureClient);
   fixtureClient = null;
 
   await runBootstrap({ databaseAdminUrl: adminUrl });
+  const staleSequenceGrant = await adminClient.query(
+    `SELECT has_sequence_privilege(
+       'brain_migrator',
+       'public.memory_idempotency_legacy_sequence',
+       'USAGE'
+     ) AS has_usage`,
+  );
+  assert.equal(
+    staleSequenceGrant.rows[0].has_usage,
+    false,
+    'bootstrap must revoke stale Migrator grants on sequences owned by every managed table'
+  );
   const migrationResult = await runMigrations({ connectionString: migratorUrl });
   assert.deepEqual(migrationResult, {
     applied: EXPECTED_MIGRATIONS,
