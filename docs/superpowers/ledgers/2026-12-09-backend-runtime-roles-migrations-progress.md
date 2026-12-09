@@ -234,3 +234,5 @@
 - Exact-head Runtime CI run `48392096737` on `fd94bb6386886ceebd3dcbd763931f3390eafb95`: **131 passed / 0 failed / 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed.
 - Exact-head Root CI run `48392096413`: CI Gate and all applicable checks passed; Production Gate skipped.
 - PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`. No merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.
+
+- Documentation-head revalidation on exact SHA `e675b58a9a80c16d57e596650c043e6006a21898`: Runtime CI run `48392568338` passed **131 / 131 tests, 0 failed, 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed. Root CI run `48392568286`: CI Gate and all applicable checks passed; Production Gate skipped. PR #19 remained OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`.
