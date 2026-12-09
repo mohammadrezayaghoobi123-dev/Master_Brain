@@ -345,6 +345,43 @@ test('new brain_owner tables and sequences fail closed until Runtime grants are 
 });
 
 
+test('bootstrap removes unintended members from Runtime and Migrator principals', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await admin.connect();
+
+  t.after(async () => {
+    await admin.query('REVOKE brain_runtime FROM brain_runtime_member_probe').catch(() => {});
+    await admin.query('REVOKE brain_migrator FROM brain_migrator_member_probe').catch(() => {});
+    await admin.query('DROP ROLE IF EXISTS brain_runtime_member_probe').catch(() => {});
+    await admin.query('DROP ROLE IF EXISTS brain_migrator_member_probe').catch(() => {});
+    await admin.end();
+  });
+
+  await admin.query('DROP ROLE IF EXISTS brain_runtime_member_probe');
+  await admin.query('DROP ROLE IF EXISTS brain_migrator_member_probe');
+  await admin.query('CREATE ROLE brain_runtime_member_probe NOLOGIN');
+  await admin.query('CREATE ROLE brain_migrator_member_probe NOLOGIN');
+  await admin.query('GRANT brain_runtime TO brain_runtime_member_probe');
+  await admin.query('GRANT brain_migrator TO brain_migrator_member_probe');
+
+  const { runBootstrap } = require('../src/bootstrap');
+  await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
+
+  const unexpectedMembers = await admin.query(
+    'SELECT granted.rolname AS granted_role, member.rolname AS member_name ' +
+    'FROM pg_auth_members membership ' +
+    'JOIN pg_roles granted ON granted.oid = membership.roleid ' +
+    'JOIN pg_roles member ON member.oid = membership.member ' +
+    "WHERE granted.rolname IN ('brain_runtime', 'brain_migrator') " +
+    'ORDER BY granted.rolname, member.rolname'
+  );
+
+  assert.deepEqual(unexpectedMembers.rows, []);
+});
+
+
 test('bootstrap normalizes the complete brain_owner role membership graph', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
