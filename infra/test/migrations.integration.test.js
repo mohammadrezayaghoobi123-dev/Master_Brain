@@ -885,3 +885,45 @@ test('migration runner releases its advisory lock after post-acquisition ledger 
     );
   }
 });
+
+
+test('migration runner fails closed when the session advisory lock wait exceeds its configured timeout', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const observer = new Client({
+    connectionString: process.env.MIGRATOR_DATABASE_URL
+  });
+  await observer.connect();
+  t.after(() => observer.end());
+
+  await observer.query(
+    'SELECT pg_advisory_lock(1296127041, 1)'
+  );
+
+  const pendingRun = runMigrations({ lockTimeoutMs: 100 });
+  const observedRun = pendingRun.then(
+    (value) => ({ kind: 'resolved', value }),
+    (error) => ({ kind: 'rejected', error })
+  );
+  const outcome = await Promise.race([
+    observedRun,
+    new Promise((resolve) => setTimeout(() => resolve({ kind: 'timeout' }), 500))
+  ]);
+
+  await observer.query(
+    'SELECT pg_advisory_unlock(1296127041, 1)'
+  );
+  const completed = await observedRun;
+
+  assert.equal(outcome.kind, 'rejected');
+  assert.equal(completed.kind, 'rejected');
+  assert.equal(completed.error.code, 'MIGRATION_LOCK_TIMEOUT');
+
+  const lockAvailable = await observer.query(
+    'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
+  );
+  assert.equal(lockAvailable.rows[0].acquired, true);
+  await observer.query(
+    'SELECT pg_advisory_unlock(1296127041, 1)'
+  );
+});
