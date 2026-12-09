@@ -122,6 +122,13 @@ async function applyRuntimeGrants(client) {
   await client.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC, brain_runtime, brain_migrator');
   await client.query('GRANT USAGE ON SCHEMA public TO brain_runtime');
   await client.query('GRANT USAGE, CREATE ON SCHEMA public TO brain_owner');
+  // Global default ACLs are additive to per-schema ACLs; revoke at both levels.
+  await client.query(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner REVOKE ALL ON TABLES FROM PUBLIC, brain_runtime, brain_migrator'
+  );
+  await client.query(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner REVOKE ALL ON SEQUENCES FROM PUBLIC, brain_runtime, brain_migrator'
+  );
   await client.query(
     'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, brain_runtime, brain_migrator'
   );
