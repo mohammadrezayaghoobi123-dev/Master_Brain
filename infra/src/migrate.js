@@ -18,7 +18,7 @@ const REQUIRED_LEDGER_COLUMNS = [
   'execution_mode'
 ];
 const UNSUPPORTED_SQL_PATTERNS = [
-  /^\s*(?:BEGIN|COMMIT|ROLLBACK)\b/im,
+  /^\s*(?:BEGIN|COMMIT|ROLLBACK)\s*;/im,
   /\b(?:CREATE|DROP)\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\b/i,
   /\bREINDEX(?:\s+\w+)?\s+CONCURRENTLY\b/i,
   /\bVACUUM\b/i,
