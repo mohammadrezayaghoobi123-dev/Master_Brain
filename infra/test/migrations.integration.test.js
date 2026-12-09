@@ -311,6 +311,74 @@ test('a killed migration process leaves a retryable ledger row and releases its 
   }
 });
 
+test('an acknowledged-commit loss is recovered from the atomic applied ledger row', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_ambiguous_commit_probe';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']:
+      'CREATE TABLE public.migration_commit_ambiguous_probe (id INTEGER PRIMARY KEY);\n'
+  });
+  const owner = await connectAsOwner(t);
+  const originalQuery = Client.prototype.query;
+  let migrationStatementSeen = false;
+  let commitAcknowledgementLost = false;
+
+  try {
+    Client.prototype.query = async function (...args) {
+      const query = typeof args[0] === 'string' ? args[0] : args[0] && args[0].text;
+      const result = await originalQuery.apply(this, args);
+
+      if (query && query.includes('CREATE TABLE public.migration_commit_ambiguous_probe')) {
+        migrationStatementSeen = true;
+      }
+
+      if (
+        migrationStatementSeen &&
+        query &&
+        query.trim().toUpperCase() === 'COMMIT' &&
+        !commitAcknowledgementLost
+      ) {
+        commitAcknowledgementLost = true;
+        throw new Error('SIMULATED_COMMIT_ACKNOWLEDGEMENT_LOSS');
+      }
+
+      return result;
+    };
+
+    try {
+      await assert.rejects(
+        runMigrations({ migrationsDir: directory }),
+        (error) => error && error.code === 'MIGRATION_COMMIT_OUTCOME_UNKNOWN'
+      );
+    } finally {
+      Client.prototype.query = originalQuery;
+    }
+
+    assert.equal(commitAcknowledgementLost, true);
+
+    const ledger = await owner.query(
+      'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+      [migrationId]
+    );
+    assert.equal(ledger.rows[0].status, 'applied');
+
+    const relation = await owner.query(
+      "SELECT to_regclass('public.migration_commit_ambiguous_probe') AS relation"
+    );
+    assert.equal(relation.rows[0].relation, 'migration_commit_ambiguous_probe');
+
+    const retry = await runMigrations({ migrationsDir: directory });
+    assert.deepEqual(retry, {
+      applied: [],
+      skipped: [...expectedMigrationIds, migrationId]
+    });
+  } finally {
+    Client.prototype.query = originalQuery;
+    await removeMigrationArtifacts(owner, migrationId, ['migration_commit_ambiguous_probe']);
+  }
+});
+
 test('a failed migration can be retried unchanged after its external prerequisite is repaired', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
