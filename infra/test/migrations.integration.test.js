@@ -613,7 +613,7 @@ test('server-side disconnect during advisory lock acquisition closes the session
 }, async (t) => {
   const migrationId = '900_lock_disconnect_probe';
   const directory = await makeMigrationDirectory(t, {
-    [migrationId + '.sql']: 'CREATE TABLE public.migration_lock_disconnect_probe (id INTEGER PRIMARY KEY);\\n'
+    [migrationId + '.sql']: 'CREATE TABLE public.migration_lock_disconnect_probe (id INTEGER PRIMARY KEY);\n'
   });
   const lockHolder = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
   const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
@@ -673,8 +673,8 @@ test('server-side disconnect after the durable started row leaves a retryable mi
   const migrationId = '900_started_disconnect_probe';
   const directory = await makeMigrationDirectory(t, {
     [migrationId + '.sql']:
-      'SELECT pg_sleep(15);\\n' +
-      'CREATE TABLE public.migration_started_disconnect_probe (id INTEGER PRIMARY KEY);\\n'
+      'SELECT pg_sleep(15);\n' +
+      'CREATE TABLE public.migration_started_disconnect_probe (id INTEGER PRIMARY KEY);\n'
   });
   const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
   await admin.connect();
@@ -740,7 +740,7 @@ test('server-side disconnect during COMMIT preserves an atomic retryable migrati
       'DEFERRABLE INITIALLY DEFERRED FOR EACH ROW',
       'EXECUTE FUNCTION public.' + functionName + '();',
       'INSERT INTO public.' + tableName + ' (id) VALUES (1);'
-    ].join('\\n')
+    ].join('\n')
   });
   const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
   await admin.connect();
