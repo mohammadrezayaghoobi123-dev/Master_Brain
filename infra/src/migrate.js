@@ -739,7 +739,9 @@ async function applyMigration(client, migration) {
 
 async function runMigrations(options = {}) {
   const connectionString = requiredConnectionString(
-    options.connectionString || process.env.MIGRATOR_DATABASE_URL
+    options.connectionString === undefined
+      ? process.env.MIGRATOR_DATABASE_URL
+      : options.connectionString
   );
   const migrationsDir = options.migrationsDir || path.resolve(__dirname, '..', 'migrations');
   const migrations = await loadMigrations(migrationsDir);
