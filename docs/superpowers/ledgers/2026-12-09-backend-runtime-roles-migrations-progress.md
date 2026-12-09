@@ -84,3 +84,15 @@
 - Final exact-head Runtime CI: run `48314336196` SUCCESS; **63 passed / 0 failed / 0 skipped**. The crash-recovery test passed in 6.18 seconds and the concurrent-runner serialization test passed in 6.09 seconds. Three migrations applied; dependency audit reported zero vulnerabilities; production container build and health smoke passed.
 - Final exact-head root CI: run `48314336190` SUCCESS; CI Gate passed. Production Gate was skipped, so this is not production approval.
 - PR #19 remains OPEN / DRAFT / UNMERGED. No merge, deployment, production database access, or live volume mutation occurred.
+
+
+## Follow-up hardening: ambiguous COMMIT acknowledgement
+
+- Added deterministic fault-injection coverage for the case where PostgreSQL has committed both migration DDL and the `applied` ledger transition, but the runner observes an error while receiving the COMMIT acknowledgement.
+- The test intercepts the runner client's COMMIT response only after the underlying PostgreSQL COMMIT has succeeded, then verifies the runner reports `MIGRATION_COMMIT_OUTCOME_UNKNOWN` rather than recording a false `failed` state.
+- Verified that the durable ledger remains `applied`, the created relation exists, and a subsequent run skips the migration instead of executing it twice.
+- This is a deterministic acknowledgement-loss simulation for the committed outcome. The separate killed-process test covers rollback/retry when the migration transaction is terminated before commit; this test does not claim to emulate every network partition timing.
+- Test commit: `293615822a85d9e44d1e6ea18594a070d7e249a6`.
+- Exact-head Runtime CI run `48314870197`: SUCCESS; **64 passed / 0 failed / 0 skipped**; three baseline migrations applied; dependency audit reported zero vulnerabilities; production container build and health smoke passed.
+- Exact-head root CI run `48314870217`: SUCCESS; CI Gate passed. Production Gate was skipped, so this is not production approval.
+- PR #19 remains OPEN / DRAFT / UNMERGED. No merge, deployment, production database access, or live volume mutation occurred.
