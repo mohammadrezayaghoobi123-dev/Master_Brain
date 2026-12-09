@@ -23,6 +23,7 @@ Runtime grants are intentionally narrow:
 - `brain_entry_idempotency`: SELECT, INSERT, UPDATE.
 - `brain_runtime` has USAGE but not CREATE on `public`, and no USAGE on `brain_meta`.
 - Runtime has no UPDATE/TRUNCATE on `brain_entries`, no table ownership, and no membership in owner/migrator roles.
+- Bootstrap normalizes the entire membership graph: `brain_owner` has no memberships and only `brain_migrator` may be its member; `brain_migrator` has exactly one INHERIT-false, SET-true, ADMIN-false membership in `brain_owner` and no inbound members; `brain_runtime` has no memberships and no inbound members.
 
 Version 1 is Single Workspace. `source.user_id` is untrusted metadata, not authenticated identity. No tenant isolation or RLS is claimed.
 
@@ -148,7 +149,12 @@ Do not manually execute `infra/init.sql`; it is intentionally retired and fails 
 
 ### Runtime grants for new migration objects
 
-The default-privilege policy is intentionally **fail-closed**. Bootstrap resets both global and `public`-schema default ACLs for objects created by `brain_owner`: `TABLES`, `SEQUENCES`, and `FUNCTIONS` (PostgreSQL's `FUNCTIONS` class also covers procedures). It removes default grants to `PUBLIC`, `brain_runtime`, and `brain_migrator`. Both levels matter: PostgreSQL adds per-schema default privileges to global defaults, so a schema-scoped `REVOKE` cannot cancel a global grant. The migration runner executes each migration after `SET ROLE brain_owner`, so this policy applies to migration-created objects.
+The default-privilege policy is intentionally **fail-closed**. Bootstrap resets the full PostgreSQL 16 default-ACL surface for objects created by `brain_owner`:
+
+- Global and `public`-schema defaults for `TABLES`, `SEQUENCES`, `FUNCTIONS` (which includes procedures), and `TYPES` (including domains).
+- Global defaults for `SCHEMAS`. PostgreSQL does not support an `IN SCHEMA` clause for schema default privileges, so schema ACL normalization is global-only.
+
+The revocations remove default grants to `PUBLIC`, `brain_runtime`, and `brain_migrator`. Per-schema defaults are additive to global defaults; a schema-scoped `REVOKE` cannot cancel a global `GRANT`, so both applicable levels are reset. The migration runner executes each migration after `SET ROLE brain_owner`, so this policy applies to migration-created objects.
 
 **Every migration that adds an application object must explicitly grant only the operations required by the API to `brain_runtime`, in the same migration transaction.** Do not add blanket schema-wide grants or rely on privileges inherited from an older object. Objects not required by Runtime receive no Runtime grant.
 
@@ -173,7 +179,7 @@ REVOKE ALL PRIVILEGES ON FUNCTION public.example_function(integer) FROM PUBLIC, 
 GRANT EXECUTE ON FUNCTION public.example_function(integer) TO brain_runtime;
 ```
 
-Do not grant sequence access or function execution when Runtime does not need it. Keep ownership with `brain_owner`; never grant object ownership, schema `CREATE`, or migration-ledger access to Runtime. Include privilege assertions for every new table, sequence, and function/procedure in PostgreSQL integration tests, including negative assertions for unneeded privileges. Existing-volume bootstrap reconciliation is a separate adoption path and does not replace explicit grants in future migration files.
+Do not grant sequence access, function execution, or type usage when Runtime does not need it. If a custom type is used by Runtime, grant only the needed `USAGE` on that type. Keep ownership with `brain_owner`; never grant object ownership, schema `CREATE`, or migration-ledger access to Runtime. Include positive and negative privilege assertions for every new table, sequence, function/procedure, type, and schema in PostgreSQL integration tests. Existing-volume bootstrap reconciliation is a separate adoption path and does not replace explicit grants in future migration files.
 
 ## 6. Rollback boundaries
 

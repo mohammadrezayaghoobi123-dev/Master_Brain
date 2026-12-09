@@ -38,9 +38,9 @@ Remove PostgreSQL superuser privileges from the API connection and establish a d
 ### Roles
 
 - `brain`: existing PostgreSQL bootstrap administrator created by the official PostgreSQL image. It is used only by the one-shot bootstrap service and never by the API.
-- `brain_owner`: NOLOGIN, NOINHERIT, owns application objects and the private `brain_meta` schema.
-- `brain_migrator`: LOGIN, NOINHERIT, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, NOBYPASSRLS. It receives `brain_owner` membership with INHERIT FALSE and SET TRUE.
-- `brain_runtime`: LOGIN, NOINHERIT, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, NOBYPASSRLS. It has no role membership that permits owner or migrator access.
+- `brain_owner`: NOLOGIN, NOINHERIT, owns application objects and the private `brain_meta` schema. It has no role memberships; its only member is `brain_migrator`.
+- `brain_migrator`: LOGIN, NOINHERIT, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, NOBYPASSRLS. Its only membership is `brain_owner` with INHERIT FALSE, SET TRUE, ADMIN FALSE; no other roles may be members of Migrator.
+- `brain_runtime`: LOGIN, NOINHERIT, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, NOBYPASSRLS. It has no memberships and no member roles.
 
 ### Runtime grants
 
@@ -54,6 +54,7 @@ Remove PostgreSQL superuser privileges from the API connection and establish a d
 ### Bootstrap and migration lifecycle
 
 - Bootstrap connects using the existing administrator credential, creates/normalizes the three application roles, creates `brain_meta`, transfers ownership of existing application tables and their owned sequences, revokes broad inherited privileges on those objects, and grants the exact runtime permissions.
+- Bootstrap normalizes inbound and outbound role memberships, preserving only `brain_migrator` → `brain_owner` with INHERIT FALSE, SET TRUE, ADMIN FALSE. It resets global defaults for schemas and global plus `public`-schema defaults for tables, sequences, functions/procedures, and types, revoking default grants from `PUBLIC`, Runtime, and Migrator.
 - Bootstrap resets both global and `public`-schema default ACLs for tables, sequences, functions, and procedures created by `brain_owner`, removing implicit privileges for `PUBLIC`, `brain_runtime`, and `brain_migrator`. Per-schema defaults are additive to global defaults; new migration objects require explicit same-transaction Runtime grants where needed.
 - Migration runner connects using `MIGRATOR_DATABASE_URL`, obtains a session advisory lock on its dedicated connection, switches to `brain_owner`, and applies lexicographically ordered `NNN_name.sql` files.
 - Ledger lives in `brain_meta.schema_migrations`, outside Runtime's schema access. It records migration ID, SHA-256 checksum, status, start/completion timestamps, sanitized error code, and execution mode.
