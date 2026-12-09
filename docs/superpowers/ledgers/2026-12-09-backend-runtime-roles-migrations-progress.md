@@ -246,3 +246,5 @@
 - Exact-head Root CI run `48394178890`: CI Gate and all applicable checks passed; Production Gate skipped.
 - Hostile review: the failure is isolated in a child process; a 5-second parent-side timeout prevents a leaked child from hanging CI; the test verifies the primary connection error is handled, no ledger mutation occurs, and no migration lock is retained.
 - PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`; no merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.
+
+- Documentation-head revalidation on exact SHA `c0a1af2683f880f2857e3d942e78e1bdb2c57a4c`: Runtime CI run `48394637738` passed **132 / 132 tests, 0 failed, 0 skipped**; the initial-connection-failure regression passed; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed. Root CI run `48394637914`: CI Gate and all applicable checks passed; Production Gate skipped. PR #19 remained OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`.
