@@ -245,7 +245,12 @@ test('concurrent migration runners serialize on the session advisory lock', {
       'CREATE TABLE public.migration_concurrency_probe (id INTEGER PRIMARY KEY);\n'
   });
 
-  const observer = await connectAsOwner(t);
+  const observer = new Client({
+    connectionString: process.env.MIGRATOR_DATABASE_URL
+  });
+  await observer.connect();
+  t.after(() => observer.end());
+
   const waitForActivity = async (predicate, description) => {
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
@@ -289,13 +294,14 @@ test('concurrent migration runners serialize on the session advisory lock', {
     skipped: [...expectedMigrationIds, migrationId]
   });
 
-  const state = await observer.query(
+  const owner = await connectAsOwner(t);
+  const state = await owner.query(
     'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
     [migrationId]
   );
   assert.equal(state.rows[0].status, 'applied');
 
-  await removeMigrationArtifacts(observer, migrationId, ['migration_concurrency_probe']);
+  await removeMigrationArtifacts(owner, migrationId, ['migration_concurrency_probe']);
 });
 
 test('migration runner rejects the Runtime database identity', {
