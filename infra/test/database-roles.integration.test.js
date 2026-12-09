@@ -206,22 +206,22 @@ test('bootstrap removes unsafe global default privileges before future brain_own
 
   const result = await creator.query(
     'SELECT ' +
-      'has_table_privilege(''brain_runtime'', ''public.runtime_global_default_probe'', ''SELECT'') AS runtime_table_select, ' +
-      'has_table_privilege(''brain_migrator'', ''public.runtime_global_default_probe'', ''INSERT'') AS migrator_table_insert, ' +
+      "has_table_privilege('brain_runtime', 'public.runtime_global_default_probe', 'SELECT') AS runtime_table_select, " +
+      "has_table_privilege('brain_migrator', 'public.runtime_global_default_probe', 'INSERT') AS migrator_table_insert, " +
       'NOT EXISTS (' +
-        'SELECT 1 FROM aclexplode(COALESCE(table_class.relacl, acldefault(''r'', table_class.relowner))) privilege ' +
+        "SELECT 1 FROM aclexplode(COALESCE(table_class.relacl, acldefault('r', table_class.relowner))) privilege " +
         'WHERE privilege.grantee = 0' +
       ') AS no_public_table_grants, ' +
-      'has_sequence_privilege(''brain_runtime'', ''public.runtime_global_default_probe_id_seq'', ''USAGE'') AS runtime_sequence_usage, ' +
-      'has_sequence_privilege(''brain_migrator'', ''public.runtime_global_default_probe_id_seq'', ''USAGE'') AS migrator_sequence_usage, ' +
+      "has_sequence_privilege('brain_runtime', 'public.runtime_global_default_probe_id_seq', 'USAGE') AS runtime_sequence_usage, " +
+      "has_sequence_privilege('brain_migrator', 'public.runtime_global_default_probe_id_seq', 'USAGE') AS migrator_sequence_usage, " +
       'NOT EXISTS (' +
-        'SELECT 1 FROM aclexplode(COALESCE(sequence_class.relacl, acldefault(''S'', sequence_class.relowner))) privilege ' +
+        "SELECT 1 FROM aclexplode(COALESCE(sequence_class.relacl, acldefault('S', sequence_class.relowner))) privilege " +
         'WHERE privilege.grantee = 0' +
       ') AS no_public_sequence_grants ' +
     'FROM pg_class table_class ' +
     'JOIN pg_class sequence_class ' +
-      'ON sequence_class.oid = to_regclass(''public.runtime_global_default_probe_id_seq'') ' +
-    'WHERE table_class.oid = to_regclass(''public.runtime_global_default_probe'')'
+      "ON sequence_class.oid = to_regclass('public.runtime_global_default_probe_id_seq') " +
+    "WHERE table_class.oid = to_regclass('public.runtime_global_default_probe')"
   );
 
   assert.deepEqual(result.rows[0], {
