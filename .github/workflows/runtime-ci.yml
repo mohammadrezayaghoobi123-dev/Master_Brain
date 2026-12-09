@@ -67,6 +67,9 @@ jobs:
       - name: Bootstrap least-privilege database roles
         run: node infra/src/bootstrap.js
 
+      - name: Verify bootstrap idempotency
+        run: node infra/src/bootstrap.js
+
       - name: Run runtime and PostgreSQL integration tests
         run: npm test --prefix infra
 
