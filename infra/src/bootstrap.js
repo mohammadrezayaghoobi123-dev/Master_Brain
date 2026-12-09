@@ -254,6 +254,12 @@ async function runBootstrap(options = {}) {
     await revokeRoleMemberships(client, 'brain_migrator');
     await revokeRoleMembers(client, 'brain_migrator');
     await client.query('GRANT brain_owner TO brain_migrator');
+    const currentDatabase = await client.query('SELECT current_database() AS database_name');
+    const revokeDatabaseCreate = await client.query(
+      "SELECT format('REVOKE CREATE ON DATABASE %I FROM PUBLIC, brain_owner, brain_runtime, brain_migrator', $1::text) AS statement",
+      [currentDatabase.rows[0].database_name]
+    );
+    await client.query(revokeDatabaseCreate.rows[0].statement);
 
     await client.query('CREATE SCHEMA IF NOT EXISTS brain_meta AUTHORIZATION brain_owner');
     await client.query('ALTER SCHEMA brain_meta OWNER TO brain_owner');

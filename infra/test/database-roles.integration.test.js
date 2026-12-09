@@ -487,6 +487,12 @@ test('bootstrap removes unsafe global default privileges from future schemas', {
   const { runBootstrap } = require('../src/bootstrap');
   await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
 
+  // Re-grant CREATE only for this isolated probe, because Bootstrap now revokes it.
+  const schemaProbeGrant = await admin.query(
+    "SELECT format('GRANT CREATE ON DATABASE %I TO brain_owner', current_database()) AS statement"
+  );
+  await admin.query(schemaProbeGrant.rows[0].statement);
+
   await creator.query('BEGIN');
   await creator.query('SET ROLE brain_owner');
   await creator.query('CREATE SCHEMA runtime_default_schema_probe');
