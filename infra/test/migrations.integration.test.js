@@ -906,6 +906,7 @@ test('migration SQL validation rejects transaction-prohibited PostgreSQL stateme
     ['advisory_unlock_after_sql_comment', 'SELECT 1; /* lock control */ SELECT pg_advisory_unlock(1296127041, 1);'],
     ['advisory_unlock_schema_qualified', 'SELECT pg_catalog.pg_advisory_unlock_all();'],
     ['advisory_unlock_quoted_identifier', 'SELECT "pg_advisory_unlock_all"();'],
+    ['advisory_unlock_unicode_escaped_identifier', 'SELECT U&"pg_advisory_unloc\\006b_all"();'],
     ['advisory_unlock_dynamic_sql', "DO $body$ BEGIN EXECUTE 'SELECT pg_catalog.pg_advisory_unlock_all()'; END $body$;"],
     ['dynamic_sql_in_dollar_block', "DO $body$ BEGIN EXECUTE 'SELECT 1'; END $body$;"]
   ];
