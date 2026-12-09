@@ -72,3 +72,15 @@
 - Exact-head Runtime CI run `48303660086`: SUCCESS; 60 passed / 0 failed / 0 skipped; bootstrap, migrations, idempotency, Compose validation, dependency audit, production image build, and container health smoke all passed.
 - Exact-head root CI run `48303660164`: SUCCESS; core CI gate, secrets scan, capabilities, contracts, and structure checks passed. Production checklist and Production Gate were skipped, so this is not production approval.
 - No merge, deployment, production database access, or live volume mutation was performed.
+
+
+## Follow-up hardening: abrupt runner termination and lock recovery
+
+- Added an integration test that starts a real child Node.js Migration Runner, waits until its migration SQL is active after the durable `started` ledger transition, and terminates the child with `SIGKILL`.
+- The test then uses the disposable CI database administrator connection to terminate the orphaned PostgreSQL backend deterministically. This models backend/session termination without depending on CI network-disconnect timing; it does not claim that a client-process kill alone synchronously terminates a remote PostgreSQL backend.
+- Verified that backend termination releases the session advisory lock, rolls back the in-flight DDL, and preserves the committed `started` ledger state. A subsequent runner invocation applies the same checksum unchanged and records `applied`.
+- The test uses only the disposable PostgreSQL 16 service configured by `runtime-ci.yml`; it does not use a production connection or credential.
+- The crash-recovery test and its fixture/cleanup corrections are recorded in commits `af369348a384edd8121317930388c3b2047150a6`, `48f4c5298a0c287b7b20bfd8d847d04236633dd3`, `dc409e392e274e4a7162d9ba3bf2500d3fd2d374`, and `9bca79b64fe397f305dc40ce83a98873dbdb3abf`.
+- Final exact-head Runtime CI: run `48314336196` SUCCESS; **63 passed / 0 failed / 0 skipped**. The crash-recovery test passed in 6.18 seconds and the concurrent-runner serialization test passed in 6.09 seconds. Three migrations applied; dependency audit reported zero vulnerabilities; production container build and health smoke passed.
+- Final exact-head root CI: run `48314336190` SUCCESS; CI Gate passed. Production Gate was skipped, so this is not production approval.
+- PR #19 remains OPEN / DRAFT / UNMERGED. No merge, deployment, production database access, or live volume mutation occurred.
