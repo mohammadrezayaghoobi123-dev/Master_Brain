@@ -104,10 +104,10 @@ async function applyRuntimeGrants(client) {
   await client.query('GRANT USAGE ON SCHEMA public TO brain_runtime');
   await client.query('GRANT USAGE, CREATE ON SCHEMA public TO brain_owner');
   await client.query(
-    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, brain_runtime'
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, brain_runtime, brain_migrator'
   );
   await client.query(
-    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM PUBLIC, brain_runtime'
+    'ALTER DEFAULT PRIVILEGES FOR ROLE brain_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM PUBLIC, brain_runtime, brain_migrator'
   );
 
   for (const table of APPLICATION_TABLES) {
@@ -118,7 +118,7 @@ async function applyRuntimeGrants(client) {
     if (!exists.rows[0].present) continue;
 
     const formatted = await client.query(
-      "SELECT format('REVOKE ALL PRIVILEGES ON TABLE %I.%I FROM PUBLIC, brain_runtime', 'public', $1::text) AS statement",
+      "SELECT format('REVOKE ALL PRIVILEGES ON TABLE %I.%I FROM PUBLIC, brain_runtime, brain_migrator', 'public', $1::text) AS statement",
       [table.name]
     );
     await client.query(formatted.rows[0].statement);
@@ -150,7 +150,7 @@ async function applyRuntimeGrants(client) {
 
   for (const sequence of sequences.rows) {
     const revoke = await client.query(
-      "SELECT format('REVOKE ALL PRIVILEGES ON SEQUENCE %I.%I FROM PUBLIC, brain_runtime', $1::text, $2::text) AS statement",
+      "SELECT format('REVOKE ALL PRIVILEGES ON SEQUENCE %I.%I FROM PUBLIC, brain_runtime, brain_migrator', $1::text, $2::text) AS statement",
       [sequence.schema_name, sequence.sequence_name]
     );
     await client.query(revoke.rows[0].statement);
