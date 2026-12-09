@@ -120,3 +120,15 @@
 - Exact-head Runtime CI run `48315971443`: SUCCESS; **66 passed / 0 failed / 0 skipped**; three baseline migrations applied; dependency audit reported zero vulnerabilities; production container build and health smoke passed.
 - Exact-head root CI run `48315971392`: SUCCESS; CI Gate passed. Production Gate was skipped.
 - PR #19 remains OPEN / DRAFT / UNMERGED; no merge, deployment, production database access, or live volume mutation occurred.
+
+
+## Follow-up hardening: strict migration ledger schema validation
+
+- Replaced the prior required-column-name-only check with a strict catalog-backed contract for the private migration ledger.
+- The runner now verifies the exact seven-column set, each column's PostgreSQL type, nullability, and default expression; it also verifies the primary key and all five required CHECK invariants.
+- The constraint contract fails closed when any constraint is missing, weakened (including a missing regex end anchor), additional, or marked `NOT VALID`. The table's PUBLIC/Runtime/Migrator privileges are revoked before structural validation so a malformed legacy ledger is not left exposed when validation aborts.
+- Added real PostgreSQL integration regressions for a wrong column type, missing primary key, missing checksum check, weakened checksum regex, unexpected extra constraint, and an unvalidated required constraint.
+- The first schema-drift regressions exposed that the runner did not inspect the column type or required constraints. The next validation pass exposed a driver/catalog representation mismatch for the primary-key columns; the runner now checks the canonical primary-key definition rather than relying on an unsupported array parser.
+- Runtime CI exact-head run `48320077971`: SUCCESS; **72 passed / 0 failed / 0 skipped**. Fresh bootstrap and three migrations succeeded; strict schema-drift tests, crash recovery, concurrent-runner serialization, and ambiguous-commit recovery passed; dependency audit reported zero vulnerabilities; production container build and health smoke passed.
+- Root CI exact-head run `48320078129`: SUCCESS; CI Gate passed. Production Gate was skipped; this is not production approval.
+- Branch HEAD: `50461f2fd4710f9f244d2da5f2afd395d3bb0fcc`. PR #19 remains OPEN / DRAFT / UNMERGED; it is 58 commits ahead and 0 behind. No merge, deployment, production database access, or live volume mutation occurred.
