@@ -39,6 +39,7 @@ jobs:
       DATABASE_ADMIN_URL: postgres://brain:brain_test_password@127.0.0.1:5432/brain_test
       MIGRATOR_DATABASE_URL: postgres://brain_migrator:migrator_test_password@127.0.0.1:5432/brain_test
       TEST_ADMIN_DATABASE_URL: postgres://brain:brain_test_password@127.0.0.1:5432/brain_test
+      TEST_TERMINATOR_DATABASE_URL: postgres://brain_test_controller:controller_test_password@127.0.0.1:5432/brain_test
       BRAIN_RUNTIME_DB_PASSWORD: runtime_test_password
       BRAIN_MIGRATOR_DB_PASSWORD: migrator_test_password
       RUN_DB_INTEGRATION_TESTS: "1"
@@ -78,6 +79,14 @@ jobs:
         run: |
           docker compose --env-file infra/.env.example -f infra/docker-compose.yml config --format json > "$RUNNER_TEMP/runtime-compose.json"
           node -e "const fs = require('node:fs'); const assert = require('node:assert/strict'); const compose = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/runtime-compose.json', 'utf8')); const env = compose.services['brain-api'].environment; assert.equal(env.CORS_ORIGIN, process.env.BRAIN_CORS_ORIGIN); assert.equal(env.RATE_LIMIT_WINDOW_MS, process.env.RATE_LIMIT_WINDOW_MS); assert.equal(env.RATE_LIMIT_MAX, process.env.RATE_LIMIT_MAX); assert.equal(env.DB_POOL_MAX, process.env.DB_POOL_MAX); assert.ok(compose.services.postgres.environment.POSTGRES_PASSWORD); assert.ok(env.API_TOKEN); console.log('Docker Compose configuration and runtime tuning mappings passed');"
+
+      - name: Provision isolated PostgreSQL termination-test controller
+        run: |
+          psql "$DATABASE_ADMIN_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE brain_test_controller LOGIN PASSWORD 'controller_test_password';
+          GRANT pg_read_all_stats, pg_signal_backend TO brain_test_controller;
+          GRANT brain_owner TO brain_test_controller WITH INHERIT FALSE, SET TRUE;
+          SQL
 
       - name: Run runtime and PostgreSQL integration tests
         run: npm test --prefix infra
