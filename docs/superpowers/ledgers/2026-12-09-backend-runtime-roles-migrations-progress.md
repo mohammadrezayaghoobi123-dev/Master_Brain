@@ -215,3 +215,13 @@
 - The post-commit acknowledgement-loss test remains separate: it simulates acknowledgement loss after the database has committed, whereas this new test kills the backend while COMMIT is blocked before commit completion.
 - PR #19 remains OPEN / DRAFT / UNMERGED with original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`. No merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.
 - Documentation-head revalidation on exact SHA `d3af8ff26b0321f783d77ba1481a2d2b467f61d3`: Runtime CI run `48387179549` passed **128 / 128 tests, 0 failed, 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed. Root CI run `48387179642`: CI Gate and all applicable checks passed; Production Gate skipped. PR #19 remained OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`.
+
+## Follow-up hardening: explicit connection-string precedence
+
+- Test-only commit `a37b197417b831ec17dd5f85fa19bfbd304769bf` added a regression requiring explicit empty-string and null connection values to fail with `MIGRATOR_DATABASE_URL_REQUIRED`, rather than falling back to the environment.
+- RED was observed on exact SHA `a37b197417b831ec17dd5f85fa19bfbd304769bf`: **129 passed / 1 failed / 0 skipped**. The failure was the expected `Missing expected rejection`: the empty string silently selected `process.env.MIGRATOR_DATABASE_URL`.
+- Minimal fix commit `7b16bed7d3ae6a2e631ed17644e9f5094492050d` changed fallback semantics to use the environment only when `options.connectionString === undefined`. Explicit `''` and `null` now reach the required-value validator and fail closed.
+- The authentication-rejection characterization added at `8ce64d4b40e403db880c499ce415ac63368f674a` passed: invalid migrator credentials return PostgreSQL SQLSTATE `28P01`, do not change the migration-ledger row count, and leave the migration advisory lock available.
+- Exact-head Runtime CI run `48390725407` on `7b16bed7d3ae6a2e631ed17644e9f5094492050d`: **130 passed / 0 failed / 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed.
+- Exact-head Root CI run `48390725256`: CI Gate and all applicable checks passed; Production Gate skipped.
+- PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`. No merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.

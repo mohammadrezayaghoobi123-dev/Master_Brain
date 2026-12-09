@@ -218,3 +218,13 @@ Commit message: `feat(backend): provision least-privilege database roles`.
 - [x] Confirm PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`. No merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.
 
 - [x] Revalidate this documentation head on exact SHA `d3af8ff26b0321f783d77ba1481a2d2b467f61d3`: Runtime CI run `48387179549` passed **128 / 128 tests, 0 failed, 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed. Root CI run `48387179642`: CI Gate and all applicable checks passed; Production Gate skipped. PR #19 remains OPEN / DRAFT / UNMERGED with original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`.
+
+## Follow-up hardening: explicit connection-string precedence
+
+- [x] Add a behavioral regression for explicitly supplied empty and null connection strings while a valid environment fallback exists.
+- [x] Observe RED on `a37b197417b831ec17dd5f85fa19bfbd304769bf`: **129 passed / 1 failed / 0 skipped**; the explicit empty value incorrectly fell back to the valid environment URL, so the test reported `Missing expected rejection`.
+- [x] Implement the minimal fix in `7b16bed7d3ae6a2e631ed17644e9f5094492050d`: fallback to `MIGRATOR_DATABASE_URL` only when `options.connectionString === undefined`; explicit empty and null values are rejected by `requiredConnectionString`.
+- [x] Verify exact HEAD `7b16bed7d3ae6a2e631ed17644e9f5094492050d`: Runtime CI run `48390725407` passed **130 / 130 tests, 0 failed, 0 skipped**; 3 migrations applied; dependency audit reported 0 vulnerabilities; Compose validation, production container build, and health smoke passed.
+- [x] Verify exact-head Root CI run `48390725256`: CI Gate and all applicable checks passed; Production Gate skipped.
+- [x] Hostile review: omitted and `undefined` options retain environment fallback; `''` and `null` no longer select another credential source; invalid credentials are separately tested to return SQLSTATE `28P01` without ledger mutation or a retained advisory lock.
+- [x] Confirm PR #19 remains OPEN / DRAFT / UNMERGED at original head `029cafd87d3f25e7dcfe06d076059fde7d48bb5a`. No merge, deployment, Production database access, Production secrets use, or live volume mutation occurred.
