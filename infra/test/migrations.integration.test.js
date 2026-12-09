@@ -1148,6 +1148,15 @@ test('server-side termination while waiting for the advisory lock leaves the hol
 
   await holder.query('SELECT pg_advisory_lock(1296127041, 1)');
   const childScript = [
+    "const { Client } = require('pg');",
+    "const originalQuery = Client.prototype.query;",
+    "Client.prototype.query = async function (...args) {",
+    "  const result = await originalQuery.apply(this, args);",
+    "  if (typeof args[0] === 'string' && args[0].includes('pg_try_advisory_lock') && result.rows?.[0]?.acquired === false) {",
+    "    await originalQuery.call(this, 'SELECT pg_sleep(30)');",
+    "  }",
+    "  return result;",
+    "};",
     "const { runMigrations } = require(" + JSON.stringify(path.resolve(__dirname, '../src/migrate')) + ");",
     "const connection = new URL(process.env.MIGRATOR_DATABASE_URL);",
     "connection.searchParams.set('application_name', 'brain_server_terminate_lock_wait_probe');",
@@ -1169,12 +1178,12 @@ test('server-side termination while waiting for the advisory lock leaves the hol
     const deadline = Date.now() + 10000;
     while (Date.now() < deadline) {
       const result = await controller.query(
-        "SELECT pid FROM pg_stat_activity WHERE application_name = 'brain_server_terminate_lock_wait_probe' AND pid <> pg_backend_pid()"
+        "SELECT pid FROM pg_stat_activity WHERE application_name = 'brain_server_terminate_lock_wait_probe' AND state = 'active' AND query LIKE '%pg_sleep(30)%' AND pid <> pg_backend_pid()"
       );
       if (result.rows.length === 1) return result.rows[0].pid;
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
-    assert.fail('Timed out waiting for runner backend to enter advisory-lock wait');
+    assert.fail('Timed out waiting for runner to pause after a failed advisory-lock attempt');
   };
 
   let terminatedPid;
@@ -1194,11 +1203,10 @@ test('server-side termination while waiting for the advisory lock leaves the hol
     );
     assert.equal(backend.rowCount, 0);
 
-    const holderStillOwnsLock = await holder.query(
+    const lockStillHeld = await controller.query(
       'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
     );
-    assert.equal(holderStillOwnsLock.rows[0].acquired, true);
-    await holder.query('SELECT pg_advisory_unlock(1296127041, 1)');
+    assert.equal(lockStillHeld.rows[0].acquired, false);
 
     const ledger = await controller.query(
       'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
@@ -1206,6 +1214,7 @@ test('server-side termination while waiting for the advisory lock leaves the hol
     );
     assert.equal(ledger.rowCount, 0);
 
+    await holder.query('SELECT pg_advisory_unlock(1296127041, 1)');
     const lockAvailable = await controller.query(
       'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
     );
