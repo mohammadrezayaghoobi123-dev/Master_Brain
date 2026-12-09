@@ -144,6 +144,28 @@ Do not manually execute `infra/init.sql`; it is intentionally retired and fails 
 - A changed checksum, missing migration file, or order gap fails closed. Never edit an applied migration. A failed/started migration with a changed checksum requires explicit ledger reconciliation under a reviewed recovery procedure; do not bypass the check.
 - If COMMIT outcome is ambiguous because the connection drops, rerun the same migration runner. The ledger determines whether it was applied or remains safely retryable.
 
+### Runtime grants for new migration objects
+
+The default-privilege policy is intentionally **fail-closed**. Bootstrap configures default privileges for objects created by `brain_owner` in `public` so that new tables and sequences do not grant privileges to `PUBLIC`, `brain_runtime`, or `brain_migrator` automatically. The migration runner executes each migration after `SET ROLE brain_owner`, so this policy applies to migration-created objects.
+
+**Every migration that adds an application table must explicitly grant only the operations required by the API to `brain_runtime`, in the same migration transaction.** Do not add blanket schema-wide grants or rely on privileges inherited from an older object.
+
+For a table, use the narrow table-level pattern below and replace the example privileges with the endpoint's proven requirements:
+
+```sql
+REVOKE ALL PRIVILEGES ON TABLE public.example_records FROM PUBLIC;
+GRANT SELECT, INSERT ON TABLE public.example_records TO brain_runtime;
+```
+
+If Runtime must call `nextval`/ `currval` on a sequence, explicitly grant only the required sequence access in that migration. The current policy uses `USAGE`:
+
+```sql
+REVOKE ALL PRIVILEGES ON SEQUENCE public.example_records_id_seq FROM PUBLIC;
+GRANT USAGE ON SEQUENCE public.example_records_id_seq TO brain_runtime;
+```
+
+Do not grant sequence access when Runtime does not need it. Keep ownership with `brain_owner`; never grant object ownership, schema `CREATE`, or migration-ledger access to Runtime. Include privilege assertions for every new table and sequence in PostgreSQL integration tests, including negative assertions for unneeded privileges. Existing-volume bootstrap reconciliation is a separate adoption path and does not replace explicit grants in future migration files.
+
 ## 6. Rollback boundaries
 
 This repository change does not implement automatic down migrations.
