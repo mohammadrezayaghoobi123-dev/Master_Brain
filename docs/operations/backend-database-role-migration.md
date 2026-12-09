@@ -1,0 +1,163 @@
+# Backend Database Roles and Migration Operations
+
+**Scope:** Backend runtime database role separation and transactional schema migrations.  
+**Database version validated in CI:** PostgreSQL 16.  
+**Status:** Repository and disposable CI validation only. This guide does not authorize or report a production rollout.
+
+## 1. Runtime architecture
+
+The API must connect only as `brain_runtime`.
+
+| Role | Login | Purpose |
+|---|---:|---|
+| `brain` | Yes | PostgreSQL bootstrap administrator; available only to the one-shot migrator service |
+| `brain_owner` | No | Owns application objects and the private migration schema |
+| `brain_migrator` | Yes | Runs migrations and can explicitly `SET ROLE brain_owner`; does not inherit owner privileges |
+| `brain_runtime` | Yes | API queries only; no ownership, schema CREATE, migration access, or administrative attributes |
+
+Runtime grants are intentionally narrow:
+
+- `memory`: SELECT, INSERT; owned sequence: USAGE.
+- `memory_idempotency`: SELECT, INSERT, UPDATE.
+- `brain_entries`: SELECT, INSERT, DELETE.
+- `brain_entry_idempotency`: SELECT, INSERT, UPDATE.
+- `brain_runtime` has USAGE but not CREATE on `public`, and no USAGE on `brain_meta`.
+- Runtime has no UPDATE/TRUNCATE on `brain_entries`, no table ownership, and no membership in owner/migrator roles.
+
+Version 1 is Single Workspace. `source.user_id` is untrusted metadata, not authenticated identity. No tenant isolation or RLS is claimed.
+
+## 2. Secrets
+
+Copy `infra/.env.example` to a private `infra/.env`. Do not commit `infra/.env`.
+
+Generate independent URL-safe database passwords, for example:
+
+```sh
+openssl rand -hex 32
+```
+
+Set three different values:
+
+- `BRAIN_DB_PASSWORD`: existing PostgreSQL bootstrap administrator password.
+- `BRAIN_RUNTIME_DB_PASSWORD`: API Runtime role password.
+- `BRAIN_MIGRATOR_DB_PASSWORD`: one-shot Migrator role password.
+
+Also set `BRAIN_API_TOKEN`. The API container must not receive the administrator URL, migrator URL, or any of the three raw database password variables.
+
+**Existing-volume warning:** changing `POSTGRES_PASSWORD` in Compose or `.env` does not rotate the password of a role in an already-initialized PostgreSQL data directory. For an existing volume, `BRAIN_DB_PASSWORD` must match the administrator role's current database password. If it does not, stop and perform a separately reviewed credential-recovery/rotation procedure; do not assume the environment variable changed the database password.
+
+## 3. Fresh installation
+
+From the repository root:
+
+```sh
+cp infra/.env.example infra/.env
+# Edit infra/.env and set independent secrets.
+docker compose --env-file infra/.env -f infra/docker-compose.yml config --quiet
+docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --build
+```
+
+Compose ordering is enforced:
+
+1. PostgreSQL becomes healthy.
+2. `brain-migrator` runs `bootstrap.js`.
+3. `brain-migrator` runs `migrate.js`.
+4. The migrator exits successfully.
+5. Only then may `brain-api` start.
+
+The one-shot migrator receives administrator and migrator credentials. The API receives only the Runtime connection string and API token.
+
+Verify service state and migration logs:
+
+```sh
+docker compose --env-file infra/.env -f infra/docker-compose.yml ps
+docker compose --env-file infra/.env -f infra/docker-compose.yml logs --no-color brain-migrator
+docker compose --env-file infra/.env -f infra/docker-compose.yml logs --no-color brain-api
+```
+
+Verify the migration ledger as the database administrator:
+
+```sh
+docker compose --env-file infra/.env -f infra/docker-compose.yml exec -T postgres \
+  psql -U brain -d brain -v ON_ERROR_STOP=1 \
+  -c "SELECT migration_id, checksum, status, execution_mode FROM brain_meta.schema_migrations ORDER BY migration_id;"
+```
+
+Verify the actual API connection identity without printing its connection string:
+
+```sh
+docker compose --env-file infra/.env -f infra/docker-compose.yml exec -T brain-api \
+  node -e "const {Pool}=require('pg'); const p=new Pool({connectionString:process.env.DATABASE_URL}); p.query('SELECT current_user').then(r=>console.log(r.rows[0].current_user)).finally(()=>p.end());"
+```
+
+Expected identity: `brain_runtime`.
+
+## 4. Existing persistent-volume adoption
+
+The migration runner is designed to adopt the current legacy schema without dropping or recreating application tables. The disposable acceptance test covers the pre-runner schema, existing data in all four application tables, table/sequence ownership transfer, no duplicate policy seed, the new migration ledger, and Runtime permissions.
+
+Before any real existing-volume upgrade:
+
+1. Identify the exact PostgreSQL volume and confirm the administrator credential currently works.
+2. Stop the API to prevent concurrent application writes.
+3. Create a database backup.
+4. Verify the archive and rehearse a restore into a separate disposable database.
+5. Set the three independent database passwords in the private environment file; preserve the current administrator password for the existing volume.
+6. Start PostgreSQL and run the migrator as a foreground, observable operation.
+7. Inspect its exit code and logs. Do not start the API if migration failed.
+8. Start the API only after successful migration and verify `current_user = brain_runtime`, health, and representative CRUD/idempotency behavior.
+
+Example backup and archive verification:
+
+```sh
+docker compose --env-file infra/.env -f infra/docker-compose.yml exec -T postgres \
+  pg_dump -U brain -d brain -Fc > ./brain-before-role-migration.dump
+
+pg_restore --list ./brain-before-role-migration.dump
+```
+
+A successful `pg_restore --list` is a structural check, not a restore rehearsal. Before a production migration, restore the archive into an isolated PostgreSQL 16 database and validate representative rows and constraints.
+
+For a controlled existing-volume run, with the API stopped and PostgreSQL already healthy:
+
+```sh
+docker compose --env-file infra/.env -f infra/docker-compose.yml up --no-deps --force-recreate brain-migrator
+```
+
+Run this in the foreground and require exit code zero. Then start the API:
+
+```sh
+docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --no-deps --build --force-recreate brain-api
+```
+
+Do not manually execute `infra/init.sql`; it is intentionally retired and fails closed. The versioned migration files are the only schema source of truth.
+
+## 5. Migration runner contract and recovery
+
+- Files are ordered by `NNN_name.sql`; IDs and SHA-256 checksums are recorded in `brain_meta.schema_migrations`.
+- The runner holds a session advisory lock on a dedicated Migrator connection.
+- It executes as `brain_owner` only after verifying the `brain_migrator` role and its non-inheriting SET-only membership.
+- In v1, all migrations must be transactional. `CREATE INDEX CONCURRENTLY`, VACUUM, database creation, and transaction-control statements are rejected.
+- Migration DDL and the `applied` ledger transition commit atomically.
+- A crash before commit leaves a `started` row and the migration can be retried with the same checksum.
+- A SQL failure rolls back the DDL and records `failed` plus a sanitized SQLSTATE. A failed migration can be retried unchanged after an external prerequisite is repaired.
+- A changed checksum, missing migration file, or order gap fails closed. Never edit an applied migration. A failed/started migration with a changed checksum requires explicit ledger reconciliation under a reviewed recovery procedure; do not bypass the check.
+- If COMMIT outcome is ambiguous because the connection drops, rerun the same migration runner. The ledger determines whether it was applied or remains safely retryable.
+
+## 6. Rollback boundaries
+
+This repository change does not implement automatic down migrations.
+
+- If bootstrap fails, do not start the API; inspect the error code and restore the previous application configuration if required.
+- If a migration fails, the current migration transaction is rolled back. Preserve the ledger row and logs for diagnosis; do not delete the row or modify the migration file casually.
+- Bootstrap may already have transferred table ownership and adjusted grants before a later migration fails. The previous API, when using the old `brain` superuser connection, remains able to access those objects. Keep the old image/configuration available until Runtime validation passes.
+- If committed data must be reverted, use a verified backup and a rehearsed restore/cutover. Do not improvise ownership reversals or claim that a code rollback restores database state.
+- Keep the backup until application-level verification and the agreed recovery window are complete.
+
+## 7. Explicit non-claims
+
+- No production database was accessed or migrated by this implementation.
+- No production credentials were used.
+- No merge, deployment, or live volume mutation was performed.
+- No multi-tenant isolation is implemented.
+- Semantic/vector search remains unavailable; the existing semantic mode continues to return HTTP 501.

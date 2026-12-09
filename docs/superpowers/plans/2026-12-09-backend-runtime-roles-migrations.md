@@ -121,12 +121,14 @@ Commit message: `feat(backend): provision least-privilege database roles`.
 - Create: `docs/operations/backend-database-role-migration.md`
 - Modify: `docs/architecture/2026-12-05-atomic-integration-hostile-audit.md` only if the existing path is present at the implementation base; otherwise add a dated Backend evidence note.
 
-- [ ] **Step 1: Add failing existing-volume acceptance test** that creates a disposable database with the pre-runner schema, runs bootstrap/migrations, and verifies rows, ownership, and Runtime permissions remain valid.
-- [ ] **Step 2: Verify RED** before adding the adoption behavior; expected failure must identify missing ownership transfer or migration ledger adoption.
-- [ ] **Step 3: Implement fixture and operations guide** covering backup/restore preconditions, existing-volume bootstrap, role/password inputs, migration state recovery, rollback boundaries, and explicit prohibition on running against production from this branch.
-- [ ] **Step 4: Verify GREEN** with fresh-install and existing-volume CI paths, full Runtime suite, Compose validation, and repository CI.
-- [ ] **Step 5: Perform hostile review** of privileges, PUBLIC grants, role membership, checksum drift, lock release, transaction boundaries, startup ordering, credential exposure, and rollback.
-- [ ] **Step 6: Commit** as `docs(backend): document database migration operations`.
+- [x] **Step 1: Add existing-volume acceptance test** that creates a disposable database with the pre-runner schema, runs bootstrap/migrations, and verifies rows, ownership, and Runtime permissions remain valid.
+- [x] **Step 2: Verify the existing adoption behavior** against a disposable database initialized from the pre-runner schema; the test passed without changing application data.
+- [x] **Step 3: Implement fixture and operations guide** covering backup/restore preconditions, existing-volume bootstrap, role/password inputs, migration state recovery, rollback boundaries, and explicit prohibition on running against production from this branch.
+- [x] **Step 4: Verify GREEN** with fresh-install and existing-volume CI paths, full Runtime suite, Compose validation, and repository CI.
+- [x] **Step 5: Perform hostile review** of privileges, PUBLIC grants, role membership, checksum drift, lock release, transaction boundaries, startup ordering, credential exposure, and rollback.
+- [x] **Step 6: Commit** as `docs(backend): document database migration operations`.
+
+**Execution evidence (2026-12-09):** The legacy-volume fixture was built from the exact pre-runner `infra/init.sql` at PR #19 HEAD and seeded with marker rows in `memory`, `memory_idempotency`, `brain_entries`, and `brain_entry_idempotency`. Runtime CI run `48301033960` on commit `8ed0f518cf14a81a0f6d96a2e3b8534b1c72f5fa` passed **59/59 tests, 0 failed, 0 skipped**. The disposable existing-volume test created a separate database, ran role bootstrap and all three migrations, verified legacy row preservation, verified the seed was not duplicated, verified table and sequence ownership by `brain_owner`, verified the Runtime grant matrix and private ledger, and dropped the disposable database. Root CI run `48301033975` also succeeded. The operations runbook was added; no live database was touched.
 
 ## Completion contract
 

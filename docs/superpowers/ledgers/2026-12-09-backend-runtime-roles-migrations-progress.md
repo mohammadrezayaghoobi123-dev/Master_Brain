@@ -42,6 +42,21 @@
 - Final GREEN: Runtime CI `48300153726`: **58 passed / 0 failed / 0 skipped**, three migrations applied, bootstrap rerun succeeded, Compose validation passed, image build and container health smoke passed. Root CI `48300153708` succeeded.
 - No production Compose stack or live database was started or modified.
 
-## Task 4: pending
+## Task 4: complete
 
-- Deliverable: disposable existing-volume adoption test, data-preservation/ownership/grant verification, and operator runbook with backup, restore, rollback, and deployment boundaries.
+- Created `infra/test/fixtures/legacy-existing-volume.sql` from the exact pre-runner `infra/init.sql` at PR #19 HEAD and added stable markers to all four legacy application tables.
+- Added `infra/test/zz-existing-volume.integration.test.js`. The test creates a separate disposable PostgreSQL database, loads the legacy schema/data, runs bootstrap and all migrations, and verifies: legacy rows preserved; idempotency receipts preserved; no duplicate policy seed; all four table owners and the serial sequence owned by `brain_owner`; Runtime connects as `brain_runtime`; Runtime cannot create schema objects or access the private ledger; all three migrations are applied.
+- Set Node's test file concurrency to 1 so the cluster-level role normalization in the isolated existing-volume test cannot race the other database integration tests.
+- Added `docs/operations/backend-database-role-migration.md` covering fresh install, existing-volume backup/restore rehearsal, role secrets, Compose ordering, migration recovery, rollback boundaries, and explicit non-claims.
+- Final GREEN: commit `8ed0f518cf14a81a0f6d96a2e3b8534b1c72f5fa`; Runtime CI run `48301033960`: **59 passed / 0 failed / 0 skipped**; the legacy-volume adoption test passed; three migrations applied; Compose validation, image build, and health smoke passed. Root CI run `48301033975` succeeded.
+- Only a disposable CI database was created and dropped. No production database or credentials were accessed.
+
+## Final hostile-review status
+
+- Runtime has no SUPERUSER/BYPASSRLS, no owner/migrator membership, no schema CREATE, no metadata schema access, no table ownership, and no UPDATE/TRUNCATE on `brain_entries`.
+- Migrator can explicitly SET ROLE to NOLOGIN owner but does not inherit owner privileges; membership options are tested.
+- Migration lock is session-scoped; the connection closes and releases it after success or failure.
+- Transactional DDL and the applied-ledger update commit together; failed SQL rolls back before the failed state is recorded. Ambiguous COMMIT does not get overwritten as failed.
+- Checksum drift, missing files, order gaps, and unsupported non-transactional SQL fail closed.
+- Compose does not mount legacy init DDL; API cannot receive administrator or migrator credentials.
+- Existing-volume adoption is tested with data markers and ownership/grant checks; production backup/restore rehearsal remains a deployment prerequisite, not a completed action.
