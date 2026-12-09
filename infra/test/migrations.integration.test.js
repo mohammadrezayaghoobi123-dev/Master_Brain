@@ -108,6 +108,43 @@ test('migration runner fails closed when an applied migration checksum changes',
   );
 });
 
+test('migration runner fails closed when a ledger migration file is missing', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const directory = await makeMigrationDirectory(t);
+  await fs.rm(path.join(directory, '001_idempotency.sql'));
+
+  await assert.rejects(
+    runMigrations({ migrationsDir: directory }),
+    (error) => error && error.code === 'MIGRATION_FILE_MISSING'
+  );
+});
+
+test('migration runner fails closed when applied migrations follow an unapplied ledger gap', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const client = await connectAsOwner(t);
+
+  await client.query(
+    `UPDATE brain_meta.schema_migrations
+     SET status = 'failed', completed_at = NOW(), error_code = 'TEST_LEDGER_GAP'
+     WHERE migration_id = '001_idempotency'`
+  );
+
+  try {
+    await assert.rejects(
+      runMigrations(),
+      (error) => error && error.code === 'MIGRATION_ORDER_GAP'
+    );
+  } finally {
+    await client.query(
+      `UPDATE brain_meta.schema_migrations
+       SET status = 'applied', completed_at = NOW(), error_code = NULL
+       WHERE migration_id = '001_idempotency'`
+    );
+  }
+});
+
 test('migration runner rejects non-transactional migration statements', async (t) => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'brain-invalid-migration-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
