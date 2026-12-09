@@ -18,7 +18,8 @@ const LEDGER_COLUMN_CONTRACT = [
   { column_name: 'execution_mode', data_type: 'text', not_null: true, default_expression: null }
 ];
 const REQUIRED_LEDGER_CHECKS = [
-  ['migration_id', '~', '^[0-9]{3}_[a-z0-9_]+
+  ['migration_id', '~', '^[0-9]{3}_[a-z0-9_]+$'],
+  ['checksum', '~', '^[0-9a-f]{64}$'],
   ['status', 'started', 'failed', 'applied'],
   ['execution_mode', 'transactional'],
   ['status', 'applied', 'completed_at', 'error_code']
