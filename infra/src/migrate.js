@@ -200,9 +200,8 @@ function validateMigrationLedgerSchema(columns, constraints) {
 
   const hasPrimaryKey = constraints.some((constraint) =>
     constraint.contype === 'p' &&
-    Array.isArray(constraint.columns) &&
-    constraint.columns.length === 1 &&
-    constraint.columns[0] === 'migration_id'
+    typeof constraint.definition === 'string' &&
+    constraint.definition.trim().toLowerCase().replace(/"/g, '') === 'primary key (migration_id)'
   );
   if (!hasPrimaryKey) invalid('LEDGER_PRIMARY_KEY_MISSING');
 
@@ -264,15 +263,7 @@ async function ensureMigrationLedger(client) {
 
   const constraints = await client.query(
     `SELECT constraint_row.contype,
-            pg_get_constraintdef(constraint_row.oid) AS definition,
-            ARRAY(
-              SELECT attribute.attname
-              FROM unnest(constraint_row.conkey) WITH ORDINALITY AS key_column(attnum, ordinal)
-              JOIN pg_attribute AS attribute
-                ON attribute.attrelid = constraint_row.conrelid
-               AND attribute.attnum = key_column.attnum
-              ORDER BY key_column.ordinal
-            ) AS columns
+            pg_get_constraintdef(constraint_row.oid) AS definition
      FROM pg_constraint AS constraint_row
      WHERE constraint_row.conrelid = 'brain_meta.schema_migrations'::regclass`
   );
