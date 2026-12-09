@@ -42,7 +42,7 @@ function safeSqlState(error) {
 }
 
 function requiredConnectionString(value) {
-  if (typeof value !== 'string' || value.length === 0) {
+  if (typeof value !== 'string' || value.trim().length === 0) {
     throw migrationError('MIGRATOR_DATABASE_URL_REQUIRED');
   }
   return value;
