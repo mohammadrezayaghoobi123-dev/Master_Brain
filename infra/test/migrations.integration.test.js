@@ -776,7 +776,12 @@ test('migration SQL validation rejects transaction-prohibited PostgreSQL stateme
     ['alter_database_set_tablespace', 'ALTER DATABASE brain SET TABLESPACE runtime_probe;'],
     ['discard_all', 'DISCARD ALL;'],
     ['alter_subscription_default_refresh', 'ALTER SUBSCRIPTION runtime_probe SET PUBLICATION runtime_publication;'],
-    ['alter_subscription_implicit_refresh_true', 'ALTER SUBSCRIPTION runtime_probe ADD PUBLICATION runtime_publication WITH (refresh = true);']
+    ['alter_subscription_implicit_refresh_true', 'ALTER SUBSCRIPTION runtime_probe ADD PUBLICATION runtime_publication WITH (refresh = true);'],
+    ['advisory_unlock', 'SELECT pg_advisory_unlock(1296127041, 1);'],
+    ['advisory_unlock_shared', 'SELECT pg_advisory_unlock_shared(1296127041, 1);'],
+    ['advisory_unlock_all', 'SELECT pg_advisory_unlock_all();'],
+    ['advisory_unlock_in_cte', 'WITH released AS (SELECT pg_advisory_unlock_all()) SELECT * FROM released;'],
+    ['advisory_unlock_after_sql_comment', 'SELECT 1; /* lock control */ SELECT pg_advisory_unlock(1296127041, 1);']
   ];
 
   for (const [migrationId, sql] of cases) {
