@@ -16,7 +16,7 @@ Remove PostgreSQL superuser privileges from the API connection and establish a d
 - `brain_migrator` is the only service role permitted to SET ROLE to `brain_owner`; membership is non-inheriting and SET-only.
 - Bootstrap is idempotent and can adopt the existing schema, transfer ownership of known application tables and owned sequences, and apply least-privilege grants.
 - A single migration runner applies ordered SQL files under a session advisory lock, with SHA-256 checksums and durable started/failed/applied ledger states.
-- Version 1 remains Single Workspace: no `tenant_id`, tenant RLS, or trust in `source.user_id`.
+- Version 1 remains Single Workspace: no `tenant_id` or tenant RLS. `source.user_id` remains untrusted source metadata and never establishes authenticated identity.
 - Fresh installation and existing-volume adoption are independently tested.
 
 ## Non-goals and anti-goals
@@ -48,7 +48,7 @@ Remove PostgreSQL superuser privileges from the API connection and establish a d
 - `public.memory_idempotency`: SELECT, INSERT, UPDATE.
 - `public.brain_entries`: SELECT, INSERT, DELETE.
 - `public.brain_entry_idempotency`: SELECT, INSERT, UPDATE.
-- Runtime receives USAGE but not CREATE on `public`; it receives no access to `brain_meta`.
+- `brain_owner` receives USAGE and CREATE on `public` so the non-login owner can create/own application objects; `brain_migrator` can exercise that authority only after explicit `SET ROLE`. Runtime receives USAGE but not CREATE on `public`; it receives no access to `brain_meta`.
 - No UPDATE on `brain_entries`, TRUNCATE, REFERENCES, TRIGGER, object ownership, or migration-ledger access.
 
 ### Bootstrap and migration lifecycle

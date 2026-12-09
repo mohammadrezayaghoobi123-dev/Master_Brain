@@ -44,31 +44,33 @@
 - Runtime uses `DATABASE_URL` as `brain_runtime`.
 - Integration cleanup uses `TEST_ADMIN_DATABASE_URL`; application requests and read assertions use the API Runtime pool.
 
-- [ ] **Step 1: Add a failing runtime identity test**
+- [x] **Step 1: Add a failing runtime identity test**
 
 Add a PostgreSQL integration test asserting `current_user = 'brain_runtime'`, Runtime role attributes are all least-privilege, Runtime is not a member of owner/migrator, Runtime does not own application tables, and it has exactly the required table/sequence/schema permissions.
 
-- [ ] **Step 2: Verify RED on the current workflow**
+- [x] **Step 2: Verify RED on the current workflow**
 
 Run: GitHub Actions workflow `Runtime Build and Contract CI` on this branch after pushing only the test change.  
 Expected: the new assertion fails because the current API connection reports `brain`, not `brain_runtime`; no unrelated setup/import failure.
 
-- [ ] **Step 3: Implement idempotent bootstrap**
+- [x] **Step 3: Implement idempotent bootstrap**
 
 Create/normalize `brain_owner`, `brain_migrator`, and `brain_runtime` using safely quoted password literals; grant `brain_owner` membership to `brain_migrator` with INHERIT FALSE and SET TRUE; create `brain_meta`; revoke Runtime/PUBLIC broad rights on the four known application tables; transfer existing table and owned-sequence ownership; apply the exact Runtime grant matrix. Keep all bootstrap work in one transaction.
 
-- [ ] **Step 4: Move CI Runtime traffic to the restricted role**
+- [x] **Step 4: Move CI Runtime traffic to the restricted role**
 
 Set CI `DATABASE_URL` to `brain_runtime`, keep administrator credentials in `DATABASE_ADMIN_URL` and test cleanup only, run bootstrap after the legacy schema setup, and change the integration test's initial TRUNCATE to use the test-only admin pool.
 
-- [ ] **Step 5: Verify GREEN**
+- [x] **Step 5: Verify GREEN**
 
 Run: `Runtime Build and Contract CI` on the exact new commit.  
 Expected: role contract, runtime integration, auth, Docker build/smoke, and dependency audit pass with no skipped database integration tests.
 
-- [ ] **Step 6: Commit the independently passing role deliverable**
+- [x] **Step 6: Commit the independently passing role deliverable**
 
 Commit message: `feat(backend): provision least-privilege database roles`.
+
+**Execution evidence (2026-12-09):** RED was observed on commit `1712fe8d656c` in Runtime CI run `48295283649`; the new test failed in the integration-test step because the API connection still authenticated as `brain`. GREEN was observed on commit `215350827962` in Runtime CI run `48296936713`: 48 passed, 0 failed, 0 skipped; bootstrap completed twice; Compose validation, container build, and container health smoke passed. Root CI run `48296936765` also succeeded. Intermediate bootstrap corrections were recorded in commits `87b77d0`, `87b81a9`, and `c90b838`.
 
 ### Task 2: Add the transactional migration runner
 
