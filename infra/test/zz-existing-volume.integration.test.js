@@ -39,11 +39,13 @@ test('existing-volume bootstrap preserves legacy rows and adopts least-privilege
   await adminClient.connect();
 
   let fixtureClient;
+  let sequenceAuditClient;
   let runtimeClient;
   let migratorClient;
 
   t.after(async () => {
     await closeClient(fixtureClient);
+    await closeClient(sequenceAuditClient);
     await closeClient(runtimeClient);
     await closeClient(migratorClient);
     await adminClient.query(
@@ -85,7 +87,9 @@ test('existing-volume bootstrap preserves legacy rows and adopts least-privilege
   fixtureClient = null;
 
   await runBootstrap({ databaseAdminUrl: adminUrl });
-  const staleSequenceGrant = await adminClient.query(
+  sequenceAuditClient = new Client({ connectionString: adminUrl });
+  await sequenceAuditClient.connect();
+  const staleSequenceGrant = await sequenceAuditClient.query(
     `SELECT has_sequence_privilege(
        'brain_migrator',
        'public.memory_idempotency_legacy_sequence',
