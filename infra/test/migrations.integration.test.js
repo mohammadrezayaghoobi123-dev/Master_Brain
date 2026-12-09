@@ -751,6 +751,19 @@ test('migration runner rejects an explicitly invalid connection string instead o
   }
 });
 
+
+test('migration runner rejects whitespace-only connection strings before opening a connection', async () => {
+  assert.ok(
+    process.env.MIGRATOR_DATABASE_URL,
+    'MIGRATOR_DATABASE_URL must be present for the connection validation contract'
+  );
+
+  await assert.rejects(
+    runMigrations({ connectionString: '   ' }),
+    (error) => error && error.code === 'MIGRATOR_DATABASE_URL_REQUIRED'
+  );
+});
+
 test('migration runner rejects invalid migrator credentials without changing the ledger or retaining its lock', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
