@@ -754,32 +754,42 @@ test('migration SQL validation ignores comments and quoted SQL payloads', async 
   await assert.doesNotReject(loadMigrations(directory));
 });
 
-test('migration SQL validation rejects prohibited top-level statements regardless of line layout', async (t) => {
+test('migration SQL validation rejects transaction-prohibited PostgreSQL statements across supported syntax forms', async (t) => {
   const cases = [
     ['commit_after_statement', 'SELECT 1; COMMIT; SELECT 2;'],
     ['rollback_after_comment', 'SELECT 1; /* separator */ ROLLBACK;'],
     ['start_transaction', 'SELECT 1; START TRANSACTION;'],
     ['refresh_materialized_view_concurrently', 'REFRESH MATERIALIZED VIEW CONCURRENTLY public.runtime_probe;'],
-    ['reindex_with_options_concurrently', 'REINDEX (VERBOSE) TABLE CONCURRENTLY public.runtime_probe;'],
-    ['create_tablespace', "CREATE TABLESPACE runtime_probe LOCATION '/tmp/brain-runtime-probe';"],
-    ['drop_tablespace', 'DROP TABLESPACE runtime_probe;'],
-    ['discard_all', 'DISCARD ALL;'],
+    ['create_index_concurrently', 'CREATE INDEX CONCURRENTLY runtime_probe_idx ON public.brain_entries(created_at);'],
+    ['drop_index_concurrently', 'DROP INDEX CONCURRENTLY runtime_probe_idx;'],
+    ['reindex_with_trailing_concurrently', 'REINDEX (VERBOSE) TABLE CONCURRENTLY public.runtime_probe;'],
     ['reindex_concurrently_option', 'REINDEX (CONCURRENTLY) TABLE public.runtime_probe;'],
     ['reindex_concurrently_true_option', 'REINDEX (CONCURRENTLY TRUE, VERBOSE) TABLE public.runtime_probe;'],
+    ['reindex_schema', 'REINDEX SCHEMA public;'],
+    ['reindex_database', 'REINDEX DATABASE brain;'],
+    ['reindex_system', 'REINDEX SYSTEM brain;'],
+    ['create_database', 'CREATE DATABASE runtime_probe;'],
+    ['drop_database', 'DROP DATABASE runtime_probe;'],
+    ['create_tablespace', "CREATE TABLESPACE runtime_probe LOCATION '/tmp/brain-runtime-probe';"],
+    ['drop_tablespace', 'DROP TABLESPACE runtime_probe;'],
+    ['alter_database_set_tablespace', 'ALTER DATABASE brain SET TABLESPACE runtime_probe;'],
+    ['discard_all', 'DISCARD ALL;'],
     ['alter_subscription_default_refresh', 'ALTER SUBSCRIPTION runtime_probe SET PUBLICATION runtime_publication;'],
     ['alter_subscription_implicit_refresh_true', 'ALTER SUBSCRIPTION runtime_probe ADD PUBLICATION runtime_publication WITH (refresh = true);']
   ];
 
   for (const [migrationId, sql] of cases) {
-    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'brain-unsafe-sql-'));
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
-    await fs.writeFile(path.join(directory, '003_' + migrationId + '.sql'), sql, 'utf8');
+    await t.test(migrationId, async (subtest) => {
+      const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'brain-unsafe-migration-'));
+      subtest.after(() => fs.rm(directory, { recursive: true, force: true }));
+      await fs.writeFile(path.join(directory, '003_' + migrationId + '.sql'), sql, 'utf8');
 
-    await assert.rejects(
-      loadMigrations(directory),
-      (error) => error && error.code === 'MIGRATION_NON_TRANSACTIONAL_SQL_UNSUPPORTED',
-      migrationId + ' must be rejected before the migration runner opens a transaction'
-    );
+      await assert.rejects(
+        loadMigrations(directory),
+        (error) => error && error.code === 'MIGRATION_NON_TRANSACTIONAL_SQL_UNSUPPORTED',
+        migrationId + ' must be rejected before the migration runner opens a transaction'
+      );
+    });
   }
 });
 
@@ -792,9 +802,10 @@ test('migration SQL validation allows explicit transaction-safe opt-outs and nes
     path.join(directory, '003_safe_modes.sql'),
     [
       'ALTER SUBSCRIPTION runtime_probe SET PUBLICATION runtime_publication WITH (refresh = false);',
+      'ALTER SUBSCRIPTION runtime_probe ADD PUBLICATION runtime_publication WITH (refresh = false);',
       'REINDEX (CONCURRENTLY FALSE, VERBOSE TRUE) TABLE public.runtime_probe;',
       'WITH nested AS (SELECT (1 + (2)) AS value) SELECT * FROM nested;'
-    ].join('\\n'),
+    ].join('\n'),
     'utf8'
   );
 
