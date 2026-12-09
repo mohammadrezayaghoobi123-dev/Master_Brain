@@ -1067,6 +1067,7 @@ test('server-side termination after durable started state releases the session l
       'terminated PostgreSQL backend to disappear'
     );
 
+    await controller.query('SET ROLE brain_owner');
     const ledger = await controller.query(
       'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
       [migrationId]
@@ -1076,6 +1077,7 @@ test('server-side termination after durable started state releases the session l
       "SELECT to_regclass('public.migration_server_terminate_started_probe') AS relation"
     );
     assert.equal(relation.rows[0].relation, null);
+    await controller.query('RESET ROLE');
 
     const observer = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
     await observer.connect();
@@ -1110,6 +1112,7 @@ test('server-side termination after durable started state releases the session l
       child.kill('SIGKILL');
       await waitForChildExit();
     }
+    await controller.query('RESET ROLE').catch(() => {});
     owner = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
     try {
       await owner.connect();

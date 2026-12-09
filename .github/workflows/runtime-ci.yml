@@ -86,7 +86,7 @@ jobs:
           CREATE ROLE brain_test_controller LOGIN PASSWORD 'controller_test_password';
           GRANT CONNECT ON DATABASE brain_test TO brain_test_controller;
           GRANT pg_read_all_stats, pg_signal_backend TO brain_test_controller;
-          GRANT USAGE ON SCHEMA brain_meta TO brain_test_controller;
+          GRANT USAGE ON SCHEMA brain_meta, public TO brain_test_controller;
           GRANT SELECT ON TABLE brain_meta.schema_migrations TO brain_test_controller;
           SQL
 
