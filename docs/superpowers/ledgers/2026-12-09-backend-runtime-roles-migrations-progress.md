@@ -60,3 +60,15 @@
 - Checksum drift, missing files, order gaps, and unsupported non-transactional SQL fail closed.
 - Compose does not mount legacy init DDL; API cannot receive administrator or migrator credentials.
 - Existing-volume adoption is tested with data markers and ownership/grant checks; production backup/restore rehearsal remains a deployment prerequisite, not a completed action.
+
+
+## Follow-up hardening: stale Migrator object grants
+
+- Hostile review found that role-membership normalization did not remove pre-existing direct table/sequence grants from `brain_migrator`. Such grants could survive adoption of a legacy database and violate the intended least-privilege boundary.
+- Added a regression test that deliberately grants all table and sequence privileges in `public` to `brain_migrator`, reruns bootstrap, and asserts the direct privileges are removed.
+- TDD RED: Runtime CI run `48303622590` failed only at the new regression test: 59 passed / 1 failed. The observed privileges remained true before the fix, proving the test exercised the gap.
+- Atomic fix: bootstrap now revokes `brain_migrator` privileges on each managed application table and its owned sequence, and excludes the Migrator role from owner default table/sequence privileges. The intended explicit `SET ROLE brain_owner` path remains intact.
+- Exact final implementation commit: `7d63c1b3474420893409b301828db72a6e95ab2b`.
+- Exact-head Runtime CI run `48303660086`: SUCCESS; 60 passed / 0 failed / 0 skipped; bootstrap, migrations, idempotency, Compose validation, dependency audit, production image build, and container health smoke all passed.
+- Exact-head root CI run `48303660164`: SUCCESS; core CI gate, secrets scan, capabilities, contracts, and structure checks passed. Production checklist and Production Gate were skipped, so this is not production approval.
+- No merge, deployment, production database access, or live volume mutation was performed.
