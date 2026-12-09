@@ -268,3 +268,36 @@ test('bootstrap normalizes the complete brain_owner role membership graph', {
   );
   assert.deepEqual(ownerGrantedRoles.rows, []);
 });
+
+
+test('migration runner rejects excessive brain_owner role memberships', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await admin.connect();
+
+  t.after(async () => {
+    await admin.query('REVOKE brain_owner FROM brain_owner_membership_probe').catch(() => {});
+    await admin.query('REVOKE pg_read_all_data FROM brain_owner').catch(() => {});
+    await admin.query('DROP ROLE IF EXISTS brain_owner_membership_probe').catch(() => {});
+    await admin.end();
+  });
+
+  const { runMigrations } = require('../src/migrate');
+
+  await admin.query('GRANT pg_read_all_data TO brain_owner');
+  await assert.rejects(
+    runMigrations(),
+    (error) => error && error.code === 'MIGRATION_OWNER_ROLE_MEMBERSHIP_INVALID'
+  );
+
+  await admin.query('REVOKE pg_read_all_data FROM brain_owner');
+  await admin.query('DROP ROLE IF EXISTS brain_owner_membership_probe');
+  await admin.query('CREATE ROLE brain_owner_membership_probe NOLOGIN');
+  await admin.query('GRANT brain_owner TO brain_owner_membership_probe');
+
+  await assert.rejects(
+    runMigrations(),
+    (error) => error && error.code === 'MIGRATION_OWNER_EXTRA_MEMBER'
+  );
+});
