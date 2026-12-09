@@ -401,6 +401,72 @@ test('bootstrap removes global and schema default USAGE from future custom types
 });
 
 
+test('bootstrap restricts database CONNECT to Runtime and Migrator', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await admin.connect();
+
+  t.after(async () => {
+    const restore = await admin.query(
+      "SELECT format('REVOKE CONNECT ON DATABASE %I FROM brain_owner, brain_runtime, brain_migrator', current_database()) AS revoke_statement, " +
+      "format('GRANT CONNECT ON DATABASE %I TO PUBLIC', current_database()) AS grant_statement"
+    ).catch(() => null);
+    if (restore && restore.rows[0]) {
+      await admin.query(restore.rows[0].revoke_statement).catch(() => {});
+      await admin.query(restore.rows[0].grant_statement).catch(() => {});
+    }
+    await admin.end();
+  });
+
+  const seed = await admin.query(
+    "SELECT format('GRANT CONNECT ON DATABASE %I TO PUBLIC, brain_owner, brain_runtime, brain_migrator', current_database()) AS statement"
+  );
+  await admin.query(seed.rows[0].statement);
+
+  const { runBootstrap } = require('../src/bootstrap');
+  await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
+
+  const result = await admin.query(
+    'SELECT ' +
+      "has_database_privilege('brain_runtime', current_database(), 'CONNECT') AS runtime_connect, " +
+      "has_database_privilege('brain_migrator', current_database(), 'CONNECT') AS migrator_connect, " +
+      "has_database_privilege('brain_owner', current_database(), 'CONNECT') AS owner_connect, " +
+      'NOT EXISTS (' +
+        "SELECT 1 FROM aclexplode(COALESCE(database_row.datacl, acldefault('d', database_row.datdba))) privilege " +
+        "WHERE privilege.grantee = 0 AND privilege.privilege_type = 'CONNECT'" +
+      ') AS no_public_database_connect, ' +
+      'EXISTS (' +
+        "SELECT 1 FROM aclexplode(COALESCE(database_row.datacl, acldefault('d', database_row.datdba))) privilege " +
+        "WHERE privilege.grantee = (SELECT oid FROM pg_roles WHERE rolname = 'brain_runtime') " +
+        "AND privilege.privilege_type = 'CONNECT'" +
+      ') AS runtime_direct_connect, ' +
+      'EXISTS (' +
+        "SELECT 1 FROM aclexplode(COALESCE(database_row.datacl, acldefault('d', database_row.datdba))) privilege " +
+        "WHERE privilege.grantee = (SELECT oid FROM pg_roles WHERE rolname = 'brain_migrator') " +
+        "AND privilege.privilege_type = 'CONNECT'" +
+      ') AS migrator_direct_connect, ' +
+      'NOT EXISTS (' +
+        "SELECT 1 FROM aclexplode(COALESCE(database_row.datacl, acldefault('d', database_row.datdba))) privilege " +
+        "WHERE privilege.grantee = (SELECT oid FROM pg_roles WHERE rolname = 'brain_owner') " +
+        "AND privilege.privilege_type = 'CONNECT'" +
+      ') AS no_owner_direct_connect ' +
+    'FROM pg_database database_row ' +
+    'WHERE database_row.datname = current_database()'
+  );
+
+  assert.deepEqual(result.rows[0], {
+    runtime_connect: true,
+    migrator_connect: true,
+    owner_connect: false,
+    no_public_database_connect: true,
+    runtime_direct_connect: true,
+    migrator_direct_connect: true,
+    no_owner_direct_connect: true
+  });
+});
+
+
 test('bootstrap removes TEMPORARY database grants from PUBLIC and all application roles', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
