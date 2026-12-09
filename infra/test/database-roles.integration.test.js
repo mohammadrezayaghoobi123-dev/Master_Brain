@@ -401,6 +401,58 @@ test('bootstrap removes global and schema default USAGE from future custom types
 });
 
 
+test('bootstrap removes TEMPORARY database grants from PUBLIC and all application roles', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const admin = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await admin.connect();
+
+  t.after(async () => {
+    const revoke = await admin.query(
+      "SELECT format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC, brain_owner, brain_runtime, brain_migrator', current_database()) AS statement"
+    ).catch(() => null);
+    if (revoke && revoke.rows[0]) {
+      await admin.query(revoke.rows[0].statement).catch(() => {});
+    }
+    await admin.end();
+  });
+
+  const grant = await admin.query(
+    "SELECT format('GRANT TEMPORARY ON DATABASE %I TO PUBLIC, brain_owner, brain_runtime, brain_migrator', current_database()) AS statement"
+  );
+  await admin.query(grant.rows[0].statement);
+
+  const { runBootstrap } = require('../src/bootstrap');
+  await runBootstrap({ databaseAdminUrl: process.env.TEST_ADMIN_DATABASE_URL });
+
+  const result = await admin.query(
+    'SELECT ' +
+      "has_database_privilege('brain_runtime', current_database(), 'TEMPORARY') AS runtime_temporary, " +
+      "has_database_privilege('brain_migrator', current_database(), 'TEMPORARY') AS migrator_temporary, " +
+      "has_database_privilege('brain_owner', current_database(), 'TEMPORARY') AS owner_temporary, " +
+      'NOT EXISTS (' +
+        "SELECT 1 FROM aclexplode(COALESCE(database_row.datacl, acldefault('d', database_row.datdba))) privilege " +
+        "WHERE privilege.grantee = 0 AND privilege.privilege_type = 'TEMPORARY'" +
+      ') AS no_public_database_temporary, ' +
+      'NOT EXISTS (' +
+        "SELECT 1 FROM aclexplode(COALESCE(database_row.datacl, acldefault('d', database_row.datdba))) privilege " +
+        "WHERE privilege.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('brain_owner', 'brain_runtime', 'brain_migrator')) " +
+        "AND privilege.privilege_type = 'TEMPORARY'" +
+      ') AS no_application_role_database_temporary ' +
+    'FROM pg_database database_row ' +
+    'WHERE database_row.datname = current_database()'
+  );
+
+  assert.deepEqual(result.rows[0], {
+    runtime_temporary: false,
+    migrator_temporary: false,
+    owner_temporary: false,
+    no_public_database_temporary: true,
+    no_application_role_database_temporary: true
+  });
+});
+
+
 test('bootstrap removes database CREATE grants from PUBLIC and all application roles', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
