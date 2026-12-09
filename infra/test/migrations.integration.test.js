@@ -75,8 +75,8 @@ const validLedgerColumns = [
 
 const validLedgerConstraints = [
   { contype: 'p', columns: ['migration_id'], definition: 'PRIMARY KEY (migration_id)' },
-  { contype: 'c', columns: [], definition: "CHECK ((migration_id ~ '^[0-9]{3}_[a-z0-9_]+')" ) },
-  { contype: 'c', columns: [], definition: "CHECK ((checksum ~ '^[0-9a-f]{64}')" ) },
+  { contype: 'c', columns: [], definition: "CHECK ((migration_id ~ '^[0-9]{3}_[a-z0-9_]+')" },
+  { contype: 'c', columns: [], definition: "CHECK ((checksum ~ '^[0-9a-f]{64}')" },
   { contype: 'c', columns: [], definition: "CHECK ((status = ANY (ARRAY['started'::text, 'failed'::text, 'applied'::text])))" },
   { contype: 'c', columns: [], definition: "CHECK ((execution_mode = 'transactional'::text))" },
   { contype: 'c', columns: [], definition: 'CHECK (((status <> applied) OR ((completed_at IS NOT NULL) AND (error_code IS NULL))))' }
