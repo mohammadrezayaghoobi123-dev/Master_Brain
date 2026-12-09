@@ -1,6 +1,7 @@
 'use strict';
 
 const { test } = require('node:test');
+const { Pool } = require('pg');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -13,6 +14,9 @@ process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://brain:brain_t
 process.env.RATE_LIMIT_MAX = '1000';
 
 const { app, pool } = require('../src/index');
+const testAdminPool = new Pool({
+  connectionString: process.env.TEST_ADMIN_DATABASE_URL || process.env.DATABASE_URL
+});
 
 test('Runtime DB_QUERY_TIMEOUT_MS cancels a PostgreSQL statement that exceeds its deadline', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
@@ -45,7 +49,7 @@ test('Runtime DB_QUERY_TIMEOUT_MS cancels a PostgreSQL statement that exceeds it
 test('PostgreSQL append idempotency is atomic under concurrent requests', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
-  await pool.query('TRUNCATE TABLE brain_entry_idempotency, brain_entries, memory_idempotency, memory RESTART IDENTITY CASCADE');
+  await testAdminPool.query('TRUNCATE TABLE brain_entry_idempotency, brain_entries, memory_idempotency, memory RESTART IDENTITY CASCADE');
 
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {
@@ -56,6 +60,7 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
     await pool.end();
+    await testAdminPool.end();
   });
 
   const baseUrl = 'http://127.0.0.1:' + server.address().port;

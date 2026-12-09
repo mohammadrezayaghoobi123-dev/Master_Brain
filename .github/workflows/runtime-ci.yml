@@ -35,7 +35,12 @@ jobs:
     env:
       NODE_ENV: test
       API_TOKEN: runtime-ci-token-not-a-secret
-      DATABASE_URL: postgres://brain:brain_test_password@127.0.0.1:5432/brain_test
+      DATABASE_URL: postgres://brain_runtime:runtime_test_password@127.0.0.1:5432/brain_test
+      DATABASE_ADMIN_URL: postgres://brain:brain_test_password@127.0.0.1:5432/brain_test
+      MIGRATOR_DATABASE_URL: postgres://brain_migrator:migrator_test_password@127.0.0.1:5432/brain_test
+      TEST_ADMIN_DATABASE_URL: postgres://brain:brain_test_password@127.0.0.1:5432/brain_test
+      BRAIN_RUNTIME_DB_PASSWORD: runtime_test_password
+      BRAIN_MIGRATOR_DB_PASSWORD: migrator_test_password
       RUN_DB_INTEGRATION_TESTS: "1"
     steps:
       - name: Checkout
@@ -58,6 +63,9 @@ jobs:
           psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/init.sql
           psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/001_idempotency.sql
           psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/002_brain_entries_contract.sql
+
+      - name: Bootstrap least-privilege database roles
+        run: node infra/src/bootstrap.js
 
       - name: Run runtime and PostgreSQL integration tests
         run: npm test --prefix infra

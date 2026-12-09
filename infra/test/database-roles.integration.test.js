@@ -62,7 +62,7 @@ test('API database connection uses the least-privilege brain_runtime role', {
        has_table_privilege(current_user, 'public.brain_entries', 'TRUNCATE') AS entries_truncate,
        has_table_privilege(current_user, 'public.brain_entry_idempotency', 'UPDATE') AS brain_idempotency_update,
        pg_has_role(current_user, 'brain_owner', 'MEMBER') AS owner_member,
-       pg_has_role(current_user, 'brain_migrator', 'MEMBER') AS migrator_member`
+       pg_has_role(current_user, 'brain_migrator', 'MEMBER') AS migrator_member,\n       has_sequence_privilege(current_user, pg_get_serial_sequence('public.memory', 'id'), 'USAGE') AS memory_sequence_usage`
   );
 
   assert.deepEqual(privileges.rows[0], {
