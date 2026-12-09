@@ -699,11 +699,9 @@ test('concurrent migration runners serialize on the session advisory lock', {
   const secondRun = runMigrations({ migrationsDir: directory });
   await waitForActivity(
     (rows) => rows.some((row) =>
-      row.wait_event_type === 'Lock' &&
-      row.wait_event === 'advisory' &&
-      row.query.includes('pg_advisory_lock')
+      row.query.includes('pg_try_advisory_lock')
     ),
-    'second runner to wait on the session advisory lock'
+    'second runner to retry the non-blocking session advisory lock'
   );
 
   const [first, second] = await Promise.all([firstRun, secondRun]);
