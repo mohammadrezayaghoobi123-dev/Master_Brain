@@ -783,6 +783,7 @@ test('migration SQL validation rejects transaction-prohibited PostgreSQL stateme
     ['advisory_unlock_schema_qualified', 'SELECT pg_catalog.pg_advisory_unlock_all();'],
     ['advisory_unlock_quoted_identifier', 'SELECT "pg_advisory_unlock_all"();']
     ,['advisory_unlock_dynamic_sql', "DO $body$ BEGIN EXECUTE 'SELECT pg_catalog.pg_advisory_unlock_all()'; END $body$;"]
+    ,['dynamic_sql_in_dollar_block', "DO $body$ BEGIN EXECUTE 'SELECT 1'; END $body$;"]
   ];
 
   for (const [migrationId, sql] of cases) {
