@@ -48,14 +48,14 @@ Remove PostgreSQL superuser privileges from the API connection and establish a d
 - `public.memory_idempotency`: SELECT, INSERT, UPDATE.
 - `public.brain_entries`: SELECT, INSERT, DELETE.
 - `public.brain_entry_idempotency`: SELECT, INSERT, UPDATE.
-- `brain_owner` receives USAGE and CREATE on `public` so the non-login owner can create/own application objects; `brain_migrator` can exercise that authority only after explicit `SET ROLE`. Runtime receives USAGE but not CREATE on `public`; it receives no access to `brain_meta`.
+- Bootstrap revokes all privileges on `public` from `PUBLIC` and the three application roles, then grants USAGE and CREATE to `brain_owner`, USAGE only to `brain_runtime`, and no direct privilege to `brain_migrator`. Migrator can exercise Owner's schema authority only after explicit `SET ROLE`. Runtime receives no access to `brain_meta`.
 - No UPDATE on `brain_entries`, TRUNCATE, REFERENCES, TRIGGER, object ownership, or migration-ledger access.
 
 ### Bootstrap and migration lifecycle
 
 - Bootstrap connects using the existing administrator credential, creates/normalizes the three application roles, creates `brain_meta`, transfers ownership of existing application tables and their owned sequences, revokes broad inherited privileges on those objects, and grants the exact runtime permissions.
 - Bootstrap normalizes inbound and outbound role memberships, preserving only `brain_migrator` → `brain_owner` with INHERIT FALSE, SET TRUE, ADMIN FALSE.
-- Bootstrap revokes all Database privileges from `PUBLIC`, `brain_owner`, `brain_runtime`, and `brain_migrator`, then grants only Database `CONNECT` directly to `brain_runtime` and `brain_migrator`. It does not grant Database `CREATE` or `TEMPORARY`; the one-shot `brain` superuser remains bootstrap-only.
+- Bootstrap revokes all Database privileges from `PUBLIC`, `brain_owner`, `brain_runtime`, and `brain_migrator`, then grants only Database `CONNECT` directly to `brain_runtime` and `brain_migrator`. It does not grant Database `CREATE` or `TEMPORARY`; the one-shot `brain` superuser remains bootstrap-only. It separately resets the `public` schema ACL and grants only Owner USAGE/CREATE and Runtime USAGE; Migrator and PUBLIC receive no direct Schema privilege.
 - Bootstrap resets global defaults for schemas and global plus `public`-schema defaults for tables, sequences, functions/procedures, and types, revoking default grants from `PUBLIC`, Runtime, and Migrator. Per-schema defaults are additive to global defaults; new migration objects require explicit same-transaction Runtime grants where needed.
 - Migration runner connects using `MIGRATOR_DATABASE_URL`, obtains a session advisory lock on its dedicated connection, switches to `brain_owner`, and applies lexicographically ordered `NNN_name.sql` files.
 - Ledger lives in `brain_meta.schema_migrations`, outside Runtime's schema access. It records migration ID, SHA-256 checksum, status, start/completion timestamps, sanitized error code, and execution mode.

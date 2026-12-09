@@ -21,6 +21,7 @@
 - Bootstrap must neutralize global and `public`-schema default ACLs for tables, sequences, functions/procedures, and types created by `brain_owner`, plus global default ACLs for schemas; each future object receives only explicit same-transaction Runtime grants.
 - Bootstrap must enforce the exact role graph: only `brain_migrator` may SET ROLE to `brain_owner`; Migrator has no inbound members or extra memberships; Runtime has no inbound or outbound memberships; Owner has no inbound memberships and only Migrator as a member.
 - Database ACLs must be fail-closed: revoke all database privileges from PUBLIC and application roles, grant only CONNECT to Runtime and Migrator, and grant neither CREATE nor TEMPORARY to application roles.
+- `public` schema ACLs must be fail-closed: grant USAGE/CREATE only to Owner, USAGE only to Runtime, and no direct privilege to Migrator or PUBLIC; Migrator acts as Owner only after SET ROLE.
 - The SQL guard is not a full parser or catalog-aware analyzer; partitioned-object REINDEX and procedural/dynamic SQL remain PostgreSQL-runtime validated.
 - All credentials are environment-supplied; none are committed.
 - Keep `mode=semantic` returning the existing 501 contract.
@@ -31,6 +32,7 @@
 - A pre-existing global or schema-level default ACL must not leak table, sequence, function/procedure, or type privileges to `PUBLIC`, Runtime, or Migrator when a future object is created; a global schema default ACL must not grant USAGE/CREATE on newly created schemas.
 - No unintended inbound or outbound role memberships may grant privilege escalation or role-switch paths.
 - Database-level grants must not expose CREATE, TEMPORARY, or broad PUBLIC CONNECT; only the Runtime and Migrator service identities may connect using application-role credentials.
+- Schema-level grants must not leave implicit `PUBLIC` or Migrator USAGE on `public`; direct schema rights must match the Owner/Runtime/Migrator matrix.
 - A process crash after a migration starts but before commit must leave a safely retryable state.
 - A process crash after commit but before the client receives confirmation must not reapply the migration.
 - A changed migration file must fail closed rather than silently alter an applied migration.
@@ -153,6 +155,7 @@ Commit message: `feat(backend): provision least-privilege database roles`.
 - Global and `public`-schema default ACLs for tables, sequences, functions/procedures, and types, plus global schema default ACLs, fail closed; new Runtime access is explicitly granted and integration-tested.
 - Role membership graph exactly matches the Owner/Migrator/Runtime contract and has PostgreSQL integration coverage.
 - Database ACLs grant CONNECT only to Runtime and Migrator; CREATE and TEMPORARY are revoked from PUBLIC and all application roles.
+- `public` schema grants match the intended matrix: Owner USAGE/CREATE, Runtime USAGE, no Migrator or PUBLIC privileges outside SET ROLE.
 - Fresh install and legacy-volume adoption both pass.
 - PR #19 remains unchanged and Draft/Open/Unmerged.
 - No merge, deployment, or live database operation occurs.
