@@ -7,17 +7,11 @@ const { Client } = require('pg');
 test('API database connection uses the least-privilege brain_runtime role', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
-  const client = new Client({
-    connectionString: process.env.DATABASE_URL
-  });
-
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
   t.after(() => client.end());
 
-  const identity = await client.query(
-    'SELECT current_user AS role_name'
-  );
-
+  const identity = await client.query('SELECT current_user AS role_name');
   assert.equal(
     identity.rows[0].role_name,
     'brain_runtime',
@@ -25,17 +19,10 @@ test('API database connection uses the least-privilege brain_runtime role', {
   );
 
   const role = await client.query(
-    `SELECT
-       rolsuper,
-       rolcreatedb,
-       rolcreaterole,
-       rolreplication,
-       rolbypassrls,
-       rolinherit
+    `SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls, rolinherit
      FROM pg_roles
      WHERE rolname = current_user`
   );
-
   assert.equal(role.rowCount, 1);
   assert.deepEqual(role.rows[0], {
     rolsuper: false,
@@ -62,7 +49,8 @@ test('API database connection uses the least-privilege brain_runtime role', {
        has_table_privilege(current_user, 'public.brain_entries', 'TRUNCATE') AS entries_truncate,
        has_table_privilege(current_user, 'public.brain_entry_idempotency', 'UPDATE') AS brain_idempotency_update,
        pg_has_role(current_user, 'brain_owner', 'MEMBER') AS owner_member,
-       pg_has_role(current_user, 'brain_migrator', 'MEMBER') AS migrator_member,\n       has_sequence_privilege(current_user, pg_get_serial_sequence('public.memory', 'id'), 'USAGE') AS memory_sequence_usage`
+       pg_has_role(current_user, 'brain_migrator', 'MEMBER') AS migrator_member,
+       has_sequence_privilege(current_user, pg_get_serial_sequence('public.memory', 'id'), 'USAGE') AS memory_sequence_usage`
   );
 
   assert.deepEqual(privileges.rows[0], {
@@ -80,8 +68,67 @@ test('API database connection uses the least-privilege brain_runtime role', {
     entries_truncate: false,
     brain_idempotency_update: true,
     owner_member: false,
-    migrator_member: false
+    migrator_member: false,
+    memory_sequence_usage: true
   });
+
+  const ownership = await client.query(
+    `SELECT COUNT(*)::int AS owned_count
+     FROM pg_class object
+     JOIN pg_roles owner ON owner.oid = object.relowner
+     WHERE object.relnamespace = 'public'::regnamespace
+       AND object.relname = ANY($1::text[])
+       AND owner.rolname = current_user`,
+    [['memory', 'memory_idempotency', 'brain_entries', 'brain_entry_idempotency']]
+  );
+  assert.equal(ownership.rows[0].owned_count, 0, 'Runtime must not own application objects');
 });
 
-// This regression test must fail until Runtime is separated from the bootstrap role.
+test('brain_migrator can SET ROLE brain_owner without inheriting owner privileges', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const client = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
+  await client.connect();
+  t.after(() => client.end());
+
+  const identity = await client.query(
+    `SELECT current_user AS role_name,
+            rolinherit,
+            rolsuper,
+            rolcreatedb,
+            rolcreaterole,
+            rolreplication,
+            rolbypassrls
+     FROM pg_roles
+     WHERE rolname = current_user`
+  );
+  assert.deepEqual(identity.rows[0], {
+    role_name: 'brain_migrator',
+    rolinherit: false,
+    rolsuper: false,
+    rolcreatedb: false,
+    rolcreaterole: false,
+    rolreplication: false,
+    rolbypassrls: false
+  });
+
+  const membership = await client.query(
+    `SELECT inherit_option, set_option, admin_option
+     FROM pg_auth_members
+     WHERE member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+       AND roleid = (SELECT oid FROM pg_roles WHERE rolname = 'brain_owner')`
+  );
+  assert.deepEqual(membership.rows[0], {
+    inherit_option: false,
+    set_option: true,
+    admin_option: false
+  });
+
+  await client.query('SET ROLE brain_owner');
+  const ownerIdentity = await client.query('SELECT current_user AS role_name');
+  assert.equal(ownerIdentity.rows[0].role_name, 'brain_owner');
+
+  await client.query('RESET ROLE');
+  const resetIdentity = await client.query('SELECT current_user AS role_name');
+  assert.equal(resetIdentity.rows[0].role_name, 'brain_migrator');
+});

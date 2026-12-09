@@ -29,7 +29,7 @@ async function createOrAlterRole(client, roleName, attributes, password) {
 
   if (password !== undefined) {
     const formatted = await client.query(
-      'SELECT format($1, $2) AS statement',
+      'SELECT format($1::text, $2::text) AS statement',
       [statement + ' PASSWORD %L', password]
     );
     statement = formatted.rows[0].statement;
@@ -50,7 +50,7 @@ async function revokeRoleMemberships(client, memberName) {
 
   for (const membership of memberships.rows) {
     const formatted = await client.query(
-      "SELECT format('REVOKE %I FROM %I', $1, $2) AS statement",
+      "SELECT format('REVOKE %I FROM %I', $1::text, $2::text) AS statement",
       [membership.granted_role, memberName]
     );
     await client.query(formatted.rows[0].statement);
@@ -66,7 +66,7 @@ async function transferExistingApplicationOwnership(client) {
     if (!exists.rows[0].present) continue;
 
     const formatted = await client.query(
-      "SELECT format('ALTER TABLE %I.%I OWNER TO brain_owner', 'public', $1) AS statement",
+      "SELECT format('ALTER TABLE %I.%I OWNER TO brain_owner', 'public', $1::text) AS statement",
       [table.name]
     );
     await client.query(formatted.rows[0].statement);
@@ -92,7 +92,7 @@ async function transferExistingApplicationOwnership(client) {
 
   for (const sequence of sequences.rows) {
     const formatted = await client.query(
-      "SELECT format('ALTER SEQUENCE %I.%I OWNER TO brain_owner', $1, $2) AS statement",
+      "SELECT format('ALTER SEQUENCE %I.%I OWNER TO brain_owner', $1::text, $2::text) AS statement",
       [sequence.schema_name, sequence.sequence_name]
     );
     await client.query(formatted.rows[0].statement);
@@ -118,13 +118,13 @@ async function applyRuntimeGrants(client) {
     if (!exists.rows[0].present) continue;
 
     const formatted = await client.query(
-      "SELECT format('REVOKE ALL PRIVILEGES ON TABLE %I.%I FROM PUBLIC, brain_runtime', 'public', $1) AS statement",
+      "SELECT format('REVOKE ALL PRIVILEGES ON TABLE %I.%I FROM PUBLIC, brain_runtime', 'public', $1::text) AS statement",
       [table.name]
     );
     await client.query(formatted.rows[0].statement);
 
     const grant = await client.query(
-      "SELECT format('GRANT ' || $1 || ' ON TABLE %I.%I TO brain_runtime', 'public', $2) AS statement",
+      "SELECT format('GRANT ' || $1::text || ' ON TABLE %I.%I TO brain_runtime', 'public', $2::text) AS statement",
       [table.privileges, table.name]
     );
     await client.query(grant.rows[0].statement);
@@ -150,13 +150,13 @@ async function applyRuntimeGrants(client) {
 
   for (const sequence of sequences.rows) {
     const revoke = await client.query(
-      "SELECT format('REVOKE ALL PRIVILEGES ON SEQUENCE %I.%I FROM PUBLIC, brain_runtime', $1, $2) AS statement",
+      "SELECT format('REVOKE ALL PRIVILEGES ON SEQUENCE %I.%I FROM PUBLIC, brain_runtime', $1::text, $2::text) AS statement",
       [sequence.schema_name, sequence.sequence_name]
     );
     await client.query(revoke.rows[0].statement);
 
     const grant = await client.query(
-      "SELECT format('GRANT USAGE ON SEQUENCE %I.%I TO brain_runtime', $1, $2) AS statement",
+      "SELECT format('GRANT USAGE ON SEQUENCE %I.%I TO brain_runtime', $1::text, $2::text) AS statement",
       [sequence.schema_name, sequence.sequence_name]
     );
     await client.query(grant.rows[0].statement);
