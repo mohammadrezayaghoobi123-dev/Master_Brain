@@ -132,3 +132,12 @@
 - Runtime CI exact-head run `48320077971`: SUCCESS; **72 passed / 0 failed / 0 skipped**. Fresh bootstrap and three migrations succeeded; strict schema-drift tests, crash recovery, concurrent-runner serialization, and ambiguous-commit recovery passed; dependency audit reported zero vulnerabilities; production container build and health smoke passed.
 - Root CI exact-head run `48320078129`: SUCCESS; CI Gate passed. Production Gate was skipped; this is not production approval.
 - Branch HEAD: `50461f2fd4710f9f244d2da5f2afd395d3bb0fcc`. PR #19 remains OPEN / DRAFT / UNMERGED; it is 58 commits ahead and 0 behind. No merge, deployment, production database access, or live volume mutation occurred.
+
+
+## Follow-up hardening: one-to-one ledger CHECK invariant matching
+
+- Added a hostile schema fixture that combines the migration-ID and checksum regular-expression invariants into one CHECK while replacing the second required CHECK with an unrelated extra constraint. This preserves the total constraint count and proves that a count-only check is insufficient.
+- The regression initially passed through the old validator, demonstrating that one CHECK definition could satisfy multiple required fragments. The validator now consumes each CHECK definition at most once while matching the five independent required invariants, then rejects any unmatched CHECK.
+- Runtime CI exact-head run `48321408784`: SUCCESS; **73 passed / 0 failed / 0 skipped**. The combined-constraint regression, strict column/constraint drift tests, NOT VALID rejection, crash recovery, concurrent-runner serialization, and ambiguous-commit recovery passed. Dependency audit reported zero vulnerabilities; production container build and health smoke passed.
+- Root CI exact-head run `48321408488`: SUCCESS; CI Gate passed. Production Gate was skipped; this is not production approval.
+- Branch HEAD: `27c843be9df7f97b2dd5d52475bd4eec731e8e32`. PR #19 remains OPEN / DRAFT / UNMERGED; it is 62 commits ahead and 0 behind. No merge, deployment, production database access, or live volume mutation occurred.
