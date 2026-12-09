@@ -235,6 +235,69 @@ test('a failed migration can be retried unchanged after its external prerequisit
   );
 });
 
+test('concurrent migration runners serialize on the session advisory lock', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_concurrency_probe';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']:
+      'SELECT pg_sleep(4);\\n' +
+      'CREATE TABLE public.migration_concurrency_probe (id INTEGER PRIMARY KEY);\\n'
+  });
+
+  const observer = await connectAsOwner(t);
+  const waitForActivity = async (predicate, description) => {
+    const deadline = Date.now() + 3000;
+    while (Date.now() < deadline) {
+      const result = await observer.query(
+        `SELECT pid, state, wait_event_type, wait_event, query
+         FROM pg_stat_activity
+         WHERE usename = 'brain_migrator'
+           AND pid <> pg_backend_pid()`
+      );
+      if (predicate(result.rows)) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.fail('Timed out waiting for PostgreSQL activity: ' + description);
+  };
+
+  const firstRun = runMigrations({ migrationsDir: directory });
+  await waitForActivity(
+    (rows) => rows.some((row) =>
+      row.state === 'active' && row.query.includes('pg_sleep(4)')
+    ),
+    'first runner to hold the migration lock while executing its migration'
+  );
+
+  const secondRun = runMigrations({ migrationsDir: directory });
+  await waitForActivity(
+    (rows) => rows.some((row) =>
+      row.wait_event_type === 'Lock' &&
+      row.wait_event === 'advisory' &&
+      row.query.includes('pg_advisory_lock')
+    ),
+    'second runner to wait on the session advisory lock'
+  );
+
+  const [first, second] = await Promise.all([firstRun, secondRun]);
+  assert.deepEqual(first, {
+    applied: [migrationId],
+    skipped: expectedMigrationIds
+  });
+  assert.deepEqual(second, {
+    applied: [],
+    skipped: [...expectedMigrationIds, migrationId]
+  });
+
+  const state = await observer.query(
+    'SELECT status FROM brain_meta.schema_migrations WHERE migration_id = $1',
+    [migrationId]
+  );
+  assert.equal(state.rows[0].status, 'applied');
+
+  await removeMigrationArtifacts(observer, migrationId, ['migration_concurrency_probe']);
+});
+
 test('migration runner rejects the Runtime database identity', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async () => {
