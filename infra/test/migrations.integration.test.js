@@ -849,6 +849,58 @@ test('migration SQL validation permits CREATE SUBSCRIPTION when it does not crea
 });
 
 
+
+test('a lost advisory-lock acquisition acknowledgement releases the session lock on close', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  const migrationId = '900_lock_ack_loss_probe';
+  const directory = await makeMigrationDirectory(t, {
+    [migrationId + '.sql']: 'CREATE TABLE public.migration_lock_ack_loss_probe (id INTEGER PRIMARY KEY);\\n'
+  });
+  const observer = new Client({ connectionString: process.env.MIGRATOR_DATABASE_URL });
+  await observer.connect();
+  t.after(() => observer.end());
+
+  const originalQuery = Client.prototype.query;
+  let acknowledgementLost = false;
+  try {
+    Client.prototype.query = async function (...args) {
+      const query = typeof args[0] === 'string' ? args[0] : args[0] && args[0].text;
+      const result = await originalQuery.apply(this, args);
+      if (query && query.includes('pg_try_advisory_lock') && !acknowledgementLost) {
+        acknowledgementLost = true;
+        throw new Error('SIMULATED_ADVISORY_LOCK_ACKNOWLEDGEMENT_LOSS');
+      }
+      return result;
+    };
+
+    await assert.rejects(
+      runMigrations({ migrationsDir: directory }),
+      (error) => error && error.message === 'SIMULATED_ADVISORY_LOCK_ACKNOWLEDGEMENT_LOSS'
+    );
+  } finally {
+    Client.prototype.query = originalQuery;
+  }
+
+  assert.equal(acknowledgementLost, true);
+  const lockProbe = await observer.query(
+    'SELECT pg_try_advisory_lock(1296127041, 1) AS acquired'
+  );
+  assert.equal(lockProbe.rows[0].acquired, true);
+  const unlocked = await observer.query(
+    'SELECT pg_advisory_unlock(1296127041, 1) AS released'
+  );
+  assert.equal(unlocked.rows[0].released, true);
+
+  const retry = await runMigrations({ migrationsDir: directory });
+  assert.deepEqual(retry, {
+    applied: [migrationId],
+    skipped: expectedMigrationIds
+  });
+  const owner = await connectAsOwner(t);
+  await removeMigrationArtifacts(owner, migrationId, ['migration_lock_ack_loss_probe']);
+});
+
 test('migration runner releases its advisory lock after post-acquisition ledger validation failure', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
