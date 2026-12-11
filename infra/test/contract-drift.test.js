@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, '..', '..');
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8');
 
 const runtime = read('infra/src/index.js');
+const auth = read('infra/src/auth.js');
 const initSql = read('infra/init.sql');
 const migrationSql = read('infra/migrations/002_brain_entries_contract.sql');
 const apiContract = read('CONTRACTS/api_contract.md');
@@ -80,7 +81,29 @@ test('idempotency and legacy storage boundaries remain explicit in the contract'
   assert.match(runtime, /brain-entry-request-v1\\n/);
   assert.match(apiContract, /Idempotency-Key/);
   assert.match(apiContract, /409/);
-  assert.match(dataContract, /retention is indefinite/i);
+  assert.match(dataContract, /retained indefinitely/i);
   assert.match(dataContract, /separate from legacy .memory./i);
   assert.match(initSql, /COMMENT ON TABLE brain_entry_idempotency IS[\s\S]*retained indefinitely/);
+});
+
+
+test('transport errors and rate limits are documented against runtime middleware', () => {
+  assert.match(auth, /res\.status\(401\)\.json\(\{ error: 'Unauthorized' \}\)/);
+  assert.match(runtime, /app\.use\(\['\/memory', '\/api\/brain'\], limiter\)/);
+  assert.match(runtime, /RATE_LIMIT_WINDOW_MS', 60000/);
+  assert.match(runtime, /RATE_LIMIT_MAX', 100/);
+  assert.match(runtime, /message: \{ error: 'Too many requests, please try again later' \}/);
+  assert.match(runtime, /express\.json\(\{ limit: '1mb' \}\)/);
+  assert.match(apiContract, /401[\s\S]*Unauthorized/);
+  assert.match(apiContract, /429[\s\S]*Too many requests/);
+  assert.match(apiContract, /413[\s\S]*1 MB/);
+});
+
+test('search documentation preserves LIKE wildcard and exact tag-filter semantics', () => {
+  assert.match(runtime, /ILIKE '%' \|\| queryPlaceholder \|\| '%'/);
+  assert.match(runtime, /tags && ' \+ sqlParam \+ params\.length \+ '::text\[\]'/);
+  assert.match(runtime, /rawTags\.split\(','\)\.map\(\(tag\) => tag\.trim\(\)\)/);
+  assert.match(apiContract, /% and _ inside q retain PostgreSQL LIKE wildcard semantics/);
+  assert.match(apiContract, /case-sensitively using PostgreSQL array overlap/);
+  assert.match(apiContract, /Multiple filter tags are OR-combined/);
 });
