@@ -57,7 +57,7 @@ test('API contract enum values match runtime validation sets', () => {
   assert.ok(toolLine, 'API contract source tool enum is missing');
 
   const documentedTypes = typeLine.split('|')[4].split(',').map((value) => value.trim().replaceAll(String.fromCharCode(96), ''));
-  const documentedTools = [...toolLine.matchAll(/`([^`]+)`/g)].map((item) => item[1]);
+  const documentedTools = [...toolLine.slice(toolLine.indexOf(':') + 1).matchAll(/`([^`]+)`/g)].map((item) => item[1]);
   assert.deepEqual(sorted(documentedTypes), sorted(runtimeSet('BRAIN_ENTRY_TYPES')));
   assert.deepEqual(sorted(documentedTools), sorted(runtimeSet('BRAIN_SOURCE_TOOLS')));
 });
