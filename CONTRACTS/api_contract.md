@@ -17,6 +17,11 @@ This document describes the implemented HTTP interface. It does not claim that a
 - Unknown request properties are rejected for BrainEntry creation and BrainEntry source objects.
 - Paths are relative to the Backend service root.
 
+### Common HTTP behavior
+- Every protected Brain route returns `401 { "error": "Unauthorized" }` when the bearer token is missing or invalid.
+- All `/api/brain/*` routes are rate limited. Defaults are `RATE_LIMIT_WINDOW_MS=60000` and `RATE_LIMIT_MAX=100`; configured values are validated at startup. Exceeding the limit returns `429` with `{ "error": "Too many requests, please try again later" }`.
+- JSON request bodies larger than 1 MB are rejected by the Express JSON parser with HTTP `413`. The parser's default error body is not part of the Brain API response contract.
+
 ## 2. Brain API endpoints
 
 ### GET /api/brain/health
@@ -89,8 +94,10 @@ Returns an array ordered by `created_at DESC`.
 - `limit`: integer 1–50; default 10.
 
 Search semantics:
-- `keyword`: case-insensitive substring search over `content` and `summary`.
-- `hybrid`: substring search plus PostgreSQL simple-text full-text matching and tag substring matching.
+- Both modes build PostgreSQL `ILIKE` patterns as `%` + `q` + `%`. The query is not escaped: `%` and `_` inside `q` retain PostgreSQL LIKE wildcard semantics and are not treated as literal characters.
+- `keyword`: case-insensitive `ILIKE` matching over `content` and `summary` using the pattern described above.
+- `hybrid`: the same content/summary matching plus PostgreSQL `simple` full-text matching and case-insensitive substring matching over stored tags. The same `%` and `_` wildcard behavior applies to the tag substring clause.
+- `tags`: optional comma-separated exact filter. Values are trimmed, then compared case-sensitively using PostgreSQL array overlap (`tags && ...`); an entry matches if it contains at least one listed tag. Multiple filter tags are OR-combined. This exact filter is distinct from the hybrid `q`-based tag substring clause.
 - `semantic`: unavailable; returns `501` with `{ "error": "SEMANTIC_SEARCH_UNAVAILABLE" }`.
 - Other modes return `400`.
 
