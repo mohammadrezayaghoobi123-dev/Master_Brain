@@ -51,13 +51,15 @@ test('API contract endpoint inventory matches implemented Brain routes', () => {
 });
 
 test('API contract enum values match runtime validation sets', () => {
-  const typeField = apiContract.match(/"type": "([^"]+)"/);
-  const toolField = apiContract.match(/"tool": "([^"]+)"/);
+  const typeField = apiContract.match(/^\\|\\s*`type`\\s*\\|\\s*string\\s*\\|\\s*yes\\s*\\|\\s*([^|]+)\\|/m);
+  const toolField = apiContract.match(/Required `tool`: ([^\\n]+)/);
   assert.ok(typeField, 'API contract BrainEntry type enum is missing');
   assert.ok(toolField, 'API contract source tool enum is missing');
 
-  assert.deepEqual(sorted(typeField[1].split('|')), sorted(runtimeSet('BRAIN_ENTRY_TYPES')));
-  assert.deepEqual(sorted(toolField[1].split('|')), sorted(runtimeSet('BRAIN_SOURCE_TOOLS')));
+  const documentedTypes = [...typeField[1].matchAll(/`([^`]+)`/g)].map((item) => item[1]);
+  const documentedTools = [...toolField[1].matchAll(/`([^`]+)`/g)].map((item) => item[1]);
+  assert.deepEqual(sorted(documentedTypes), sorted(runtimeSet('BRAIN_ENTRY_TYPES')));
+  assert.deepEqual(sorted(documentedTools), sorted(runtimeSet('BRAIN_SOURCE_TOOLS')));
 });
 
 test('semantic search remains explicitly unavailable and never silently succeeds', () => {
