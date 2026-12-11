@@ -51,13 +51,13 @@ test('API contract endpoint inventory matches implemented Brain routes', () => {
 });
 
 test('API contract enum values match runtime validation sets', () => {
-  const typeField = apiContract.match(/^\\|\\s*`type`\\s*\\|\\s*string\\s*\\|\\s*yes\\s*\\|\\s*([^|]+)\\|/m);
-  const toolField = apiContract.match(/Required `tool`: ([^\\n]+)/);
-  assert.ok(typeField, 'API contract BrainEntry type enum is missing');
-  assert.ok(toolField, 'API contract source tool enum is missing');
+  const typeLine = apiContract.split('\n').find((line) => line.startsWith('| `type` |'));
+  const toolLine = apiContract.split('\n').find((line) => line.startsWith('- Required `tool`:'));
+  assert.ok(typeLine, 'API contract BrainEntry type enum is missing');
+  assert.ok(toolLine, 'API contract source tool enum is missing');
 
-  const documentedTypes = [...typeField[1].matchAll(/`([^`]+)`/g)].map((item) => item[1]);
-  const documentedTools = [...toolField[1].matchAll(/`([^`]+)`/g)].map((item) => item[1]);
+  const documentedTypes = typeLine.split('|')[4].split(',').map((value) => value.trim().replaceAll(String.fromCharCode(96), ''));
+  const documentedTools = toolLine.slice(toolLine.indexOf(':') + 1).split(',').map((value) => value.trim().replaceAll(String.fromCharCode(96), ''));
   assert.deepEqual(sorted(documentedTypes), sorted(runtimeSet('BRAIN_ENTRY_TYPES')));
   assert.deepEqual(sorted(documentedTools), sorted(runtimeSet('BRAIN_SOURCE_TOOLS')));
 });
