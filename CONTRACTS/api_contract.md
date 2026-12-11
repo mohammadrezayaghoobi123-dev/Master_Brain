@@ -107,7 +107,7 @@ Success response:
 ```
 - `200`: search result; `400`: invalid query/mode/type/tags/limit; `501`: semantic search unavailable; `500`: internal/database failure.
 
-**Consumer constraint:** the Hub TypeScript union includes `semantic`, but this Backend implementation does not support it. Consumers must treat `501` as explicit unavailability, never as an empty successful result.
+**Consumer constraint:** the Hub TypeScript union includes `semantic`, but this Backend implementation does not support it. Consumers MUST treat `501` as explicit unavailability, never as an empty successful result, and MUST NOT retry or substitute `keyword` or `hybrid` automatically.
 
 ### GET /api/brain/stats
 **Authentication:** required. Returns:
