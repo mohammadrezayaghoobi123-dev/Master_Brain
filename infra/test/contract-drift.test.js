@@ -109,3 +109,8 @@ test('search documentation preserves LIKE wildcard and exact tag-filter semantic
   assert.match(apiContract, /case-sensitively using PostgreSQL array overlap/);
   assert.match(apiContract, /Multiple filter tags are OR-combined/);
 });
+test('stats contract preserves nullable lastUpdated for an empty BrainEntry store', () => {
+  assert.match(runtime, /MAX\\(created_at\\) AS last_updated/);
+  assert.match(runtime, /const lastUpdated = summary\\.rows\\[0\\]\\.last_updated\\s*\\?\\s*new Date\\(summary\\.rows\\[0\\]\\.last_updated\\)\\.toISOString\\(\\)\\s*:\\s*null;/);
+  assert.match(apiContract, /lastUpdated: ISO-8601 string or `null` when empty/);
+});
