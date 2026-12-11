@@ -112,5 +112,5 @@ test('search documentation preserves LIKE wildcard and exact tag-filter semantic
 test('stats contract preserves nullable lastUpdated for an empty BrainEntry store', () => {
   assert.match(runtime, /MAX\(created_at\) AS last_updated/);
   assert.match(runtime, /const lastUpdated = summary\.rows\[0\]\.last_updated\s*\?\s*new Date\(summary\.rows\[0\]\.last_updated\)\.toISOString\(\)\s*:\s*null;/);
-  assert.match(apiContract, /lastUpdated: ISO-8601 string or `null` when empty/);
+  assert.match(apiContract, /`lastUpdated`: ISO-8601 string or `null` when empty/);
 });
