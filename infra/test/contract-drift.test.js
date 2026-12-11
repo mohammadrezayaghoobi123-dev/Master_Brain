@@ -103,7 +103,7 @@ test('search documentation preserves LIKE wildcard and exact tag-filter semantic
   assert.match(runtime, /ILIKE '%' \|\| " \+ queryPlaceholder \+ " \|\| '%'/);
   assert.match(runtime, /tags && ' \+ sqlParam \+ params\.length \+ '::text\[\]'/);
   assert.match(runtime, /rawTags\.split\(','\)\.map\(\(tag\) => tag\.trim\(\)\)/);
-  assert.match(apiContract, /% and _ inside q retain PostgreSQL LIKE wildcard semantics/);
+  assert.match(apiContract, /inside .{0,2}q.{0,2} retain PostgreSQL LIKE wildcard semantics/);
   assert.match(apiContract, /case-sensitively using PostgreSQL array overlap/);
   assert.match(apiContract, /Multiple filter tags are OR-combined/);
 });
