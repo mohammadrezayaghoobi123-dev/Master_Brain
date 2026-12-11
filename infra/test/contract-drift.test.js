@@ -96,11 +96,11 @@ test('transport errors and rate limits are documented against runtime middleware
   assert.match(runtime, /express\.json\(\{ limit: '1mb' \}\)/);
   assert.match(apiContract, /401[\s\S]*Unauthorized/);
   assert.match(apiContract, /429[\s\S]*Too many requests/);
-  assert.match(apiContract, /413[\s\S]*1 MB/);
+  assert.match(apiContract, /1 MB[\s\S]*413/);
 });
 
 test('search documentation preserves LIKE wildcard and exact tag-filter semantics', () => {
-  assert.match(runtime, /ILIKE '%' \|\| queryPlaceholder \|\| '%'/);
+  assert.match(runtime, /ILIKE '%' \|\| " \+ queryPlaceholder \+ " \|\| '%'/);
   assert.match(runtime, /tags && ' \+ sqlParam \+ params\.length \+ '::text\[\]'/);
   assert.match(runtime, /rawTags\.split\(','\)\.map\(\(tag\) => tag\.trim\(\)\)/);
   assert.match(apiContract, /% and _ inside q retain PostgreSQL LIKE wildcard semantics/);
