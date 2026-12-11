@@ -1,178 +1,185 @@
-# API Contract
+# Master Brain Backend API Contract
 
-> **REGEL:** Frontend und Backend dürfen NUR das verwenden, was hier steht.
-> Änderungen nur mit expliziter Genehmigung: `ÄNDERUNG ERLAUBT: ...`
+**Contract version:** 1.2.0
+**Status:** Source-aligned documentation
+**Implementation baseline:** `infra/src/index.js` at `489d086d38f46165084c7b6c5bf918be83f9fa0a`
+**Database baseline:** `infra/init.sql` at the same commit
+**Consumer baseline:** Master Brain MCP Hub `src/brain/client.ts` and `src/types/index.ts` at Hub main `07c0a5c392a50fbd1b4adde93be033f406e76243`
 
-**Version:** 1.0.0
-**Letzte Änderung:** YYYY-MM-DD
+This document describes the implemented HTTP interface. It does not claim that an endpoint is deployed or reachable in a particular environment. A deployment must be verified separately.
 
----
+## 1. Conventions
 
-## Konventionen
+- Requests and JSON responses use UTF-8 JSON.
+- Protected routes require `Authorization: Bearer <API_TOKEN>`.
+- The Hub configures its `BRAIN_API_KEY`; it must match the Backend `API_TOKEN`.
+- Only `GET /api/brain/health` is public within the Brain API.
+- Error responses use `{ "error": "..." }`. Error strings are machine-significant only where explicitly listed below.
+- Unknown request properties are rejected for BrainEntry creation and BrainEntry source objects.
+- All route paths below are relative to the Backend service root.
 
-### Request Format
-- Content-Type: `application/json`
-- Auth: `Authorization: Bearer <token>`
+## 2. Brain API endpoints
 
-### Response Format
-```json
-// Erfolg
-{
-  "data": { ... }
-}
+### GET /api/brain/health
 
-// oder direkt das Objekt
-{ ... }
+**Authentication:** none.
 
-// Liste
-[{ ... }, { ... }]
-```
+Checks database connectivity with `SELECT 1`.
 
-### Error Format
-```json
-{
-  "error": "Kurze Fehlermeldung"
-}
+- `200`: `{ "status": "ok", "version": "<version>" }`
+- `500`: `{ "status": "error" }`
 
-// oder detailliert
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Beschreibung",
-    "details": { "field": "Fehler" }
-  }
-}
-```
+### POST /api/brain/entries
 
-### HTTP Status Codes
-| Code | Bedeutung |
-|------|-----------|
-| 200 | OK |
-| 201 | Created |
-| 400 | Bad Request (Validation Error) |
-| 401 | Unauthorized |
-| 403 | Forbidden |
-| 404 | Not Found |
-| 429 | Too Many Requests |
-| 500 | Internal Server Error |
+**Authentication:** required.
 
----
+Creates one BrainEntry in `brain_entries`.
 
-## System Endpoints (PFLICHT)
+**Request fields**
 
-### GET /health
-**Auth:** Keine
-**Rate Limit:** Keine
+| Field | Type | Required | Constraints |
+|---|---|---:|---|
+| `type` | string | yes | One of `decision`, `fix`, `learning`, `pattern`, `preference`, `config`, `error`, `context`, `conversation` |
+| `content` | string | yes | Maximum 10,000 characters; empty string is accepted by current validation |
+| `summary` | string | no | Maximum 200 characters |
+| `tags` | string[] | yes | 1–10 non-empty strings |
+| `source` | object | yes | `tool` plus optional fields below; unknown fields rejected |
+| `metadata` | object | no | JSON object; defaults to `{}` |
 
-**Response 200:**
-```json
-{
-  "status": "ok",
-  "timestamp": "2026-01-18T12:00:00Z",
-  "version": "1.0.0",
-  "db": {
-    "status": "connected",
-    "latency_ms": 5
-  }
-}
-```
+**Source fields**
 
-**Response 500:**
-```json
-{
-  "status": "error",
-  "timestamp": "2026-01-18T12:00:00Z",
-  "db": {
-    "status": "disconnected",
-    "error": "Connection refused"
-  }
-}
-```
+| Field | Type | Required | Constraints |
+|---|---|---:|---|
+| `tool` | string | yes | `claude-code`, `codex`, `cursor`, `api`, `manual`, or `auto-memory` |
+| `session_id` | string | no | Optional string |
+| `project` | string | no | Optional string |
+| `file` | string | no | Optional string |
+| `user_id` | string | no | Optional string |
 
-### GET /api-docs
-**Auth:** Keine
-**Response:** Swagger UI HTML
+**Idempotency extension**
 
----
+- `Idempotency-Key` is optional.
+- When supplied, it must contain 1–255 printable ASCII characters (code points 33–126).
+- The receiver hashes canonical JSON of the request using SHA-256 with prefix `brain-entry-request-v1\n`.
+- A previously unseen key creates the entry and stores the response receipt in the same database transaction.
+- Reusing the key with the same request returns the stored response with `200`.
+- Reusing the key with a different request returns `409`.
+- Invalid key syntax returns `400`.
+- Receipts are stored in `brain_entry_idempotency`; the schema comment specifies indefinite retention.
 
-## Auth Endpoints (falls benötigt)
+**Responses**
 
-### POST /auth/login
-**Auth:** Keine
+- `201`: newly created BrainEntry.
+- `200`: idempotent replay of the original BrainEntry.
+- `400`: invalid body, unsupported property, invalid source, or invalid idempotency key.
+- `409`: idempotency key reused with a different request.
+- `500`: internal/database failure.
 
-**Request:**
+**BrainEntry response shape**
+
 ```json
 {
-  "email": "user@example.com",
-  "password": "secret"
+  "id": "UUID string",
+  "type": "decision",
+  "content": "Example",
+  "summary": "Optional summary",
+  "tags": ["example"],
+  "source": { "tool": "api" },
+  "timestamp": "2026-12-11T00:00:00.000Z",
+  "metadata": {}
 }
 ```
 
-**Response 200:**
+The server assigns `id` and `timestamp`. `summary` is omitted when absent in storage; `metadata` is returned as an object.
+
+### GET /api/brain/recent
+
+**Authentication:** required.
+
+Query parameters:
+- `limit`: integer 1–50; default 10.
+- `type`: optional BrainEntry type enum.
+
+Returns an array of BrainEntry objects ordered by `created_at DESC`.
+
+- `200`: array.
+- `400`: invalid limit or type.
+- `500`: internal/database failure.
+
+### GET /api/brain/search
+
+**Authentication:** required.
+
+Query parameters:
+- `q`: required non-empty string, maximum 500 characters.
+- `mode`: `keyword` or `hybrid`; default `hybrid`.
+- `type`: optional BrainEntry type enum.
+- `tags`: optional comma-separated tag filters; each resulting tag is limited to 255 characters.
+- `limit`: integer 1–50; default 10.
+
+**Implemented search semantics**
+
+- `keyword`: case-insensitive substring search over `content` and `summary`.
+- `hybrid`: the same substring search plus PostgreSQL simple-text full-text matching and tag substring matching.
+- `semantic`: explicitly unavailable; returns `501` with `{ "error": "SEMANTIC_SEARCH_UNAVAILABLE" }`.
+- Any other mode returns `400`.
+
+A successful response is:
 ```json
 {
-  "token": "eyJ...",
-  "user": {
-    "id": "uuid",
-    "email": "user@example.com"
-  }
+  "entries": [],
+  "total": 0,
+  "query": "example",
+  "mode": "hybrid"
 }
 ```
 
-**Errors:** 400, 401, 429
+- `200`: search result.
+- `400`: invalid query, mode, type, tags, or limit.
+- `501`: semantic search unavailable.
+- `500`: internal/database failure.
 
----
+**Important consumer constraint:** the Hub type currently includes `semantic` in its TypeScript union, but this Backend implementation does not support it. Consumers must treat the Backend's `501` response as an explicit unavailable capability, not as an empty successful result.
 
-## Business Endpoints
+### GET /api/brain/stats
 
-### [ENDPOINT_NAME]
-**Method:** GET/POST/PUT/DELETE
-**Path:** /path
-**Auth:** Required/None
+**Authentication:** required.
 
-**Request:**
-```json
-{
-  "field": "type"
-}
-```
+Returns:
+- `totalEntries`: integer.
+- `entriesByType`: object keyed by BrainEntry type.
+- `entriesBySource`: object keyed by source tool.
+- `lastUpdated`: ISO-8601 string or `null` when empty.
+- `storageSize`: PostgreSQL human-readable relation size string.
 
-**Response 200:**
-```json
-{
-  "field": "value"
-}
-```
+- `200`: statistics object.
+- `500`: internal/database failure.
 
-**Errors:** 400, 401, 404, 500
+### DELETE /api/brain/entries/:id
 
----
+**Authentication:** required.
 
-## Pagination (Standard)
+- `:id` must be a UUID.
+- `200`: `{ "ok": true }` when one row is deleted.
+- `400`: invalid UUID.
+- `404`: no matching entry.
+- `500`: internal/database failure.
 
-Für Listen-Endpoints:
+Deletion applies to the BrainEntry row. This endpoint does not document deletion of idempotency receipts.
 
-**Query Parameters:**
-- `limit` (default: 20, max: 100)
-- `offset` (default: 0)
+## 3. Separate legacy Memory API
 
-**Response:**
-```json
-{
-  "data": [...],
-  "pagination": {
-    "total": 100,
-    "limit": 20,
-    "offset": 0,
-    "has_more": true
-  }
-}
-```
+The legacy `/memory/append` API and `memory` / `memory_idempotency` tables are separate from the BrainEntry API and its `brain_entries` / `brain_entry_idempotency` tables. Do not conflate their payloads, identifiers, retention behavior, or storage records.
 
----
+## 4. Explicitly out of contract
 
-## Changelog
+- Semantic/vector search success.
+- Any Dashboard endpoint or runtime behavior.
+- Cross-service task, artifact, audit, or execution-status propagation.
+- Deployment identity, availability, and production acceptance.
 
-| Datum | Änderung | Genehmigt von |
-|-------|----------|---------------|
-| YYYY-MM-DD | Initial | ... |
+These capabilities require separate implementation and evidence.
+
+## 5. Change control
+
+Any implementation change that alters this contract must update the corresponding contract tests and consumer contract in the same reviewed change chain. A green unit test or source snapshot alone does not establish deployment conformance.
