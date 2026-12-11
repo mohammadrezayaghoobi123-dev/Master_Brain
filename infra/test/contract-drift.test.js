@@ -81,7 +81,7 @@ test('idempotency and legacy storage boundaries remain explicit in the contract'
   assert.match(runtime, /brain-entry-request-v1\\n/);
   assert.match(apiContract, /Idempotency-Key/);
   assert.match(apiContract, /409/);
-  assert.match(dataContract, /retained indefinitely/i);
+  assert.match(dataContract, /indefinite retention/i);
   assert.match(dataContract, /separate from legacy .memory./i);
   assert.match(initSql, /COMMENT ON TABLE brain_entry_idempotency IS[\s\S]*retained indefinitely/);
 });
