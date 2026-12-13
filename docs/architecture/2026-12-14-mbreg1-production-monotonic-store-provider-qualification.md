@@ -70,7 +70,7 @@ Create a threat-model and ownership decision for the independent witness and res
 
 The provider-neutral primary-store boundary now has a v2 scope-binding proposal in stacked Draft PRs:
 - A-side Security Engine PR #18, head `8dfe26359c46e0f64ecbb2d57ae18746cea9dedf`; exact-head CI run `49176863483` passed on Python 3.11.18 and 3.13.17; Gitar approved, no open findings.
-- B-side Cloud Connector PR #690, head `f24b46cbbb63646d0fc975146bed7d65189a71b3`; exact-head CI run `49176794488` passed, Gitar approved with 2 findings closed and no open findings. Full-history secret scan `49176794491` remained in progress at last observation.
+- B-side Cloud Connector PR #690, head `f24b46cbbb63646d0fc975146bed7d65189a71b3`; exact-head CI run `49176794488` passed, Gitar approved with 2 findings closed and no open findings. Full-history secret scan `49176794491`: PASS — 9,287 commits scanned, no leaks; merge-resolution 217/217 covered, 216 eligible, 0 unsupported, 0 unscanned. Allowlist necessity remains UNKNOWN / NECESSITY_NOT_RUN.
 
 A binds the SQLite floor database to one persisted `(registry_id, trust_domain)` pair and fails closed if a populated legacy v1 database has no scope metadata. B requires the trusted pair at verifier construction and forwards it to the store operation; its current test double isolates per pair, but B still has no persistent provider.
 
