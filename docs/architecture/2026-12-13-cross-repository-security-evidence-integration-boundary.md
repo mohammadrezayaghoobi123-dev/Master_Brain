@@ -417,7 +417,7 @@ The first A test run correctly caught a mismatch between the fixture's Base64URL
 
 - B PR #685 head `08a470442816aa350e404f681fd564b25d10713e`, CI run `49129908145`: **PASS** (239 Node tests, 214 Durable Object/Vitest tests, npm audit 0 vulnerabilities, syntax checks and Wrangler dry-runs passed). Staging smoke skipped.
 - B SonarQube Quality Gate: **PASS**, 0 new issues. Gitar review: **APPROVED**, 2 findings closed.
-- B Full History Secret Scan run `49129908177` and Gitleaks PR-diff/all-fetched-refs check remain **IN PROGRESS**.
+- B Full History Secret Scan run `49129908177`: **PASS** — 9,193 commits scanned, no leaks found; merge-resolution scan complete (217 covered, 216 eligible, 0 unsupported, 0 unscanned). Baseline report passed. Allowlist necessity remains **UNKNOWN** (`NECESSITY_NOT_RUN`). Gitleaks PR-diff/all-fetched-refs check: **PASS**, no leaks found.
 - A Security Engine PR #10 code/test head `4761aa4c15458dffe5a456352f8d81e9b449d1fa`, CI run `49129959774`: **PASS** on Python 3.11.18 and 3.13.17; 76 tests passed on each runtime. The later documentation synchronization commit is not yet verified at its exact head.
 
 This work is a preparatory step, not a resolution of the B/A protocol mismatch. A still uses legacy plain JSON/raw `request_nonce`; B's proposed `mbtg1`/hash-only nonce contract remains incompatible until a versioned A-side verifier is implemented. No production issuer/key, registry, route, workflow permission, runtime admission integration, merge, or deployment was introduced.
