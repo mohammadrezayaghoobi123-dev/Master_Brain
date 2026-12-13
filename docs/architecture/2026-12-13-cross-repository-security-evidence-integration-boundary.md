@@ -691,3 +691,6 @@ It defines:
 - Root-key rotation is an append-only authority event preserving the current revision floor, with a future activation revision and no new storage partition.
 
 The state machine is design-only and awaits protocol review and owner decisions. It does not create a witness implementation or production authority. No provider or paid resource is provisioned. Production anti-rollback remains NOT ESTABLISHED.
+
+
+The witness transaction vector fixture `docs/architecture/mbreg1-witness-transaction-v1-conformance-vectors.json` contains ten initial symbolic scenarios. JSON parsing and unique scenario IDs were checked. It is not yet consumed by A or B, and no behavioral witness conformance is claimed.
