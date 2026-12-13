@@ -565,35 +565,51 @@ The B-side positive-path test verifies the existing independent MBTG1 Ed25519 ve
 
 The next acceptance gates remain: provider-neutral revision-store interface and independently protected monotonic state; production root authority/ownership/rotation policy; B-side ledger binding; GitHub OIDC verification; atomic one-time claim; then end-to-end replay/race/restart/failover tests. No production authorization before those gates are independently evidenced.
 
-## 28. MBREG1 monotonic revision-store contract and A-side SQLite adapter refactor — Security Engine PR #16 / Cloud Connector PR #688
+## 28. MBREG1 monotonic revision-store contract and A/B verifier binding — Security Engine PR #16 / Cloud Connector PR #688 / #689
 
-### Shared contract and B-side interface
+### Shared contract
 
-- Security Engine PR #16: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/16
-- Current exact head after the A-side refactor: `d03fc6f6f158c6a59f8be95520ca3f9e43d948a3`.
-- Cloud Connector PR #688: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/688
-- B-side exact head for CI run `49171339452`: `bcba50d3c625f7d58e20b1b7909e4fae01ce4e44`.
-- B-side CI run `49171339452`: **PASS**; npm dependency audit, Node tests, JavaScript syntax, and Wrangler configuration checks completed successfully. Post-deploy staging smoke was **SKIPPED**; no deployment was performed.
-- B-side full-history secret scan `49171339449`: **PASS** for the run's scanned refs/history. This is not a claim that allowlist necessity or production security is established.
-- The B-side change defines `acceptMonotonicRevision(store, revision, payloadDigest)`, validates the request/result contract, and requires one backend `acceptRevision` operation to implement atomic compare-and-advance. The included in-memory implementation is test-only; no persistent B store is wired.
+- A-side Security Engine PR #16: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/16
+- Current exact PR #16 head: `3f7dd758412abc3a5d9290f0b40fb2db6e47bb24`.
+- B-side Cloud Connector PR #688: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/688
+- Initial exact PR #688 CI head: `bcba50d3c625f7d58e20b1b7909e4fae01ce4e44`.
+- Both sides specify the same atomic compare-and-advance semantics over a positive revision and SHA-256 digest: ACCEPTED, IDEMPOTENT, ROLLBACK_REJECTED, EQUIVOCATION_REJECTED. A backend must perform the comparison and floor advancement as one atomic operation; storage uncertainty fails closed.
 
-### A-side adapter refactor
+### A-side implementation and verification
 
-Security Engine PR #16 now also:
-- Defines typed `MonotonicRevisionStore`, `RevisionCandidate`, `RevisionDecision`, and the four required outcomes.
-- Implements `SQLiteMonotonicRevisionStore` behind the protocol.
-- Refactors `AuthenticatedRegistryAdapter` to accept an injected store; the default remains SQLite for local development and compatibility.
-- Executes SQLite compare-and-advance inside `BEGIN IMMEDIATE`, with `synchronous=FULL`; exact replay is idempotent, lower revisions are rejected, and same-revision/different-digest content is rejected as equivocation.
-- Fails closed on invalid decisions and backend exceptions.
-- Adds test coverage for injected-store selection, backend failure, rejected decisions, SQLite reconstruction/restart, and concurrent writers.
+Security Engine PR #16:
+- Defines the typed `MonotonicRevisionStore` protocol and candidate/decision/outcome types.
+- Implements `SQLiteMonotonicRevisionStore` behind the protocol and refactors `AuthenticatedRegistryAdapter` to accept a fully injected store without requiring a local database path.
+- SQLite uses `BEGIN IMMEDIATE` and `synchronous=FULL`; exact replay is idempotent, lower revisions are rejected, and same-revision/different-digest content is rejected.
+- Backend exceptions and invalid decisions fail closed.
+- Tests cover injected-store use, unavailable backend, rejected decisions, restart/reconstruction, concurrent writers, and malformed candidates.
+- Exact-head CI run `49172289822`: **PASS**, 133 tests on Python 3.11.18 and 133 tests on Python 3.13.17. Run `49172273354` also passed both Python versions.
+- An earlier run `49171954727` failed because a concurrency test used non-hexadecimal test digests; the fixture was corrected and the exact current head passed.
+- Duplicate validation PR #17 was closed as redundant; PR #16 remains the canonical A-side PR.
 
-**A-side evidence qualification:** the initial PR #16 CI run `49171343037` passed on Python 3.11.18 and 3.13.17 before the SQLite refactor commits were added. The current PR #16 head `d03fc6f6f158c6a59f8be95520ca3f9e43d948a3` has no observed exact-head CI run in this update. Therefore the refactor and its new tests are **NOT YET VERIFIED**; the earlier CI pass must not be attributed to the current head.
+**Threat boundary:** SQLite is local/dev only. It protects concurrent updates and ordinary restart while its database state remains intact; it does not prevent an attacker with host/filesystem/database restore capability from rolling the floor back.
 
-### Threat boundary and remaining gates
+### B-side verifier binding and verification
 
-- SQLite is local/dev only. `BEGIN IMMEDIATE` serializes writers and protects the floor while the database state remains intact; it does not prevent an attacker with host/filesystem/database restore capability from rolling the floor back.
-- B-side persistent store injection is not yet wired into the authenticated verifier. The existing B verifier still has no durable monotonic revision floor.
-- No independently protected monotonic state, provider failover/restore proof, production root authority/key lifecycle, Ledger claim binding, GitHub OIDC verification, or atomic one-time claim is implemented.
-- No merge, deployment, production mutation, secret/permission change, or trusted workflow activation occurred.
+Cloud Connector PR #689:
+- PR: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/689
+- Exact head: `73d43faaaadf1579c419d75f8f814147aea27939`.
+- The authenticated MBREG1 verifier now requires an injected `revisionStore.acceptRevision`.
+- After canonical parsing, freshness checks, and root Ed25519 verification, it computes SHA-256 over the exact canonical payload bytes and submits revision + digest to the store.
+- Only ACCEPTED and IDEMPOTENT may proceed to snapshot branding/key resolution. Rollback, equivocation, invalid outcomes, and storage exceptions fail closed.
+- Tests cover missing store, idempotent replay, rollback rejection, storage failure, and exact digest handoff.
+- Exact-head Cloud Connector CI run `49172360625`: **PASS** — 269 Node tests, 214 Cloudflare/Vitest tests across 27 files, npm audit 0 vulnerabilities, syntax/Wrangler checks passed. Staging post-deploy smoke was **SKIPPED**.
+- A second run `49172334265` also passed the test/audit/syntax/Wrangler steps.
+- Full-history secret scan `49172360651` remains **IN PROGRESS** at this evidence snapshot; no secret-scan pass is claimed.
 
-**Decision:** PR #16 and PR #688 remain Draft/Open/Unmerged. The next acceptance step is exact-head validation of PR #16, followed by B-side verifier/store wiring against the same interface and adversarial race/restart/failover tests. The production anti-rollback gate remains **NOT ESTABLISHED**.
+The B-side tests use an in-memory conformance double only. There is still no persistent B store, Cloudflare Durable Object implementation, independent monotonic authority, or provider failover/restore proof.
+
+### Remaining cross-repository gates
+
+- No independently protected monotonic state exists. Both A and B still require a production-grade authoritative store with durability, rollback resistance, failover, backup/restore, and adversarial recovery evidence.
+- No production root authority, key custody/rotation/revocation, or independent approval process is established.
+- No MBTG1 authoritative Ledger claim binding, GitHub OIDC verification, or atomic one-time claim is implemented.
+- No trusted-scan workflow integration, workflow authorization, merge, or deployment occurred.
+- PR #16, PR #688, and PR #689 remain Draft/Open/Unmerged.
+
+**Decision:** A-side local adapter and B-side injected-store verifier binding are now implemented and test-verified at their respective exact PR heads. This is not production anti-rollback and does not complete the Master Brain authority chain. Continue with a genuinely independent durable monotonic store design and threat model before runtime authorization.
