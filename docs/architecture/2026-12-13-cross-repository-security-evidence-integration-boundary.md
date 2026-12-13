@@ -283,3 +283,15 @@ A focused source-and-test review was completed at Cloud Connector PR #682 head `
 **REMAINING HARDENING / FUTURE CHANGE GATE:** retain a regression test that proves active membership cannot coexist with a non-zero membership authorization epoch. Any future reactivation, reinstatement, or membership replacement feature must revisit the issuer and bind the persisted epoch explicitly before it can be accepted. Do not weaken the terminal-revocation or pending-fence guards to implement reactivation.
 
 This is candidate-source and test evidence only. PR #682 is still Draft/unmerged, and this does not establish that the state machine is deployed in Cloudflare.
+
+
+## 13. Cloud Connector PR #682 exact-head CI evidence
+
+A fresh read of PR #682 metadata and its workflow jobs confirmed that its current head remains `0a9a599d414e2fb1af32fc5cd76d18b043e4c3a9`, Draft/Open/Unmerged, based on `integration/ledger-registry-terminal-receipt-v3-20261212`.
+
+Exact-head pull-request workflows:
+- Cloud Engineering Connector CI run `49039738572`: **PASS**. Job `test` completed successfully. Its log reports 317 Node tests passed, 549 Durable Object tests passed, and `npm audit` found zero vulnerabilities. The post-deploy staging smoke job was **SKIPPED**; no staging deployment/smoke result is claimed.
+- Gitleaks Allowlist Integrity run `49039738570`: **PASS**.
+- Full History Secret Scan run `49039738573`: **PASS**. Its log reports 9,154 commits scanned with no leaks found; merge-resolution coverage reports 217 covered, 216 eligible, 0 unsupported, and 0 unscanned. The log explicitly reports `NECESSITY_NOT_RUN: UNKNOWN`; therefore allowlist necessity is not a PASS.
+
+These checks support candidate-source and static CI quality only. They do not establish live identity-provider wiring, deployed TenantDirectory parity, end-to-end Backend/Hub/Security Engine trust, staging smoke, or Production readiness. PR #682 remains Draft and unmerged.
