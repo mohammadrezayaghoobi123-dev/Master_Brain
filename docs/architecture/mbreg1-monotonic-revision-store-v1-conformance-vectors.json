@@ -1,0 +1,194 @@
+{
+  "contract": "MBREG1-MonotonicRevisionStore-v1",
+  "vectorSemantics": "Each case starts from its declared initialState. Operations execute in listed order. Rejected operations MUST NOT mutate state. Digests are synthetic lowercase SHA-256-shaped test values, not hashes of payloads.",
+  "digestA": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "digestB": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "cases": [
+    {
+      "id": "empty-first-accept",
+      "initialState": null,
+      "operations": [
+        {
+          "revision": 7,
+          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "expectedOutcome": "ACCEPTED"
+        }
+      ],
+      "expectedFinalState": {
+        "revision": 7,
+        "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "id": "exact-replay-idempotent",
+      "initialState": {
+        "revision": 7,
+        "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "operations": [
+        {
+          "revision": 7,
+          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "expectedOutcome": "IDEMPOTENT"
+        }
+      ],
+      "expectedFinalState": {
+        "revision": 7,
+        "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "id": "lower-revision-rejected",
+      "initialState": {
+        "revision": 7,
+        "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "operations": [
+        {
+          "revision": 6,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "expectedOutcome": "ROLLBACK_REJECTED"
+        }
+      ],
+      "expectedFinalState": {
+        "revision": 7,
+        "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "id": "same-revision-different-digest-rejected",
+      "initialState": {
+        "revision": 7,
+        "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "operations": [
+        {
+          "revision": 7,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "expectedOutcome": "EQUIVOCATION_REJECTED"
+        }
+      ],
+      "expectedFinalState": {
+        "revision": 7,
+        "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "id": "higher-revision-advances",
+      "initialState": {
+        "revision": 7,
+        "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "operations": [
+        {
+          "revision": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "expectedOutcome": "ACCEPTED"
+        }
+      ],
+      "expectedFinalState": {
+        "revision": 8,
+        "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    {
+      "id": "advance-then-replay",
+      "initialState": {
+        "revision": 7,
+        "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "operations": [
+        {
+          "revision": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "expectedOutcome": "ACCEPTED"
+        },
+        {
+          "revision": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "expectedOutcome": "IDEMPOTENT"
+        }
+      ],
+      "expectedFinalState": {
+        "revision": 8,
+        "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    {
+      "id": "advance-then-old-revision",
+      "initialState": {
+        "revision": 7,
+        "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "operations": [
+        {
+          "revision": 9,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "expectedOutcome": "ACCEPTED"
+        },
+        {
+          "revision": 8,
+          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "expectedOutcome": "ROLLBACK_REJECTED"
+        }
+      ],
+      "expectedFinalState": {
+        "revision": 9,
+        "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    }
+  ],
+  "invalidInputs": [
+    {
+      "id": "zero-revision",
+      "revision": 0,
+      "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "REJECT_WITHOUT_STATE_CHANGE"
+    },
+    {
+      "id": "unsafe-integer-revision",
+      "revision": 9007199254740992,
+      "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "REJECT_WITHOUT_STATE_CHANGE"
+    },
+    {
+      "id": "uppercase-digest",
+      "revision": 7,
+      "payloadDigest": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "expected": "REJECT_WITHOUT_STATE_CHANGE"
+    },
+    {
+      "id": "short-digest",
+      "revision": 7,
+      "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "REJECT_WITHOUT_STATE_CHANGE"
+    }
+  ],
+  "concurrencyRequirement": {
+    "scenario": "Two concurrent operations propose revisions 8 and 9 from initial revision 7.",
+    "allowedLinearizations": [
+      [
+        {
+          "revision": 8,
+          "outcome": "ACCEPTED"
+        },
+        {
+          "revision": 9,
+          "outcome": "ACCEPTED"
+        }
+      ],
+      [
+        {
+          "revision": 9,
+          "outcome": "ACCEPTED"
+        },
+        {
+          "revision": 8,
+          "outcome": "ROLLBACK_REJECTED"
+        }
+      ]
+    ],
+    "requiredFinalState": "revision 9 with the revision-9 digest",
+    "forbidden": "Any execution ending at revision 8 or accepting revision 8 after revision 9 has committed."
+  }
+}
