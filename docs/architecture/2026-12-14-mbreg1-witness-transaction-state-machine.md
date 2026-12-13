@@ -198,7 +198,7 @@ As the shared JSON fixture is expanded and consumed by the A/B implementations, 
 18. inability to retrieve the exact payload needed for forward reconciliation;
 19. root-key rotation with same-floor preservation, old-key/new-key authorization, proof-of-possession, activation revision, lost response, and duplicate rotation request.
 
-Every vector must state expected primary state, witness state, verifier state, authorization boolean, and incident classification. Outcomes must distinguish `REJECTED`, `UNKNOWN`, and `NOT_RUN`; absence of evidence is not a pass.
+Every vector MUST provide `expectedPrimaryState` and `expectedWitnessState` as separate post-operation state oracles, plus verifier state, authorization boolean, and incident classification. Every candidate MUST bind `rootKeyId` and `policyId` as authenticated checkpoint attributes. A policy mismatch MUST be rejected before either store mutates. Outcomes must distinguish `REJECTED`, `UNKNOWN`, and `NOT_RUN`; absence of evidence is not a pass.
 
 ## 10. Mandatory independent-administration proof
 
@@ -252,3 +252,14 @@ The language-neutral fixture is:
 It contains eleven symbolic scenarios covering initial acceptance, current-head idempotency, superseded replay, primary-commit/witness-outage retry, rollback, equivocation, stale-predecessor rebase, root-key rotation without floor reset, primary restore below witness, and witness restore below primary.
 
 The fixture is currently **PROPOSED / NOT YET CONSUMED BY A OR B**. Digest, checkpoint, and proof labels are symbolic and must be replaced with real cryptographic test material by executable A/B suites. A JSON parse check passed and scenario IDs are unique. This is structural validation only, not behavioral conformance evidence.
+
+
+## 14. Vector-oracle hardening and policy binding
+
+The shared fixture now provides an explicit post-operation oracle for both stores in every scenario:
+- `expectedPrimaryState`: exact primary revision and payload digest, plus restore metadata where relevant.
+- `expectedWitnessState`: exact witness revision, payload digest, sequence, checkpoint digest, and active-root metadata where relevant.
+- Every candidate binds `rootKeyId` and `policyId`; these remain checkpoint attributes and do not alter the partition key.
+- A negative `policy-mismatch-rejected-before-store-mutation` scenario requires `IDENTITY_REJECTED`, authorization false, and byte-for-byte unchanged primary/witness logical state.
+
+These additions address the independent review gaps in the initial symbolic fixture. They improve the test oracle but do not convert symbolic values into cryptographic material and do not establish A/B behavioral conformance. The fixture remains proposed until executable consumers validate every state transition.
