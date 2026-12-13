@@ -716,3 +716,22 @@ Recommended candidate for further qualification (not approved): Cloudflare SQLit
 - No independent Gitar review is present in the PR timeline.
 
 This CI evidence applies only to the exact branch head above and does not establish runtime witness behavior, provider conformance, independent restore resistance, or production anti-rollback.
+
+
+## 34. MBREG1 witness vector hardening and Rekor monitor qualification (2026-12-14)
+
+Master_Brain PR #31 was extended after the initial protocol review.
+
+- Latest documentation branch head before the monitor-plan commit: e07fc7996d5f4083c5d94dacb16d2d15f7055d42.
+- The witness transaction fixture now contains 12 unique symbolic scenarios.
+- Every scenario includes expectedPrimaryState and expectedWitnessState as separate final-state oracles.
+- Every candidate-bearing operation binds rootKeyId and policyId; a new negative policy-mismatch scenario requires rejection before either store mutates.
+- Structural validation found 12 unique IDs, all required expected-state fields, and 27 candidate-bearing operations with both scope attributes. This is fixture structure validation only; the symbolic vectors are not consumed by A or B and are not behavioral proof.
+- Initial Gitar review on PR #31 identified exactly two documentation/fixture gaps: missing per-store final-state oracles and missing policy-mismatch coverage. Both were addressed in the latest fixture/state-machine commit; re-review is pending.
+- A Rekor monitor qualification plan now defines API-generation pinning, signed proof-bundle custody, local inclusion/consistency verification, complete tile scanning instead of search-index completeness, per-scope monitor states, independent administration, and adversarial tests.
+- Rekor operational qualification remains NOT QUALIFIED. The public endpoint's deployed API generation and end-to-end proof retrieval/monitor behavior have not been tested.
+- Cloudflare SQLite DO remains a CAS candidate only; PITR/restore rollback requires independently retained Rekor evidence and a separately administered monitor. No resource was provisioned.
+- Exact-head CI for the latest documentation commit has not yet been observed. Earlier CI on a prior SHA does not transfer.
+- PR #31 remains Draft/Open/Unmerged. No runtime, secret, account, namespace, Worker, permission, production, or deployment changes occurred.
+
+**Decision:** Continue provider qualification and adversarial protocol validation only. Production anti-rollback remains NOT ESTABLISHED.
