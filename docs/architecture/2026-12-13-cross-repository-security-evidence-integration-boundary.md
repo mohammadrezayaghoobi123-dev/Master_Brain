@@ -644,3 +644,30 @@ Cloudflare SQLite-backed Durable Objects are documented as transactional and str
 - No production root authority, witness ownership boundary, Ledger/OIDC binding, atomic one-time claim, merge, or deployment has been completed.
 
 **Decision:** Shared A/B contract vectors are now consumed and exact-head CI-tested. Production anti-rollback remains **NOT ESTABLISHED**. Keep PR #17, PR #689, and documentation PR #29 Draft/Open/Unmerged pending independent witness design approval and remaining authority-chain evidence.
+ 
+
+## 12. MBREG1 monotonic scope-binding follow-up (2026-12-14)
+
+The v1 compare-and-advance semantics were previously tested, but the singleton A-side floor and injected B-side store did not enforce registry/trust-domain isolation. This was an explicit integration gap, not proof of cross-registry authorization bypass. A follow-up v2 scope-binding change is now proposed in two stacked Draft PRs:
+
+| Side | PR / exact head | CI | Independent review |
+|---|---|---|---|
+| A — Security Engine | [PR #18](https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/18), `8dfe26359c46e0f64ecbb2d57ae18746cea9dedf` | Run `49176863483`: PASS, unit tests on Python 3.11.18 and 3.13.17 | Gitar APPROVED, High risk, no open findings |
+| B — Cloud Connector | [PR #690](https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/690), `f24b46cbbb63646d0fc975146bed7d65189a71b3` | Run `49176794488`: PASS, tests, dependency audit, JS syntax, Wrangler config checks; staging smoke SKIPPED | Gitar APPROVED, High risk, 2 findings closed / 2 total; no open findings |
+
+### v2 contract changes
+
+- The trusted verifier configuration now supplies immutable `registryId/registry_id` and `trustDomain/trust_domain`; neither value may be read from snapshot/request content.
+- A-side SQLite persists the scope tuple and refuses use of the same database under another pair within the transaction.
+- A-side SQLite refuses to auto-bind a legacy database containing an existing unscoped floor. Such a database requires an explicit, independently verified migration; it must not be assigned to whichever registry opens it first.
+- B-side verifier forwards the trusted pair to the store operation. The store contract requires atomic state keyed by the full pair; the current B implementation remains an in-memory conformance double, not a persistent provider.
+- The shared v1 fixture remains the outcome-semantics fixture. It does not by itself prove v2 tenant isolation; separate cross-scope adversarial tests cover that property.
+
+### Evidence limits and gates
+
+- Both PRs remain Draft/Open/Unmerged and are stacked on canonical implementation PRs #17 and #689.
+- B full-history secret scan run `49176794491` was still in progress at the last observation; no PASS claim is made for that scan. Allowlist necessity remains UNKNOWN until the independent full-coordinate oracle and legacy matrix are run.
+- No persistent B store, independent witness, restore authority, Ledger/OIDC binding, one-time claim, merge, or deployment is introduced.
+- The Master_Brain integration PR #29 still needs exact-head CI after its documentation update. Prior CI on an earlier docs SHA is not transferable.
+
+**Integration decision:** scope binding is now implemented and tested in the local A adapter and represented in the B verifier/store contract, but production anti-rollback remains NOT ESTABLISHED. Do not connect this path to authoritative security verdicts or downstream authorization until a persistent B provider, independent witness, restore/failover controls, and end-to-end integration evidence exist.
