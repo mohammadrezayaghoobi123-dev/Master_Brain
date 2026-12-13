@@ -533,10 +533,11 @@ The test compares every parsed record field to the fixture's `expected_payload`,
 
 Cloud Connector PR #687 adds:
 - PR: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/687
-- Exact head at this evidence checkpoint: `d9149b67af8c9c0b35527d70f5928744bacb82e8`
-- CI run `49169537681`: **PASS**, 256 Node tests, 0 failures; npm audit reported 0 vulnerabilities; syntax/Wrangler checks passed.
-- Gitar: **APPROVED**, High risk, 1 finding closed / 1 total.
-- Full-history secret scan run `49169537695`: **PASS** — 9,250 commits scanned, no leaks; merge-resolution scan covered 217/217 merges (216 eligible, 0 unsupported, 0 unscanned). Allowlist necessity remains **UNKNOWN / NOT RUN** because the independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix are not implemented; no allowlist-necessity PASS is claimed.
+- Current exact head: `b2b71e09a33bdfb2bb4726180fafa11a8e70c271`
+- CI run `49170160416`: **PASS**, 257 Node tests, 0 failures; npm audit reported 0 vulnerabilities; syntax/Wrangler checks passed.
+- Gitar current review: **APPROVED**, High risk, 1 finding closed / 1 total.
+- Full-history secret scan run `49170160521`: **PASS** — 9,256 commits scanned, no leaks; merge-resolution scan covered 217/217 merges (216 eligible, 0 unsupported, 0 unscanned).
+- Allowlist necessity remains **UNKNOWN / NOT RUN** because the independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix are not implemented; no allowlist-necessity PASS is claimed.
 
 The B-side module `cloud-engineering-connector/security-gate-registry-snapshot.js`:
 - Parses the four-segment MBREG1 v1 transport with bounded payload/signature sizes, canonical Base64URL, strict UTF-8, canonical JSON byte comparison, exact payload/record schemas, duplicate scoped-key rejection, safe-integer timestamps, freshness, and Ed25519 root signature verification.
@@ -558,7 +559,7 @@ The B-side positive-path test verifies the existing independent MBTG1 Ed25519 ve
 - B has **no persistent monotonic revision floor**. A still-fresh older signed snapshot can be replayed. Signature authenticity and freshness are not anti-rollback.
 - A-side SQLite revision-floor state remains vulnerable to host/database/filesystem rollback.
 - No production root authority, independent root approval, root-key custody/rotation/revocation, or production trust anchor exists.
-- `verifyMbtg1SignatureWithRegistry` proves only signature validity against a scoped registry key. It does not validate all MBTG1 claims, bind them to the authoritative Ledger, consume a one-time claim, verify GitHub OIDC, or authorize a workflow.
+- The verifier instance's `verifyMbtg1Signature` method proves only signature validity against a scoped registry key. It does not validate all MBTG1 claims, bind them to the authoritative Ledger, consume a one-time claim, verify GitHub OIDC, or authorize a workflow.
 - Neither PR #15 nor PR #687 is merged or deployed. No runtime, ledger, OIDC, workflow, permission, secret, or production behavior changed.
 - The B-side canonicalizer is restricted to the MBREG1 safe-integer schema; it does not claim complete RFC 8785 support for arbitrary JSON.
 
