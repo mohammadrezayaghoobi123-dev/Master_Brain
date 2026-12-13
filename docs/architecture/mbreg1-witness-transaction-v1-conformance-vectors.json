@@ -1,6 +1,6 @@
 {
   "protocol": "MBREG1-WITNESS-TRANSACTION",
-  "fixtureVersion": 1,
+  "fixtureVersion": 2,
   "status": "PROPOSED_CONFORMANCE_VECTORS_NOT_YET_CONSUMED_BY_A_OR_B",
   "normativeNotes": [
     "The monotonic partition key is protocol + registry_id + trust_domain only.",
