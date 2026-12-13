@@ -249,9 +249,9 @@ The language-neutral fixture (fixture schema version 2; protocol version remains
 
 `docs/architecture/mbreg1-witness-transaction-v1-conformance-vectors.json`
 
-It contains eleven symbolic scenarios covering initial acceptance, current-head idempotency, superseded replay, primary-commit/witness-outage retry, rollback, equivocation, stale-predecessor rebase, root-key rotation without floor reset, primary restore below witness, and witness restore below primary.
+It contains twelve symbolic scenarios: first advance, exact current-head idempotency, superseded replay after restore, primary-commit/witness-outage exact retry, rollback, same-revision equivocation, stale-predecessor rebase, root-key rotation without floor reset, primary restore below witness, witness restore below primary, correlated restore below independent evidence, and policy mismatch rejected before store mutation.
 
-The fixture is currently **PROPOSED / NOT YET CONSUMED BY A OR B**. Digest, checkpoint, and proof labels are symbolic and must be replaced with real cryptographic test material by executable A/B suites. A JSON parse check passed and scenario IDs are unique. This is structural validation only, not behavioral conformance evidence.
+The fixture is schema version 2 and remains **PROPOSED / NOT YET CONSUMED BY A OR B**. Digest, checkpoint, and proof labels are symbolic and must be replaced with real cryptographic test material by executable A/B suites. A JSON parse check passed and scenario IDs are unique. This is structural validation only, not behavioral conformance evidence.
 
 
 ## 14. Vector-oracle hardening and policy binding
@@ -263,3 +263,25 @@ The shared fixture now provides an explicit post-operation oracle for both store
 - A negative `policy-mismatch-rejected-before-store-mutation` scenario requires `IDENTITY_REJECTED`, authorization false, and byte-for-byte unchanged primary/witness logical state.
 
 These additions address the independent review gaps in the initial symbolic fixture. They improve the test oracle but do not convert symbolic values into cryptographic material and do not establish A/B behavioral conformance. The fixture remains proposed until executable consumers validate every state transition.
+
+## 15. A/B implementation gap confirmed by exact-head source inspection
+
+A source inspection of Security Engine PR #18 (8dfe26359c46e0f64ecbb2d57ae18746cea9dedf) and Cloud Connector PR #690 (f24b46cbbb63646d0fc975146bed7d65189a71b3) confirms:
+
+- A's AuthenticatedRegistryAdapter currently accepts and verifies the primary MonotonicRevisionStore; it has no injected witness interface, witness checkpoint verifier, transaction journal, or BOTH_COMMITTED authorization gate.
+- B's createAuthenticatedRegistryVerifier currently accepts and verifies the primary revisionStore; it has no injected witness interface, witness checkpoint verifier, transaction journal, or BOTH_COMMITTED authorization gate.
+- B's scope-isolation conformance double models only per-scope primary revision floors. It is not a witness implementation.
+- The existing mbreg1-monotonic-revision-store-v1 fixture consumed by A and B validates primary CAS semantics only. It does not consume the separate witness transaction fixture.
+
+Consequently, a passing A/B primary-store test suite MUST NOT be reported as witness transaction conformance. The twelve witness vectors remain specification oracles, not implementation tests.
+
+### Required implementation sequence
+
+1. Define one language-neutral witness request/checkpoint schema with canonical byte encoding, domain separation, stable request-ID derivation, exact scope binding, and signed response verification.
+2. Add an injected witness interface and a verifier orchestration boundary in A and B. Missing witness configuration must not be silently treated as a successful BOTH_COMMITTED result.
+3. Add a durable transaction/retry record or an equally strong recoverable mechanism for PRIMARY_COMMITTED_WITNESS_PENDING, UNKNOWN, and RECONCILIATION_REQUIRED; define crash behavior before implementation.
+4. Implement exact retry, SUPERSEDED, PREDECESSOR_STALE, and sequence-fencing behavior.
+5. Consume the same witness transaction vectors in both languages against the actual orchestration code. Replace symbolic digest/checkpoint/proof labels with real cryptographic fixtures where signature verification is exercised.
+6. Run exact-head A/B CI and independent hostile review; test the provider only after provider qualification and explicit provisioning approval.
+
+**Security consequence:** current A/B verifier success proves root signature, freshness, identity/policy checks as implemented, and primary-store acceptance. It does not prove an independent witness accepted the same checkpoint. Production anti-rollback remains **NOT ESTABLISHED**.
