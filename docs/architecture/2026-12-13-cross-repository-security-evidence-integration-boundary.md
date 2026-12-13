@@ -375,3 +375,17 @@ Security Engine PR #10 now specifies a versioned candidate wire contract for the
 - `run_id` and `run_attempt` remain excluded from issuance and are bound only after B verifies GitHub OIDC.
 
 Security Engine PR #10 updated exact head: `14e97b5a66955464a5e77c5c9946c0ef6d84fe93`. The proposal remains **NOT IMPLEMENTED**. It does not claim that PR #684 verifies envelope signature or binds envelope `nonce_hash` to the stored ledger field. B signer/key registry, B-side consistency enforcement, A-side signature verification, OIDC verifier/token broker, webhook route, and cross-implementation test vectors remain open gates. No key, secret, route, runtime code, production binding, or deployment was changed.
+
+
+## 18. Blocking A/B wire-format incompatibility — exact source comparison
+
+A direct source comparison exposed a protocol mismatch that blocks end-to-end implementation:
+
+- B-side Cloud Connector `SecurityGateLedger` expects the four-segment `mbtg1.<kid>.<payload_b64url>.<signature_b64url>` transport. PR #684's API and persistence use `nonceHash` / `nonce_hash`.
+- A-side Security Engine `scripts/validate_request_envelope.py` currently parses a plain JSON schema-v1 object, not `mbtg1`. It requires `request_nonce` (raw 32-byte nonce encoded as 64 lowercase hex characters), a single `engine_workflow_revision`, and the legacy metadata fields. It validates structure/time/target metadata only; it does not verify a B-side Ed25519 signature.
+- Therefore B's `mbtg1` envelope is not accepted by current A preflight, and A's raw `request_nonce` contract is incompatible with B's hash-only `nonce_hash` contract.
+- The current A validator returns `VALIDATED_NOT_SCANNED`, `security_verdict=UNKNOWN`, and `scanner_started=false`; it is not an authenticated envelope verifier.
+
+Security Engine PR #10 now records this as a hard compatibility blocker and proposes a versioned A-side `mbtg1` verifier. The migration rule is no dual-trust fallback: legacy plain JSON remains non-authorizing only; the new path must verify Ed25519, consume the exact verified `nonce_hash` and `correlation_id`, and then independently verify GitHub OIDC before the durable one-time ledger claim. No alias from raw `request_nonce` to `nonce_hash` is permitted.
+
+Security Engine PR #10 exact head after recording this mismatch: `ac3f9bd733bd312b211d54c2d74c001610cbdd4e`. This is a documentation-only finding; no A/B runtime code or workflow was changed. Current B/A transport compatibility and end-to-end authentication remain **NOT ESTABLISHED**.
