@@ -1,0 +1,180 @@
+# Cross-Repository Security Evidence Integration Boundary
+
+**Review date:** 2026-12-13  
+**Document type:** As-built integration boundary and gated implementation sequence  
+**Status:** Architecture evidence only; no new API, database, identity, or release authority is approved.
+
+## 1. Executive finding
+
+The repositories currently contain several independently tested candidate capabilities, but they do not yet form one verified Master Brain security-authority chain.
+
+The Security Engine has a staged trusted-scan candidate: AT-03 request-envelope validation, AT-04 bounded in-memory Git object acquisition, and AT-05A deterministic candidate scanning. The current implementation is still in Draft PRs and has not run through the trusted workflow against a live target PR.
+
+The Backend and MCP Hub have a tested BrainEntry/idempotency integration path. That path is not a security-attestation ingestion service, does not establish tenant identity/isolation, and does not provide Task Admission or lease authority. The Cloud Connector candidate has separate Ledger/Directory/Scheduler admission evidence, but no end-to-end transaction joining it to the Backend BrainEntry path and Security Engine was established in this review.
+
+**Decision:** do not connect Security Engine output to the Backend or MCP Hub as an authoritative security verdict yet. Preserve `security_verdict=UNKNOWN`. Do not reuse the generic BrainEntry API as a security-evidence ledger.
+
+## 2. Exact candidate snapshots reviewed
+
+| System | Repository / candidate | Current state | What the evidence establishes |
+|---|---|---|---|
+| Backend | `Master_Brain`, PR #2 HEAD `fa99a5e662d8c6d903296af4ee670beb4131df6a` | Open / Draft / unmerged | Runtime and quality CI pass; Production checklist remains 0/120 complete and release gates fail closed. |
+| Backend auth/audit extension | `Master_Brain`, PR #19 HEAD `029cafd87d3f25e7dcfe06d076059fde7d48bb5a` | Open / Draft / unmerged | Narrow auth-failure and rate-limit audit hardening. It does not add security-evidence ingestion, tenant identity, Task Admission, or lease APIs. |
+| MCP Hub | `Master-Brain-MCP-Hub`, PR #58 HEAD `2b49a6e7e679d3929359218c5b936dbf80bbb360` | Open / Draft / unmerged | Hub↔Backend BrainEntry/idempotency integration on immutable Backend HEAD; search mode contract preserves explicit semantic-unavailable behavior. |
+| Security Engine | PR #1 HEAD `40bde16df79b99b87360a54a65617ed3acb06fad` | Open / Draft / unmerged | AT-03 request-envelope preflight only. |
+| Security Engine | PR #5 HEAD `a432cd80715fc3ce85f7ff33553f5925884fcf72` | Open / Draft / unmerged | AT-04 bounded, read-only, hash-verified object acquisition. |
+| Security Engine | PR #7 HEAD `62fef05d8c20a5fea156c8b5e7ebd76e37705620` | Open / Draft / unmerged | AT-05A design record. |
+| Security Engine | PR #8 | Open / Draft / unmerged | AT-05A in-memory candidate scanner and CLI validation. Current source evidence is recorded in that PR; this is not a live trusted scan or attestation. |
+| Cloud Connector | PR #682 HEAD `0a9a599d414e2fb1af32fc5cd76d18b043e4c3a9` | Open / Draft / unmerged | Separate Ledger/Directory/Scheduler admission candidate tests and security scans; not proof of an end-to-end Backend↔Hub↔Security Engine transaction. |
+
+## 3. Backend boundary — observed, not inferred
+
+The reviewed Backend Runtime surface exposes health, BrainEntry create/recent/search/stats/delete, and legacy Memory routes. The OpenAPI document at the reviewed PR #19 head lists the same route family; it does not define a Security Engine evidence-ingestion route.
+
+The Backend's current authentication middleware is a shared environment-configured Bearer credential. The reviewed BrainEntry request permits optional caller-supplied `source.user_id`; that field is request data, not a server-derived principal or tenant authorization boundary.
+
+The reviewed schema and hostile Task Admission review do not establish:
+- server-derived user or tenant principal;
+- tenant-keyed storage or row-level tenant isolation;
+- Task Admission or task lifecycle tables/routes;
+- lease ID, generation, owner, expiry, or stale-generation fencing;
+- durable security-attestation storage or an independent verification receipt.
+
+The existing optional `Idempotency-Key` support applies to BrainEntry writes. It is not a security-evidence replay ledger, does not prove signed-evidence uniqueness, and does not establish exactly-once external side effects.
+
+**Constraint:** keep the existing Backend API and database contract frozen until the owner approves identity, tenant, retention, authorization, and migration policy. Do not send Security Engine findings as ordinary BrainEntry records; doing so would conflate memory content with security authority and would not add integrity or verification guarantees.
+
+## 4. MCP Hub boundary — observed
+
+Hub PR #58 restores and forwards the declared `keyword`, `semantic`, and `hybrid` search modes. The current Backend response for semantic search remains HTTP 501 `SEMANTIC_SEARCH_UNAVAILABLE`; the Hub preserves that structured error and does not silently retry or fall back.
+
+The tested Hub↔Backend integration path exercises BrainEntry/idempotency behavior, including concurrent replay, payload conflict, post-commit response-loss replay, restart durability, reads, auth, and delete. It does not establish:
+- a Security Engine scan-request tool;
+- an authoritative security-result or attestation query;
+- independent signature verification;
+- tenant-scoped evidence authorization;
+- Security Engine-to-Backend evidence ingestion.
+
+**Constraint:** the Hub may later expose read-only, tenant-authorized evidence queries after the Backend verification contract exists. It must not be the authority that upgrades `UNKNOWN` to a security pass or suppresses an incomplete/rejected result.
+
+## 5. Security Engine boundary — observed
+
+The current staged candidate is:
+1. AT-03: validate a trusted request envelope.
+2. AT-04: acquire only bounded changed-path Git blobs and verify Git object hashes in memory.
+3. AT-05A: run a deterministic, standard-library candidate scanner over those exact bytes and emit metadata-only findings.
+
+AT-05A does not provide exhaustive secret detection, completeness proof, trusted allowlist evaluation, B-side independent authentication, replay protection, signed attestation, authoritative GitHub Check publication, merge authorization, or production authorization. Its strongest successful result is a bounded candidate scan under an exact rule-set version/digest; every result remains `UNKNOWN`.
+
+The trusted workflow remains manual-only and guarded to trusted `main`. The current PR chain has not been merged, and no trusted workflow dispatch or live target scan is claimed.
+
+## 6. Required integration sequence
+
+The following sequence is an engineering recommendation. It is not an approval to alter the frozen Backend contract or activate Production.
+
+### Gate A — authority and identity contract
+
+Before any write integration, the owner must decide:
+- source of authenticated principal and tenant identity;
+- service-to-service authentication model and key ownership;
+- which component is authoritative for authorization;
+- whether Security Engine is a detector, verifier, or both;
+- evidence retention, privacy, deletion, and audit requirements.
+
+Until this is settled, no request-body user/tenant field may be treated as authority.
+
+### Gate B — versioned evidence/attestation contract
+
+Design a separate, versioned security-evidence envelope. At minimum, the design must address:
+- immutable repository ID/name, PR number, base/head commit IDs;
+- acquisition provenance and object digest references;
+- scanner implementation version and exact rule-set digest;
+- result state (`CANDIDATES_FOUND`, `NO_CANDIDATES`, `SCAN_INCOMPLETE`, `SCAN_REJECTED`);
+- `security_verdict=UNKNOWN` until independent verification is implemented;
+- bounded findings metadata and a canonical evidence digest;
+- signer identity/key ID, signature algorithm, signature verification policy;
+- creation time, expiry, nonce/replay key, and immutable receipt identity.
+
+Field names, signature algorithm, key custody, expiry, and authority are unresolved design decisions; this document does not silently select them.
+
+### Gate C — independent receiver verification and durable receipt
+
+Only after Gate A and B approval:
+- Backend (or a separately approved verification service) must independently authenticate the sender and verify the evidence signature against an explicitly trusted key policy.
+- Replay prevention must be receiver-side and durable; a caller-supplied idempotency key alone is insufficient.
+- The receiver must bind the receipt to immutable repository/PR/head/base identity and reject conflicting replays.
+- Evidence storage must be tenant-authorized using server-derived identity, not caller metadata.
+- Verification, receipt creation, and state transition semantics must be atomic and restart-tested.
+- No generic BrainEntry route may be repurposed as this evidence boundary.
+
+### Gate D — MCP Hub read-only projection
+
+After Gate C:
+- add a read-only Hub contract for querying verified evidence and its immutable receipt;
+- preserve all non-success states and provenance;
+- never translate `NO_CANDIDATES` into PASS;
+- return explicit unavailable/unknown states without fallback;
+- test tenant-crossing and unauthorized access attempts against the real Backend.
+
+### Gate E — authoritative CI and release policy
+
+Only after independently verified evidence exists:
+- publish an authoritative GitHub Check from the trusted verifier, not from untrusted target code;
+- bind the Check to exact immutable head SHA and the evidence receipt;
+- make incomplete, rejected, missing, expired, replayed, or signature-invalid evidence fail closed;
+- keep merge/release/production gates separate and require their own owner-approved policy and evidence.
+
+### Gate F — end-to-end integration proof
+
+Run immutable-SHA tests across Security Engine, Backend, and MCP Hub covering:
+- valid signed evidence;
+- signature tampering and wrong key;
+- stale head/base identity;
+- duplicate and conflicting replay;
+- Backend restart and post-commit response loss;
+- cross-tenant read/write attempts;
+- incomplete scan and scanner exception;
+- missing/expired receipt;
+- Hub read-only projection and structured errors;
+- exact Check publication and no stale-SHA authorization.
+
+A successful component test or BrainEntry integration test cannot substitute for this end-to-end chain.
+
+## 7. Current integration status
+
+| Capability | Status | Reason |
+|---|---|---|
+| Hub↔Backend BrainEntry/idempotency | **TESTED CANDIDATE PATH** | Exact immutable PR heads and real-client integration evidence exist. |
+| Backend tenant identity/isolation | **NOT ESTABLISHED** | Shared workload token and caller-supplied metadata do not establish a principal or tenant boundary. |
+| Backend Task Admission / lease fencing | **NOT ESTABLISHED** | No matching Runtime routes/schema/receiver proof in reviewed candidate. |
+| Security Engine live trusted scan | **NOT RUN** | Trusted workflow has not been dispatched; PR chain remains unmerged. |
+| Security Engine B-side verifier / replay ledger / signed attestation | **NOT IMPLEMENTED** | Explicitly outside AT-05A. |
+| Security Engine↔Backend evidence ingestion | **NOT IMPLEMENTED** | No approved envelope, endpoint, verifier, or durable receipt. |
+| MCP Hub security-evidence query | **NOT IMPLEMENTED** | No verified evidence source/contract exists. |
+| Cloud Connector↔Backend end-to-end transaction | **NOT ESTABLISHED** | Separate candidate evidence only; no single transaction proof. |
+| Full Master Brain authority chain | **UNKNOWN / NOT ESTABLISHED** | Cross-repository exactly-once, tenant, verifier, and authoritative Check chain are absent. |
+| Production readiness | **NOT APPROVED** | Backend PR #2 remains fail-closed at 0/120 production checklist items. |
+
+## 8. Prohibited shortcuts
+
+- Do not use caller-supplied `user_id` or tenant fields as authorization.
+- Do not write findings into generic BrainEntry and treat them as signed evidence.
+- Do not let MCP Hub or target-controlled workflow code self-assert a trusted security verdict.
+- Do not trust a target-controlled allowlist, baseline, scanner configuration, or suppression file.
+- Do not equate `NO_CANDIDATES` with clean/pass.
+- Do not merge the stacked Security Engine PR chain out of order.
+- Do not change Backend schema/API, identity, credentials, CI permissions, release gates, or Production without a separate approved contract and explicit authorization.
+
+## 9. Acceptance criteria for the next implementation design
+
+A subsequent implementation design is ready only when it contains:
+1. owner-approved identity/tenant and service-auth model;
+2. versioned evidence envelope and canonicalization rules;
+3. signer/key custody and independent verification policy;
+4. durable replay/receipt state machine and database migration design;
+5. exact Backend API contract and OpenAPI changes;
+6. Hub read-only contract and authorization tests;
+7. immutable-SHA end-to-end test matrix with negative cases;
+8. rollback, observability, retention, and privacy controls.
+
+Until then, the correct engineering action is to keep the component PRs isolated, Draft, evidence-backed, and non-authoritative.
