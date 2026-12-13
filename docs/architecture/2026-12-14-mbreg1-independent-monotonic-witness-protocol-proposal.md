@@ -182,3 +182,21 @@ The system owner must approve:
 5. Whether production requires one independent witness or a multi-witness quorum.
 
 Until these decisions have explicit evidence, implement no provider-specific witness and grant no production authorization.
+
+
+## 12. Shared A/B monotonic-store conformance vectors
+
+The repository now contains language-neutral sequential and validation vectors at:
+
+`docs/architecture/mbreg1-monotonic-revision-store-v1-conformance-vectors.json`
+
+The fixture covers first acceptance, exact idempotent replay, rollback, same-revision equivocation, higher-revision advancement, replay after advancement, stale revision after advancement, invalid inputs, and allowed linearizations for concurrent revisions 8 and 9.
+
+Cross-language API spelling is intentionally idiomatic rather than byte-identical:
+- Python A-side protocol method: `accept_revision(RevisionCandidate)`.
+- JavaScript B-side adapter method: `acceptRevision({ revision, payloadDigest })`.
+- Shared semantic field mapping: `revision` is the same positive safe integer; Python `payload_digest` and JavaScript `payloadDigest` are the same lowercase 64-character SHA-256 digest; outcome strings are identical and case-sensitive.
+
+The current A-side SQLite table uses a singleton floor, so one database instance is scoped to exactly one registry identity. It MUST NOT be shared across registries or tenants. Any future multi-identity backend must key state by the full immutable identity tuple and enforce tenant isolation in the atomic transaction. B's injected store must be configured with the same scope; an adapter instance or hidden global singleton is not sufficient proof of isolation.
+
+These vectors are a contract fixture, not evidence that either implementation has consumed them yet. A-side and B-side follow-up work must import the same fixture (or a byte-identical pinned copy), run every sequential case, implement the concurrency requirement with deterministic synchronization, and publish exact-head CI evidence. Until then, cross-language conformance remains **NOT RUN**.
