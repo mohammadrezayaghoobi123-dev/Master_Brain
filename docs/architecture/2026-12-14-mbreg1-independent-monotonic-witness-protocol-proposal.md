@@ -233,3 +233,8 @@ A hostile review identified a namespace-reset hazard if `root_key_id` were inclu
 ## 14. Root-key rotation and concurrent predecessor handling
 
 The linked transaction-state-machine design now specifies an append-only `ROOT_KEY_ROTATED` witness event. It preserves the registry revision floor and advances only the witness sequence/checkpoint chain. The new key has an explicit activation revision; the key ID is never a partition-key dimension. It also distinguishes a stale predecessor caused by a concurrent valid advance (`PREDECESSOR_STALE`, eligible for verified rebase) from an unknown chain predecessor (`CHAIN_MISMATCH`, reject).
+
+
+## 15. Shared witness transaction vectors
+
+The initial language-neutral scenario fixture is `mbreg1-witness-transaction-v1-conformance-vectors.json`. It covers ten crash/retry, concurrency, root-key rotation, superseded replay, and restore-divergence scenarios. It is symbolic and **not yet consumed by either A or B implementation**; JSON parsing and unique scenario IDs were checked, but no behavioral conformance is claimed.
