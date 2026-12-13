@@ -96,9 +96,19 @@ test('transport errors and rate limits are documented against runtime middleware
   assert.match(runtime, /RATE_LIMIT_MAX', 100/);
   assert.match(runtime, /message: \{ error: 'Too many requests, please try again later' \}/);
   assert.match(runtime, /express\.json\(\{ limit: '1mb' \}\)/);
-  assert.match(apiContract, /401[\s\S]*Unauthorized/);
-  assert.match(apiContract, /429[\s\S]*Too many requests/);
-  assert.match(apiContract, /1 MB[\s\S]*413/);
+  const contractLines = new Set(apiContract.split(/\r?\n/));
+  assert.ok(
+    contractLines.has('- Every protected Brain route returns `401 { "error": "Unauthorized" }` when the bearer token is missing or invalid.'),
+    'API contract must document the exact protected-route 401 response on its own line',
+  );
+  assert.ok(
+    contractLines.has('- All `/api/brain/*` routes are rate limited. Defaults are `RATE_LIMIT_WINDOW_MS=60000` and `RATE_LIMIT_MAX=100`; exceeding the limit returns `429` with { "error": "Too many requests, please try again later" }.'),
+    'API contract must document the exact Brain route rate-limit response on its own line',
+  );
+  assert.ok(
+    contractLines.has('- JSON request bodies larger than 1 MB are rejected by the Express JSON parser with HTTP `413`. The parser\'s default error body is not part of the Brain API response contract.'),
+    'API contract must document the exact JSON body-size response on its own line',
+  );
 });
 
 test('search documentation preserves LIKE wildcard and exact tag-filter semantics', () => {
