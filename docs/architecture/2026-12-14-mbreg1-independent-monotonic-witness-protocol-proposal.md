@@ -228,3 +228,8 @@ This v2 primary-store binding is a prerequisite hardening step, **not** the inde
 ## 13. Root-key rotation cannot reset monotonic state
 
 A hostile review identified a namespace-reset hazard if `root_key_id` were included in the witness storage partition key. The monotonic partition key is therefore restricted to `(protocol, registry_id, trust_domain)`. `root_key_id` remains bound into the signed checkpoint and policy decision, but it is not a storage-key dimension. An authorized key rotation must preserve the current revision, digest history, and checkpoint predecessor chain. A new key ID alone is never sufficient to enroll a new genesis floor.
+
+
+## 14. Root-key rotation and concurrent predecessor handling
+
+The linked transaction-state-machine design now specifies an append-only `ROOT_KEY_ROTATED` witness event. It preserves the registry revision floor and advances only the witness sequence/checkpoint chain. The new key has an explicit activation revision; the key ID is never a partition-key dimension. It also distinguishes a stale predecessor caused by a concurrent valid advance (`PREDECESSOR_STALE`, eligible for verified rebase) from an unknown chain predecessor (`CHAIN_MISMATCH`, reject).
