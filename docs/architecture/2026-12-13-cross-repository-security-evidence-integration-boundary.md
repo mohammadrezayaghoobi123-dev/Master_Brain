@@ -391,17 +391,33 @@ Security Engine PR #10 now records this as a hard compatibility blocker and prop
 Security Engine PR #10 exact head after recording this mismatch: `ac3f9bd733bd312b211d54c2d74c001610cbdd4e`. This is a documentation-only finding; no A/B runtime code or workflow was changed. Current B/A transport compatibility and end-to-end authentication remain **NOT ESTABLISHED**.
 
 
-## 19. B-side `mbtg1` consistency preflight — Chat-gpt PR #685
+## 19. B-side `mbtg1` consistency and signature primitives — Chat-gpt PR #685
 
-Cloud Connector PR #685 adds a standalone parser/preflight, but it does not yet create a trusted B-to-A authentication path:
+Cloud Connector PR #685 now contains two separate, non-authorizing primitives:
 
 - PR: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/685
-- Exact head: `60822b571911f5d2eb7157b4e3ff5f58679348fe`; stacked on PR #684's nonce-hash branch.
-- The helper checks bounded four-segment `mbtg1` transport, canonical unpadded Base64URL, strict UTF-8, canonical JSON byte representation, duplicate-key and invalid-surrogate rejection, and exact ledger equality for non-empty `correlation_id`, lowercase 64-hex `nonce_hash`, and positive expiry.
-- It checks only that a signature segment decodes to 64 bytes. It explicitly reports `signatureVerified: false`; there is no Ed25519 verification, trusted `kid` registry, GitHub OIDC exchange, or admission/dispatch integration.
-- The helper is not wired into `SecurityGateLedger.issueRequest`. The current ledger admission API still lacks the authoritative target/policy metadata needed to bind all AT-06 claims, and no purpose-scoped B public-key registry is provisioned.
-- The local canonical JSON comparison has not yet been validated against the complete RFC 8785 interoperability vectors. It must not be treated as a completed JCS implementation until those vectors pass.
+- Exact head: `08a470442816aa350e404f681fd564b25d10713e`; stacked on PR #684's nonce-hash branch.
+- The consistency helper checks bounded four-segment `mbtg1` transport, canonical unpadded Base64URL, strict UTF-8, canonical JSON byte representation, duplicate-key and invalid-surrogate rejection, and exact ledger equality for non-empty `correlation_id`, lowercase 64-hex `nonce_hash`, and positive expiry.
+- A separate `verifyMbtg1EnvelopeSignature` function verifies Ed25519 over the exact domain-separated AT-03B signing input, using a raw 32-byte public key supplied by the caller. It does **not** establish key trust, resolve `kid` in a trusted purpose-scoped registry, validate the full claims schema, or authorize any operation.
+- `kid` now follows the exact lowercase pattern `[a-z0-9][a-z0-9_-]{0,63}`.
+- Neither helper is wired into `SecurityGateLedger.issueRequest`. The current ledger admission API still lacks authoritative target/policy metadata needed to bind all AT-06 claims, and no purpose-scoped B public-key registry is provisioned.
+- The local canonical JSON comparison has not yet passed the complete RFC 8785 interoperability suite.
 
-The previous automated review found a non-canonical fixture and a fail-open path when expected `correlationId` was missing. The fixture and validator have been amended, with additional expiry and Unicode edge cases. An earlier exact-head run on predecessor `3fbd19507cdddf909e7a94df788c1280868d4d69` (run `49128139220`) failed before executing this file's test cases because it imported Vitest under the repository's Node built-in `test:node` runner. The run log reports a Vitest suite-initialization error; the remaining suite reported 221 passed / 1 failed. The test file was corrected to `node:test` / `node:assert/strict` in current head `60822b571911f5d2eb7157b4e3ff5f58679348fe`. The current head `60822b571911f5d2eb7157b4e3ff5f58679348fe` has Cloud Engineering Connector CI run `49128839559`: **PASS** (233/233 Node tests, 214/214 Durable Object/Vitest tests across 27 files, `npm audit` 0 vulnerabilities, JavaScript syntax checks and both Wrangler dry-runs pass). Staging smoke was skipped. SonarQube Quality Gate: **PASS** (0 new issues, 0 accepted issues, 0 Security Hotspots); Gitar review: **APPROVED**, 2 findings closed. Full History Secret Scan run `49128839632` remains pending. The explicit UTF-16 comparator preserves RFC 8785 property ordering; complete shared JCS interoperability vectors remain outstanding.
+## 20. Shared deterministic B/A Ed25519 vector
 
-This work is a preparatory parser, not a resolution of the B/A protocol mismatch. The current A implementation still accepts legacy plain JSON/raw `request_nonce`; B's proposed `mbtg1`/hash-only nonce contract remains incompatible until the A-side verifier is implemented. No runtime, key, secret, route, workflow permission, merge, or deployment was changed.
+The same byte-identical test-only vector is committed in both repositories:
+- B: `cloud-engineering-connector/test-vectors/mbtg1-v1-valid-ed25519.json`.
+- A: `tests/vectors/mbtg1-v1-valid-ed25519.json`.
+
+The private test seed is not stored. The fixture uses an explicitly non-production test issuer. B verifies the valid signature and rejects payload, `kid`, and signature mutations using WebCrypto. A independently reconstructs the exact signing input and verifies the same vector with OpenSSL; it rejects the same mutation classes. This establishes one shared cross-implementation test vector, **not** an A-side runtime verifier or full JCS interoperability.
+
+The first A test run correctly caught a mismatch between the fixture's Base64URL payload and UTF-8 payload. The Base64URL value and envelope segment were regenerated from the canonical payload bytes, and the same corrected fixture was mirrored into B. The corrected A CI run passed.
+
+### Exact-head verification
+
+- B PR #685 head `08a470442816aa350e404f681fd564b25d10713e`, CI run `49129908145`: **PASS** (239 Node tests, 214 Durable Object/Vitest tests, npm audit 0 vulnerabilities, syntax checks and Wrangler dry-runs passed). Staging smoke skipped.
+- B SonarQube Quality Gate: **PASS**, 0 new issues. Gitar review: **APPROVED**, 2 findings closed.
+- B Full History Secret Scan run `49129908177` and Gitleaks PR-diff/all-fetched-refs check remain **IN PROGRESS**.
+- A Security Engine PR #10 code/test head `4761aa4c15458dffe5a456352f8d81e9b449d1fa`, CI run `49129959774`: **PASS** on Python 3.11.18 and 3.13.17; 76 tests passed on each runtime. The later documentation synchronization commit is not yet verified at its exact head.
+
+This work is a preparatory step, not a resolution of the B/A protocol mismatch. A still uses legacy plain JSON/raw `request_nonce`; B's proposed `mbtg1`/hash-only nonce contract remains incompatible until a versioned A-side verifier is implemented. No production issuer/key, registry, route, workflow permission, runtime admission integration, merge, or deployment was introduced.
