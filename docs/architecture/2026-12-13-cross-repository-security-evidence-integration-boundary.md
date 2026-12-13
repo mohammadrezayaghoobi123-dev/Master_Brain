@@ -694,3 +694,13 @@ The state machine is design-only and awaits protocol review and owner decisions.
 
 
 The witness transaction vector fixture `docs/architecture/mbreg1-witness-transaction-v1-conformance-vectors.json` contains eleven initial symbolic scenarios. JSON parsing and unique scenario IDs were checked. It is not yet consumed by A or B, and no behavioral witness conformance is claimed.
+
+
+## 32. Candidate provider research for independent witness
+
+A limited provider assessment is recorded in `2026-12-14-mbreg1-production-monotonic-store-provider-qualification.md`:
+- Cloudflare SQLite Durable Objects are available on Workers Free within finite quotas and are a candidate for the atomic CAS layer only; a distinct account/admin/restore boundary is mandatory.
+- Sigstore Rekor public transparency log provides append-only Merkle evidence and inclusion/consistency proofs, but is not a per-registry atomic compare-and-advance API. It is a candidate external checkpoint archive/monitor, not a sole CAS witness.
+- immudb provides client-verifiable append-only history but requires a separately administered host and recovery domain.
+
+Recommended candidate for further qualification (not approved): Cloudflare SQLite DO in a separate account/admin boundary plus Rekor as independently operated checkpoint archive and monitor. Rekor identity-indexed lookup completeness, duplicate/equivocation detection, monitor latency, restore detection, and current usage/cost limits must be tested before selection. No resource was provisioned and no no-card guarantee is claimed.
