@@ -723,7 +723,7 @@ This CI evidence applies only to the exact branch head above and does not establ
 Master_Brain PR #31 was extended after the initial protocol review.
 
 - Latest documentation branch head before the monitor-plan commit: e07fc7996d5f4083c5d94dacb16d2d15f7055d42.
-- The witness transaction fixture now contains 12 unique symbolic scenarios.
+- The witness transaction fixture is now schema version 2 and contains 12 unique symbolic scenarios.
 - Every scenario includes expectedPrimaryState and expectedWitnessState as separate final-state oracles.
 - Every candidate-bearing operation binds rootKeyId and policyId; a new negative policy-mismatch scenario requires rejection before either store mutates.
 - Structural validation found 12 unique IDs, all required expected-state fields, and 27 candidate-bearing operations with both scope attributes. This is fixture structure validation only; the symbolic vectors are not consumed by A or B and are not behavioral proof.
