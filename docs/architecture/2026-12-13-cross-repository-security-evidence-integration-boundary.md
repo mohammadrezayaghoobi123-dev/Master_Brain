@@ -255,3 +255,31 @@ This is a concrete issuer/verifier contract that needs lifecycle proof. It is **
 Do not create or configure a new IdP speculatively. First obtain the actual provider's issuer and client-registration evidence, then implement a server-side OIDC authenticator with issuer/audience/signature/nonce/state/PKCE validation, and wire it explicitly into the Worker. Only after that can the verified `issuer + subject` be passed to `resolvePrincipal` and TenantDirectory membership lookup. Keep the existing shared bearer credential classified as service authentication only.
 
 No runtime code, secret, binding, OAuth client, Access setting, route, deployment, or Production resource was changed by this audit.
+
+
+## 12. Membership authorization-epoch lifecycle proof — PR #682 candidate
+
+A focused source-and-test review was completed at Cloud Connector PR #682 head `0a9a599d414e2fb1af32fc5cd76d18b043e4c3a9`. This resolves the earlier epoch concern as an invariant question rather than a confirmed defect.
+
+### State-machine evidence
+
+- New membership creation inserts its authorization-epoch row at `0` in the same `upsertMembership` transaction (`identity/tenant-directory.js`, lines 3727–3740).
+- `beginMembershipRevocation` reads the persisted epoch, increments it by exactly one, advances membership version, changes membership status to `suspended`, and persists the revocation intent in the same synchronous storage transaction (`identity/tenant-directory.js`, lines 3890–3940).
+- Membership updates check for a pending revocation intent and reject changes while one exists (`identity/tenant-directory.js`, lines 3694–3711).
+- Finalization requires the immutable Ledger receipt and the expected persisted epoch/version, then transitions membership to `revoked`. A finalized revoked membership is terminal; reactivation is rejected (`identity/tenant-directory.js`, lines 4011–4028 and 4081–4082; test lines 1331–1337).
+- The membership assertion issuer checks active status and exact membership version before signing and repeats the active-status/version check after signing (`identity/tenant-directory.js`, lines 3624–3632 and 3659–3670).
+
+### Test evidence
+
+- The pending-revocation test verifies that membership becomes `suspended`, the epoch becomes `1`, the revocation intent is durable, and a reactivation attempt while pending is rejected (`cloudflare-test/tenant-directory.test.js`, lines 395–459 and 1142–1183).
+- The finalization test verifies the Ledger receipt advances the epoch to `1`, finalizes membership, supports idempotent replay, and rejects reactivation after finalization (`cloudflare-test/tenant-directory.test.js`, lines 1270–1337).
+
+### Corrected classification
+
+**SUPPORTED INVARIANT (candidate source and tests):** under the currently implemented TenantDirectory state machine, a membership whose revocation epoch has advanced is suspended while the Ledger fence is pending and terminally revoked after finalization. No supported transition returns that membership to `active`. Therefore, every membership that is eligible for assertion issuance has epoch zero under the current state machine.
+
+**NOT A CONFIRMED DEFECT:** the literal `authorizationEpoch: 0` in the assertion issuer is consistent with the above lifecycle invariant. The earlier concern is not classified as an exploitable bypass.
+
+**REMAINING HARDENING / FUTURE CHANGE GATE:** retain a regression test that proves active membership cannot coexist with a non-zero membership authorization epoch. Any future reactivation, reinstatement, or membership replacement feature must revisit the issuer and bind the persisted epoch explicitly before it can be accepted. Do not weaken the terminal-revocation or pending-fence guards to implement reactivation.
+
+This is candidate-source and test evidence only. PR #682 is still Draft/unmerged, and this does not establish that the state machine is deployed in Cloudflare.
