@@ -541,7 +541,7 @@ Cloud Connector PR #687 adds:
 The B-side module `cloud-engineering-connector/security-gate-registry-snapshot.js`:
 - Parses the four-segment MBREG1 v1 transport with bounded payload/signature sizes, canonical Base64URL, strict UTF-8, canonical JSON byte comparison, exact payload/record schemas, duplicate scoped-key rejection, safe-integer timestamps, freshness, and Ed25519 root signature verification.
 - Captures the root public key in a verifier closure as local configuration; it is not read from the envelope or request.
-- Brands snapshots using a module-private `WeakSet`; caller-constructed objects cannot be treated as authenticated snapshots by the resolver.
+- Binds snapshots to the exact verifier instance using a per-instance private `WeakSet`; snapshots verified under another root/verifier instance and caller-constructed objects cannot be treated as authenticated by this instance's resolver.
 - Resolves exactly one active key by `kid + issuer + purpose + audience`, enforcing its validity interval.
 - Verifies an MBTG1 signature using only the public key selected from the authenticated registry snapshot.
 
