@@ -176,3 +176,12 @@ The Rekor v2 client migration material documents additional constraints relevant
 - Rekor v2 log checkpoint witnessing is distinct from the MBREG1 witness and was not available at initial v2 launch according to the client migration material.
 
 This strengthens the NOT QUALIFIED result. The actual public SigningConfig, active endpoint, supported entry format, bundle, timestamp authority, and tile monitor must be tested before selecting Rekor for any security role.
+
+
+## Addendum — Rekor split-view resistance remains unqualified
+
+The Rekor v2 client migration material states that initial v2 checkpoints were not witnessed while a public witness network was pending. A signed log checkpoint alone is therefore not evidence of an independently witnessed log view.
+
+A single MBREG1 monitor that reads one log view is insufficient for split-view resistance. Authorization gating requires either a verified, trusted M-of-N Rekor checkpoint-witness policy or an owner-approved quorum of at least two independently operated monitors that compare signed tree roots and consistency proofs. The quorum must fail closed on disagreement, missing tiles/checkpoints, cursor rollback, or unapproved key transition.
+
+No quorum, operator, witness policy, or monitor infrastructure has been selected. Rekor remains NOT QUALIFIED for authorization gating.
