@@ -564,3 +564,83 @@ The B-side positive-path test verifies the existing independent MBTG1 Ed25519 ve
 - The B-side canonicalizer is restricted to the MBREG1 safe-integer schema; it does not claim complete RFC 8785 support for arbitrary JSON.
 
 The next acceptance gates remain: provider-neutral revision-store interface and independently protected monotonic state; production root authority/ownership/rotation policy; B-side ledger binding; GitHub OIDC verification; atomic one-time claim; then end-to-end replay/race/restart/failover tests. No production authorization before those gates are independently evidenced.
+
+## 28. MBREG1 monotonic revision-store contract and A/B verifier binding — Security Engine PR #17 / Cloud Connector PR #689
+
+### Shared contract
+
+- A-side Security Engine PR #17: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/17
+- Exact current A-side head: `0b67a2028c690d66f8d67fda808eba2f70db8324`.
+- B-side Cloud Connector PR #689: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/689
+- Exact current B-side head: `b6b4e8b57a9d16bb2722df2fecb7219b6b493457`.
+- Both sides specify the same atomic compare-and-advance semantics over a positive revision and SHA-256 digest: ACCEPTED, IDEMPOTENT, ROLLBACK_REJECTED, EQUIVOCATION_REJECTED. A backend must perform the comparison and floor advancement as one atomic operation; storage uncertainty fails closed.
+
+### A-side implementation and verification
+
+Security Engine PR #17:
+- Defines the typed MonotonicRevisionStore protocol and candidate/decision/outcome types.
+- Implements SQLiteMonotonicRevisionStore behind the protocol and refactors AuthenticatedRegistryAdapter to accept a fully injected store without requiring a local database path.
+- SQLite uses BEGIN IMMEDIATE and synchronous FULL; exact replay is idempotent, lower revisions are rejected, and same-revision/different-digest content is rejected.
+- Backend exceptions and malformed decisions fail closed as VerificationError.
+- Tests cover injected-store use, unavailable backend, malformed decisions, restart/reconstruction, concurrent writers, and invalid candidates.
+- Exact-head CI run `49172959680`: **PASS**, 134 tests on Python 3.11.18 and 134 tests on Python 3.13.17.
+- Gitar: **APPROVED**, High risk, 2 findings closed / 2 total; no open findings.
+- Earlier PR #16 was closed unmerged after its implementation was carried forward and hardened on canonical PR #17.
+
+**Threat boundary:** SQLite is local/dev only. It protects concurrent updates and ordinary restart while its database state remains intact; it does not prevent an attacker with host/filesystem/database restore capability from rolling the floor back.
+
+### B-side verifier binding and verification
+
+Cloud Connector PR #689:
+- Requires an injected revisionStore.acceptRevision when creating the authenticated MBREG1 verifier.
+- After canonical parsing, freshness checks, and root Ed25519 verification, computes SHA-256 over the exact canonical payload bytes and submits revision + digest to the store.
+- Only ACCEPTED and IDEMPOTENT outcomes return successfully. ROLLBACK_REJECTED and EQUIVOCATION_REJECTED now throw a typed MonotonicRevisionRejectedError; malformed results and storage errors fail closed.
+- Tests cover missing store, idempotent replay, rollback rejection, malformed input, exact digest handoff, concurrent winner selection, concurrent idempotent replay, storage failure, and lost commit acknowledgement followed by idempotent retry.
+- Exact-head Cloud Connector CI run `49173174157`: **PASS** — 272 Node tests, 214 Cloudflare/Vitest tests across 27 files, npm audit 0 vulnerabilities, syntax/Wrangler checks passed. Staging post-deploy smoke was **SKIPPED**.
+- Full-history secret scan run `49173174123`: **PASS**. Exact B HEAD `b6b4e8b57a9d16bb2722df2fecb7219b6b493457`; 9,275 commits scanned, no leaks. Merge-resolution scan complete: 217/217 covered, 216 eligible, 0 unsupported, 0 unscanned. Synthetic HMAC allowlist pins and empty redacted baseline report validated. Allowlist necessity remains `NECESSITY_NOT_RUN / UNKNOWN`: independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix are not implemented; no allowlist-necessity PASS is claimed.
+- The previous B Gitar review identified four items; the current branch has fixes for rejected-outcome truthiness, concurrency/input coverage, stale JSDoc, and Markdown newline formatting. Gitar: **APPROVED**, High risk, 1 finding closed / 1 total; no open findings.
+
+The B-side tests use an in-memory conformance double only. There is still no persistent B store, Cloudflare Durable Object implementation, independent monotonic authority, or provider failover/restore proof.
+
+### Provider qualification
+
+Cloudflare SQLite-backed Durable Objects are documented as transactional and strongly consistent per object, but support point-in-time recovery to an earlier bookmark. This makes them a candidate for an atomic durable store while state remains intact, not automatically an independent anti-rollback witness. A separate authority must bound or detect privileged restore. No namespace or resource was provisioned; cost and restore-authority approval remain open. See the provider qualification ADR in this PR.
+
+### Remaining cross-repository gates
+
+- No independently protected monotonic state exists. Both A and B still require a production-grade authoritative store with durability, rollback resistance, failover, backup/restore, and adversarial recovery evidence.
+- No production root authority, key custody/rotation/revocation, or independent approval process is established.
+- No MBTG1 authoritative Ledger claim binding, GitHub OIDC verification, or atomic one-time claim is implemented.
+- No trusted-scan workflow integration, workflow authorization, merge, or deployment occurred.
+- PR #15, PR #17, PR #687, and PR #689 remain Draft/Open/Unmerged; PR #16 and PR #688 were closed unmerged as superseded.
+
+**Decision:** A-side local adapter and B-side injected-store verifier binding are implemented and test-verified at their current PR heads. This is not production anti-rollback and does not complete the Master Brain authority chain. Continue with a genuinely independent durable monotonic store design and threat model before runtime authorization.
+
+
+## 29. Shared MBREG1 monotonic-store conformance vectors — A/B exact-head evidence (2026-12-14)
+
+### Shared fixture
+- Canonical fixture: `docs/architecture/mbreg1-monotonic-revision-store-v1-conformance-vectors.json`.
+- Git blob SHA: `90385da1099e1c0981b97e2d6c5b9dc65e502a37`; the A and B repository copies were fetched and confirmed byte-identical.
+- Covers first acceptance, idempotent replay, rollback, same-revision equivocation, higher-revision advancement, replay after advancement, stale revision after advancement, invalid inputs, and two allowed orderings for competing revisions.
+- API mapping is explicit: Python `accept_revision(RevisionCandidate)` maps to JavaScript `acceptRevision({ revision, payloadDigest })`; Python `payload_digest` maps to JS `payloadDigest`; outcome strings are identical and case-sensitive.
+
+### A-side Security Engine PR #17
+- Exact current head: `ab7bd3e7a99684c2d7c6e27c2851502f6db13b86`.
+- CI run `49174351818`: **PASS**, 135 tests on Python 3.11.18 and 135 tests on Python 3.13.17.
+- Gitar: **APPROVED**, High risk, 3 findings closed / 3 total; no open findings. The suggestion that sequential replay should not be described as a concurrency test was resolved by renaming/documenting the test. Actual SQLite contention remains covered separately by the threaded test.
+- PR title was corrected to accurately reflect the production adapter change.
+
+### B-side Cloud Connector PR #689
+- Exact current head: `5fa25c104399b3dea996099509da7bd8ff9f4721`.
+- CI run `49174224125`: **PASS**, 273 Node tests, 214 Cloudflare/Vitest tests across 27 files, syntax checks and Wrangler dry-runs passed. Staging post-deploy smoke was **SKIPPED**.
+- Full-history secret scan `49174224102`: **PASS**, 9,277 commits scanned, no leaks; merge-resolution scan 217/217 covered, 216 eligible, 0 unsupported, 0 unscanned. Synthetic HMAC allowlist pins and empty redacted baseline validated. Allowlist necessity remains **UNKNOWN / NECESSITY_NOT_RUN** because the independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix are not implemented.
+- Gitar's verifier implementation review: **APPROVED**, High risk, 1 finding closed / 1 total. A new review of the later shared-vector test-only addition has not been observed.
+
+### Scope and remaining boundary
+- Both PR test suites consume the same byte-identical fixture. Sequential vectors establish transition semantics; separate threaded/concurrent-request tests cover test-double contention. Neither establishes production-store durability or independent authority.
+- A-side SQLite remains local/dev and is vulnerable to host/database restore. B-side remains an in-memory conformance double; no persistent B provider or independent witness exists.
+- The A-side database uses a singleton floor and therefore must be scoped to exactly one immutable registry identity. It must not be shared across tenants. Future multi-identity storage must use the full identity tuple as part of the atomic key.
+- No production root authority, witness ownership boundary, Ledger/OIDC binding, atomic one-time claim, merge, or deployment has been completed.
+
+**Decision:** Shared A/B contract vectors are now consumed and exact-head CI-tested. Production anti-rollback remains **NOT ESTABLISHED**. Keep PR #17, PR #689, and documentation PR #29 Draft/Open/Unmerged pending independent witness design approval and remaining authority-chain evidence.
