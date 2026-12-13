@@ -585,7 +585,7 @@ Security Engine PR #17:
 - Tests cover injected-store use, unavailable backend, malformed decisions, restart/reconstruction, concurrent writers, and invalid candidates.
 - Exact-head CI run `49172959680`: **PASS**, 134 tests on Python 3.11.18 and 134 tests on Python 3.13.17.
 - Gitar: **APPROVED**, High risk, 2 findings closed / 2 total; no open findings.
-- Earlier PR #16 was closed unmerged as superseded by PR #17; duplicate validation PR #17 was reopened and converted to the canonical implementation PR.
+- Earlier PR #16 was closed unmerged after its implementation was carried forward and hardened on canonical PR #17.
 
 **Threat boundary:** SQLite is local/dev only. It protects concurrent updates and ordinary restart while its database state remains intact; it does not prevent an attacker with host/filesystem/database restore capability from rolling the floor back.
 
