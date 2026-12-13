@@ -75,3 +75,12 @@ The provider-neutral primary-store boundary now has a v2 scope-binding proposal 
 A binds the SQLite floor database to one persisted `(registry_id, trust_domain)` pair and fails closed if a populated legacy v1 database has no scope metadata. B requires the trusted pair at verifier construction and forwards it to the store operation; its current test double isolates per pair, but B still has no persistent provider.
 
 These changes do not alter the provider qualification decision: Cloudflare DO remains a candidate only, no resources are provisioned, the independent witness is not implemented, and production anti-rollback remains NOT ESTABLISHED. v1 shared vectors cover outcome semantics, not scope isolation.
+
+
+## Addendum — witness transaction/recovery protocol design (2026-12-14)
+
+A provider-neutral transaction state machine is now proposed in [MBREG1 Witness Transaction State Machine and Recovery Protocol](2026-12-14-mbreg1-witness-transaction-state-machine.md).
+
+The design prescribes primary compare-and-advance followed by independent witness compare-and-advance, with authorization withheld until both durable outcomes match the exact trusted identity, revision, digest, and policy. It explicitly does not claim distributed atomicity. It defines exact retries after uncertain commits, locked reconciliation after restore/divergence, and adversarial tests for both primary-below-witness and witness-below-primary cases.
+
+This remains a protocol proposal only. No provider, witness owner, topology, budget, key, account, namespace, or runtime is selected. Owner approval is still required for the independent administrative boundary, single witness versus quorum, outage policy, and emergency recovery authority. Production anti-rollback remains NOT ESTABLISHED.
