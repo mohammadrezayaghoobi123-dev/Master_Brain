@@ -67,6 +67,8 @@ The `root_key_id` is a signed checkpoint attribute, not part of the partition ke
 A checkpoint MUST bind at least:
 
 - canonical partition key;
+- authorized `root_key_id` used for the registry payload signature (metadata only; never a partition key);
+- witness signing-key identifier;
 - monotonically increasing registry revision;
 - SHA-256 digest of the exact canonical MBREG1 payload bytes;
 - predecessor checkpoint digest (genesis sentinel only for initial enrollment);
