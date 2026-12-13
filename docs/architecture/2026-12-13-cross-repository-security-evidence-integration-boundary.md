@@ -572,7 +572,7 @@ The next acceptance gates remain: provider-neutral revision-store interface and 
 - A-side Security Engine PR #17: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/17
 - Exact current A-side head: `0b67a2028c690d66f8d67fda808eba2f70db8324`.
 - B-side Cloud Connector PR #689: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/689
-- Exact current B-side head: `dd898ea281219405d650362d37f13884a7a994cf`.
+- Exact current B-side head: `b6b4e8b57a9d16bb2722df2fecb7219b6b493457`.
 - Both sides specify the same atomic compare-and-advance semantics over a positive revision and SHA-256 digest: ACCEPTED, IDEMPOTENT, ROLLBACK_REJECTED, EQUIVOCATION_REJECTED. A backend must perform the comparison and floor advancement as one atomic operation; storage uncertainty fails closed.
 
 ### A-side implementation and verification
@@ -596,9 +596,9 @@ Cloud Connector PR #689:
 - After canonical parsing, freshness checks, and root Ed25519 verification, computes SHA-256 over the exact canonical payload bytes and submits revision + digest to the store.
 - Only ACCEPTED and IDEMPOTENT outcomes return successfully. ROLLBACK_REJECTED and EQUIVOCATION_REJECTED now throw a typed MonotonicRevisionRejectedError; malformed results and storage errors fail closed.
 - Tests cover missing store, idempotent replay, rollback rejection, malformed input, exact digest handoff, concurrent winner selection, concurrent idempotent replay, storage failure, and lost commit acknowledgement followed by idempotent retry.
-- Exact-head Cloud Connector CI run `49172999291`: **PASS** — 271 Node tests, 214 Cloudflare/Vitest tests across 27 files, npm audit 0 vulnerabilities, syntax/Wrangler checks passed. Staging post-deploy smoke was **SKIPPED**.
-- Full-history secret scan run `49172999284` is **IN PROGRESS** at this evidence snapshot; no pass is claimed yet.
-- The previous B Gitar review identified four items; the current branch has fixes for rejected-outcome truthiness, concurrency/input coverage, stale JSDoc, and Markdown newline formatting. A fresh Gitar approval for the corrected head has not yet been observed.
+- Exact-head Cloud Connector CI run `49173174157`: **PASS** — 272 Node tests, 214 Cloudflare/Vitest tests across 27 files, npm audit 0 vulnerabilities, syntax/Wrangler checks passed. Staging post-deploy smoke was **SKIPPED**.
+- Full-history secret scan run `49173174123` is **IN PROGRESS** at this evidence snapshot; no pass is claimed yet.
+- The previous B Gitar review identified four items; the current branch has fixes for rejected-outcome truthiness, concurrency/input coverage, stale JSDoc, and Markdown newline formatting. Gitar: **APPROVED**, High risk, 1 finding closed / 1 total; no open findings.
 
 The B-side tests use an in-memory conformance double only. There is still no persistent B store, Cloudflare Durable Object implementation, independent monotonic authority, or provider failover/restore proof.
 
