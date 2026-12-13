@@ -102,7 +102,7 @@ test('transport errors and rate limits are documented against runtime middleware
     'API contract must document the exact protected-route 401 response on its own line',
   );
   assert.ok(
-    contractLines.has('- All `/api/brain/*` routes are rate limited. Defaults are `RATE_LIMIT_WINDOW_MS=60000` and `RATE_LIMIT_MAX=100`; configured values are validated at startup. Exceeding the limit returns `429` with { "error": "Too many requests, please try again later" }.'),
+    contractLines.has('- All `/api/brain/*` routes are rate limited. Defaults are `RATE_LIMIT_WINDOW_MS=60000` and `RATE_LIMIT_MAX=100`; configured values are validated at startup. Exceeding the limit returns `429` with `{ "error": "Too many requests, please try again later" }`.'),
     'API contract must document the exact Brain route rate-limit response on its own line',
   );
   assert.ok(
