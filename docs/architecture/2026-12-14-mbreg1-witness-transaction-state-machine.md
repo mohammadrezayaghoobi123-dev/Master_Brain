@@ -13,7 +13,11 @@ It does not select an operator, cloud account, witness provider, quorum size, pa
 
 ## 2. Normative authority model
 
-The independent witness is the final anti-rollback authority. The primary store remains a mandatory local consistency gate and operational replica. A snapshot is authorized only when both stores have accepted or idempotently recognized the exact same tuple:
+The independent witness is the final anti-rollback authority. The primary store remains a mandatory local consistency gate and operational replica. The monotonic storage partition key is exactly:
+
+`(protocol, registry_id, trust_domain)`
+
+`root_key_id` and `policy_id` are authenticated checkpoint attributes, not partition-key components. In particular, rotating a root key MUST NOT create a new revision floor or reset the existing floor. A snapshot is authorized only when both stores have accepted or idempotently recognized the same candidate tuple:
 
 `(protocol, registry_id, trust_domain, root_key_id, revision, payload_digest, policy_id)`
 
@@ -74,9 +78,9 @@ advance(
 )
 ```
 
-All fields are bound into a canonical, domain-separated request digest. `requestId` is a stable idempotency key derived from the exact operation identity and candidate tuple; it is not a random new identifier on retry.
+All fields are bound into a canonical, domain-separated request digest. `requestId` is a stable idempotency key derived from the full canonical request digest, including identity, root key ID, revision, payload digest, policy, and expected predecessor; it is not a random new identifier on retry.
 
-Witness state is keyed by the full immutable identity tuple. The comparison and update MUST occur in one serialized, durable transaction.
+Witness state is keyed only by the immutable partition key `(protocol, registryId, trustDomain)`. Root key ID and policy ID are stored and verified as checkpoint attributes but MUST NOT partition the revision floor. A valid, explicitly authorized root-key rotation preserves the same floor and checkpoint chain. The comparison and update MUST occur in one serialized, durable transaction.
 
 | Witness condition | Witness result | Overall verifier action |
 |---|---|---|
@@ -119,7 +123,7 @@ Only `BOTH_COMMITTED` is an authorization state.
 | Same revision has different digests | At least one authority has conflicting history | Reject, preserve evidence, and raise incident |
 | Either store cannot prove its floor | State cannot be established | `UNKNOWN`; no cached acceptance or automatic reset |
 
-A retry MUST preserve the exact registry identity, trust domain, root key identifier, revision, payload digest, policy identifier, expected predecessor, and request id. A retry with any changed field is a new candidate and must pass all monotonic checks independently. A previously committed request ID is not a permanent authorization token: the checkpoint must still be the current witness head at its linearization point. Downstream consumers that retain authorization state must enforce monotonically increasing witness sequence numbers so a delayed older result cannot overwrite a newer accepted checkpoint.
+A retry MUST preserve the exact registry identity, trust domain, root key identifier, revision, payload digest, policy identifier, expected predecessor, and request id. A root-key rotation changes the authorized signer metadata only; it MUST preserve the same monotonic partition key and current floor. A retry with any changed field is a new candidate and must pass all monotonic checks independently. A previously committed request ID is not a permanent authorization token: the checkpoint must still be the current witness head at its linearization point. Downstream consumers that retain authorization state must enforce monotonically increasing witness sequence numbers so a delayed older result cannot overwrite a newer accepted checkpoint.
 
 ## 7. Divergence reconciliation rules
 
