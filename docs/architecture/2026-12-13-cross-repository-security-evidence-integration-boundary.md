@@ -501,4 +501,17 @@ A hostile review identified an attacker-controlled oversized `generated_at` conv
 
 **Non-negotiable limitation:** SQLite is not a hardware-backed or externally witnessed monotonic counter. An attacker able to restore/replace the database or roll back the host filesystem can roll back the revision floor. PR #13 is therefore an authenticated-snapshot reference adapter and a defense against stale delivery/replay while its state is intact; it does not prove anti-rollback against a host administrator/filesystem attacker. Production use requires an independently protected monotonic service/store, a named registry authority and independent root-key approval, plus documented root-key rotation and emergency revocation.
 
-**Integration remains blocked:** PR #13 is Draft/Open/Unmerged and its corrected head requires a fresh independent review. The adapter is not wired into the A-side verifier, B-side signer, Cloud Connector ledger, OIDC exchange, or trusted-scan workflow. No production root key, key material, secret, workflow permission, deployment, or authorization behavior has been introduced. Earlier sections describing the adapter as wholly unimplemented are superseded only to this limited extent; all integration and production gates remain open.
+**Integration remains blocked:** PR #13 is Draft/Open/Unmerged and its corrected head received Gitar independent approval (Medium risk; 1 finding closed / 1 total). The SQLite rollback limitation remains unchanged. The adapter is not wired into the A-side verifier, B-side signer, Cloud Connector ledger, OIDC exchange, or trusted-scan workflow. No production root key, key material, secret, workflow permission, deployment, or authorization behavior has been introduced. Earlier sections describing the adapter as wholly unimplemented are superseded only to this limited extent; all integration and production gates remain open.
+
+
+## 26. MBTG1 / MBREG1 `kid` delimiter-parity correction — Security Engine PR #14
+
+Security Engine PR #14 tightens the A-side identifier grammar to match the B-side parser and the dot-delimited four-segment transport:
+- PR: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/14
+- Exact head: `4f1da7c30755569523ac40afff7ccd7ee23efd73`
+- CI run `49166092783`: **PASS** — 123 tests on Python 3.11.18 and 123 tests on Python 3.13.17.
+- Gitar independent review: **APPROVED**, Medium risk, no open findings.
+
+The normative grammar is `^[a-z0-9][a-z0-9_-]{0,63}$`. A period is forbidden in `kid` because `.` is the transport segment delimiter and the parser requires exactly four segments. The A-side MBTG1 verifier and MBREG1 registry adapter now reject dotted identifiers explicitly; regression tests cover both paths. A proposed B-side widening was experimentally rejected by CI run `49165870889` and closed without merge in Cloud Connector PR #686. This is a negative compatibility result: delimiter-breaking dotted IDs are not valid protocol identifiers.
+
+This change only clarifies and aligns parsing rules. It does not authenticate registry ownership, improve SQLite anti-rollback beyond the documented local-state boundary, connect the B-side signer to the trusted registry, bind claims to the authoritative ledger, verify GitHub OIDC, or authorize workflows. PR #14 remains Draft/Open/Unmerged; no production state was changed.
