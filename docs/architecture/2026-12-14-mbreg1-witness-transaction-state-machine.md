@@ -240,3 +240,14 @@ The protocol is ready for implementation planning only after the owner-controlle
 - explicit production authorization.
 
 **Current decision:** design-only. No production anti-rollback claim, no provider approval, no deployment, and no authority change.
+
+
+## 13. Shared A/B witness transaction vectors
+
+The language-neutral fixture is:
+
+`docs/architecture/mbreg1-witness-transaction-v1-conformance-vectors.json`
+
+It contains ten symbolic scenarios covering initial acceptance, current-head idempotency, superseded replay, primary-commit/witness-outage retry, rollback, equivocation, stale-predecessor rebase, root-key rotation without floor reset, primary restore below witness, and witness restore below primary.
+
+The fixture is currently **PROPOSED / NOT YET CONSUMED BY A OR B**. Digest, checkpoint, and proof labels are symbolic and must be replaced with real cryptographic test material by executable A/B suites. A JSON parse check passed and scenario IDs are unique. This is structural validation only, not behavioral conformance evidence.
