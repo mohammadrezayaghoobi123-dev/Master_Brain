@@ -24,7 +24,7 @@ The Backend and MCP Hub have a tested BrainEntry/idempotency integration path. T
 | Security Engine | PR #1 HEAD `40bde16df79b99b87360a54a65617ed3acb06fad` | Open / Draft / unmerged | AT-03 request-envelope preflight only. |
 | Security Engine | PR #5 HEAD `a432cd80715fc3ce85f7ff33553f5925884fcf72` | Open / Draft / unmerged | AT-04 bounded, read-only, hash-verified object acquisition. |
 | Security Engine | PR #7 HEAD `62fef05d8c20a5fea156c8b5e7ebd76e37705620` | Open / Draft / unmerged | AT-05A design record. |
-| Security Engine | PR #8 | Open / Draft / unmerged | AT-05A in-memory candidate scanner and CLI validation. Current source evidence is recorded in that PR; this is not a live trusted scan or attestation. |
+| Security Engine | PR #8 HEAD `ec10ba6119b72fca47abe7cdbebafe947020170d` | Open / Draft / unmerged | AT-05A in-memory candidate scanner. No exact-head pull-request workflow run or combined status was returned in this audit; treat this head as NOT VERIFIED, not PASS. |
 | Cloud Connector | PR #682 HEAD `0a9a599d414e2fb1af32fc5cd76d18b043e4c3a9` | Open / Draft / unmerged | Separate Ledger/Directory/Scheduler admission candidate tests and security scans; not proof of an end-to-end Backend↔Hub↔Security Engine transaction. |
 
 ## 3. Backend boundary — observed, not inferred
@@ -66,7 +66,7 @@ The current staged candidate is:
 
 AT-05A does not provide exhaustive secret detection, completeness proof, trusted allowlist evaluation, B-side independent authentication, replay protection, signed attestation, authoritative GitHub Check publication, merge authorization, or production authorization. Its strongest successful result is a bounded candidate scan under an exact rule-set version/digest; every result remains `UNKNOWN`.
 
-The trusted workflow remains manual-only and guarded to trusted `main`. The current PR chain has not been merged, and no trusted workflow dispatch or live target scan is claimed. AT-05A source snapshot `4734a53c7e8d736f94dda438bbea8058411db551` passed run `49111010113` with 70 tests on each supported Python runtime. A later hostile test on PR #8 head `ec10ba6119b72fca47abe7cdbebafe947020170d` exposed malformed nested-field TypeErrors. Dependent Security Engine PR #9 fixes those cases; its current head `276a9e4734695940799baa34a0e73584d60a092e` passed exact-head run `49111773679` with 72 tests on Python 3.11.18 and 72 on Python 3.13.17. PR #9 remains Draft and unmerged; the fix is not yet incorporated into PR #8's base branch.
+The trusted workflow remains manual-only and guarded to trusted `main`. The current PR chain has not been merged, and no trusted workflow dispatch or live target scan is claimed. AT-05A source snapshot `4734a53c7e8d736f94dda438bbea8058411db551` passed run `49111010113` with 70 tests on each supported Python runtime. PR #8 head `ec10ba6119b72fca47abe7cdbebafe947020170d` contains hostile tests that exposed malformed nested-field TypeErrors; this audit returned no exact-head pull-request workflow run and no combined status for that SHA, so PR #8 is NOT VERIFIED at that head (not a PASS). Dependent Security Engine PR #9 head `6633b452d3ab7276a19d84805c1cacd77f0badde` passed exact-head Security Engine CI run `49112186745`: 72 tests on Python 3.11.18 and 72 tests on Python 3.13.17. PR #9 remains Draft and unmerged; its fix is not yet incorporated into PR #8's base branch.
 
 ## 6. Required integration sequence
 
@@ -217,3 +217,41 @@ Detailed source-level observations and the remediation gates are recorded in:
 **Corrected status:** Cloud Connector service authentication is observed; deployed TenantDirectory integration is not present in the inspected bundle; human IdP status outside Cloudflare Access remains UNKNOWN. PR #682 remains a Draft candidate and must not be represented as deployed. No deployment, secret access, or runtime mutation was performed.
 
 The next implementation must first establish the actual IdP and authenticated subject source, then define audience-specific membership assertions and deployment parity. Do not hotfix Production, enable Access, create an OAuth client, or reuse the `orchestrator-ledger` audience as a substitute.
+
+
+## 11. Candidate OAuth/OIDC source audit — PR #682, not deployed
+
+A second read-only source review was performed against Cloud Connector PR #682 head `0a9a599d414e2fb1af32fc5cd76d18b043e4c3a9`. It refines, but does not reverse, the live-runtime finding in section 10.
+
+### What exists in the candidate source
+
+- `identity/tenant-context.js` (`e37f6db402505f028f367f15294b72d4ccc876f9`) exports `resolvePrincipal`. It accepts an injected server-side `authenticator.authenticate(credential)` result and marks the returned principal as authenticated only after validating the supplied identity. Its comments explicitly state that OIDC claims must come from a trusted server-side authenticator.
+- The same module derives the stable human principal identifier from the pair `issuer + subject`, not email. This is a principal-normalization boundary, not an OIDC verifier: the module does not itself fetch discovery metadata, validate issuer signatures/JWKS, check ID-token audience/nonce/state, or perform an authorization-code exchange.
+- `identity/oauth-provider.js` (`a05ae52df029e3d4e6644a4c21e1470086248ec7`) constructs a Cloudflare OAuth 2.1 provider for the MCP resource. Its default `/authorize` handler explicitly returns HTTP 503 with “Interactive sign-in is not configured yet.” The module's own contract says authorization remains unavailable until an upstream OIDC flow is implemented and verified.
+- `worker.js` (`56c92408e057e808d12bdc6e663e7d50722ec51c`) imports `resolvePrincipal`, but the request path supplies an authenticator that validates only the configured shared `MCP_AUTH_TOKEN` and returns the fixed service principal `service:shared-mcp-bearer`. The Worker does not import or instantiate `createOAuthProvider`; its active `/mcp` route remains the shared-bearer path.
+- `cloudflare-test/tenant-directory.test.js` (`708edd8aba6326649d62eb3d5fdcc0562416a9b6`) exercises the principal/membership abstractions using test authenticators and test-generated keys. Those tests establish behavior of the injected boundary; they do not prove an external OIDC provider is configured or that a live browser sign-in works.
+
+### Correct classification
+
+| Question | Finding |
+|---|---|
+| Is there OAuth 2.1 provider scaffolding in PR #682? | **OBSERVED** |
+| Is the scaffold a configured external human IdP? | **NO** — an OAuth authorization-server framework is not itself proof of an upstream identity provider. |
+| Is the upstream OIDC authenticator implemented and wired into the Worker? | **NOT OBSERVED** |
+| Does `resolvePrincipal` normalize a trusted OIDC issuer/subject pair if supplied by a trusted authenticator? | **OBSERVED IN CANDIDATE SOURCE** |
+| Does the deployed Worker authenticate human users through that path? | **NO EVIDENCE; deployed bundle review says NOT PRESENT** |
+| Is the actual external IdP outside Cloudflare Access known? | **UNKNOWN** |
+
+The presence of `@cloudflare/workers-oauth-provider`, `OAUTH_ISSUER`, or an OAuth metadata endpoint must not be described as proof that Google, Microsoft Entra, Auth0, Clerk, or another upstream IdP is configured. No provider name or issuer is established by this source review.
+
+### Membership authorization epoch — unresolved contract question, not a confirmed exploit
+
+At the same PR #682 head, `tenant-directory.js` (`6b93f05b43ea39506e1bedbc851ce89c8329fc25`) creates a persistent `tenant_directory_membership_authorization_epochs` table and advances its epoch during membership-revocation transitions. The membership assertion issuer currently emits `authorizationEpoch: 0`; the verifier requires exact equality with the caller-supplied expected epoch.
+
+This is a concrete issuer/verifier contract that needs lifecycle proof. It is **not** classified here as an exploitable bypass: issuance also requires an active membership and checks membership identity/version before and after signing, while revocation changes membership state/version. Before changing code, add tests proving whether any supported transition can produce an active membership with a non-zero authorization epoch. If that state is possible, the issuer must read and bind the persisted epoch and re-check it after signing; if impossible by invariant, encode that invariant in tests and schema/state-machine documentation.
+
+### Required implementation gate
+
+Do not create or configure a new IdP speculatively. First obtain the actual provider's issuer and client-registration evidence, then implement a server-side OIDC authenticator with issuer/audience/signature/nonce/state/PKCE validation, and wire it explicitly into the Worker. Only after that can the verified `issuer + subject` be passed to `resolvePrincipal` and TenantDirectory membership lookup. Keep the existing shared bearer credential classified as service authentication only.
+
+No runtime code, secret, binding, OAuth client, Access setting, route, deployment, or Production resource was changed by this audit.
