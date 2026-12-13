@@ -64,3 +64,14 @@ Therefore a DO-backed implementation can be a durable linearizable store candida
 ## Next safe action
 
 Create a threat-model and ownership decision for the independent witness and restore authority before writing a Cloudflare-specific adapter. Keep all current PRs Draft/Open/Unmerged and do not deploy.
+
+
+## Addendum — v2 registry/trust-domain binding evidence (2026-12-14)
+
+The provider-neutral primary-store boundary now has a v2 scope-binding proposal in stacked Draft PRs:
+- A-side Security Engine PR #18, head `8dfe26359c46e0f64ecbb2d57ae18746cea9dedf`; exact-head CI run `49176863483` passed on Python 3.11.18 and 3.13.17; Gitar approved, no open findings.
+- B-side Cloud Connector PR #690, head `f24b46cbbb63646d0fc975146bed7d65189a71b3`; exact-head CI run `49176794488` passed, Gitar approved with 2 findings closed and no open findings. Full-history secret scan `49176794491` remained in progress at last observation.
+
+A binds the SQLite floor database to one persisted `(registry_id, trust_domain)` pair and fails closed if a populated legacy v1 database has no scope metadata. B requires the trusted pair at verifier construction and forwards it to the store operation; its current test double isolates per pair, but B still has no persistent provider.
+
+These changes do not alter the provider qualification decision: Cloudflare DO remains a candidate only, no resources are provisioned, the independent witness is not implemented, and production anti-rollback remains NOT ESTABLISHED. v1 shared vectors cover outcome semantics, not scope isolation.
