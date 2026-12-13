@@ -295,3 +295,25 @@ Exact-head pull-request workflows:
 - Full History Secret Scan run `49039738573`: **PASS**. Its log reports 9,154 commits scanned with no leaks found; merge-resolution coverage reports 217 covered, 216 eligible, 0 unsupported, and 0 unscanned. The log explicitly reports `NECESSITY_NOT_RUN: UNKNOWN`; therefore allowlist necessity is not a PASS.
 
 These checks support candidate-source and static CI quality only. They do not establish live identity-provider wiring, deployed TenantDirectory parity, end-to-end Backend/Hub/Security Engine trust, staging smoke, or Production readiness. PR #682 remains Draft and unmerged.
+
+
+## 14. Security Engine AT-06 — sender authentication and replay boundary
+
+Security Engine PR #10 introduces a separate documentation-only contract proposal:
+https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/10
+
+- Exact PR #10 head: `ea5a76f3a7f8c95bb83a9778fcab64baa8d44c30`; parent is Security Engine PR #9 head `6633b452d3ab7276a19d84805c1cacd77f0badde`.
+- The contract distinguishes human authentication, workload assertion issuance, receiver-side authorization, durable replay/idempotency, and evidence attestation.
+- It requires a distinct exact audience for Ledger, Backend, and Security Engine. The candidate `orchestrator-ledger` assertion is not transferable to Backend or Security Engine.
+- It specifies issuer/subject identity, bounded Ed25519 assertions, request-digest binding, tenant/project/task/operation scope, membership version and authorization epoch, receiver-local durable replay keys, and a separate evidence-signing key.
+- It explicitly records that the actual upstream identity provider/issuer, key lifecycle, current-membership API, durable replay stores, final audience identifiers, and Security Engine attestation signer remain unresolved hard blockers.
+
+### Corrected integration classification
+
+- Cloud Connector deployed shared MCP bearer: service transport authentication only; not human identity or tenant authorization.
+- Cloud Connector PR #682 OAuth provider: unconfigured scaffold; interactive authorization returns 503; not an active external IdP path.
+- PR #682 Ledger-audience assertion: candidate-only and audience-bound to `orchestrator-ledger`; not acceptable for Backend or Security Engine.
+- Security Engine AT-03 nonce and event-delivery UUID validation: syntax validation only; no durable replay consumption.
+- Security Engine AT-05A scan result: candidate detection evidence with `security_verdict=UNKNOWN`; not an attestation or authoritative Check.
+
+PR #10 is Draft/Open/Unmerged and its exact-head workflow-run query currently returns no runs; combined status has no checks. Therefore this is a reviewed contract proposal, **not CI-verified implementation**. No runtime verifier, replay store, signer, identity provider, secret, route, or deployment was changed. Cross-repository sender authentication, replay resistance, and signed evidence remain **NOT ESTABLISHED** until the hard blockers are resolved and each receiving service independently verifies its audience-specific assertion.
