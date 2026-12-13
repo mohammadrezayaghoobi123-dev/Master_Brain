@@ -132,7 +132,7 @@ A retry MUST preserve the exact registry identity, trust domain, root key identi
 The protocol never repairs divergence by decreasing a floor, deleting a witness record, resetting a sequence, or silently re-enrolling an identity.
 
 - **Primary lower than witness:** primary must be advanced to the witnessed tuple using the exact payload whose digest matches the checkpoint. If the payload is unavailable, remain `RECONCILIATION_REQUIRED`.
-- **Witness lower than primary:** validate the highest primary snapshot with the configured root key and policy, then advance the witness forward. If that cannot be proven, remain `RECONCILIATION_REQUIRED`.
+- **Witness lower than primary:** enter `RECONCILIATION_REQUIRED` and lock normal witness advances. Validate the highest primary snapshot with the configured root key and policy, compare it with independently retained witness checkpoint/audit evidence, and require the separately authorized recovery procedure to establish a new recovery checkpoint that preserves the highest proven floor. Do not treat an ordinary `ADVANCED` call as recovery. If independent evidence or recovery authority is unavailable, remain locked.
 - **Equal revision and equal digest:** verify checkpoint chain and policy; exact idempotent replay may restore normal operation.
 - **Equal revision and different digest:** permanent security conflict pending incident response; never choose one digest by timestamp or arrival order.
 - **Different registry or trust domain:** treat as separate state keys; a cross-scope response is an identity failure, not a reconciliation case.
