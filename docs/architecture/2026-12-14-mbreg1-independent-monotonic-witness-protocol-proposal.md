@@ -237,4 +237,4 @@ The linked transaction-state-machine design now specifies an append-only `ROOT_K
 
 ## 15. Shared witness transaction vectors
 
-The initial language-neutral scenario fixture is `mbreg1-witness-transaction-v1-conformance-vectors.json`. It covers ten crash/retry, concurrency, root-key rotation, superseded replay, and restore-divergence scenarios. It is symbolic and **not yet consumed by either A or B implementation**; JSON parsing and unique scenario IDs were checked, but no behavioral conformance is claimed.
+The initial language-neutral scenario fixture is `mbreg1-witness-transaction-v1-conformance-vectors.json`. It covers eleven crash/retry, concurrency, root-key rotation, superseded replay, and restore-divergence scenarios. It is symbolic and **not yet consumed by either A or B implementation**; JSON parsing and unique scenario IDs were checked, but no behavioral conformance is claimed.
