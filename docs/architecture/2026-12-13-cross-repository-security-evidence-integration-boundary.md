@@ -74,14 +74,32 @@ The following sequence is an engineering recommendation. It is not an approval t
 
 ### Gate A — authority and identity contract
 
+A relevant candidate already exists in Cloud Connector PR #682: `cloud-engineering-connector/identity/tenant-directory.js`, its tenant-bound adapter, and `orchestrator-membership-identity.js`.
+
+Observed candidate capabilities at PR #682's immutable head:
+- `getActiveMembership` resolves a tenant/principal pair to membership ID, role, status, and version.
+- `issueMembershipAssertion` requires a Ledger worker assertion bound to tenant/project and operation, checks the active membership/version before signing and re-reads it after signing, then issues an Ed25519 membership assertion.
+- The verifier checks canonical claims, issuer/audience, tenant, principal, membership ID/version, authorization epoch, expiry, key registry status, and Ed25519 signature.
+- `authorizeProjectAction` checks current membership and project policy with a policy-scope epoch.
+- `reserveExecutionStart` and `reserveLeaseRenewal` bind task, membership, policy, executor/worker, and lease-generation snapshots.
+- The adapter binds each Durable Object namespace adapter to one selected tenant and rejects a different tenant ID.
+
+This is a useful candidate authority, but it is not yet a Backend identity integration:
+- PR #682 remains a Draft candidate; no merged or production authority is inferred.
+- The membership assertion's current audience is `orchestrator-ledger`, not the Backend or Security Engine. It must not be accepted by either service as-is.
+- `getActiveMembership` is a membership lookup, not end-user authentication. `issueMembershipAssertion` is gated by a Ledger worker assertion; the upstream source of the authenticated principal still needs to be established.
+- The current issuer sets `authorizationEpoch: 0`; the relationship between that claim and the Directory's separate policy-scope/membership authorization epochs must be explicitly reviewed before reusing the token contract.
+- No evidence shows that Backend validates this assertion, shares its trusted key registry, or derives its tenant scope from it.
+
 Before any write integration, the owner must decide:
-- source of authenticated principal and tenant identity;
-- service-to-service authentication model and key ownership;
-- which component is authoritative for authorization;
+- whether Cloud Connector TenantDirectory is the canonical membership/policy authority for Backend and Security Engine, or only for the orchestrator domain;
+- how an authenticated end-user principal is established upstream of TenantDirectory;
+- whether a new audience-specific, short-lived service assertion is issued for Backend/Security Engine, with distinct subject, audience, key registry, revocation and expiry policy;
+- which component is authoritative for authorization and evidence verification;
 - whether Security Engine is a detector, verifier, or both;
 - evidence retention, privacy, deletion, and audit requirements.
 
-Until this is settled, no request-body user/tenant field may be treated as authority.
+Until this is settled, no request-body user/tenant field may be treated as authority and no existing `orchestrator-ledger` audience token may be replayed across services.
 
 ### Gate B — versioned evidence/attestation contract
 
