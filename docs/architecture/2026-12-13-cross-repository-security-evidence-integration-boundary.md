@@ -344,3 +344,19 @@ A deeper audit found that Security Engine PR #3 already defines the directional 
 The Security Gate is **DESIGNED / PARTIALLY IMPLEMENTED**, not end-to-end authenticated. The human IdP for Cloud Connector user sign-in remains unknown and is a separate boundary from GitHub Actions workload OIDC. The B-side signer/key registry, webhook admission route, OIDC verifier/token broker, A-side signature verification, target-token handling, and end-to-end replay/receipt tests remain open. The future direct service-assertion proposal in AT-06 applies only outside this AT-03B flow.
 
 Security Engine PR #10 current amended head: `4ecb8e952e6cc7ca98e8daf23bf870efa72f2cd5`. PR #10 remains Draft/Open/Unmerged. Exact-head Security Engine CI run `49120871100`: **PASS**; compile and unit-test jobs passed on Python 3.11.18 and 3.13.17. This is documentation/contract verification only, not runtime OIDC, signer, replay, or end-to-end dispatch evidence. No runtime code, key, route, identity provider, or deployment was changed.
+
+
+## 16. B-side nonce-hash hardening — Chat-gpt PR #684
+
+The B-side SecurityGateLedger candidate now has an isolated implementation PR:
+https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/684
+
+- Exact head: `d896f808026054ea20e0a1e50829435525493b1e`; parent PR #643 head `4299c986d2a92e74c53d0faf4e81400da897dc43`.
+- The ledger API requires `nonceHash`, rejects a raw `nonce` input, stores `nonce_hash`, and uses it for uniqueness and one-time claim lookup.
+- Schema v2 migrates an empty v1 store. A populated v1 request/outbox store fails closed and requires explicit reissue; automatic rewriting could invalidate a signed envelope that contains a raw nonce.
+- The B admission layer must generate the random nonce in memory, hash it, discard the raw value, and include only `nonce_hash` in the signed envelope and workflow input.
+- Cloud Engineering Connector CI run `49122998366`: **PASS** — 221 Node tests, 214 Durable Object tests, 0 npm audit vulnerabilities, syntax and Wrangler dry-run checks passed.
+- Full History Secret Scan run `49122998402`: **PASS** — 9,164 commits scanned, no leaks; merge-resolution scan 217 covered / 216 eligible / 0 unsupported / 0 unscanned. `NECESSITY_NOT_RUN: UNKNOWN` remains; allowlist necessity is not established.
+- Post-deploy staging smoke skipped. PR #684 remains Draft/Open/Unmerged.
+
+This is ledger input/storage hardening only. The candidate still does not verify the Ed25519 envelope signature or prove the envelope's signed `nonce_hash` matches the ledger record. The B signer/key registry, webhook admission route, GitHub OIDC verifier/token broker, A-side signature verification, and end-to-end target-token flow remain **NOT IMPLEMENTED / UNKNOWN**. The D1 wording in the original AT-03B draft has been superseded by the dedicated SQLite-backed Durable Object candidate; no Production binding or deployment is claimed.
