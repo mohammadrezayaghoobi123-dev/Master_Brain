@@ -735,3 +735,16 @@ Master_Brain PR #31 was extended after the initial protocol review.
 - PR #31 remains Draft/Open/Unmerged. No runtime, secret, account, namespace, Worker, permission, production, or deployment changes occurred.
 
 **Decision:** Continue provider qualification and adversarial protocol validation only. Production anti-rollback remains NOT ESTABLISHED.
+
+
+## 35. Rekor v2 compatibility gate refinement (2026-12-14)
+
+The monitor qualification plan and provider ADR now explicitly capture Rekor v2 client constraints:
+- v2 TransparencyLogEntry responses must be retained in verification bundles.
+- The documented v2 entry type is hashedrekord 0.0.2; legacy DSSE support is removed from that interface.
+- v2 does not return the old Signed Entry Timestamp or meaningful integrated time; a trusted RFC 3161 timestamp is needed when time evidence is required.
+- SigningConfig may advertise multiple active log URLs/API versions; endpoint and checkpoint-key selection must follow trusted configuration rather than a hard-coded legacy URL.
+- Tile-backed monitors compute inclusion/consistency proofs locally; the old online proof/search APIs are not assumed.
+- Rekor's own log checkpoint witnessing is distinct from the MBREG1 monotonic witness and must not be conflated.
+
+These are specification-derived compatibility requirements, not proof that the current public endpoint has been tested. Rekor remains NOT QUALIFIED. No resources were provisioned.
