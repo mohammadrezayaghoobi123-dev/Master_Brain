@@ -605,6 +605,53 @@
         "authorization": false,
         "incident": "WITNESS_HISTORY_ROLLBACK"
       }
+    },
+    {
+      "id": "both-stores-restored-below-independent-checkpoint",
+      "initial": {
+        "primary": {
+          "revision": 8,
+          "payloadDigest": "digest-H",
+          "restored": true
+        },
+        "witness": {
+          "revision": 8,
+          "payloadDigest": "digest-H",
+          "sequence": 8,
+          "checkpointDigest": "checkpoint-H8",
+          "restored": true
+        },
+        "independentAudit": {
+          "highestObservedRevision": 10,
+          "payloadDigest": "digest-J",
+          "witnessSequence": 10,
+          "checkpointDigest": "checkpoint-J10"
+        }
+      },
+      "operations": [
+        {
+          "step": 1,
+          "verifier": {
+            "operation": "compare-stores-with-independent-audit"
+          },
+          "result": "RECONCILIATION_REQUIRED"
+        },
+        {
+          "step": 2,
+          "store": "primary-and-witness",
+          "operation": "normal-advance",
+          "candidate": {
+            "revision": 8,
+            "payloadDigest": "digest-H"
+          },
+          "result": "LOCKED_RECOVERY_REQUIRED"
+        }
+      ],
+      "expected": {
+        "verifierState": "RECONCILIATION_REQUIRED",
+        "authorization": false,
+        "incident": "CORRELATED_RESTORE_BELOW_INDEPENDENT_CHECKPOINT"
+      }
     }
   ],
   "defaultIdentity": {
