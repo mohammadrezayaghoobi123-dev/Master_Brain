@@ -693,4 +693,4 @@ It defines:
 The state machine is design-only and awaits protocol review and owner decisions. It does not create a witness implementation or production authority. No provider or paid resource is provisioned. Production anti-rollback remains NOT ESTABLISHED.
 
 
-The witness transaction vector fixture `docs/architecture/mbreg1-witness-transaction-v1-conformance-vectors.json` contains ten initial symbolic scenarios. JSON parsing and unique scenario IDs were checked. It is not yet consumed by A or B, and no behavioral witness conformance is claimed.
+The witness transaction vector fixture `docs/architecture/mbreg1-witness-transaction-v1-conformance-vectors.json` contains eleven initial symbolic scenarios. JSON parsing and unique scenario IDs were checked. It is not yet consumed by A or B, and no behavioral witness conformance is claimed.
