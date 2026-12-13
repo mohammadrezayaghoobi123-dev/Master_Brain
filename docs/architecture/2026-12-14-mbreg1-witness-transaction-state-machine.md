@@ -23,9 +23,10 @@ The independent witness is the final anti-rollback authority. The primary store 
 
 The witness checkpoint must additionally bind:
 
+- the authorized `root_key_id` used to verify this snapshot (as signed metadata, not as a partition key);
 - witness sequence number;
 - predecessor checkpoint digest;
-- witness key identifier;
+- witness signing-key identifier;
 - domain-separated checkpoint format/version;
 - witness signature.
 
