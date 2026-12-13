@@ -1,18 +1,18 @@
 # DECISIONS: Master_Brain
 
-## DEC-001: Monorepo for documentation
+## DEC-001: Monorepo fuer Dokumentation
 
-**Date:** 2026-01-15  
-**Status:** Accepted
+**Datum:** 2026-01-15
+**Status:** Akzeptiert
 
-Master_Brain is maintained as a single repository.
+Master_Brain wird als einzelnes Repository gefuehrt.
 
-## DEC-002: No secrets in repository
+## DEC-002: Keine Secrets im Repo
 
-**Date:** 2026-01-15  
-**Status:** Accepted
+**Datum:** 2026-01-15
+**Status:** Akzeptiert
 
-Secret patterns are excluded from repository content and credentials must remain outside source control.
+.gitignore blockt alle Secret-Patterns.
 
 ## DEC-003: Separate Root Governance and Brain API Runtime release units
 

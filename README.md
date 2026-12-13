@@ -10,7 +10,7 @@ The repository also contains a separately managed Brain API Runtime release unit
 
 - `docs/` — architecture, decisions, contracts, risk records, and project documentation
 - `ops/` — organization-wide policies and operational runbooks
-- `policies/` — access and tagging policies
+- `ops/POLICY.md` and `ops/policy/` — organization-wide policies and access rules
 - `scripts/ci/` and `.github/workflows/` — repository governance and CI enforcement
 - `capabilities.yml` — declared project capabilities and their evidence requirements
 
