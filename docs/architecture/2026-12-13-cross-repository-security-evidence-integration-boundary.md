@@ -515,3 +515,51 @@ Security Engine PR #14 tightens the A-side identifier grammar to match the B-sid
 The normative grammar is `^[a-z0-9][a-z0-9_-]{0,63}$`. A period is forbidden in `kid` because `.` is the transport segment delimiter and the parser requires exactly four segments. The A-side MBTG1 verifier and MBREG1 registry adapter now reject dotted identifiers explicitly; regression tests cover both paths. A proposed B-side widening was experimentally rejected by CI run `49165870889` and closed without merge in Cloud Connector PR #686. This is a negative compatibility result: delimiter-breaking dotted IDs are not valid protocol identifiers.
 
 This change only clarifies and aligns parsing rules. It does not authenticate registry ownership, improve SQLite anti-rollback beyond the documented local-state boundary, connect the B-side signer to the trusted registry, bind claims to the authoritative ledger, verify GitHub OIDC, or authorize workflows. PR #14 remains Draft/Open/Unmerged; no production state was changed.
+
+
+## 27. Shared MBREG1 v1 vector and B-side authenticated registry verifier — Security Engine PR #15 / Cloud Connector PR #687
+
+### A-side contract and vector
+
+Security Engine PR #15 establishes the MBREG1 v1 reference vector and normative contract:
+- PR: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/15
+- Exact head: `59bf958a43919bc270cb128da8a9f2ea0f844083`
+- CI run `49169218315`: **PASS**, 124 tests on Python 3.11.18 and 124 tests on Python 3.13.17.
+- Gitar: **APPROVED**, Low risk, 2 findings closed / 2 total.
+
+The test compares every parsed record field to the fixture's `expected_payload`, including decoded public-key bytes. The MBREG1 fixture contains MBREG1 data only; the existing MBTG1 vector remains separate.
+
+### B-side isolated verifier and key selection
+
+Cloud Connector PR #687 adds:
+- PR: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/687
+- Exact head at this evidence checkpoint: `d9149b67af8c9c0b35527d70f5928744bacb82e8`
+- CI run `49169537681`: **PASS**, 256 Node tests, 0 failures; npm audit reported 0 vulnerabilities; syntax/Wrangler checks passed.
+- Gitar: **APPROVED**, High risk, 1 finding closed / 1 total.
+- Full-history secret scan run `49169537695`: **IN PROGRESS** at documentation time; do not treat as passed until its exact-head result is available.
+
+The B-side module `cloud-engineering-connector/security-gate-registry-snapshot.js`:
+- Parses the four-segment MBREG1 v1 transport with bounded payload/signature sizes, canonical Base64URL, strict UTF-8, canonical JSON byte comparison, exact payload/record schemas, duplicate scoped-key rejection, safe-integer timestamps, freshness, and Ed25519 root signature verification.
+- Captures the root public key in a verifier closure as local configuration; it is not read from the envelope or request.
+- Brands snapshots using a module-private `WeakSet`; caller-constructed objects cannot be treated as authenticated snapshots by the resolver.
+- Resolves exactly one active key by `kid + issuer + purpose + audience`, enforcing its validity interval.
+- Verifies an MBTG1 signature using only the public key selected from the authenticated registry snapshot.
+
+### Cross-repository parity
+
+The MBREG1 fixture is byte-identical in both repositories. Its Git blob SHA is:
+
+`39f7bbeb54c995e52b84f2debfc1e1ec943356bb`
+
+The B-side positive-path test verifies the existing independent MBTG1 Ed25519 vector using the key selected from the root-authenticated MBREG1 snapshot. The MBREG1 and MBTG1 fixtures remain separate.
+
+### Blocking limitations and authorization boundary
+
+- B has **no persistent monotonic revision floor**. A still-fresh older signed snapshot can be replayed. Signature authenticity and freshness are not anti-rollback.
+- A-side SQLite revision-floor state remains vulnerable to host/database/filesystem rollback.
+- No production root authority, independent root approval, root-key custody/rotation/revocation, or production trust anchor exists.
+- `verifyMbtg1SignatureWithRegistry` proves only signature validity against a scoped registry key. It does not validate all MBTG1 claims, bind them to the authoritative Ledger, consume a one-time claim, verify GitHub OIDC, or authorize a workflow.
+- Neither PR #15 nor PR #687 is merged or deployed. No runtime, ledger, OIDC, workflow, permission, secret, or production behavior changed.
+- The B-side canonicalizer is restricted to the MBREG1 safe-integer schema; it does not claim complete RFC 8785 support for arbitrary JSON.
+
+The next acceptance gates remain: provider-neutral revision-store interface and independently protected monotonic state; production root authority/ownership/rotation policy; B-side ledger binding; GitHub OIDC verification; atomic one-time claim; then end-to-end replay/race/restart/failover tests. No production authorization before those gates are independently evidenced.
