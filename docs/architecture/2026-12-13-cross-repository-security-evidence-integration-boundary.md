@@ -442,3 +442,26 @@ The contract closes an important design ambiguity without claiming implementatio
 The B-side Ed25519 helper in Chat-gpt PR #685 still accepts caller-supplied raw public-key bytes and is intentionally only a cryptographic primitive. It is not yet a registry-backed verifier and is not wired into ledger admission. A-side runtime verification and GitHub OIDC exchange remain unimplemented.
 
 Security Engine PR #10 now includes the AT-07 design commit `db9d1836829cf011b23d911a0424eb682633280a`. No workflow run or combined status was returned for that commit at the time of this update; CI is **NOT YET VERIFIED**. This document update is architecture evidence only. No Backend/MCP Hub API, identity, database, production binding, workflow permission, secret, or deployment was changed.
+
+
+## 22. AT-07 A-side verifier implementation update — Security Engine PR #11
+
+This section supersedes earlier statements in sections 20–21 that described all A-side runtime verification as unimplemented. A dedicated isolated verifier now exists in Security Engine PR #11:
+
+- PR: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/11
+- Implementation commit: `5f615de7a18959431353706b28a2b02c10fdcd70`
+- Exact implementation-head CI run `49160076090`: **PASS** — 107 tests on Python 3.11.18 and 107 tests on Python 3.13.17; Gitar passed.
+- Verifier path: `scripts/verify_mbtg1_envelope.py`; adversarial tests: `tests/test_mbtg1_registry_verifier.py`.
+
+The isolated verifier enforces canonical transport/payload parsing, strict claim schema, exact local policy pins for issuer/purpose/audience, engine and target repository IDs/names, workflow path and revision allowlist, policy ID/digest, time bounds, purpose-scoped `kid` resolution, registry snapshot freshness/integrity/rollback assertions, active Ed25519 key validity, and cryptographic verification over the domain-separated message. It returns immutable verified claims, key fingerprint, and registry revision.
+
+**Critical trust limitation:** `RegistrySnapshot.integrity_verified` and `rollback_detected` are assertions supplied by the caller's trusted adapter boundary. PR #11 does not implement the authoritative registry, cryptographically authenticate registry snapshots, establish registry ownership/approval, or provide monotonic anti-rollback storage. No production trust anchor exists.
+
+**Still not integrated or authorized:**
+- PR #11 is stacked on Security Engine PR #10 and remains Draft/Open/Unmerged.
+- The verifier is not wired into `.github/workflows/trusted-scan.yml`; the workflow continues to use the legacy non-authorizing JSON preflight and current acquisition/scanner path.
+- B-side key selection remains caller-key based; the B helper is not registry-backed and is not wired into ledger admission.
+- No authoritative ledger comparison for correlation/nonce-hash/PR/head/base claims, GitHub OIDC identity verification, atomic one-time claim, or end-to-end replay/race/restart proof exists.
+- No workflow permission, production key, secret, route, deployment, or merge was changed.
+
+The exact-head CI evidence applies to implementation commit `5f615de7a18959431353706b28a2b02c10fdcd70`. Subsequent documentation-only commit `03dd994a20130ecb498a9f48b2d34b4521d58d53` is tracked separately and must pass its own exact-head checks before this documentation synchronization is considered fully verified.
