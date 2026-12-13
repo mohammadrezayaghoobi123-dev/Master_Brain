@@ -91,7 +91,8 @@ Witness state is keyed only by the immutable partition key `(protocol, registryI
 | Lower revision | `ROLLBACK_REJECTED` | Reject |
 | Same revision, different digest | `EQUIVOCATION_REJECTED` | Reject and raise incident |
 | Wrong identity, root key, or policy | `IDENTITY_REJECTED` | Reject |
-| Wrong predecessor / sequence discontinuity | `CHAIN_MISMATCH` | Reject and reconcile |
+| Expected predecessor is behind the current head, while candidate revision is still higher | `PREDECESSOR_STALE` with signed current-head proof | Verify current head and retry the same candidate with the new predecessor and a new request ID |
+| Predecessor is unknown, malformed, or not in the verified chain | `CHAIN_MISMATCH` | Reject and investigate |
 | Concurrent unresolved operation | `RETRYABLE_CONFLICT` | Retry exact request; never authorize |
 | Timeout, unavailable, malformed response | `WITNESS_UNAVAILABLE` | Fail closed; exact retry only |
 
@@ -152,6 +153,24 @@ Before first use, the witness must have an independently authorized enrollment r
 
 Restore, ownership transfer, re-enrollment, key rotation/revocation, tenant split/merge, retirement, and emergency recovery are separate authority events. No restore path may lower the witnessed revision or reuse a retired enrollment epoch.
 
+### Root-key rotation transition
+
+A root-key rotation MUST NOT create a new partition key or genesis floor. The proposed rotation operation is an append-only authority event:
+
+```text
+rotateRootKey(
+  identity = { protocol, registryId, trustDomain },
+  currentRootKeyId,
+  nextRootKeyId,
+  activationRevision,
+  rotationProof,
+  policyId,
+  requestId
+)
+```
+
+The witness validates authorization by the currently active root key, proof of possession for the next key, and the separately approved administrative rotation authority. It appends a signed `ROOT_KEY_ROTATED` checkpoint event that preserves the current registry revision and payload digest while advancing the witness sequence and checkpoint chain. `activationRevision` must be greater than the current registry revision. The new key may sign registry snapshots only at or above that activation revision; the old key remains the active signer below it. A rotation retry is idempotent and a conflicting rotation is rejected. Exact proof formats and dual-control principals remain owner-approved policy details.
+
 A restored witness with a lower sequence/checkpoint than independently retained evidence MUST enter a locked recovery state. It must not issue normal `ADVANCED` or `IDEMPOTENT` responses until an independently authorized recovery procedure proves and restores the latest checkpoint.
 
 ## 9. Required adversarial conformance suite
@@ -175,7 +194,8 @@ A future shared JSON fixture must cover at minimum:
 15. exact retry after recovery and duplicate request delivery;
 16. malformed, unsigned, stale, or cross-scope witness response;
 17. primary or witness state unavailable / unreadable;
-18. inability to retrieve the exact payload needed for forward reconciliation.
+18. inability to retrieve the exact payload needed for forward reconciliation;
+19. root-key rotation with same-floor preservation, old-key/new-key authorization, proof-of-possession, activation revision, lost response, and duplicate rotation request.
 
 Every vector must state expected primary state, witness state, verifier state, authorization boolean, and incident classification. Outcomes must distinguish `REJECTED`, `UNKNOWN`, and `NOT_RUN`; absence of evidence is not a pass.
 
