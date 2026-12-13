@@ -685,5 +685,7 @@ It defines:
 - Forward-only reconciliation after independent restore, with no reset, floor lowering, or automatic re-enrollment.
 - Adversarial acceptance cases for partial commit, lost response, concurrency, divergent restores, cross-scope mismatch, and missing payload.
 - Owner-controlled open decisions for witness administration, quorum, outage policy, emergency recovery, provider, and cost.
+- Monotonic partition key fixed to `(protocol, registry_id, trust_domain)`; root-key rotation is signed checkpoint metadata and cannot reset the revision floor.
+- A previously committed request that has been superseded by a later witness checkpoint returns `SUPERSEDED`, not an old idempotent authorization result.
 
 The state machine is design-only and awaits protocol review and owner decisions. It does not create a witness implementation or production authority. No provider or paid resource is provisioned. Production anti-rollback remains NOT ESTABLISHED.
