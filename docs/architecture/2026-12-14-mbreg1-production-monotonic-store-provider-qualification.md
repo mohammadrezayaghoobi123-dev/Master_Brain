@@ -163,3 +163,16 @@ Official references for this gate:
 - https://docs.sigstore.dev/logging/overview/
 
 **Current qualification result:** NOT QUALIFIED. The API-generation, deployed endpoint compatibility, bundle custody, completeness monitor, and adversarial behavior have not been tested against the actual public instance. No Rekor adapter or account/resource has been provisioned.
+
+
+## Addendum — Rekor v2 client compatibility constraints (2026-12-14)
+
+The Rekor v2 client migration material documents additional constraints relevant to MBREG1:
+- The documented v2 write response is a TransparencyLogEntry that must be persisted in a verification bundle.
+- The documented v2 entry type is hashedrekord 0.0.2; legacy DSSE entry support is removed from this interface. The MBREG1 adapter must use a supported public-key verifier representation and must fail closed on unknown kind/version.
+- Rekor v2 no longer returns Signed Entry Timestamps or meaningful integrated time; use a trusted RFC 3161 timestamp if time evidence is needed.
+- SigningConfig may advertise multiple active log URLs and API versions during migration/sharding. The client must select a valid supported endpoint and resolve the checkpoint key from the trusted root. A hard-coded legacy endpoint is not a sufficient compatibility strategy.
+- Inclusion and consistency proofs are computed from tiles by the monitor; the old online search/proof endpoints are not available in the v2 model.
+- Rekor v2 log checkpoint witnessing is distinct from the MBREG1 witness and was not available at initial v2 launch according to the client migration material.
+
+This strengthens the NOT QUALIFIED result. The actual public SigningConfig, active endpoint, supported entry format, bundle, timestamp authority, and tile monitor must be tested before selecting Rekor for any security role.
