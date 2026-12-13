@@ -211,7 +211,7 @@ The fixture's two allowed linearizations are replayed sequentially to validate o
 
 The primary-store contract has been advanced to v2 in stacked implementation PRs:
 - Security Engine [PR #18](https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/18), exact head `8dfe26359c46e0f64ecbb2d57ae18746cea9dedf`, CI `49176863483` passed on Python 3.11.18 and 3.13.17; Gitar approved with no open findings.
-- Cloud Connector [PR #690](https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/690), exact head `f24b46cbbb63646d0fc975146bed7d65189a71b3`, CI `49176794488` passed; Gitar approved with 2/2 findings closed and no open findings. Full-history secret scan `49176794491` was still running at last observation.
+- Cloud Connector [PR #690](https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/690), exact head `f24b46cbbb63646d0fc975146bed7d65189a71b3`, CI `49176794488` passed; Gitar approved with 2/2 findings closed and no open findings. Full-history secret scan `49176794491`: PASS — 9,287 commits scanned, no leaks; merge-resolution 217/217 covered, 216 eligible, 0 unsupported, 0 unscanned. Allowlist necessity remains UNKNOWN / NECESSITY_NOT_RUN.
 
 The v2 primary-store call binds `registry_id/registryId` and `trust_domain/trustDomain` from trusted local verifier configuration. The A-side SQLite database persists a single-scope binding, rejects cross-scope reuse, and refuses to auto-bind a legacy unscoped database that already contains a revision floor. B forwards the trusted pair to the atomic store contract and tests independent floors for distinct pairs; no persistent B provider is included.
 
