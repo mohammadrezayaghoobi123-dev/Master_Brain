@@ -565,7 +565,7 @@ The B-side positive-path test verifies the existing independent MBTG1 Ed25519 ve
 
 The next acceptance gates remain: provider-neutral revision-store interface and independently protected monotonic state; production root authority/ownership/rotation policy; B-side ledger binding; GitHub OIDC verification; atomic one-time claim; then end-to-end replay/race/restart/failover tests. No production authorization before those gates are independently evidenced.
 
-## 28. MBREG1 monotonic revision-store contract and A/B verifier binding — Security Engine PR #16 / Cloud Connector PR #688 / #689
+## 28. MBREG1 monotonic revision-store contract and A/B verifier binding — Security Engine PR #16 / Cloud Connector PR #688
 
 ### Shared contract
 
@@ -591,7 +591,7 @@ Security Engine PR #16:
 
 ### B-side verifier binding and verification
 
-Cloud Connector PR #689:
+Cloud Connector PR #688:
 - PR: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/689
 - Exact head: `73d43faaaadf1579c419d75f8f814147aea27939`.
 - The authenticated MBREG1 verifier now requires an injected `revisionStore.acceptRevision`.
