@@ -606,5 +606,17 @@
         "incident": "WITNESS_HISTORY_ROLLBACK"
       }
     }
-  ]
+  ],
+  "defaultIdentity": {
+    "protocol": "MBREG1",
+    "registryId": "registry-test-a",
+    "trustDomain": "domain-test-a"
+  },
+  "defaultRootKeyId": "root-old",
+  "defaultPolicyId": "policy-v1",
+  "symbolicValues": {
+    "digestLabels": "digest-A through digest-K are symbolic labels, not valid SHA-256 encodings",
+    "checkpointLabels": "checkpoint-* values are symbolic labels, not signed checkpoint bytes",
+    "proofLabels": "VALID_* values represent test fixtures that must be replaced with actual cryptographic test material in executable suites"
+  }
 }
