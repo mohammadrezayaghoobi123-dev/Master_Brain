@@ -704,3 +704,15 @@ A limited provider assessment is recorded in `2026-12-14-mbreg1-production-monot
 - immudb provides client-verifiable append-only history but requires a separately administered host and recovery domain.
 
 Recommended candidate for further qualification (not approved): Cloudflare SQLite DO in a separate account/admin boundary plus Rekor as independently operated checkpoint archive and monitor. Rekor identity-indexed lookup completeness, duplicate/equivocation detection, monitor latency, restore detection, and current usage/cost limits must be tested before selection. No resource was provisioned and no no-card guarantee is claimed.
+
+
+## 33. Exact-head validation for witness protocol design PR #31
+
+- Branch head before this evidence note: `dbd98ba6edb11c149dffd09d771b7399e514c495`.
+- Master_Brain push CI run `49178538386`: **PASS** for Check Structure, Secrets Scan, Check Contracts, Check Capabilities, and CI Gate.
+- Lint & Test detected no root Node.js project; dependency install, lint, and tests were therefore **SKIPPED**, not passed.
+- Production Gate was **SKIPPED**.
+- The witness JSON fixture parsed successfully with eleven unique scenario IDs and explicit authorization booleans. This is structural validation only; the symbolic vectors are not consumed by A or B.
+- No independent Gitar review is present in the PR timeline.
+
+This CI evidence applies only to the exact branch head above and does not establish runtime witness behavior, provider conformance, independent restore resistance, or production anti-rollback.
