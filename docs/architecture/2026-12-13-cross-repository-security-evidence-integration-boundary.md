@@ -748,3 +748,12 @@ The monitor qualification plan and provider ADR now explicitly capture Rekor v2 
 - Rekor's own log checkpoint witnessing is distinct from the MBREG1 monotonic witness and must not be conflated.
 
 These are specification-derived compatibility requirements, not proof that the current public endpoint has been tested. Rekor remains NOT QUALIFIED. No resources were provisioned.
+
+
+## 36. Rekor split-view resistance gate (2026-12-14)
+
+The Rekor v2 client migration material states that initial v2 checkpoints were not witnessed while the public witness network was pending. Therefore, Rekor-signed checkpoints cannot be treated as independently co-witnessed by default.
+
+The qualification plan now requires either a verified trusted M-of-N Rekor checkpoint-witness policy or an owner-approved quorum of at least two independently operated monitors that compare signed tree roots and consistency proofs. A single monitor remains audit-only and is insufficient for split-view-resistant authorization gating.
+
+Current status: no quorum, operator, witness policy, or monitor infrastructure is selected or tested. Rekor remains NOT QUALIFIED. Production anti-rollback remains NOT ESTABLISHED.
