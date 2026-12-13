@@ -245,7 +245,7 @@ The protocol is ready for implementation planning only after the owner-controlle
 
 ## 13. Shared A/B witness transaction vectors
 
-The language-neutral fixture is:
+The language-neutral fixture (fixture schema version 2; protocol version remains MBREG1 witness transaction v1) is:
 
 `docs/architecture/mbreg1-witness-transaction-v1-conformance-vectors.json`
 
