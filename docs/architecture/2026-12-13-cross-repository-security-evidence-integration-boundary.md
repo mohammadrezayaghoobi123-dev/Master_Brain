@@ -317,3 +317,30 @@ https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull
 - Security Engine AT-05A scan result: candidate detection evidence with `security_verdict=UNKNOWN`; not an attestation or authoritative Check.
 
 PR #10 is Draft/Open/Unmerged and its exact-head workflow-run query currently returns no runs; combined status has no checks. Therefore this is a reviewed contract proposal, **not CI-verified implementation**. No runtime verifier, replay store, signer, identity provider, secret, route, or deployment was changed. Cross-repository sender authentication, replay resistance, and signed evidence remain **NOT ESTABLISHED** until the hard blockers are resolved and each receiving service independently verifies its audience-specific assertion.
+
+
+## 15. AT-03B protocol reconciliation — Security Engine PR #10 update
+
+A deeper audit found that Security Engine PR #3 already defines the directional B-to-A Security Gate protocol. PR #10's AT-06 contract has been amended to preserve that design rather than create a competing token exchange.
+
+### Existing AT-03B design
+
+- B-to-A authorization is represented by a signed `mbtg1` request envelope plus a durable one-time request record.
+- A-to-B workload identity is GitHub Actions OIDC with fixed audience `urn:master-brain:trusted-scan:token-exchange:v1`; B must verify GitHub JWKS/signature and exact workflow/run claims.
+- B consumes the exact pending request for one run/attempt before issuing a Target Reader GitHub App token restricted to the pinned target repository and `contents:read`.
+- Dispatcher App and Target Reader App are separate least-privilege identities; B remains the only authoritative Check publisher.
+
+### B-side implementation evidence and limits
+
+- B-side candidate code is in `Chat-gpt/cloud-engineering-connector`; this identifies the candidate repository/runtime, not a complete live integration.
+- PR #629 implements a SQLite Durable Object ledger/outbox with nonce uniqueness, request expiry, one-time run/attempt claim, and lease/retry fencing. Its Security Gate Durable Object binding is Staging-only in the inspected candidate.
+- `SecurityGateLedger.issueRequest` validates the four-segment `mbtg1` transport shape and verifies the SHA-256 digest of the exact envelope bytes. It does not verify the Ed25519 signature or resolve the key ID against a trusted key registry. Stored-byte digest integrity is not signer authentication.
+- PR #630 implements the raw-body GitHub webhook HMAC primitive only. It does not add the webhook route, event/repository allowlist, authoritative PR re-fetch, ledger admission, or dispatch.
+- PR #643 fixes the outbox dispatch-result/claim race; it does not complete the end-to-end webhook-to-OIDC-token-exchange path.
+- Security Engine's current AT-03 workflow has not been wired with job-scoped `id-token:write`, OIDC exchange, or the A-side Ed25519 envelope verifier.
+
+### Corrected classification
+
+The Security Gate is **DESIGNED / PARTIALLY IMPLEMENTED**, not end-to-end authenticated. The human IdP for Cloud Connector user sign-in remains unknown and is a separate boundary from GitHub Actions workload OIDC. The B-side signer/key registry, webhook admission route, OIDC verifier/token broker, A-side signature verification, target-token handling, and end-to-end replay/receipt tests remain open. The future direct service-assertion proposal in AT-06 applies only outside this AT-03B flow.
+
+Security Engine PR #10 current amended head: `4ecb8e952e6cc7ca98e8daf23bf870efa72f2cd5`. PR #10 remains Draft/Open/Unmerged. Its earlier CI run `49120448508` passed compile and unit-test jobs on Python 3.11.18 and 3.13.17, but that run predates the AT-03B reconciliation commit; the amended exact head requires fresh CI. No runtime code, key, route, identity provider, or deployment was changed.
