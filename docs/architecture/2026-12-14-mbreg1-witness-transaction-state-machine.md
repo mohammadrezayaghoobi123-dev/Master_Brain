@@ -81,7 +81,8 @@ Witness state is keyed by the full immutable identity tuple. The comparison and 
 | Witness condition | Witness result | Overall verifier action |
 |---|---|---|
 | Higher revision and exact predecessor | `ADVANCED` with signed checkpoint | Continue exact response verification |
-| Same revision and same digest | `IDEMPOTENT` with the same logical checkpoint | Continue exact response verification |
+| Same revision and same digest, and it is still the current head | `IDEMPOTENT` with the same logical checkpoint | Continue exact response verification |
+| Exact request was committed earlier but a higher checkpoint is now current | `SUPERSEDED` with current head proof | Reject this stale replay; never authorize from the old checkpoint |
 | Lower revision | `ROLLBACK_REJECTED` | Reject |
 | Same revision, different digest | `EQUIVOCATION_REJECTED` | Reject and raise incident |
 | Wrong identity, root key, or policy | `IDENTITY_REJECTED` | Reject |
@@ -89,7 +90,7 @@ Witness state is keyed by the full immutable identity tuple. The comparison and 
 | Concurrent unresolved operation | `RETRYABLE_CONFLICT` | Retry exact request; never authorize |
 | Timeout, unavailable, malformed response | `WITNESS_UNAVAILABLE` | Fail closed; exact retry only |
 
-The witness must persist the result before returning `ADVANCED`. An exact retry after a lost response must return the same logical checkpoint and must not allocate a second sequence transition.
+The witness must persist the result before returning `ADVANCED`. An exact retry after a lost response must not allocate a second sequence transition. If the operation is still the current head, return the same logical checkpoint. If a later revision has superseded it, return `SUPERSEDED` plus the current head proof; never return an old checkpoint as if it were current. The verifier must not authorize a superseded checkpoint even if its request ID was previously committed.
 
 ## 6. Crash, timeout, and retry state machine
 
@@ -109,7 +110,8 @@ Only `BOTH_COMMITTED` is an authorization state.
 | Before primary call | Neither store changed | Start normally |
 | Primary call times out | Primary may or may not have committed | Retry exact candidate against primary; rely on idempotent result |
 | Primary commits; process stops before witness call | Primary advanced, witness unchanged | Retry exact candidate; primary returns idempotent, then call witness |
-| Witness commits; response is lost | Both may be advanced | Retry exact candidate; primary returns idempotent and witness returns same logical checkpoint |
+| Witness commits; response is lost, and no later revision has advanced | Both may be advanced | Retry exact candidate; primary returns idempotent and witness returns the same current logical checkpoint |
+| Witness commits; response is lost, then a higher revision advances | Witness floor is now higher | Retry old candidate; witness returns `SUPERSEDED`; reject old candidate and reconcile using the current head |
 | Witness unavailable after primary commit | Primary advanced, witness state unknown/unchanged | Keep candidate unauthorized; retry exact candidate when available |
 | Higher candidate arrives while older candidate is witness-pending | Primary may advance further | Only the higher candidate can become authorized after both stores accept it; older pending candidate may become rollback-rejected and remains unauthorized |
 | Primary restored below witness | Witness retains higher floor | Reject stale candidate at witness; reconcile primary upward using the exact witnessed payload/checkpoint |
@@ -117,7 +119,7 @@ Only `BOTH_COMMITTED` is an authorization state.
 | Same revision has different digests | At least one authority has conflicting history | Reject, preserve evidence, and raise incident |
 | Either store cannot prove its floor | State cannot be established | `UNKNOWN`; no cached acceptance or automatic reset |
 
-A retry MUST preserve the exact registry identity, trust domain, root key identifier, revision, payload digest, policy identifier, and request id. A retry with any changed field is a new candidate and must pass all monotonic checks independently.
+A retry MUST preserve the exact registry identity, trust domain, root key identifier, revision, payload digest, policy identifier, expected predecessor, and request id. A retry with any changed field is a new candidate and must pass all monotonic checks independently. A previously committed request ID is not a permanent authorization token: the checkpoint must still be the current witness head at its linearization point. Downstream consumers that retain authorization state must enforce monotonically increasing witness sequence numbers so a delayed older result cannot overwrite a newer accepted checkpoint.
 
 ## 7. Divergence reconciliation rules
 
