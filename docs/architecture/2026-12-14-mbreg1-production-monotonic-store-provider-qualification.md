@@ -136,3 +136,30 @@ This candidate must pass:
 6. estimate actual usage against Free-plan limits and obtain explicit owner approval.
 
 This is a research-backed candidate only. No account or resource has been provisioned; no no-card guarantee is made; production anti-rollback remains NOT ESTABLISHED.
+
+
+## Addendum — Rekor API-generation and proof-custody qualification gate (2026-12-14)
+
+The public transparency-log candidate must be qualified against the exact deployed API generation before any adapter is selected. Do not infer the public instance's API version from repository documentation alone.
+
+Current official documentation/repository material exposes material compatibility risks:
+- Rekor v2 documents a standard log API and a separate identity-log mode; the identity-log service is explicitly described as unstable/experimental and not for production use.
+- The Rekor v2 client migration notes state that online verification/search and proof retrieval by identity/artifact are no longer provided by the log API; clients must retain the inclusion proof and checkpoint in a bundle. Monitoring moves toward tile retrieval and local proof computation.
+- Rekor v1 OpenAPI describes `/api/v1/index/retrieve` as experimental/best-effort and warns that results may be incomplete. An index result therefore cannot prove non-inclusion or completeness.
+- Sigstore's overview describes the public Rekor instance and its audit/monitoring model, but availability/SLO does not establish identity-index completeness or anti-rollback CAS semantics.
+
+Qualification consequences:
+1. Pin the exact public endpoint, API generation, entry schema, log ID, checkpoint signing-key distribution, and supported proof format before writing a client.
+2. Persist the complete signed checkpoint, entry UUID/index, canonical entry, inclusion proof, and consistency-verification cursor in an independently retained bundle at submission time. Do not rely on a later identity search to reconstruct evidence.
+3. Verify inclusion proofs locally against an out-of-band trusted log key. Verify each new signed checkpoint and consistency proof against the previously retained tree size/root; reject tree rollback, fork, invalid proof, or key change without an independently authorized rotation.
+4. Treat any index/search API as an optimization only. It must not be used to establish absence, complete identity coverage, or the authoritative current head.
+5. Build an independent monitor that scans the supported tile/entry stream from a retained cursor, checks every relevant checkpoint identity and sequence, and raises an incident for duplicate sequence, same-sequence/different-digest equivocation, stale/out-of-order claims, missing expected entries, log inconsistency, or monitor lag beyond the approved bound.
+6. Test the actual public service with duplicate submissions, same-revision equivocation, out-of-order revisions, API outage, rate limiting, proof retrieval, checkpoint-key rotation, monitor restart, cursor loss, and log checkpoint consistency. Record exact request/response fixtures and timestamps.
+7. If the deployed public instance cannot provide a stable, complete, independently verifiable retrieval path for the required monitoring property, Rekor is rejected for that role. Keep it as an optional audit log only; do not silently substitute best-effort search.
+
+Official references for this gate:
+- https://github.com/sigstore/rekor-tiles/blob/main/CLIENTS.md
+- https://github.com/sigstore/rekor/blob/main/openapi.yaml
+- https://docs.sigstore.dev/logging/overview/
+
+**Current qualification result:** NOT QUALIFIED. The API-generation, deployed endpoint compatibility, bundle custody, completeness monitor, and adversarial behavior have not been tested against the actual public instance. No Rekor adapter or account/resource has been provisioned.
