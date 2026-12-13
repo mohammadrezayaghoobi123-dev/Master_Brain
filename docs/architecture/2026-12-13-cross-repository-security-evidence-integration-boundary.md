@@ -600,7 +600,7 @@ Cloud Connector PR #689:
 - Tests cover missing store, idempotent replay, rollback rejection, storage failure, and exact digest handoff.
 - Exact-head Cloud Connector CI run `49172360625`: **PASS** — 269 Node tests, 214 Cloudflare/Vitest tests across 27 files, npm audit 0 vulnerabilities, syntax/Wrangler checks passed. Staging post-deploy smoke was **SKIPPED**.
 - A second run `49172334265` also passed the test/audit/syntax/Wrangler steps.
-- Full-history secret scan `49172360651` remains **IN PROGRESS** at this evidence snapshot; no secret-scan pass is claimed.
+- Full-history secret scan run `49172334281`: **PASS** — 9,263 commits scanned, no leaks; merge-resolution scan complete (217 covered, 216 eligible, 0 unsupported, 0 unscanned). Allowlist necessity remains **UNKNOWN / NOT RUN** because the independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix are not implemented.
 
 The B-side tests use an in-memory conformance double only. There is still no persistent B store, Cloudflare Durable Object implementation, independent monotonic authority, or provider failover/restore proof.
 
