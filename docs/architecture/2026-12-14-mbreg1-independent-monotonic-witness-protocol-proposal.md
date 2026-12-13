@@ -205,3 +205,16 @@ Both implementation PRs now consume byte-identical copies of this fixture (Git b
 - B full-history secret scan `49174224102`: PASS; 9,277 commits scanned, no leaks; merge-resolution 217/217 covered, 216 eligible, 0 unsupported, 0 unscanned. Allowlist necessity remains `NECESSITY_NOT_RUN / UNKNOWN`.
 
 The fixture's two allowed linearizations are replayed sequentially to validate ordering semantics; they are not represented as a race test. Separate A-side threaded and B-side concurrent-request tests exercise contention against their respective test implementations. This establishes shared-vector conformance for the tested implementations, not production-store conformance or independent anti-rollback.
+
+
+## 11. v2 primary-store scope binding status (2026-12-14)
+
+The primary-store contract has been advanced to v2 in stacked implementation PRs:
+- Security Engine [PR #18](https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/18), exact head `8dfe26359c46e0f64ecbb2d57ae18746cea9dedf`, CI `49176863483` passed on Python 3.11.18 and 3.13.17; Gitar approved with no open findings.
+- Cloud Connector [PR #690](https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/690), exact head `f24b46cbbb63646d0fc975146bed7d65189a71b3`, CI `49176794488` passed; Gitar approved with 2/2 findings closed and no open findings. Full-history secret scan `49176794491` was still running at last observation.
+
+The v2 primary-store call binds `registry_id/registryId` and `trust_domain/trustDomain` from trusted local verifier configuration. The A-side SQLite database persists a single-scope binding, rejects cross-scope reuse, and refuses to auto-bind a legacy unscoped database that already contains a revision floor. B forwards the trusted pair to the atomic store contract and tests independent floors for distinct pairs; no persistent B provider is included.
+
+The v1 shared fixture continues to define revision/digest outcome semantics only. Cross-scope isolation is separately tested; v1 fixture success must not be described as proof of multi-tenant isolation.
+
+This v2 primary-store binding is a prerequisite hardening step, **not** the independent witness described in this proposal. The witness, its separate administrative authority, restore policy, signed checkpoint chain, enrollment ceremony, and crash/retry reconciliation remain unimplemented and production anti-rollback remains NOT ESTABLISHED.
