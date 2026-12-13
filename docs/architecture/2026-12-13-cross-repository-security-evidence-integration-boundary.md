@@ -474,3 +474,31 @@ The current A-side verifier and B-side connector use the same test-only MBTG1 ve
 `b5cf1dec170b54fb1a9d0bfec630eb46bf236088` (6,653 bytes).
 
 This proves fixture parity only. The A-side canonicalizer intentionally supports the constrained MBTG1 claim data model and UTF-16 code-unit property ordering; it has **not** yet passed the complete official RFC 8785 cross-implementation corpus. Full corpus validation remains a protocol acceptance gate. No production trust or authorization claim follows from the shared vector.
+
+
+
+## 24. RFC 8785 restricted-intersection evidence — Security Engine PR #12
+
+Security Engine PR #12 adds a pinned subset of upstream Cyberphone JCS test data to the A-side verifier branch:
+- PR: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/12
+- Exact tested head: `defd6e04369a42645c742d3e97dc44a96f11024b`
+- CI run `49163546533`: **PASS**, 109 tests on Python 3.11.18 and 109 tests on Python 3.13.17.
+- Gitar review: approved with no open findings.
+
+The included `french`, `unicode`, and `weird` vectors exercise locale-independent property ordering, UTF-16 ordering, preservation of non-normalized Unicode, and string/control-character serialization. The manifest excludes upstream arrays/structures/values cases outside the restricted data model. This is evidence for a restricted intersection only, **not** full RFC 8785 conformance, IEEE-754/ECMAScript number serialization, all JSON primitives, or complete I-JSON interoperability. The serializer remains a restricted MBTG1 canonicalizer.
+
+## 25. AT-08 authenticated registry snapshot adapter — Security Engine PR #13
+
+Security Engine PR #13 adds an isolated reference adapter:
+- PR: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/13
+- Current exact head: `8292f468ae508f796520734ebbb56b3bcc5d6230`
+- Exact-head CI run `49164142731`: **PASS**, 121 tests on Python 3.11.18 and 121 tests on Python 3.13.17.
+- Implementation: `scripts/registry_snapshot_adapter.py`; tests: `tests/test_registry_snapshot_adapter.py`.
+
+The adapter verifies a bounded `mbreg1` snapshot, canonical payload bytes, duplicate-member and duplicate scoped-`kid` rejection, a root Ed25519 signature, snapshot freshness, and an exact record schema. The root public key is a local constructor input, not a value accepted from the envelope. A SQLite transaction serializes writes and persists the highest accepted revision and its payload digest; lower revisions and same-revision content equivocation are rejected, while exact replay is idempotent.
+
+A hostile review identified an attacker-controlled oversized `generated_at` conversion that could escape as a raw exception. The code now maps unrepresentable timestamps to `VerificationError`, with a dedicated regression test; the current exact-head CI above passed after that fix.
+
+**Non-negotiable limitation:** SQLite is not a hardware-backed or externally witnessed monotonic counter. An attacker able to restore/replace the database or roll back the host filesystem can roll back the revision floor. PR #13 is therefore an authenticated-snapshot reference adapter and a defense against stale delivery/replay while its state is intact; it does not prove anti-rollback against a host administrator/filesystem attacker. Production use requires an independently protected monotonic service/store, a named registry authority and independent root-key approval, plus documented root-key rotation and emergency revocation.
+
+**Integration remains blocked:** PR #13 is Draft/Open/Unmerged and its corrected head requires a fresh independent review. The adapter is not wired into the A-side verifier, B-side signer, Cloud Connector ledger, OIDC exchange, or trusted-scan workflow. No production root key, key material, secret, workflow permission, deployment, or authorization behavior has been introduced. Earlier sections describing the adapter as wholly unimplemented are superseded only to this limited extent; all integration and production gates remain open.
