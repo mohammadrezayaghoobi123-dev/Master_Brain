@@ -687,5 +687,7 @@ It defines:
 - Owner-controlled open decisions for witness administration, quorum, outage policy, emergency recovery, provider, and cost.
 - Monotonic partition key fixed to `(protocol, registry_id, trust_domain)`; root-key rotation is signed checkpoint metadata and cannot reset the revision floor.
 - A previously committed request that has been superseded by a later witness checkpoint returns `SUPERSEDED`, not an old idempotent authorization result.
+- Concurrent requests with a stale predecessor may rebase only against a verified signed current head; unknown predecessor chains remain rejected.
+- Root-key rotation is an append-only authority event preserving the current revision floor, with a future activation revision and no new storage partition.
 
 The state machine is design-only and awaits protocol review and owner decisions. It does not create a witness implementation or production authority. No provider or paid resource is provisioned. Production anti-rollback remains NOT ESTABLISHED.
