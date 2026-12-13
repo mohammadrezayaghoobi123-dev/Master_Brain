@@ -124,7 +124,9 @@ No emergency override may silently lower a revision. Recovery from a corrupted w
 8. Only then mark the snapshot as authenticated for downstream key resolution.
 9. Any error or disagreement between primary store and witness is fail-closed and creates a security event.
 
-The final ordering and whether primary-store advancement precedes witness advancement must be validated against crash/retry semantics. The implementation MUST NOT treat a successful primary write as sufficient if the witness step fails. A retry/reconciliation state machine is required to avoid permanent divergence.
+The proposed default ordering is primary compare-and-advance first, then independent witness compare-and-advance. Authorization is withheld until both durable outcomes are verified and the exact identity, revision, digest, and policy match. This does not claim a distributed atomic transaction. A crash after primary commit leaves the candidate unauthorized; exact retry must return the primary's idempotent result and then retry the witness. A lost witness response is resolved by exact idempotent retry. If the stores diverge after restore or partial progress, the verifier enters a locked reconciliation state and may only move a floor forward.
+
+The detailed protocol and recovery state machine are specified in [MBREG1 Witness Transaction State Machine and Recovery Protocol](2026-12-14-mbreg1-witness-transaction-state-machine.md). It defines externally observable states, the witness request contract, the failure matrix, reconciliation rules, and the adversarial acceptance suite. The ordering is an engineering proposal pending review, not a production-approved operational policy.
 
 ## 8. Required conformance and adversarial tests
 
@@ -164,7 +166,7 @@ A second storage service under the same account, credentials, organization admin
 
 ## 10. Current decision and non-goals
 
-- This document defines a proposed protocol boundary only.
+- This document and the linked transaction-state-machine document define a proposed protocol boundary only.
 - No provider, account, namespace, witness key, root authority, or ownership model is selected.
 - No witness code, runtime wiring, permission, secret, database, or production resource is created.
 - Current A-side SQLite remains local/dev only.
