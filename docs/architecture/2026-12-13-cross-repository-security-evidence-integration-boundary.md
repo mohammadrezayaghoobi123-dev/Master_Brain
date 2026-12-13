@@ -671,3 +671,19 @@ The v1 compare-and-advance semantics were previously tested, but the singleton A
 - The Master_Brain integration PR #29 still needs exact-head CI after its documentation update. Prior CI on an earlier docs SHA is not transferable.
 
 **Integration decision:** scope binding is now implemented and tested in the local A adapter and represented in the B verifier/store contract, but production anti-rollback remains NOT ESTABLISHED. Do not connect this path to authoritative security verdicts or downstream authorization until a persistent B provider, independent witness, restore/failover controls, and end-to-end integration evidence exist.
+
+
+## 31. MBREG1 independent-witness transaction state machine (2026-12-14)
+
+A new provider-neutral design artifact is proposed in [MBREG1 Witness Transaction State Machine and Recovery Protocol](2026-12-14-mbreg1-witness-transaction-state-machine.md).
+
+It defines:
+- Primary-first then witness compare-and-advance; authorization only after both exact durable results match.
+- No distributed-transaction or implicit atomicity claim.
+- Explicit verifier states: UNSEEN, PRIMARY_COMMITTED_WITNESS_PENDING, BOTH_COMMITTED, REJECTED, UNKNOWN, and RECONCILIATION_REQUIRED.
+- Exact idempotent retry after primary/witness commit ambiguity.
+- Forward-only reconciliation after independent restore, with no reset, floor lowering, or automatic re-enrollment.
+- Adversarial acceptance cases for partial commit, lost response, concurrency, divergent restores, cross-scope mismatch, and missing payload.
+- Owner-controlled open decisions for witness administration, quorum, outage policy, emergency recovery, provider, and cost.
+
+The state machine is design-only and awaits protocol review and owner decisions. It does not create a witness implementation or production authority. No provider or paid resource is provisioned. Production anti-rollback remains NOT ESTABLISHED.
