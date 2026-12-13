@@ -143,3 +143,17 @@ Do not claim:
 - production anti-rollback is established.
 
 No Worker, Durable Object namespace, account, secret, paid resource, or deployment is created by this plan.
+
+
+## 10. Rekor v2 compatibility details to verify
+
+The current Rekor v2 client migration material adds compatibility requirements that must be tested rather than assumed:
+
+- Rekor v2 write requests use the v2 log-entry endpoint and return a TransparencyLogEntry that should be persisted in a verification bundle.
+- The documented v2 entry type is hashedrekord version 0.0.2. Older entry types, including DSSE, are not supported by the v2 interface described there. If the MBREG1 checkpoint is signed metadata, the adapter must encode the checkpoint digest and signature using a supported public-key verifier form; if the checkpoint originates in a DSSE envelope, the required PAE digest/signature extraction must be implemented and tested.
+- The v2 response does not provide the old Signed Entry Timestamp or meaningful integrated time. A trusted RFC 3161 timestamp must be obtained and stored in the bundle if timestamp evidence is required.
+- The v2 client configuration may advertise multiple active Rekor log URLs and API versions through SigningConfig. The client must select a valid supported endpoint and verify the corresponding checkpoint key through the trusted root; hard-coding the legacy rekor.sigstore.dev URL is not sufficient.
+- A v2 monitor obtains tiles and computes inclusion/consistency proofs locally; it must not expect the old online proof/search endpoints.
+- Rekor v2's own public-log witness signatures are a separate feature from the MBREG1 monotonic witness. The v2 migration material states that initial v2 checkpoints are not witnessed while the public witness network is being launched. Do not treat an unwitnessed Rekor checkpoint as independently witnessed merely because it is signed by the log.
+
+These requirements are based on the Rekor v2 client migration specification and must be revalidated against the actual deployed SigningConfig and endpoint at test time. Any incompatible or unsupported format is a fail-closed qualification failure.
