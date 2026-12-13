@@ -1,0 +1,215 @@
+# MBREG1 Witness Transaction State Machine and Recovery Protocol
+
+**Date:** 2026-12-14  
+**Status:** Engineering proposal for review; no provider selected and no runtime implementation.  
+**Parent evidence:** Master_Brain PR #30; Security Engine PR #18; Cloud Connector PR #690.  
+**Security posture:** Production anti-rollback remains **NOT ESTABLISHED**.
+
+## 1. Purpose and non-goals
+
+This document resolves the cross-store crash/retry ordering question at the protocol level. It defines how the existing primary monotonic store and a future independently administered witness can be composed without pretending that two remote stores provide a distributed atomic transaction.
+
+It does not select an operator, cloud account, witness provider, quorum size, paid service, or production recovery authority. Those are explicit approval gates, not implementation defaults.
+
+## 2. Normative authority model
+
+The independent witness is the final anti-rollback authority. The primary store remains a mandatory local consistency gate and operational replica. A snapshot is authorized only when both stores have accepted or idempotently recognized the exact same tuple:
+
+`(protocol, registry_id, trust_domain, root_key_id, revision, payload_digest, policy_id)`
+
+The witness checkpoint must additionally bind:
+
+- witness sequence number;
+- predecessor checkpoint digest;
+- witness key identifier;
+- domain-separated checkpoint format/version;
+- witness signature.
+
+The witness and primary store MUST use the same immutable `registry_id` and `trust_domain` from trusted verifier configuration. No identity, root key, policy, endpoint, or witness key may be selected from the untrusted snapshot/request.
+
+## 3. Why no cross-store atomicity claim
+
+A primary store and an independently administered witness cannot be assumed to share a transaction coordinator. The protocol therefore uses ordered, idempotent compare-and-advance operations and withholds authorization until both durable outcomes are verified.
+
+The prescribed order is:
+
+1. Strictly parse and canonicalize MBREG1.
+2. Verify the MBREG1 root signature against locally trusted root configuration.
+3. Enforce schema, freshness, registry identity, trust domain, and policy.
+4. Compute SHA-256 over the exact canonical payload bytes.
+5. Call the primary store's atomic compare-and-advance.
+6. Verify and snapshot its typed result exactly once.
+7. Call the independent witness's atomic `advance` with the same identity, revision, digest, policy, and expected predecessor checkpoint.
+8. Verify the witness response signature and every bound field.
+9. Authorize only if both results are `ACCEPTED/ADVANCED` or `IDEMPOTENT`, and the returned tuple and checkpoint agree exactly.
+
+Any exception, timeout, malformed result, identity mismatch, signature failure, predecessor mismatch, or uncertain commit MUST fail closed. A primary-store success is never sufficient authorization. A witness success without a verified primary-store success is also never sufficient authorization.
+
+## 4. Primary-store result model
+
+The existing A/B result names may be mapped without changing their meaning:
+
+| Primary result | Protocol meaning | Next action |
+|---|---|---|
+| `ACCEPTED` | Primary floor durably advanced | Attempt witness advance |
+| `IDEMPOTENT` | Exact tuple already committed | Attempt witness advance |
+| `ROLLBACK_REJECTED` | Candidate below primary floor | Reject; do not query witness as a bypass |
+| `EQUIVOCATION_REJECTED` | Same revision, different digest | Reject and raise security event |
+| Invalid result / exception / timeout | Primary state unknown | Fail closed; retry or reconcile |
+
+A primary store must not return success before its own atomic write is committed under its documented durability contract.
+
+## 5. Witness operation contract
+
+Proposed request:
+
+```text
+advance(
+  identity = { protocol, registryId, trustDomain, rootKeyId },
+  revision,
+  payloadDigest,
+  policyId,
+  expectedPreviousCheckpointDigest,
+  requestId
+)
+```
+
+All fields are bound into a canonical, domain-separated request digest. `requestId` is a stable idempotency key derived from the exact operation identity and candidate tuple; it is not a random new identifier on retry.
+
+Witness state is keyed by the full immutable identity tuple. The comparison and update MUST occur in one serialized, durable transaction.
+
+| Witness condition | Witness result | Overall verifier action |
+|---|---|---|
+| Higher revision and exact predecessor | `ADVANCED` with signed checkpoint | Continue exact response verification |
+| Same revision and same digest | `IDEMPOTENT` with the same logical checkpoint | Continue exact response verification |
+| Lower revision | `ROLLBACK_REJECTED` | Reject |
+| Same revision, different digest | `EQUIVOCATION_REJECTED` | Reject and raise incident |
+| Wrong identity, root key, or policy | `IDENTITY_REJECTED` | Reject |
+| Wrong predecessor / sequence discontinuity | `CHAIN_MISMATCH` | Reject and reconcile |
+| Concurrent unresolved operation | `RETRYABLE_CONFLICT` | Retry exact request; never authorize |
+| Timeout, unavailable, malformed response | `WITNESS_UNAVAILABLE` | Fail closed; exact retry only |
+
+The witness must persist the result before returning `ADVANCED`. An exact retry after a lost response must return the same logical checkpoint and must not allocate a second sequence transition.
+
+## 6. Crash, timeout, and retry state machine
+
+The verifier has these externally observable states:
+
+- `UNSEEN`: no attempt has been made.
+- `PRIMARY_COMMITTED_WITNESS_PENDING`: primary returned a valid committed outcome, but a valid witness checkpoint has not yet been observed.
+- `BOTH_COMMITTED`: primary and witness outcomes and checkpoint fields have been verified and match.
+- `REJECTED`: either authority returned a definitive rollback, equivocation, identity, or chain rejection.
+- `UNKNOWN`: an operation may have committed but its result cannot be established.
+- `RECONCILIATION_REQUIRED`: primary and witness floors/checkpoints disagree and exact replay cannot resolve the disagreement safely.
+
+Only `BOTH_COMMITTED` is an authorization state.
+
+| Failure point | Durable state that may exist | Safe recovery |
+|---|---|---|
+| Before primary call | Neither store changed | Start normally |
+| Primary call times out | Primary may or may not have committed | Retry exact candidate against primary; rely on idempotent result |
+| Primary commits; process stops before witness call | Primary advanced, witness unchanged | Retry exact candidate; primary returns idempotent, then call witness |
+| Witness commits; response is lost | Both may be advanced | Retry exact candidate; primary returns idempotent and witness returns same logical checkpoint |
+| Witness unavailable after primary commit | Primary advanced, witness state unknown/unchanged | Keep candidate unauthorized; retry exact candidate when available |
+| Higher candidate arrives while older candidate is witness-pending | Primary may advance further | Only the higher candidate can become authorized after both stores accept it; older pending candidate may become rollback-rejected and remains unauthorized |
+| Primary restored below witness | Witness retains higher floor | Reject stale candidate at witness; reconcile primary upward using the exact witnessed payload/checkpoint |
+| Witness restored below primary | Primary retains higher floor | Freeze authorization; validate the primary's highest signed snapshot and advance witness forward; never lower primary |
+| Same revision has different digests | At least one authority has conflicting history | Reject, preserve evidence, and raise incident |
+| Either store cannot prove its floor | State cannot be established | `UNKNOWN`; no cached acceptance or automatic reset |
+
+A retry MUST preserve the exact registry identity, trust domain, root key identifier, revision, payload digest, policy identifier, and request id. A retry with any changed field is a new candidate and must pass all monotonic checks independently.
+
+## 7. Divergence reconciliation rules
+
+The protocol never repairs divergence by decreasing a floor, deleting a witness record, resetting a sequence, or silently re-enrolling an identity.
+
+- **Primary lower than witness:** primary must be advanced to the witnessed tuple using the exact payload whose digest matches the checkpoint. If the payload is unavailable, remain `RECONCILIATION_REQUIRED`.
+- **Witness lower than primary:** validate the highest primary snapshot with the configured root key and policy, then advance the witness forward. If that cannot be proven, remain `RECONCILIATION_REQUIRED`.
+- **Equal revision and equal digest:** verify checkpoint chain and policy; exact idempotent replay may restore normal operation.
+- **Equal revision and different digest:** permanent security conflict pending incident response; never choose one digest by timestamp or arrival order.
+- **Different registry or trust domain:** treat as separate state keys; a cross-scope response is an identity failure, not a reconciliation case.
+
+Reconciliation is a privileged, auditable operation. It MUST NOT be an unauthenticated endpoint or an automatic side effect of startup.
+
+## 8. Enrollment, restore, and key lifecycle
+
+Before first use, the witness must have an independently authorized enrollment record binding:
+
+- immutable registry ID and trust domain;
+- root key ID and public-key fingerprint;
+- genesis revision and payload digest;
+- witness policy/version;
+- authorized enrollment principals;
+- witness signing-key ID;
+- an enrollment epoch and immutable audit reference.
+
+Restore, ownership transfer, re-enrollment, key rotation/revocation, tenant split/merge, retirement, and emergency recovery are separate authority events. No restore path may lower the witnessed revision or reuse a retired enrollment epoch.
+
+A restored witness with a lower sequence/checkpoint than independently retained evidence MUST enter a locked recovery state. It must not issue normal `ADVANCED` or `IDEMPOTENT` responses until an independently authorized recovery procedure proves and restores the latest checkpoint.
+
+## 9. Required adversarial conformance suite
+
+A future shared JSON fixture must cover at minimum:
+
+1. initial enrollment accepted only with authorized enrollment proof;
+2. first advance and exact idempotent retry;
+3. response loss after primary commit;
+4. response loss after witness commit;
+5. witness unavailable after primary commit;
+6. two concurrent higher revisions in both arrival orders;
+7. lower revision after a witnessed higher revision;
+8. same revision with changed digest;
+9. changed registry ID, trust domain, root key ID, or policy ID;
+10. wrong predecessor digest and sequence gap;
+11. primary restore below witness;
+12. witness restore below primary;
+13. both stores restored to an older common point;
+14. object/namespace deletion and recreation;
+15. exact retry after recovery and duplicate request delivery;
+16. malformed, unsigned, stale, or cross-scope witness response;
+17. primary or witness state unavailable / unreadable;
+18. inability to retrieve the exact payload needed for forward reconciliation.
+
+Every vector must state expected primary state, witness state, verifier state, authorization boolean, and incident classification. Outcomes must distinguish `REJECTED`, `UNKNOWN`, and `NOT_RUN`; absence of evidence is not a pass.
+
+## 10. Mandatory independent-administration proof
+
+A witness is not independent merely because it is a separate service, database, Durable Object, namespace, or cloud product.
+
+Provider qualification must prove, with explicit principals and tested permissions:
+
+- primary-store administrators cannot write, delete, restore, re-enroll, or rotate witness state;
+- witness administrators cannot rewrite the primary registry root, primary database, or deployment pipeline;
+- application runtime credentials cannot administer either control plane;
+- recovery credentials are separately held, time-bounded, audited, and tested;
+- audit evidence survives restore of either data plane;
+- backup retention and restore operations cannot silently rewind the witness checkpoint;
+- cross-account or cross-organization independence is documented, or compensating controls are tested.
+
+No implementation may claim independent anti-rollback until these controls are demonstrated in a non-production adversarial exercise.
+
+## 11. Decisions that remain owner-controlled
+
+These decisions materially change the trust model and therefore remain unresolved:
+
+1. **Witness owner and administrative boundary:** which separately accountable owner and organization control witness administration and recovery.
+2. **Witness topology:** one independently administered witness or a quorum of independent witnesses.
+3. **Availability policy:** whether every witness outage blocks all new snapshot authorization (recommended fail-closed default) and what recovery-time objective is acceptable.
+4. **Emergency recovery:** which principals can authorize re-enrollment after witness corruption, and whether two-person approval is mandatory.
+5. **Cost ceiling and provider:** approved provider, region, retention, expected request volume, and budget.
+
+These are not silently selected by this design. Until approved and evidenced, no provider-specific implementation or production resource is permitted.
+
+## 12. Acceptance gate
+
+The protocol is ready for implementation planning only after the owner-controlled decisions above are recorded and the shared A/B conformance fixture is reviewed. Production activation additionally requires:
+
+- persistent A and B provider implementations;
+- independent witness implementation and key custody;
+- exact-head CI and independent red-team review;
+- crash/retry and restore adversarial tests;
+- independently retained audit evidence;
+- cross-repository end-to-end verification;
+- explicit production authorization.
+
+**Current decision:** design-only. No production anti-rollback claim, no provider approval, no deployment, and no authority change.
