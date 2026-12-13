@@ -465,3 +465,12 @@ The isolated verifier enforces canonical transport/payload parsing, strict claim
 - No workflow permission, production key, secret, route, deployment, or merge was changed.
 
 The exact-head CI evidence applies to implementation commit `5f615de7a18959431353706b28a2b02c10fdcd70`. Subsequent documentation-only commit `03dd994a20130ecb498a9f48b2d34b4521d58d53` is tracked separately and must pass its own exact-head checks before this documentation synchronization is considered fully verified.
+
+
+## 23. Shared vector parity and canonicalization qualification
+
+The current A-side verifier and B-side connector use the same test-only MBTG1 vector. Direct byte comparison on the current PR branches confirmed identical file content and Git blob SHA:
+
+`b5cf1dec170b54fb1a9d0bfec630eb46bf236088` (6,653 bytes).
+
+This proves fixture parity only. The A-side canonicalizer intentionally supports the constrained MBTG1 claim data model and UTF-16 code-unit property ordering; it has **not** yet passed the complete official RFC 8785 cross-implementation corpus. Full corpus validation remains a protocol acceptance gate. No production trust or authorization claim follows from the shared vector.
