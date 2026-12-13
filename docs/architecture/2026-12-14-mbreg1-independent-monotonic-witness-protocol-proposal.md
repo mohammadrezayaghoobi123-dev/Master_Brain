@@ -56,16 +56,17 @@ The witness is independent only if its administrative authority, credentials, re
 
 ## 4. Canonical identity and checkpoint
 
-The witness key MUST be a stable, canonical tuple:
+The witness monotonic partition key MUST be exactly:
 
 - `protocol`: fixed value `MBREG1`.
 - `registry_id`: immutable registry identifier.
 - `trust_domain`: immutable tenant/security boundary.
-- `root_key_id`: identifier of the currently authorized registry root authority.
+
+The `root_key_id` is a signed checkpoint attribute, not part of the partition key. Root-key rotation MUST preserve the same revision floor and checkpoint chain; changing a root-key identifier MUST NOT create a fresh monotonic namespace.
 
 A checkpoint MUST bind at least:
 
-- canonical identity tuple;
+- canonical partition key;
 - monotonically increasing registry revision;
 - SHA-256 digest of the exact canonical MBREG1 payload bytes;
 - predecessor checkpoint digest (genesis sentinel only for initial enrollment);
@@ -102,7 +103,7 @@ A lost response after a successful commit MUST be recoverable by repeating the e
 Enrollment is a privileged, separately audited ceremony. It MUST bind the registry identity, trust domain, initial root key ID, genesis revision/digest, policy version, and authorized principals.
 
 The protocol MUST separately define:
-- root-key rotation and revocation;
+- root-key rotation and revocation without floor reset;
 - witness-key rotation and revocation;
 - ownership transfer;
 - tenant split/merge;
@@ -220,3 +221,8 @@ The v2 primary-store call binds `registry_id/registryId` and `trust_domain/trust
 The v1 shared fixture continues to define revision/digest outcome semantics only. Cross-scope isolation is separately tested; v1 fixture success must not be described as proof of multi-tenant isolation.
 
 This v2 primary-store binding is a prerequisite hardening step, **not** the independent witness described in this proposal. The witness, its separate administrative authority, restore policy, signed checkpoint chain, enrollment ceremony, and crash/retry reconciliation remain unimplemented and production anti-rollback remains NOT ESTABLISHED.
+
+
+## 13. Root-key rotation cannot reset monotonic state
+
+A hostile review identified a namespace-reset hazard if `root_key_id` were included in the witness storage partition key. The monotonic partition key is therefore restricted to `(protocol, registry_id, trust_domain)`. `root_key_id` remains bound into the signed checkpoint and policy decision, but it is not a storage-key dimension. An authorized key rotation must preserve the current revision, digest history, and checkpoint predecessor chain. A new key ID alone is never sufficient to enroll a new genesis floor.
