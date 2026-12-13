@@ -423,3 +423,22 @@ The first A test run correctly caught a mismatch between the fixture's Base64URL
 - Security Engine PR #10 current head `ac3f9bd733bd312b211d54c2d74c001610cbdd4e`, exact-head CI run `49125508054`: **PASS**; compile and unit-test jobs passed on Python 3.11.18 and 3.13.17. This is a documentation-only contract proposal; it does not implement the A-side runtime verifier or close the B/A transport incompatibility.
 
 This work is a preparatory step, not a resolution of the B/A protocol mismatch. A still uses legacy plain JSON/raw `request_nonce`; B's proposed `mbtg1`/hash-only nonce contract remains incompatible until a versioned A-side verifier is implemented. No production issuer/key, registry, route, workflow permission, runtime admission integration, merge, or deployment was introduced.
+
+
+## 21. AT-07 purpose-scoped signing-key trust boundary — Security Engine PR #10
+
+Security Engine PR #10 adds the proposed lifecycle contract:
+`docs/specs/2026-12-13-at-07-purpose-scoped-signing-key-registry-lifecycle.md`
+at commit `db9d1836829cf011b23d911a0424eb682633280a`.
+
+The contract closes an important design ambiguity without claiming implementation:
+
+- A verifier must resolve `kid` against exactly one trusted record scoped by the expected issuer, protocol purpose, and audience. `kid` syntax is an identifier, not a trust decision.
+- The algorithm is fixed to Ed25519; public keys must come from an integrity-protected registry, never from the envelope, caller, or an untrusted URL.
+- Key IDs are immutable and cannot be rebound to different key bytes. Rotation uses a distinct `kid`, a bounded overlap, and an explicit retirement cutoff. Revocation is terminal and overrides validity dates.
+- Unknown, ambiguous, pending, expired, not-yet-active, retired beyond cutoff, revoked, stale, unverifiable, or rolled-back registry state must fail closed.
+- Registry authority, approval principals, authenticated distribution, rollback protection, and maximum staleness remain **OPEN** decisions. No production key or registry was created.
+
+The B-side Ed25519 helper in Chat-gpt PR #685 still accepts caller-supplied raw public-key bytes and is intentionally only a cryptographic primitive. It is not yet a registry-backed verifier and is not wired into ledger admission. A-side runtime verification and GitHub OIDC exchange remain unimplemented.
+
+Security Engine PR #10 now includes the AT-07 design commit `db9d1836829cf011b23d911a0424eb682633280a`. No workflow run or combined status was returned for that commit at the time of this update; CI is **NOT YET VERIFIED**. This document update is architecture evidence only. No Backend/MCP Hub API, identity, database, production binding, workflow permission, secret, or deployment was changed.
