@@ -157,3 +157,26 @@ The current Rekor v2 client migration material adds compatibility requirements t
 - Rekor v2's own public-log witness signatures are a separate feature from the MBREG1 monotonic witness. The v2 migration material states that initial v2 checkpoints are not witnessed while the public witness network is being launched. Do not treat an unwitnessed Rekor checkpoint as independently witnessed merely because it is signed by the log.
 
 These requirements are based on the Rekor v2 client migration specification and must be revalidated against the actual deployed SigningConfig and endpoint at test time. Any incompatible or unsupported format is a fail-closed qualification failure.
+
+
+## 11. Split-view and Rekor checkpoint-witness gap
+
+A single monitor that reads one Rekor view is not sufficient evidence against a split-view log attack. The Rekor v2 client migration material states that checkpoints were not witnessed at initial v2 launch while a public witness network was pending. Therefore, a Rekor-signed checkpoint must not be described as independently co-witnessed by default.
+
+Before authorization gating can be qualified, the design must choose and test one of these explicit trust models:
+
+- **Public checkpoint witness threshold:** require a documented, active M-of-N witness policy distributed through the trusted root, verify every required co-signature, and fail closed if the threshold is not met; or
+- **Independent monitor quorum:** require confirmations from at least two independently operated monitors with separate administrators, credentials, hosts, retained cursors, and recovery paths. Monitors must compare signed tree checkpoints and consistency proofs, detect divergent roots/tree sizes, and issue a quorum-bound confirmation for the exact MBREG1 checkpoint.
+
+One monitor may be used for a prototype audit feed, but it does not qualify as a split-view-resistant authorization witness. The owner must approve the quorum and outage policy before it becomes an authorization dependency.
+
+Required split-view tests:
+1. present two different signed tree roots at the same tree size to independent monitors;
+2. present two individually consistent but divergent tree histories to different clients;
+3. restart one monitor from an older cursor while another retains the higher checkpoint;
+4. suppress a checkpoint or tile from one monitor's feed;
+5. rotate the Rekor checkpoint key without an authorized trusted-root transition.
+
+Every case must result in quorum disagreement or an explicit UNKNOWN/LOG_INCONSISTENT state and block authorization. A monitor quorum must not silently elect the first or newest-arriving view.
+
+**Current result remains NOT QUALIFIED:** no public Rekor witness threshold or independent monitor quorum has been selected or tested.
