@@ -84,3 +84,55 @@ A provider-neutral transaction state machine is now proposed in [MBREG1 Witness 
 The design prescribes primary compare-and-advance followed by independent witness compare-and-advance, with authorization withheld until both durable outcomes match the exact trusted identity, revision, digest, and policy. It explicitly does not claim distributed atomicity. It defines exact retries after uncertain commits, locked reconciliation after restore/divergence, and adversarial tests for both primary-below-witness and witness-below-primary cases.
 
 This remains a protocol proposal only. No provider, witness owner, topology, budget, key, account, namespace, or runtime is selected. Owner approval is still required for the independent administrative boundary, single witness versus quorum, outage policy, and emergency recovery authority. Production anti-rollback remains NOT ESTABLISHED.
+
+
+## Addendum — external transparency-log candidate assessment (2026-12-14)
+
+A limited provider scan was performed to avoid assuming that a second database alone is an independent witness.
+
+### Candidate 1: Cloudflare SQLite Durable Objects — atomic CAS layer only
+
+The current Cloudflare pricing documentation says SQLite-backed Durable Objects are available on Workers Free. The published free limits include 100,000 requests/day, 13,000 GB-s/day, 5 million row reads/day, 100,000 row writes/day, and 5 GB total SQLite storage. On the Free plan, exceeding a free-tier limit causes further operations of that type to fail rather than silently continuing as paid usage. These limits are finite; they are not a production availability guarantee. A spending limit is not a complete invoice cap because stored-data charges and some in-flight work can continue.
+
+Official sources:
+- https://developers.cloudflare.com/durable-objects/platform/pricing/
+- https://developers.cloudflare.com/durable-objects/platform/limits/
+- https://developers.cloudflare.com/durable-objects/platform/spend-management/
+- https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/
+
+Assessment: plausible atomic compare-and-advance provider for a low-volume prototype under a separately administered Cloudflare account. It is not an independent witness if it shares the primary store's account administrator, credentials, or restore authority. SQLite DO point-in-time recovery remains a rollback path that must be detected externally. No account, namespace, binding, Worker, or paid resource is created.
+
+### Candidate 2: Sigstore Rekor public transparency log — external audit/checkpoint layer
+
+Sigstore documents Rekor as an append-only, tamper-resistant transparency log with inclusion proofs, consistency proofs, and public-log auditing. The public instance is documented with a 99.5% SLO and an on-call team. Its Merkle log and monitoring can provide independently operated evidence that a checkpoint existed and that the observed log history remains consistent.
+
+Official sources:
+- https://docs.sigstore.dev/logging/overview/
+- https://github.com/sigstore/architecture-docs/blob/main/rekor-spec.md
+- https://docs.sigstore.dev/about/security/
+
+Important limitation: Rekor is not a per-registry atomic compare-and-advance API. It can record contradictory or out-of-order claims as separate append-only entries; the client/monitor must detect duplicate revisions, equivocation, stale sequence claims, and log inconsistency. Therefore Rekor is not approved as the sole monotonic CAS witness. It is a candidate independent checkpoint archive/monitoring layer only, subject to validating identity-indexed retrieval completeness, API limits, inclusion proof verification, and monitoring latency.
+
+### Candidate 3: immudb — self-hosted verifiable history
+
+immudb documentation describes an append-only database with client-verifiable cryptographic proofs and a server that can be run standalone or embedded. It may be evaluated as a self-hosted witness implementation, but it does not by itself provide administrative independence: the hosting account, operator credentials, backup/restore controls, and signing-key custody must be separated from the primary domain.
+
+Official sources:
+- https://immudb.io/docs/immudb/
+- https://immudb.io/docs/develop/queries-history/
+
+No hosted free tier, no-card guarantee, production atomicity qualification, or separate administrative owner is inferred from these pages.
+
+### Recommended candidate architecture — not approved
+
+For a low-volume prototype, evaluate (A) a SQLite Durable Object in a distinct Cloudflare account/admin boundary as the serialized compare-and-advance state machine, plus (B) Sigstore Rekor as an independently operated append-only checkpoint archive with an automated consistency/identity monitor. The DO remains subject to restore detection; Rekor supplies independent historical evidence but does not replace the per-registry CAS operation.
+
+This candidate must pass:
+1. prove the application/primary Cloudflare credentials cannot administer or restore the witness account;
+2. prove the witness account's administrators cannot alter the primary registry or its deployment pipeline;
+3. verify Rekor entry schema, lookup completeness for a stable witness identity, inclusion proofs, consistency proofs, rate limits, and outage behavior;
+4. prove the monitor detects duplicate revision, same-revision equivocation, stale checkpoint, and a DO restore to an earlier revision;
+5. run crash/retry, concurrent writer, and restore adversarial tests;
+6. estimate actual usage against Free-plan limits and obtain explicit owner approval.
+
+This is a research-backed candidate only. No account or resource has been provisioned; no no-card guarantee is made; production anti-rollback remains NOT ESTABLISHED.
