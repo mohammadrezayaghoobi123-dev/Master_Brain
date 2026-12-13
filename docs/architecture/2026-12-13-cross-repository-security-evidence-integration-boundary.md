@@ -646,7 +646,7 @@ Cloudflare SQLite-backed Durable Objects are documented as transactional and str
 **Decision:** Shared A/B contract vectors are now consumed and exact-head CI-tested. Production anti-rollback remains **NOT ESTABLISHED**. Keep PR #17, PR #689, and documentation PR #29 Draft/Open/Unmerged pending independent witness design approval and remaining authority-chain evidence.
  
 
-## 12. MBREG1 monotonic scope-binding follow-up (2026-12-14)
+## 30. MBREG1 monotonic scope-binding follow-up (2026-12-14)
 
 The v1 compare-and-advance semantics were previously tested, but the singleton A-side floor and injected B-side store did not enforce registry/trust-domain isolation. This was an explicit integration gap, not proof of cross-registry authorization bypass. A follow-up v2 scope-binding change is now proposed in two stacked Draft PRs:
 
@@ -666,7 +666,7 @@ The v1 compare-and-advance semantics were previously tested, but the singleton A
 ### Evidence limits and gates
 
 - Both PRs remain Draft/Open/Unmerged and are stacked on canonical implementation PRs #17 and #689.
-- B full-history secret scan run `49176794491` was still in progress at the last observation; no PASS claim is made for that scan. Allowlist necessity remains UNKNOWN until the independent full-coordinate oracle and legacy matrix are run.
+- B full-history secret scan run `49176794491`: PASS — 9,287 commits scanned, no leaks; merge-resolution 217/217 covered, 216 eligible, 0 unsupported, 0 unscanned. Synthetic HMAC allowlist pins and empty redacted baseline validated. Allowlist necessity remains UNKNOWN / NECESSITY_NOT_RUN because the independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix are not implemented.
 - No persistent B store, independent witness, restore authority, Ledger/OIDC binding, one-time claim, merge, or deployment is introduced.
 - The Master_Brain integration PR #29 still needs exact-head CI after its documentation update. Prior CI on an earlier docs SHA is not transferable.
 
