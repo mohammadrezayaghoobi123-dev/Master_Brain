@@ -1,39 +1,51 @@
-# Master_Brain (call-agents-platform)
+# Master_Brain
 
-Zentrales Wissens- und Steuerungssystem fuer Activi-AI.
-Bootstrap repo for supervisor ops, agent flows, evals, and memory.
+Master_Brain is the governance and control-plane repository for the Master Brain project. It defines organization-wide policy, architecture, capability declarations, repository standards, CI guardrails, and operational documentation.
 
-## Struktur
+The repository also contains a separately managed Brain API Runtime release unit under `infra/`. Its presence does not make the root Governance unit a network service.
 
-### Governance
-- docs/ - Projektdokumentation
-- ops/ - Runbooks und Policies
-- scripts/ci/ - CI-Skripte
-- .github/ - GitHub Config
+## Repository boundaries
 
-### Runtime
-- agents/ - Flows and playbooks per agent
-- schemas/ - JSON schemas for structured outputs
-- eval/ - Scorecards and regression tests
-- memory/ - Long-term memory seed (no secrets)
-- kb/ - Knowledge Base
-- infra/ - Docker Infrastructure
-- policies/ - Access policies and tagging rules
+### Root Governance unit
 
-## Pflichtdokumente
+- `docs/` — architecture, decisions, contracts, risk records, and project documentation
+- `ops/` — organization-wide policies and operational runbooks
+- `policies/` — access and tagging policies
+- `scripts/ci/` and `.github/workflows/` — repository governance and CI enforcement
+- `capabilities.yml` — declared project capabilities and their evidence requirements
 
-- docs/PROJECT_BRIEF.md
-- capabilities.yml
+The Root Governance unit does not expose an application HTTP API and does not own Brain API runtime data.
 
-## Start
+### Brain API Runtime release unit
 
-1. Review ops/POLICY.md
-2. Review docs/PROJECT_BRIEF.md
-3. Update agents/*/flow.yaml and playbook.md
-4. Run evals when changing flows
+- `infra/src/` — Brain API application
+- `infra/migrations/` and `infra/init.sql` — PostgreSQL schema initialization and migrations
+- `infra/test/` — runtime and database contract tests
+- `infra/Dockerfile` and `infra/docker-compose.yml` — runtime packaging and local service topology
+- `infra/package.json` — runtime package identity and scripts
 
-## Quality Gates
+The Runtime unit has its own package version, build/test lifecycle, database schema lifecycle, and deployment boundary. Runtime deployment is not implied by a Governance change or by a passing CI run.
 
-CI prueft automatisch:
-- PROJECT_BRIEF.md vorhanden
-- capabilities.yml vorhanden
+## Source-of-truth documents
+
+- `docs/PROJECT_BRIEF.md`
+- `docs/ARCHITECTURE.md`
+- `docs/DECISIONS.md`
+- `infra/README.md` — Brain API Runtime operations and current API behavior
+- `capabilities.yml`
+
+## Working rules
+
+1. Review `ops/POLICY.md` and the relevant architecture decisions before changing behavior.
+2. Keep Governance changes and Runtime changes independently reviewable and releasable.
+3. Treat `infra/` as a Runtime release unit, not as the Governance service.
+4. Do not infer tenant identity or authorization from caller-supplied metadata.
+5. Do not claim cross-service atomicity, tenant isolation, external witnessing, or Production readiness without exact-head evidence.
+6. Runtime schema changes require additive migration design, compatibility analysis, backup/rollback planning, and PostgreSQL integration tests.
+7. No Main merge or Production deployment is authorized merely by opening or passing a pull request.
+
+## CI boundaries
+
+- Root CI validates Governance repository structure, policy artifacts, contracts, and repository guardrails.
+- Runtime CI validates the `infra/` application, PostgreSQL integration, dependency audit, Compose configuration, and container build/smoke behavior.
+- These checks are distinct evidence streams. Passing one does not substitute for the other.
