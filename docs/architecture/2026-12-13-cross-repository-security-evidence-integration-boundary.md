@@ -389,3 +389,19 @@ A direct source comparison exposed a protocol mismatch that blocks end-to-end im
 Security Engine PR #10 now records this as a hard compatibility blocker and proposes a versioned A-side `mbtg1` verifier. The migration rule is no dual-trust fallback: legacy plain JSON remains non-authorizing only; the new path must verify Ed25519, consume the exact verified `nonce_hash` and `correlation_id`, and then independently verify GitHub OIDC before the durable one-time ledger claim. No alias from raw `request_nonce` to `nonce_hash` is permitted.
 
 Security Engine PR #10 exact head after recording this mismatch: `ac3f9bd733bd312b211d54c2d74c001610cbdd4e`. This is a documentation-only finding; no A/B runtime code or workflow was changed. Current B/A transport compatibility and end-to-end authentication remain **NOT ESTABLISHED**.
+
+
+## 19. B-side `mbtg1` consistency preflight — Chat-gpt PR #685
+
+Cloud Connector PR #685 adds a standalone parser/preflight, but it does not yet create a trusted B-to-A authentication path:
+
+- PR: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/685
+- Exact head: `3fbd19507cdddf909e7a94df788c1280868d4d69`; stacked on PR #684's nonce-hash branch.
+- The helper checks bounded four-segment `mbtg1` transport, canonical unpadded Base64URL, strict UTF-8, canonical JSON byte representation, duplicate-key and invalid-surrogate rejection, and exact ledger equality for non-empty `correlation_id`, lowercase 64-hex `nonce_hash`, and positive expiry.
+- It checks only that a signature segment decodes to 64 bytes. It explicitly reports `signatureVerified: false`; there is no Ed25519 verification, trusted `kid` registry, GitHub OIDC exchange, or admission/dispatch integration.
+- The helper is not wired into `SecurityGateLedger.issueRequest`. The current ledger admission API still lacks the authoritative target/policy metadata needed to bind all AT-06 claims, and no purpose-scoped B public-key registry is provisioned.
+- The local canonical JSON comparison has not yet been validated against the complete RFC 8785 interoperability vectors. It must not be treated as a completed JCS implementation until those vectors pass.
+
+The previous automated review found a non-canonical fixture and a fail-open path when expected `correlationId` was missing. The fixture and validator have been amended, with additional expiry and Unicode edge cases. Exact-head GitHub Actions and combined status queries currently return no runs/statuses; therefore the PR's tests are **NOT VERIFIED**, and independent re-review remains pending.
+
+This work is a preparatory parser, not a resolution of the B/A protocol mismatch. The current A implementation still accepts legacy plain JSON/raw `request_nonce`; B's proposed `mbtg1`/hash-only nonce contract remains incompatible until the A-side verifier is implemented. No runtime, key, secret, route, workflow permission, merge, or deployment was changed.
