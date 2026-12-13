@@ -536,7 +536,7 @@ Cloud Connector PR #687 adds:
 - Exact head at this evidence checkpoint: `d9149b67af8c9c0b35527d70f5928744bacb82e8`
 - CI run `49169537681`: **PASS**, 256 Node tests, 0 failures; npm audit reported 0 vulnerabilities; syntax/Wrangler checks passed.
 - Gitar: **APPROVED**, High risk, 1 finding closed / 1 total.
-- Full-history secret scan run `49169537695`: **IN PROGRESS** at documentation time; do not treat as passed until its exact-head result is available.
+- Full-history secret scan run `49169537695`: **PASS** — 9,250 commits scanned, no leaks; merge-resolution scan covered 217/217 merges (216 eligible, 0 unsupported, 0 unscanned). Allowlist necessity remains **UNKNOWN / NOT RUN** because the independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix are not implemented; no allowlist-necessity PASS is claimed.
 
 The B-side module `cloud-engineering-connector/security-gate-registry-snapshot.js`:
 - Parses the four-segment MBREG1 v1 transport with bounded payload/signature sizes, canonical Base64URL, strict UTF-8, canonical JSON byte comparison, exact payload/record schemas, duplicate scoped-key rejection, safe-integer timestamps, freshness, and Ed25519 root signature verification.
