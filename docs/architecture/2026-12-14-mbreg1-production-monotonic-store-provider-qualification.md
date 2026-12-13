@@ -53,9 +53,9 @@ Therefore a DO-backed implementation can be a durable linearizable store candida
 
 | Layer | Status |
 |---|---|
-| A-side provider-neutral interface | Implemented in Security Engine PR #16; exact-head tests passed |
+| A-side provider-neutral interface | Implemented in Security Engine PR #17; exact-head tests passed |
 | A-side SQLite local/dev adapter | Implemented and tested; not independent anti-rollback |
-| B-side injected store boundary | Implemented in Cloud Connector PR #688; exact-head CI passed |
+| B-side injected store boundary | Injected verifier boundary implemented in Cloud Connector PR #689; exact-head CI passed |
 | B-side persistent store provider | Not implemented |
 | Cloudflare DO SQLite as candidate | Documented, not approved/provisioned |
 | Independent rollback witness | Not implemented |
