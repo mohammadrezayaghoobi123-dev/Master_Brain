@@ -572,7 +572,7 @@ The next acceptance gates remain: provider-neutral revision-store interface and 
 - Security Engine PR #16: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/16
 - Current exact head after the A-side refactor: `d03fc6f6f158c6a59f8be95520ca3f9e43d948a3`.
 - Cloud Connector PR #688: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/688
-- B-side initial exact head: `bcba50d3c625f7d58b84f2debfc1e9ec943356bb` — use the run-associated head recorded by PR #688's CI evidence; do not infer later code changes from this result.
+- B-side exact head for CI run `49171339452`: `bcba50d3c625f7d58e20b1b7909e4fae01ce4e44`.
 - B-side CI run `49171339452`: **PASS**; npm dependency audit, Node tests, JavaScript syntax, and Wrangler configuration checks completed successfully. Post-deploy staging smoke was **SKIPPED**; no deployment was performed.
 - B-side full-history secret scan `49171339449`: **PASS** for the run's scanned refs/history. This is not a claim that allowlist necessity or production security is established.
 - The B-side change defines `acceptMonotonicRevision(store, revision, payloadDigest)`, validates the request/result contract, and requires one backend `acceptRevision` operation to implement atomic compare-and-advance. The included in-memory implementation is test-only; no persistent B store is wired.
