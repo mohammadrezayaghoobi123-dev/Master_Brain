@@ -66,7 +66,7 @@ The current staged candidate is:
 
 AT-05A does not provide exhaustive secret detection, completeness proof, trusted allowlist evaluation, B-side independent authentication, replay protection, signed attestation, authoritative GitHub Check publication, merge authorization, or production authorization. Its strongest successful result is a bounded candidate scan under an exact rule-set version/digest; every result remains `UNKNOWN`.
 
-The trusted workflow remains manual-only and guarded to trusted `main`. The current PR chain has not been merged, and no trusted workflow dispatch or live target scan is claimed.
+The trusted workflow remains manual-only and guarded to trusted `main`. The current PR chain has not been merged, and no trusted workflow dispatch or live target scan is claimed. The last fully verified AT-05A source snapshot before the additional malformed-side regression test was `4734a53c7e8d736f94dda438bbea8058411db551` (run `49111010113`: 70 tests on each supported Python runtime); the newer working head `ec10ba6119b72fca47abe7cdbebafe947020170d` adds an unhashable-finding-side hostile test and remains unverified pending its hosted run.
 
 ## 6. Required integration sequence
 
