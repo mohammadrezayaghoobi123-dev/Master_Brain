@@ -564,3 +564,36 @@ The B-side positive-path test verifies the existing independent MBTG1 Ed25519 ve
 - The B-side canonicalizer is restricted to the MBREG1 safe-integer schema; it does not claim complete RFC 8785 support for arbitrary JSON.
 
 The next acceptance gates remain: provider-neutral revision-store interface and independently protected monotonic state; production root authority/ownership/rotation policy; B-side ledger binding; GitHub OIDC verification; atomic one-time claim; then end-to-end replay/race/restart/failover tests. No production authorization before those gates are independently evidenced.
+
+## 28. MBREG1 monotonic revision-store contract and A-side SQLite adapter refactor — Security Engine PR #16 / Cloud Connector PR #688
+
+### Shared contract and B-side interface
+
+- Security Engine PR #16: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/16
+- Current exact head after the A-side refactor: `d03fc6f6f158c6a59f8be95520ca3f9e43d948a3`.
+- Cloud Connector PR #688: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/688
+- B-side initial exact head: `bcba50d3c625f7d58b84f2debfc1e9ec943356bb` — use the run-associated head recorded by PR #688's CI evidence; do not infer later code changes from this result.
+- B-side CI run `49171339452`: **PASS**; npm dependency audit, Node tests, JavaScript syntax, and Wrangler configuration checks completed successfully. Post-deploy staging smoke was **SKIPPED**; no deployment was performed.
+- B-side full-history secret scan `49171339449`: **PASS** for the run's scanned refs/history. This is not a claim that allowlist necessity or production security is established.
+- The B-side change defines `acceptMonotonicRevision(store, revision, payloadDigest)`, validates the request/result contract, and requires one backend `acceptRevision` operation to implement atomic compare-and-advance. The included in-memory implementation is test-only; no persistent B store is wired.
+
+### A-side adapter refactor
+
+Security Engine PR #16 now also:
+- Defines typed `MonotonicRevisionStore`, `RevisionCandidate`, `RevisionDecision`, and the four required outcomes.
+- Implements `SQLiteMonotonicRevisionStore` behind the protocol.
+- Refactors `AuthenticatedRegistryAdapter` to accept an injected store; the default remains SQLite for local development and compatibility.
+- Executes SQLite compare-and-advance inside `BEGIN IMMEDIATE`, with `synchronous=FULL`; exact replay is idempotent, lower revisions are rejected, and same-revision/different-digest content is rejected as equivocation.
+- Fails closed on invalid decisions and backend exceptions.
+- Adds test coverage for injected-store selection, backend failure, rejected decisions, SQLite reconstruction/restart, and concurrent writers.
+
+**A-side evidence qualification:** the initial PR #16 CI run `49171343037` passed on Python 3.11.18 and 3.13.17 before the SQLite refactor commits were added. The current PR #16 head `d03fc6f6f158c6a59f8be95520ca3f9e43d948a3` has no observed exact-head CI run in this update. Therefore the refactor and its new tests are **NOT YET VERIFIED**; the earlier CI pass must not be attributed to the current head.
+
+### Threat boundary and remaining gates
+
+- SQLite is local/dev only. `BEGIN IMMEDIATE` serializes writers and protects the floor while the database state remains intact; it does not prevent an attacker with host/filesystem/database restore capability from rolling the floor back.
+- B-side persistent store injection is not yet wired into the authenticated verifier. The existing B verifier still has no durable monotonic revision floor.
+- No independently protected monotonic state, provider failover/restore proof, production root authority/key lifecycle, Ledger claim binding, GitHub OIDC verification, or atomic one-time claim is implemented.
+- No merge, deployment, production mutation, secret/permission change, or trusted workflow activation occurred.
+
+**Decision:** PR #16 and PR #688 remain Draft/Open/Unmerged. The next acceptance step is exact-head validation of PR #16, followed by B-side verifier/store wiring against the same interface and adversarial race/restart/failover tests. The production anti-rollback gate remains **NOT ESTABLISHED**.
