@@ -693,7 +693,7 @@ It defines:
 The state machine is design-only and awaits protocol review and owner decisions. It does not create a witness implementation or production authority. No provider or paid resource is provisioned. Production anti-rollback remains NOT ESTABLISHED.
 
 
-The witness transaction vector fixture `docs/architecture/mbreg1-witness-transaction-v1-conformance-vectors.json` contains eleven initial symbolic scenarios. JSON parsing and unique scenario IDs were checked. It is not yet consumed by A or B, and no behavioral witness conformance is claimed.
+The witness transaction vector fixture `docs/architecture/mbreg1-witness-transaction-v1-conformance-vectors.json` is schema version 2 and contains twelve symbolic scenarios. JSON parsing, unique scenario IDs, per-store final-state oracles, and scope attributes were checked. It is not yet consumed by A or B, and no behavioral witness conformance is claimed.
 
 
 ## 32. Candidate provider research for independent witness
@@ -712,7 +712,7 @@ Recommended candidate for further qualification (not approved): Cloudflare SQLit
 - Master_Brain push CI run `49178538386`: **PASS** for Check Structure, Secrets Scan, Check Contracts, Check Capabilities, and CI Gate.
 - Lint & Test detected no root Node.js project; dependency install, lint, and tests were therefore **SKIPPED**, not passed.
 - Production Gate was **SKIPPED**.
-- The witness JSON fixture parsed successfully with eleven unique scenario IDs and explicit authorization booleans. This is structural validation only; the symbolic vectors are not consumed by A or B.
+- The earlier fixture validation found eleven scenarios; this historical count was superseded by schema version 2 with twelve scenarios. This is structural validation only; the symbolic vectors are not consumed by A or B.
 - No independent Gitar review is present in the PR timeline.
 
 This CI evidence applies only to the exact branch head above and does not establish runtime witness behavior, provider conformance, independent restore resistance, or production anti-rollback.
@@ -757,3 +757,16 @@ The Rekor v2 client migration material states that initial v2 checkpoints were n
 The qualification plan now requires either a verified trusted M-of-N Rekor checkpoint-witness policy or an owner-approved quorum of at least two independently operated monitors that compare signed tree roots and consistency proofs. A single monitor remains audit-only and is insufficient for split-view-resistant authorization gating.
 
 Current status: no quorum, operator, witness policy, or monitor infrastructure is selected or tested. Rekor remains NOT QUALIFIED. Production anti-rollback remains NOT ESTABLISHED.
+
+## 37. Exact A/B witness-interface gap (2026-12-14)
+
+A source inspection of the current scope-binding heads confirms that neither implementation yet composes the primary store with an independent witness:
+
+- Security Engine PR #18 (8dfe26359c46e0f64ecbb2d57ae18746cea9dedf): AuthenticatedRegistryAdapter accepts the primary revision store only. No witness interface, signed checkpoint verifier, transaction journal, or BOTH_COMMITTED gate exists.
+- Cloud Connector PR #690 (f24b46cbbb63646d0fc975146bed7d65189a71b3): createAuthenticatedRegistryVerifier accepts the primary revision store only. No witness interface, signed checkpoint verifier, transaction journal, or BOTH_COMMITTED gate exists.
+- The A/B test doubles and shared v1 store fixture validate primary monotonic CAS behavior only. They are not witness conformance tests.
+- The separate witness transaction fixture is schema v2 with 12 symbolic scenarios and remains unconsumed by both implementations.
+
+This is a material integration gap, not a documentation-only caveat. The next implementation work must define a canonical signed witness request/checkpoint schema, add the same injected witness orchestration boundary to A and B, persist/recover pending transaction state, and consume the same vectors against real production seams. Missing witness configuration must never be treated as a successful independent-witness authorization.
+
+No provider resource or deployment is required for this code-level protocol work. Rekor remains NOT QUALIFIED, and no production anti-rollback claim is permitted.
