@@ -196,3 +196,24 @@ A subsequent implementation design is ready only when it contains:
 8. rollback, observability, retention, and privacy controls.
 
 Until then, the correct engineering action is to keep the component PRs isolated, Draft, evidence-backed, and non-authoritative.
+
+
+## 10. Live Cloudflare identity/runtime verification addendum
+
+This section supersedes any assumption that the Cloud Connector PR #682 TenantDirectory candidate is already deployed.
+
+Read-only inspection of the actual Cloudflare Workers script-content API found:
+
+- Deployed `chat-gpt111` bundle version `0.1.0` exposes `GET /healthz`, `POST /mcp`, and `OPTIONS /mcp`; its handler returns 404 for any other path.
+- Its MCP handler authenticates by exact comparison of the request Authorization header with the configured shared `MCP_AUTH_TOKEN`. It does not derive a human subject, tenant, membership, role, or authorization epoch.
+- The deployed bundle does not contain `/admin/tenant-directory`, `getActiveMembership`, `issueMembershipAssertion`, `resolvePrincipal`, OIDC/JWKS validation, or an OAuth callback/token-exchange path.
+- The separately deployed `chat-gpt111-staging` bundle also lacks the searched TenantDirectory/OIDC integration markers.
+- The separate `master-brain-cloud-agent` Worker has a local bearer-token hash registry for its own principals. That is not evidence of a shared external IdP or canonical identity provider for Backend, MCP Hub, Cloud Connector and Security Engine.
+- Cloudflare Access was reported not enabled in the inspected account. OAuth Client inventory remained inaccessible because the connection lacks `OAuth Client Read`; absence of an inventory result is not proof of absence.
+
+Detailed source-level observations and the remediation gates are recorded in:
+`docs/architecture/deployed-worker-identity-path-verification-2026-12-13.md`.
+
+**Corrected status:** Cloud Connector service authentication is observed; deployed TenantDirectory integration is not present in the inspected bundle; human IdP status outside Cloudflare Access remains UNKNOWN. PR #682 remains a Draft candidate and must not be represented as deployed. No deployment, secret access, or runtime mutation was performed.
+
+The next implementation must first establish the actual IdP and authenticated subject source, then define audience-specific membership assertions and deployment parity. Do not hotfix Production, enable Access, create an OAuth client, or reuse the `orchestrator-ledger` audience as a substitute.
