@@ -396,7 +396,7 @@ Security Engine PR #10 exact head after recording this mismatch: `ac3f9bd733bd31
 Cloud Connector PR #685 now contains two separate, non-authorizing primitives:
 
 - PR: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/685
-- Exact head: `08a470442816aa350e404f681fd564b25d10713e`; stacked on PR #684's nonce-hash branch.
+- Exact head: `cad2648aee68c4f68b7f90fe20aaed0dd3460420`; stacked on PR #684's nonce-hash branch.
 - The consistency helper checks bounded four-segment `mbtg1` transport, canonical unpadded Base64URL, strict UTF-8, canonical JSON byte representation, duplicate-key and invalid-surrogate rejection, and exact ledger equality for non-empty `correlation_id`, lowercase 64-hex `nonce_hash`, and positive expiry.
 - A separate `verifyMbtg1EnvelopeSignature` function verifies Ed25519 over the exact domain-separated AT-03B signing input, using a raw 32-byte public key supplied by the caller. It does **not** establish key trust, resolve `kid` in a trusted purpose-scoped registry, validate the full claims schema, or authorize any operation.
 - `kid` now follows the exact lowercase pattern `[a-z0-9][a-z0-9_-]{0,63}`.
@@ -409,15 +409,15 @@ The same byte-identical test-only vector is committed in both repositories:
 - B: `cloud-engineering-connector/test-vectors/mbtg1-v1-valid-ed25519.json`.
 - A: `tests/vectors/mbtg1-v1-valid-ed25519.json`.
 
-The private test seed is not stored. The fixture uses an explicitly non-production test issuer. B verifies the valid signature and rejects payload, `kid`, and signature mutations using WebCrypto. A independently reconstructs the exact signing input and verifies the same vector with OpenSSL; it rejects the same mutation classes. This establishes one shared cross-implementation test vector, **not** an A-side runtime verifier or full JCS interoperability.
+The private test seed is not stored. The fixture uses an explicitly non-production test issuer. B verifies the valid signature and rejects payload, `kid`, signature, and wrong-public-key mutations using WebCrypto. B's JCS tests cover ECMAScript number serialization edge cases, UTF-16 ordering for non-BMP property names, decoded 16 KiB payload bounds, and correlation ID bounds/control characters. A independently reconstructs the exact signing input and verifies the same vector with OpenSSL; it rejects payload, `kid`, and signature mutations. This establishes one shared cross-implementation test vector, **not** an A-side runtime verifier or full JCS interoperability.
 
 The first A test run correctly caught a mismatch between the fixture's Base64URL payload and UTF-8 payload. The Base64URL value and envelope segment were regenerated from the canonical payload bytes, and the same corrected fixture was mirrored into B. The corrected A CI run passed.
 
 ### Exact-head verification
 
-- B PR #685 head `08a470442816aa350e404f681fd564b25d10713e`, CI run `49129908145`: **PASS** (239 Node tests, 214 Durable Object/Vitest tests, npm audit 0 vulnerabilities, syntax checks and Wrangler dry-runs passed). Staging smoke skipped.
+- B PR #685 head `cad2648aee68c4f68b7f90fe20aaed0dd3460420`, CI run `49130675267`: **PASS** (245 Node tests, 214 Durable Object/Vitest tests, npm audit 0 vulnerabilities, syntax checks and Wrangler dry-runs passed). Staging smoke skipped.
 - B SonarQube Quality Gate: **PASS**, 0 new issues. Gitar review: **APPROVED**, 2 findings closed.
-- B Full History Secret Scan run `49129908177`: **PASS** — 9,193 commits scanned, no leaks found; merge-resolution scan complete (217 covered, 216 eligible, 0 unsupported, 0 unscanned). Baseline report passed. Allowlist necessity remains **UNKNOWN** (`NECESSITY_NOT_RUN`). Gitleaks PR-diff/all-fetched-refs check: **PASS**, no leaks found.
+- B Full History Secret Scan run `49130675275` and Gitleaks PR-diff/all-fetched-refs remain **IN PROGRESS**. The immediately preceding head's scan run `49129908177` passed (9,193 commits, no leaks; merge-resolution 217 covered / 216 eligible / 0 unsupported / 0 unscanned). Allowlist necessity remains **UNKNOWN** (`NECESSITY_NOT_RUN`).
 - A Security Engine PR #10 code/test head `4761aa4c15458dffe5a456352f8d81e9b449d1fa`, CI run `49129959774`: **PASS** on Python 3.11.18 and 3.13.17; 76 tests passed on each runtime. The later documentation synchronization commit is not yet verified at its exact head.
 
 This work is a preparatory step, not a resolution of the B/A protocol mismatch. A still uses legacy plain JSON/raw `request_nonce`; B's proposed `mbtg1`/hash-only nonce contract remains incompatible until a versioned A-side verifier is implemented. No production issuer/key, registry, route, workflow permission, runtime admission integration, merge, or deployment was introduced.
