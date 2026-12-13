@@ -360,3 +360,18 @@ https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/684
 - Post-deploy staging smoke skipped. PR #684 remains Draft/Open/Unmerged.
 
 This is ledger input/storage hardening only. The candidate still does not verify the Ed25519 envelope signature or prove the envelope's signed `nonce_hash` matches the ledger record. The B signer/key registry, webhook admission route, GitHub OIDC verifier/token broker, A-side signature verification, and end-to-end target-token flow remain **NOT IMPLEMENTED / UNKNOWN**. The D1 wording in the original AT-03B draft has been superseded by the dedicated SQLite-backed Durable Object candidate; no Production binding or deployment is claimed.
+
+
+## 17. AT-03B `mbtg1` wire-format contract proposal
+
+Security Engine PR #10 now specifies a versioned candidate wire contract for the B-to-A dispatch envelope:
+
+- Wire format: `mbtg1.<kid>.<payload_b64url>.<signature_b64url>`.
+- Payload: bounded UTF-8 RFC 8785 JCS claims object; duplicate keys, non-canonical JSON/Base64URL, invalid UTF-8, unknown claims, and oversized payloads are rejected.
+- Signature: Ed25519 over a protocol-specific domain-separated byte sequence that includes `kid` and the exact canonical payload bytes.
+- Required claims bind exact issuer, engine audience, correlation ID, `nonce_hash`, target repository ID/name, PR number, immutable head/base SHAs, policy ID/digest, engine repository ID, workflow path/revision allowlist, and bounded issue/expiry times.
+- B ledger admission must compare the decoded envelope's correlation ID, nonce hash, policy digest, target tuple, and expiry against the authoritative admission record. This proves consistency only; it is not signature verification.
+- A must independently verify Ed25519 against B's purpose-specific public-key registry before trusting claims. Key rotation and emergency revocation are specified; no key is provisioned by the design.
+- `run_id` and `run_attempt` remain excluded from issuance and are bound only after B verifies GitHub OIDC.
+
+Security Engine PR #10 updated exact head: `14e97b5a66955464a5e77c5c9946c0ef6d84fe93`. The proposal remains **NOT IMPLEMENTED**. It does not claim that PR #684 verifies envelope signature or binds envelope `nonce_hash` to the stored ledger field. B signer/key registry, B-side consistency enforcement, A-side signature verification, OIDC verifier/token broker, webhook route, and cross-implementation test vectors remain open gates. No key, secret, route, runtime code, production binding, or deployment was changed.
