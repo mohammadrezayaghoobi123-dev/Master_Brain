@@ -51,7 +51,7 @@ The inspected Chat-gpt architecture contract establishes distinct authorities fo
 
 PR #683 is still Draft/open/unmerged. Its exact-head CI and secret-scan runs recorded in the repository were successful on `69021f3644aa2b1a2b8d60ab0bbc871c90904046`, but the SonarQube comment reports 6.1% duplication against a 3% limit. No passing current-head Sonar evidence is established.
 
-PR #693 is still Draft/open/unmerged at `e3cd2bdfd154ab4b7bf8441e4ab5c6fae4ec61a0`. Its Full History Secret Scan run `49292564988` was still in progress at the last observation. No combined status or other pull_request workflow run was returned for that exact SHA. Therefore its latest secret scan and broader CI status remain UNKNOWN until polled to completion.
+PR #693 is still Draft/open/unmerged at `e3cd2bdfd154ab4b7bf8441e4ab5c6fae4ec61a0`. Its Full History Secret Scan run `49292564988` completed successfully on that exact SHA. No combined status or other pull_request workflow run was returned for that SHA. Therefore Typecheck, tests, Build, npm audit and SonarQube remain UNKNOWN / not evidenced, even though the full-history secret scan is green.
 
 ## 3. Cross-repository integration gaps
 
