@@ -36,7 +36,7 @@ The R3 transaction result contains a process-local activation-schedule object. R
 - npm audit: 0 vulnerabilities.
 - JavaScript syntax and Wrangler dry-run checks: passed.
 - Staging post-deploy smoke: skipped because no deployment occurred.
-- Full-history secret scan run `49301515196`: still in progress at evidence update; no pass claim.
+- Full-history secret scan run `49301515196`: PASS; 9,425 commits scanned, no leaks. Merge-resolution scan: 219 covered, 218 eligible, 0 unsupported, 0 unscanned. Legacy allowlist necessity remains UNKNOWN / NECESSITY_NOT_RUN; the independent full-coordinate oracle and reviewed 16-scan matrix are not implemented.
 
 ## 3. Test boundary and limitations
 
