@@ -113,44 +113,26 @@ A shared task ID, repository name, API version string, or green isolated test su
 - Do not modify the API contract or data contract without explicit compatibility review.
 
 ### Gate D — Integrate and verify the Security Engine independently
-- Preserve the distinction between candidate branches and `main`: the default branch currently contains only `README.md`; 23 implementation PRs remain Draft/unmerged.
-- PR #23 latest exact head fe75e668 passed 226 tests; PR #24 latest synchronized exact head 1b1abfd passed 256 tests; PR #25 synchronized exact head b144578 passed 269 tests; all passed on Python 3.11.18 and 3.13.17. The PR #23 request-ID test was corrected to assert derived identity against the verifier-issued result. PR #25 now descends from the current PR #24 parent and its compare contains only the two R4 source/test files.
-- PR #25 exact head `81e9514` passed 269 tests (264 passed, 5 skipped) on both runtimes. R4 now requires exact current/latest rotation checkpoint identity, PREAUTHORIZED next root before activation, and ACTIVE next root at/after activation; the retired-old/active-new post-activation path also passes.
-- The workflow candidate is manual-only and Main-ref guarded. It acquires bounded verified Git blobs and invokes AT-05A scanner, but remains `UNKNOWN`; no attestation, B-side auth/replay, authoritative Check publication or live dispatch is proven.
-- Keep target repository code untrusted and never execute it; pin policy/scanner digests and bind evidence to immutable source/run identity.
-- Prove independent provider durability, rollback resistance, Witness source isolation, key custody/rotation/revocation and signed evidence verification before treating this plane as operational.
-- Missing or unverifiable evidence remains UNKNOWN.
+- Security Engine `main` is exactly bootstrap-only (`README.md`). Candidate code is present only on unmerged Draft branches; PR #23/#24/#25 are not operational Main capability.
+- PR #23 exact head `fe75e668f8de5e9806ae2ca21787ea3d332db85c`: CI run `49315110957` passed 226 tests (221 passed, 5 skipped) on Python 3.11.18 and 3.13.17.
+- PR #24 exact head `1b1abfd8715e7439468d6eadd256d0271a11a552`: CI run `49315165904` passed 256 tests (251 passed, 5 skipped) on both runtimes.
+- PR #25 synchronized exact head `b144578a5ffdf89078d09089c60ff6f64749ab61`: CI run `49315873363` passed 269 tests (264 passed, 5 skipped) on both runtimes. Its parent is current PR #24 head `1b1abfd...`; the parent compare contains only the two R4 source/test files.
+- R4 orchestration is adapter-injected. The source contract explicitly assigns durability, linearizability, uniqueness and independent failure domains to the adapters; it does not implement those provider guarantees itself. The supplied `SQLiteWitnessTransactionJournal` and `SQLiteMonotonicRevisionStore` are explicitly local/development adapters and do not provide host-independent anti-rollback. Restoring their host/database can roll state back.
+- The PR #25 tree contains no concrete production Primary/Witness provider adapter or independently operated Witness service. No provider-backed CAS, remote quorum, cross-region recovery, externally anchored sequence, or provider durability proof was found in the inspected branch.
+- Chat-gpt PR #683 contains a separately named Platform Admission Directory Signer Worker and a Ledger service binding to admission/scheduler Workers. This proves a configured service boundary only. It does not prove separate Cloudflare accounts/operators, independent credentials, isolated key custody, network policy, or an independent Witness trust domain. Do not equate this signer with an MBREG1 Witness.
+- The Security Engine `trusted-scan.yml` candidate is manual-only and requires `refs/heads/main`; it performs request preflight and bounded acquisition but is not a signed verdict pipeline. B-side envelope authentication, durable replay consumption, independently verifiable signed evidence, authoritative Check publication, provider-backed Witness, and production anti-rollback remain NOT ESTABLISHED.
+- Missing provider/deployment evidence remains UNKNOWN; do not activate or describe the security plane as operational until the independent provider, key lifecycle, recovery, and signed-evidence acceptance gates are met.
 
 ### Gate E — Complete Chat-gpt candidate chain
-- PR #683 exact head `573b320` passes Cloud Engineering Connector CI `49299036756`, Full History Secret Scan `49299036879` and SonarQube Quality Gate; new-code duplication is `0.99%` (limit `3%`). Staging smoke was skipped.
-- PR #693 synchronized head `f90c0fa` contains only three documentation files against parent `573b320`; Full History Secret Scan `49299293480` and SonarQube Quality Gate passed.
-- Keep Registry terminalization runtime implementation blocked until independent evidence sources, authoritative policy snapshot, deployment isolation and all signed receipt transitions are proven.
+- PR #683 exact head `573b320cc683d7ff046c639c51730d485307a6e1`: Cloud Engineering Connector CI `49299036756`, Full History Secret Scan `49299036879`, and SonarQube Quality Gate passed; new-code duplication was 0.99% against a 3% limit. Staging smoke was skipped.
+- PR #693 synchronized head `f90c0fa40232661b72e906bf4351c272bad3c0d9` contains only three documentation/design files against parent `573b320...`; Full History Secret Scan `49299293480` and SonarQube Quality Gate passed. It does not implement runtime terminalization.
+- Registry terminalization remains design-only. Do not implement the four receipt transitions until independent evidence sources, authoritative admission-time policy, deployment isolation, key custody, and durable Ledger/Directory/Registry transaction boundaries are demonstrated.
 - No merge/deploy or Main/Production mutation is implied by this audit.
-### Gate E — Complete Chat-gpt candidate chain
-- PR #683 exact head `573b320` passes Cloud Engineering Connector CI `49299036756`, Full History Secret Scan `49299036879` and SonarQube Quality Gate; new-code duplication is `0.99%` (limit `3%`). Staging smoke was skipped.
-- PR #693 synchronized head `f90c0fa` contains only three documentation files against parent `573b320`; Full History Secret Scan `49299293480` and SonarQube Quality Gate passed.
-- Keep Registry terminalization runtime implementation blocked until independent evidence sources, authoritative policy snapshot, deployment isolation and all signed receipt transitions are proven.
-- No merge/deploy or Main/Production mutation is implied by this audit.
-### Gate E — Complete Chat-gpt candidate chain
-- PR #683 exact head `573b320` passes Cloud Engineering Connector CI `49299036756`, Full History Secret Scan `49299036879` and SonarQube Quality Gate; new-code duplication is `0.99%` (limit `3%`). Staging smoke was skipped.
-- PR #693 synchronized head `f90c0fa` contains only three documentation files against parent `573b320`; Full History Secret Scan `49299293480` and SonarQube Quality Gate passed.
-- Keep Registry terminalization runtime implementation blocked until independent evidence sources, authoritative policy snapshot, deployment isolation and all signed receipt transitions are proven.
-- No merge/deploy or Main/Production mutation is implied by this audit.
-### Gate E — Complete Chat-gpt candidate chain
-- PR #683 exact head `573b320` passes Cloud Engineering Connector CI `49299036756`, Full History Secret Scan `49299036879` and SonarQube Quality Gate; new-code duplication is `0.99%` (limit `3%`). Staging smoke was skipped.
-- PR #693 synchronized head `f90c0fa` contains only three documentation files against parent `573b320`; Full History Secret Scan `49299293480` and SonarQube Quality Gate passed.
-- Keep Registry terminalization runtime implementation blocked until independent evidence sources, authoritative policy snapshot, deployment isolation and all signed receipt transitions are proven.
-- No merge/deploy or Main/Production mutation is implied by this audit.
-### Gate E — Complete Chat-gpt candidate chain
-- PR #683 exact head `573b320` passes Cloud Engineering Connector CI `49299036756`, Full History Secret Scan `49299036879` and SonarQube Quality Gate; new-code duplication is `0.99%` (limit `3%`). Staging smoke was skipped.
-- PR #693 synchronized head `f90c0fa` contains only three documentation files against parent `573b320`; Full History Secret Scan `49299293480` and SonarQube Quality Gate passed.
-- Keep Registry terminalization runtime implementation blocked until independent evidence sources, authoritative policy snapshot, deployment isolation and all signed receipt transitions are proven.
-- No merge/deploy or Main/Production mutation is implied by this audit.
-### Gate E — Complete Chat-gpt candidate chain
-- PR #683 duplication gate is now PASS on exact head `573b320` (0.99%); Cloud Engineering Connector CI also passes. Exact-head Full History Secret Scan remains pending.
-- PR #693 is synchronized to that parent and contains only design/audit/spec docs; its exact-head Full History Secret Scan remains pending.
-- Keep Registry terminalization runtime implementation blocked until independent evidence sources, authoritative policy snapshot, deployment isolation and all signed receipt transitions are proven.
-- No merge/deploy or Main/Production mutation is implied by this audit.
+
+### Gate F — Record the exact-head audit CI result
+- PR #35 audit head `1615e8cffd2d630b350d91f4d52c7cdbf29b8dbd` passed Quality Gate run `49316199860`, PR Quality Checks run `49316199422`, Organization Policy run `49316199527`, and Runtime Build and Contract CI run `49316199786`.
+- Runtime CI completed all steps successfully: PostgreSQL runtime/integration tests, production dependency audit, Docker Compose validation, production container build, and container smoke test.
+- This is exact-head branch CI evidence only. It does not establish a deployed service identity, production data path, live deployment, backup/restore, or production recovery.
 
 ## 6. Explicit exclusions and safety invariants
 
