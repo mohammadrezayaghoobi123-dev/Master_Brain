@@ -69,7 +69,7 @@ Positive and negative behavior includes:
 ## 6. Explicit limits
 
 R1 does not implement or prove:
-- parsing raw JSON with duplicate-member detection at an external transport boundary;
+- end-to-end proof that every external transport ingress routes through the new strict raw-JSON parser; direct object validation remains available for trusted internal callers;
 - live Trust Bundle signature authority or production key custody;
 - monotonic persistence of bundle version across process restart or administrative restore;
 - old/new root dual-signature Rotation Statement (R2);
@@ -79,3 +79,53 @@ R1 does not implement or prove:
 - independent provider durability, administrative separation, or production anti-rollback.
 
 R1 success establishes application-level validator behavior only. The five previously deferred MBREG1 transaction recovery vectors remain deferred and are not changed by this work.
+
+
+## 7. Strict raw-JSON boundary follow-up
+
+The original R1 validators accepted already-parsed mappings/objects. This follow-up adds explicit raw-input entry points so untrusted JSON can be rejected before schema validation if it contains duplicate object members.
+
+### Security Engine A — Python
+
+- Follow-up PR: #21, draft and unmerged.
+- Branch: `test/mbreg1-strict-json-r1-a-20261214`
+- Base: `fix/mbreg1-explicit-registry-scope-20261214`
+- Exact tested HEAD: `bfb181e27c5b08cd4220a75621708960d4c8c1f7`
+- CI run: `49249046164`, conclusion `success`.
+- Python 3.11.18 and 3.13.17: 189 tests, 184 passed, 5 skipped on each interpreter.
+
+New entry point: `parse_signed_trust_bundle_json`. It applies a 64 KiB raw-input bound, strict UTF-8 decoding, a configurable nesting bound, recursive duplicate-member rejection via `object_pairs_hook`, and rejection of non-standard non-finite JSON constants before calling the existing validator.
+
+### Cloud Connector B — JavaScript
+
+- Follow-up PR: #694, draft and unmerged.
+- Branch: `test/mbreg1-strict-json-r1-b-20261214`
+- Base: `fix/mbreg1-explicit-registry-scope-20261214`
+- Exact tested HEAD: `198d50bde4c43f8ad9e29b6ebf8597bf7dd5bc35`
+- Connector CI run: `49249155100`, conclusion `success`.
+- Node suite: 339 tests, 334 passed, 5 skipped.
+- Vitest suite: 214 passed.
+- npm audit, JavaScript syntax checks, and Wrangler dry-run checks: passed.
+- Staging post-deploy smoke: skipped because no deployment occurred.
+
+New entry point: `parseSignedTrustBundleJson`. It uses a bounded recursive-descent parser that detects duplicate decoded member names recursively, including escaped-equivalent names; it also enforces a 64 KiB input bound, fatal UTF-8 decoding for byte input, nesting limits, and strict JSON number/literal syntax.
+
+### Cross-language negative and positive vectors
+
+Both implementations now test:
+- duplicate members at the root and nested levels;
+- duplicate names that become equal after JSON escape decoding;
+- malformed UTF-8 byte input;
+- oversized input;
+- excessive nesting;
+- valid signed payload acceptance;
+- escaped quotes/brackets/backslashes inside string values;
+- non-standard `NaN` JSON constants.
+
+### Remaining security boundary
+
+The raw-input parser exists and its unit tests pass on the exact CI heads above. However, this does not yet prove every real external caller uses it. Integration call-site inventory and enforcement remain required before R1 can be considered fully closed. The original parsed-object validator must only receive trusted parser output or trusted internal structures.
+
+### Current full-history scan
+
+Cloud Connector full-history scan run `49249155119` is still in progress at this evidence snapshot. It is not recorded as passed. No deployment, live key activation, private-key custody change, or provider resource provisioning occurred.
