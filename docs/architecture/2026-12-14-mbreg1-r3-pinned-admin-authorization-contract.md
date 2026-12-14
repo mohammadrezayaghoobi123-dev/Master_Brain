@@ -32,7 +32,7 @@ R3 is a pure verifier/proposal builder. It accepts:
 
 It returns an immutable verified authorization proposal. It MUST NOT write Primary, Witness, journal, registry, key schedule, or active-root state. A successful R3 result is not a completed rotation.
 
-The caller MUST obtain the current Witness head through an independently authenticated, signature-verified read path and pass it through verify_witness_head / verifyWitnessHead. R3 accepts only a process-branded VerifiedWitnessHead and rejects ordinary mappings/objects. The injected callback must verify the complete signed checkpoint, scope, sequence, predecessor chain, signer status, and trusted Witness source. The current tests use an explicitly test-only callback; they do not establish provider-backed Witness verification or durability.
+The caller MUST obtain the current Witness head through an independently authenticated, signature-verified read path and pass immutable canonical checkpoint bytes to verify_witness_head / verifyWitnessHead. R3 accepts only a process-branded VerifiedWitnessHead and rejects ordinary mappings/objects. The injected callback receives immutable canonical checkpoint bytes and must verify the complete signed checkpoint, scope, sequence, predecessor chain, signer status, and trusted Witness source. The current tests use an explicitly test-only callback; they do not establish provider-backed Witness verification or durability.
 
 ## 3. Canonical intent and deterministic request ID
 
