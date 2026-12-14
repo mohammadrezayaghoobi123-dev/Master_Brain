@@ -122,6 +122,21 @@ A revoked key MUST NOT be used for new signatures or new rotations. Historical s
 
 Emergency revocation semantics, propagation SLO, and recovery authority remain unresolved owner decisions. Until those are approved, the implementation MUST freeze authorization when it cannot establish current revocation state.
 
+### Semantic constraints not expressible by JSON Schema alone
+
+The structural schema is a first-pass shape check, not the acceptance oracle. Before any version-floor mutation, the verifier MUST additionally enforce:
+
+- `issuedAt < expiresAt`; the bundle is valid at verification time and at the rotation statement's `issuedAt`. A statement issued outside the bundle validity interval is rejected.
+- For every key, `notBefore < notAfter`; the key is valid at the statement's `issuedAt`. The activation threshold is a registry revision and MUST NOT be compared with epoch timestamps.
+- `keyId` values are unique across the complete key array; decoded public-key fingerprints are also unique. JSON Schema `uniqueItems` is insufficient for these semantic uniqueness rules.
+- Every key scope is an exact member of the bundle's declared scope. The requested partition must equal the bundle scope exactly; no wildcard or fallback is permitted.
+- The old active key record must match the authoritative active-root ID and fingerprint. A replacement key must be exactly one `PREAUTHORIZED` record; its record cannot itself change the active-root state.
+- The detached signature is exactly 64 decoded bytes; each public key is exactly 32 decoded bytes; both encodings must round-trip to the same canonical unpadded Base64URL string.
+- Duplicate JSON object members MUST be detected from the raw input bytes before parsing into a map/object. A conventional JSON parser that silently keeps the last duplicate member is non-conforming.
+- The payload digest is SHA-256 over the exact canonical payload bytes. Re-serialization after lossy parsing MUST NOT be used to manufacture the signed bytes.
+
+A failed semantic check MUST leave the durable Trust Bundle version floor unchanged.
+
 ## 9. Error classification
 
 Implementations MUST return stable, non-secret classifications at minimum:
@@ -141,7 +156,7 @@ Implementations MUST return stable, non-secret classifications at minimum:
 - `TRUST_BUNDLE_KEY_FINGERPRINT_MISMATCH`
 - `TRUST_BUNDLE_KEY_NOT_PREAUTHORIZED`
 - `TRUST_BUNDLE_KEY_REVOKED`
-- `TRUST_BUNDLE_KEY_OUT_OF_SCOPE`
+- `TRUST_BUNDLE_KEY_OUT_OF_SCOPE`\n- `TRUST_BUNDLE_REFERENCE_MISMATCH`
 
 Errors MUST NOT expose private key material, bearer credentials, secret store paths, or raw authorization tokens.
 
