@@ -296,7 +296,7 @@ Updated exact-head results:
 - Vitest: 27 test files passed.
 - `npm audit`: 0 vulnerabilities; syntax and Wrangler checks passed.
 - Initial CI run `49263913581` failed because `ROOT_ROTATION_FIELDS` was declared twice in the journal module. The duplicate declaration was removed.
-- Full-history secret scan for latest HEAD: run `49293083030` was still in progress at this evidence snapshot; no pass is claimed.
+- Full-history secret scan for latest HEAD: run `49293083030` completed successfully; Gitleaks scanned 9,411 commits with no leaks; merge-resolution scan covered 217 merges (216 eligible, 0 unsupported, 0 unscanned). Full-history baseline passed. Legacy allowlist-necessity proof remains UNKNOWN / NECESSITY_NOT_RUN.
 - Staging post-deploy smoke is skipped because no deployment occurred.
 
 **Cross-language journal identity hardening**
@@ -320,3 +320,25 @@ Updated exact-head results:
 - The orchestrator returns a proposed activation schedule only. It does not mutate an active-root pointer or prove downstream snapshot verifiers enforce old/new root eligibility at the activation revision.
 - The five existing deferred AT12 shared-vector scenarios remain deferred: primary restore below Witness, Witness restore below Primary, both stores restored below independent evidence, root-key rotation floor preservation in the legacy recovery matrix, and policy mismatch. They are not counted as passes by the R3 event fixture.
 - No deployment, merge, live key provisioning, activation, or Production mutation occurred.
+
+
+## 11. R3 transaction exact-head verification and R4 snapshot integration gap
+
+**Final R3 transaction exact-head evidence**
+
+- Security Engine A / Python PR #24: HEAD `f8c958892f01e8f6d42f56fe8a523ed3ef50a72e`; CI run `49293067292`, success. Python 3.11.18 and 3.13.17 each ran 243 tests: 238 passed, 5 skipped, 0 failed.
+- Cloud Connector B / JavaScript PR #697: HEAD `d9073c66195c32ac81e6c9e6434b93609f7ac8d9`; CI run `49293083053`, success. Node suite: 383 tests, 378 passed, 5 skipped, 0 failed. Vitest: 27 test files passed. npm audit: 0 vulnerabilities. Syntax and Wrangler checks passed. Staging post-deploy smoke skipped because no deployment occurred.
+- Cloud Connector full-history scan run `49293083030`: success. Gitleaks scanned 9,411 commits and reported no leaks. Merge-resolution scan: 217 covered, 216 eligible, 0 unsupported, 0 unscanned. Full-history baseline passed. The separate legacy allowlist-necessity proof remains `UNKNOWN / NECESSITY_NOT_RUN`; no necessity PASS is claimed.
+- Both implementation PRs remain Draft and unmerged.
+
+**Master_Brain documentation evidence**
+- Evidence-ledger update HEAD before the R4 gap document: `befcc92be9f8fc91269aff490f8bb18cded70882`; CI run `49293383912` succeeded for capabilities, structure, contracts, secrets, root CI workflow guardrails, and CI Gate. Root Node setup/lint/test, Production checklist, branch name, user guide and Production Gate were skipped/not applicable. This is documentation/contract CI, not an application test-suite or Production Gate pass.
+- R4 gap-analysis document added at `docs/architecture/2026-12-14-mbreg1-r4-snapshot-root-selection-gap-analysis.md`. A fresh CI run for the commit that adds this document is required; the prior docs CI does not transfer to a later HEAD.
+
+**R4 integration blocker confirmed by source inspection**
+- Python `scripts/registry_snapshot_adapter.py` stores one configured `root_public_key_raw` and verifies every schema-v1 snapshot with that fixed key. Schema v1 has no signed `root_key_id`.
+- JavaScript `cloud-engineering-connector/security-gate-registry-snapshot.js` snapshots one `pinnedRootKey` and verifies every schema-v1 snapshot with that fixed key. Schema v1 has no signed `root_key_id`.
+- The optional R1/R2 `witness_transaction.root_key_id` / `witnessTransaction.rootKeyId` is used as candidate metadata, not as the snapshot signature-key selector.
+- Consequently, the current R3 proposed activation schedule cannot yet drive secure old/new Root selection. End-to-end root rotation remains **NOT ESTABLISHED**.
+- R4 proposes a versioned signed snapshot schema with a `root_key_id`, a distinct v2 signature domain, a process-verified and restart-reconstructable activation schedule, and strict old/new Root eligibility around `activationRevision`. It also requires schema-v1 downgrade protection when a rotation schedule is active.
+- R4 remains a gap analysis only. No schema-v1 runtime change, new Root key, schedule activation, provider, deployment, merge or Production mutation was made.
