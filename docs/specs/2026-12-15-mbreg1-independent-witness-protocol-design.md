@@ -87,7 +87,7 @@ The provider returns a proof envelope containing:
 - an inclusion proof for the requested event or event-batch digest;
 - a consistency proof from the previously accepted tree head to the returned tree head;
 - the canonical event payload or a content-addressed retrieval reference;
-- authenticated Witness service identity metadata;
+- authenticated Witness service identity metadata, minted only by the pinned HTTPS transport adapter after CA-chain and hostname verification;
 - an opaque provider request/response correlation identifier for audit.
 
 The verifier must validate proofs locally. A provider's `verified: true`, `valid: true`, or equivalent Boolean is never accepted as proof.
@@ -122,7 +122,7 @@ The anchor is hosted and administered outside Primary's storage and administrati
 For every Witness read:
 
 1. Validate exact object schemas, canonical encoding constraints, integer bounds, digest formats, and trusted scope.
-2. Authenticate the configured Witness endpoint identity and bind it to the expected `witnessId` and `logId`.
+2. Authenticate the exact pinned HTTPS endpoint URL using the platform TLS trust store and hostname validation; reject redirects, endpoint changes, non-JSON responses, duplicate JSON members, non-canonical JSON, and oversized bodies. Mint the in-process Witness identity capability only after transport validation, then bind it to the expected `witnessId`, `logId`, registry, and trust domain.
 3. Resolve `signingKeyId` only from a separately pinned Witness trust configuration; enforce key validity, revocation, and algorithm policy.
 4. Verify the Ed25519 checkpoint signature over canonical, domain-separated bytes.
 5. Compare the returned head with the durable anchor:
