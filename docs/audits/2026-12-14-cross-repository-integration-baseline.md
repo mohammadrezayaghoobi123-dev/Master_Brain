@@ -140,9 +140,9 @@ A shared task ID, repository name, API version string, or green isolated test su
 - No merge/deploy or Main/Production mutation is implied by this audit.
 
 ### Gate F — Record the exact-head audit CI result
-- Audit head `3be6789091a2d1885df5e2a4e37226e6f81f3008` passed Quality Gate run `49390757498`, PR Quality Checks run `49390757481`, Organization Policy run `49390757487`, and Runtime Build and Contract CI run `49390757301`.
+- Audit head `424652b4866b077e26733a61bcc26f482459bcfb` passed Quality Gate run `49390994500`, PR Quality Checks run `49390994523`, Organization Policy run `49390994509`, and Runtime Build and Contract CI run `49390994517`.
 - Runtime CI completed all steps successfully: PostgreSQL runtime/integration tests, production dependency audit, Docker Compose validation, production container build, and container smoke test.
-- A separate push-triggered `.github/workflows/ci.yml` run `49390749586` on this audit branch concluded failure but returned zero jobs (`total_count=0`). No job-level failure evidence was available; cause remains UNKNOWN. The four PR workflows above are separate exact-head runs and all passed.
+- A separate push-triggered `.github/workflows/ci.yml` run `49390984516` on this audit branch concluded failure but returned zero jobs (`total_count=0`). No job-level failure evidence was available; cause remains UNKNOWN. The four PR workflows above are separate exact-head runs and all passed.
 - This is exact-head branch CI evidence only. It does not establish a deployed service identity, production data path, live deployment, backup/restore, or production recovery.
 
 ## 6. Explicit exclusions and safety invariants
