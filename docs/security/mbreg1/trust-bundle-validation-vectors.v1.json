@@ -125,10 +125,19 @@
       "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
     },
     {
-      "id": "wrong-bundle-scope-or-policy",
+      "id": "wrong-bundle-scope",
       "stage": "TRUST_BUNDLE_VERIFY",
-      "mutation": "wrong-bundle-scope-or-policy",
+      "mutation": "wrong-bundle-scope",
       "expectedOutcome": "TRUST_BUNDLE_SCOPE_MISMATCH",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "wrong-bundle-policy",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "wrong-bundle-policy",
+      "expectedOutcome": "TRUST_BUNDLE_POLICY_MISMATCH",
       "versionFloorMutation": false,
       "authorizationAllowed": false,
       "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
@@ -170,9 +179,18 @@
       "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
     },
     {
-      "id": "not-yet-valid-or-expired",
+      "id": "bundle-or-key-not-yet-valid",
       "stage": "TRUST_BUNDLE_VERIFY",
-      "mutation": "not-yet-valid-or-expired",
+      "mutation": "bundle-or-key-not-yet-valid",
+      "expectedOutcome": "TRUST_BUNDLE_NOT_YET_VALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "bundle-or-key-expired",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "bundle-or-key-expired",
       "expectedOutcome": "TRUST_BUNDLE_EXPIRED",
       "versionFloorMutation": false,
       "authorizationAllowed": false,
@@ -242,10 +260,19 @@
       "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
     },
     {
-      "id": "rotation-references-wrong-bundle-digest-or-version",
+      "id": "rotation-references-wrong-bundle-digest",
       "stage": "TRUST_BUNDLE_VERIFY",
-      "mutation": "rotation-references-wrong-bundle-digest-or-version",
-      "expectedOutcome": "TRUST_BUNDLE_VERSION_EQUIVOCATION",
+      "mutation": "rotation-references-wrong-bundle-digest",
+      "expectedOutcome": "TRUST_BUNDLE_REFERENCE_MISMATCH",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "rotation-references-wrong-bundle-version",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "rotation-references-wrong-bundle-version",
+      "expectedOutcome": "TRUST_BUNDLE_REFERENCE_MISMATCH",
       "versionFloorMutation": false,
       "authorizationAllowed": false,
       "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
@@ -266,6 +293,8 @@
     "No vector changes MBREG1 registry revision floor or payload digest.",
     "Bundle validation alone never authorizes a snapshot or activates a root key.",
     "The version floor is keyed by the pinned authority and exact (protocol, registryId, trustDomain) scope.",
-    "All vectors must be executed by both Python and JavaScript implementations before being marked executed."
-  ]
+    "All vectors must be executed by both Python and JavaScript implementations before being marked executed.",
+    "Time validity is evaluated against verification time and statement issuedAt only; activationRevision is a registry revision, never a timestamp."
+  ],
+  "vectorCount": 30
 }
