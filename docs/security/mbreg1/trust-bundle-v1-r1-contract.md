@@ -195,3 +195,19 @@ Until those decisions are approved, R1 may implement only pure parsing/validatio
 - [ ] Provider, authority, and Production decisions remain explicitly gated.
 
 **R1 result:** specification only until code, fixture, and exact-head CI evidence are added. No runtime implementation or trust material is changed by this document.
+
+## 11. Current A/B implementation gap — explicit conformance boundary
+
+The existing Python and JavaScript Trust Bundle validators are an earlier, read-only validation slice. They currently use a compact payload shape (`bundle_id`, `version`, `protocol`, `registry_id`, `trust_domain`, and `keys`) with one locally pinned signer. They do not yet implement the complete R1 v1 payload and update protocol specified above.
+
+Until separately implemented and tested, the following are **NOT IMPLEMENTED / NOT ESTABLISHED**:
+- threshold signatures by multiple Trust Authority signers;
+- bundle predecessor digest and sequential lineage enforcement;
+- issued/expiry metadata plus trusted-time enforcement for bundles;
+- append-only revocation records and immutable revocation history;
+- an atomic persistent `TrustBundleStateStore` CAS and independently protected high-water mark;
+- authenticated current-head proof, restore detection, and forward-only reconciliation.
+
+The static `minimumVersion` / `currentVersion` / `currentDigest` checks added by the hostile-review follow-up are verifier configuration pins only. They are not a persistent monotonic store, do not prove sequential advancement, and do not qualify anti-rollback against restore. A validator success MUST NOT be represented as full R1 acceptance or permission to activate a root key.
+
+The R1 conformance gate remains closed until both languages implement the same fixture-driven update protocol, execute the relevant vectors against their actual state-store adapters, and pass exact-head CI. No test double can qualify a real independent authority or persistence boundary.
