@@ -1,6 +1,6 @@
 # MBREG1 Independent Witness Protocol — Design Specification
 
-- Status: **Design candidate — awaiting user review**
+- Status: **User-approved on 2026-12-15; frozen for implementation**
 - Date: 2026-12-15
 - Scope: R4 Root Key Rotation / Witness read path
 - Design baseline: controlled migration (Option A), with an independently operated Witness and cryptographically verifiable append-only history.
@@ -92,7 +92,20 @@ The provider returns a proof envelope containing:
 
 The verifier must validate proofs locally. A provider's `verified: true`, `valid: true`, or equivalent Boolean is never accepted as proof.
 
-### 5.3 Durable anti-rollback anchor
+### 5.3 Complete event-history payload
+
+For protocol version 1, `eventPayload` is an object with the exact shape `{ "events": [...] }`. It contains the complete ordered event history from sequence 1 through the signed checkpoint's `sequence`; provider-selected excerpts and truncated history are forbidden.
+
+- The array length must equal checkpoint `sequence`, with a hard maximum of 4,096 events and a 128 KiB canonical payload limit. Exceeding either limit yields a typed bounded/unavailable result; the verifier must not truncate or infer absence.
+- Each event has exactly `sequence`, `revision`, `eventType`, and `payload`. Sequence values are contiguous from 1; revisions are non-decreasing and never exceed the checkpoint revision. The final event revision equals the checkpoint revision.
+- A `ROOT_KEY_ROTATED` event's `payload` has exactly the R3 root-rotation event fields: `protocol`, `registryId`, `trustDomain`, `revision`, `payloadDigest`, `requestId`, `predecessorCheckpointDigest`, `predecessorWitnessSequence`, `rootKeyId`, `nextRootKeyId`, `activationRevision`, `rotationProofDigest`, `adminAuthorizationDigest`, and `policyId`.
+- For a root-rotation event, scope must match the signed checkpoint; `predecessorWitnessSequence` must equal event sequence minus one; activation revision must exceed event revision; digest fields must be lowercase SHA-256 hex; old and next key IDs must differ.
+- The latest rotation is the last `ROOT_KEY_ROTATED` entry in this complete history. Proving there is no later rotation depends on authenticating the entire event-history payload, not a Boolean provider assertion or a provider-supplied latest-event pointer.
+- The complete canonical payload is digest-bound by the signed checkpoint and covered by the inclusion proof. This v1 full-history strategy is intentionally bounded; a later protocol version may replace it with authenticated range proofs without weakening completeness.
+
+
+
+### 5.4 Durable anti-rollback anchor
 
 The anchor records at least:
 
@@ -117,7 +130,7 @@ For every Witness read:
    - equal sequence/tree size is accepted only for the exact same checkpoint digest and root;
    - a changed root at the same size/sequence is a fork and is rejected;
    - a larger head must prove consistency from the anchored head.
-6. Verify inclusion proof for every event used to reconstruct the activation schedule.
+6. Verify inclusion of the complete ordered event-history payload; reject excerpts, gaps, or truncation before schedule reconstruction.
 7. Verify consistency proof using the specified Merkle algorithm; reject malformed, incomplete, or non-canonical proofs.
 8. Enforce freshness using a trusted clock policy, maximum checkpoint age, and bounded future skew. Clock uncertainty must fail closed or produce **UNKNOWN**, never implicit acceptance.
 9. Validate event ordering, sequence continuity, predecessor digest, registry scope, revision monotonicity, and allowed state transitions.
@@ -141,7 +154,7 @@ A failure at any step is fail-closed. The caller receives a typed failure catego
 ## 8. Cross-language contract
 
 Python and JavaScript implementations must share:
-- exact schema and unknown-field policy;
+- exact schema, complete event-history contract, and unknown-field policy;
 - JCS canonicalization behavior;
 - domain-separation strings;
 - Ed25519 signature byte vectors;
