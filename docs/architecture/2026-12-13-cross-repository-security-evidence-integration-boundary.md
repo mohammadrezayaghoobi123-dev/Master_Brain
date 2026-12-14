@@ -846,8 +846,19 @@ Gitar review of the first executable test cut identified weak oracle checks and 
 
 ### Verification status after review corrections
 
-- A / Security Engine PR #19 latest head: `c2d90483c4dc583d9095f44e24a85ccec59a5f19`; CI run `49188485749` was in progress at the time of this documentation edit.
-- B / Cloud Connector PR #691 latest head: `79a333686d20a371c86b7dee00bf910965dd7667`; CI runs `49188489629` (connector CI) and `49188489509` (full-history scan) were in progress at the time of this documentation edit.
+- A / Security Engine PR #19 latest head: `92f8717c5441b94830d91506dd24c01865c29426`; CI run `49188947847` passed Python 3.11.18 and 3.13.17; 169 tests passed with six explicit deferred skips.
+- B / Cloud Connector PR #691 latest head: `b0910f2d49aa0aefa32033718099a1c7aee236d0`; Connector CI run `49189074752` passed: 319 tests, 313 pass, six explicit skips, zero failures; npm audit, syntax and Wrangler checks passed. Staging smoke skipped.
 - Master_Brain fixture metadata head `4eb9a08927e490d0fc75452fbc2a66a563893026`; CI run `49188441008` passed Structure, Contracts, Secrets Scan, Capabilities and CI Gate. Root Node lint/tests and Production Gate were skipped/not applicable.
 
 The six-vector executable slice is still test-double orchestration conformance only. Provider CAS semantics, real checkpoint signatures, trust-root pinning, independent witness administration, live Cloudflare DO behavior, restore/PITR recovery, and the six deferred vectors remain unproven.
+
+
+## 41. Current review disposition and exact shared-vector status — 2026-12-14
+
+- A / PR #19 latest head `92f8717c5441b94830d91506dd24c01865c29426`: Python CI passed on 3.11.18 and 3.13.17; 169 tests, six explicitly skipped vectors.
+- B / PR #691 latest head `b0910f2d49aa0aefa32033718099a1c7aee236d0`: connector CI passed; 319 tests, 313 pass, six skipped, zero failures. npm audit, syntax and Wrangler checks passed; staging smoke skipped.
+- B's latest full-history scan `49189074840` was in progress at this point. Earlier scan pass on a prior PR head is not transferable to this head.
+- Gitar findings about silent deferrals, generic rejection assertions, scripted store outcomes, checkpoint-verifier coupling, missing rejection matcher guards, and redundant incident-map checks were corrected or explicitly scoped. The currently visible B review threads for those issues were replied to and resolved. The A review threads are resolved. Review resolution does not replace CI or independent provider qualification.
+- The witness test double now accepts the supplied request candidate rather than accidentally reusing a closure-captured initial candidate. A regression in this exact point was exposed by the isolated stale-sequence test and corrected before the latest B CI pass.
+- A/B share the same fixture blob SHA `c7c43b90528e1b7032bc6efe12d3733013b27763`. Six full vectors execute on both orchestrators; six full vectors remain explicit skips. One additional focused test exercises the stale predecessor sequence dimension from the deferred concurrent-rebase scenario, but the full vector remains deferred.
+- Current result remains partial test-double orchestration conformance only. No live witness provider, cryptographic trust-root, production DO namespace, M-of-N quorum, independent admin domain, restore/PITR recovery or production anti-rollback is established.
