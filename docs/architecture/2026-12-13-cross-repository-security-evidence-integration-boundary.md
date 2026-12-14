@@ -897,3 +897,14 @@ A separate focused test changes the stale candidate's predecessor digest to the 
 - `policy-mismatch-rejected-before-store-mutation`
 
 These remain explicit skips, not passes. Current status is seven of twelve full vectors executed against the actual A/B orchestrator functions with stateful in-memory test doubles. This is still not provider conformance or production anti-rollback proof. Real signed checkpoints, deployed trust-root verification, independent provider administration, M-of-N quorum, live Durable Object qualification and restore/PITR recovery remain outstanding.
+
+
+## 43. Final rebase-vector review correction and exact-head CI — 2026-12-14
+
+- A / Security Engine PR #19 latest head `6bf3a6da51c7ef777fd16e83200fe81902aff06d`; CI run `49189884566` passed Python 3.11.18 and 3.13.17. Full suite: 169 tests, five skipped.
+- B / Cloud Connector PR #691 latest head `e6672bee76b708ab2c1bd5373dbaa7d757af2215`; connector CI run `49189889073` passed npm audit, Node tests, syntax and Wrangler. Full suite: 319 tests, 314 pass, five skipped, zero failures. Staging smoke skipped.
+- Red-team review identified that the K11-rebased test was resolving the predecessor from live state without using the fixture's declared `checkpoint-J10` label. Both A and B now populate a checkpoint-alias map only after J10's successful commit and resolve the candidate predecessor using the fixture label. An unknown label fails closed.
+- The old K11 request assertion now inspects its actual journal record and verifies it never reaches `BOTH_COMMITTED`; it no longer compares a fixture boolean to a literal.
+- These two latest findings were replied to and resolved. No unresolved Gitar review threads remain on PR #19 or PR #691.
+- B full-history scan run `49189889065` was still running when recorded; no pass claim yet.
+- Seven of twelve full vectors are executable on both A and B; five are explicit skips. This remains stateful test-double orchestration conformance, not live provider conformance or production anti-rollback.
