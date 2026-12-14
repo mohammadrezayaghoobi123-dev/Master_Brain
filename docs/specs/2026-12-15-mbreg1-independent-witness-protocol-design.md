@@ -92,6 +92,10 @@ The provider returns a proof envelope containing:
 
 The verifier must validate proofs locally. A provider's `verified: true`, `valid: true`, or equivalent Boolean is never accepted as proof.
 
+**Transport identity boundary:** v1 authenticates the exact HTTPS endpoint using the platform's standard TLS CA-chain and hostname validation, with redirects disabled. This is not an SPKI/certificate fingerprint pin. The independent cryptographic Witness identity is established by the separately pinned Ed25519 signing key in the trust policy. If deployment policy requires SPKI pinning in addition to standard TLS PKI, that is an explicit deployment blocker until the selected runtime can expose and verify the peer certificate; it must not be represented as already implemented.
+
+
+
 ### 5.3 Complete event-history payload
 
 For protocol version 1, `eventPayload` is an object with the exact shape `{ "events": [...] }`. It contains the complete ordered event history from sequence 1 through the signed checkpoint's `sequence`; provider-selected excerpts and truncated history are forbidden.
