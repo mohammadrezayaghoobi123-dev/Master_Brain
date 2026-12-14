@@ -239,29 +239,28 @@ Updated exact-head results:
 **Security Engine A — Python**
 - Draft PR: #23.
 - Branch: `test/mbreg1-r3-admin-auth-a-20261214`.
-- Exact tested HEAD: `ad0c118f94882918378c18febe380d096f83c4e3`.
-- CI run: `49259464585`, success.
-- Python 3.11.18: 219 tests, 214 passed, 5 skipped, 0 failed.
-- Python 3.13.17: 219 tests, 214 passed, 5 skipped, 0 failed.
+- Latest exact tested HEAD: `73733f578cc296cb81f54bf93c6704ee2a06fe1c`.
+- CI run: `49262215801`, success.
+- Python 3.11.18: 220 tests, 215 passed, 5 skipped, 0 failed.
+- Python 3.13.17: 220 tests, 215 passed, 5 skipped, 0 failed.
 - Includes strict typed intent, pinned-policy scope/revocation, Ed25519 signature verification, activation-revision fence, duplicate-member raw JSON boundary, and process-branded Witness-head requirement.
 
 **Cloud Connector B — JavaScript**
 - Draft PR: #696.
 - Branch: `test/mbreg1-r3-admin-auth-b-20261214`.
-- Exact tested HEAD: `86e827a0100ed28f46a194455fc11e00e60bda11`.
-- Connector CI run: `49259309218`, success.
-- Node suite: 372 tests, 367 passed, 5 skipped, 0 failed.
-- Vitest: 214 passed.
+- Latest exact tested HEAD: `0e0c62ad5472b9840a18833cc1459174ff29e0b3`.
+- Connector CI run: `49262254939`, success.
+- Node suite: 373 tests, 368 passed, 5 skipped, 0 failed.
+- Vitest: 27 test files passed.
 - npm audit: 0 vulnerabilities.
 - Syntax checks and Wrangler dry-runs: passed.
 - Post-deploy staging smoke: skipped because no deployment occurred.
-- Full-history secret scan for the preceding Connector HEAD `216c21a43dce592493853926cdc3218ae66ee043`, run `49258065937`: success. Gitleaks scanned 9,390 commits / ~27.90 MB and reported no leaks; merge-resolution scan covered 217 merges (216 eligible, 0 unsupported, 0 unscanned). Full-history baseline passed. The scan for the current HEAD `86e827a0100ed28f46a194455fc11e00e60bda11`, run `49259309248`, also succeeded: 9,395 commits / ~27.90 MB scanned with no leaks; merge-resolution scan complete for 217 merges (216 eligible, 0 unsupported, 0 unscanned). Full-history baseline passed. The separate legacy allowlist-necessity proof remains `UNKNOWN / NOT RUN` because its independent full-coordinate oracle and reviewed 16-scan matrix are not implemented; no allowlist-necessity PASS is claimed.
+- Full-history secret scan for latest HEAD `0e0c62ad5472b9840a18833cc1459174ff29e0b3`, run `49262254948`: success. Gitleaks scanned 9,400 commits and reported no leaks; merge-resolution scan covered 217 merges (216 eligible, 0 unsupported, 0 unscanned). Full-history baseline passed. The separate legacy allowlist-necessity proof remains `UNKNOWN / NECESSITY_NOT_RUN` because its independent full-coordinate oracle and reviewed 16-scan matrix are not implemented; no allowlist-necessity PASS is claimed.
 
 **Master_Brain contract**
 - Draft PR: #34.
-- Exact contract HEAD at this evidence snapshot: `219ef283df0b5a6f40a34f139739803156f0be0d`.
-- Master_Brain CI run `49258980176`: success for capabilities, contracts, secrets, structure, Lint & Test, and CI Gate. Production checklist, user guide, branch-name and Production Gate jobs were skipped by workflow conditions.
-- Evidence-ledger HEAD: `46083d942d56735d8455f82d5442c50899152de6`; CI run `49259787880`: success for capabilities, contracts, secrets, structure, Lint & Test, and CI Gate. Production checklist, user guide, branch-name and Production Gate jobs were skipped.
+- Latest PR #34 HEAD at this evidence snapshot: `a5939a49153e1f05e378a80cc82119d7649d6026`.
+- Exact-head Master_Brain CI run `49294314147`: success for structure, capabilities, secrets, contracts, root CI workflow guardrails, and CI Gate. Root Node setup/lint/test, branch-name, Production checklist, user guide and Production Gate were skipped/not applicable. This is documentation/contract CI, not an application test-suite or Production Gate pass.
 
 **Critical limits**
 - The R3 code accepts only a process-branded VerifiedWitnessHead produced after an injected checkpoint-verification callback returns true over immutable canonical checkpoint bytes. The pinned admin public key is snapshotted before asynchronous verification. Tests use an explicitly test-only callback. No provider-backed independent Witness signature verifier/read adapter has been integrated or proven.
@@ -343,3 +342,27 @@ Updated exact-head results:
 - Consequently, the current R3 proposed activation schedule cannot yet drive secure old/new Root selection. End-to-end root rotation remains **NOT ESTABLISHED**.
 - R4 proposes a versioned signed snapshot schema with a `root_key_id`, a distinct v2 signature domain, a process-verified and restart-reconstructable activation schedule, and strict old/new Root eligibility around `activationRevision`. It also requires schema-v1 downgrade protection when a rotation schedule is active.
 - R4 remains a gap analysis only. No schema-v1 runtime change, new Root key, schedule activation, provider, deployment, merge or Production mutation was made.
+
+
+## 12. R3 Primary journal confirmation hardening — TDD red/green evidence
+
+**Root cause**
+The R3 orchestrator called `mark_primary_committed` / `markPrimaryCommitted` after Primary accepted the event but ignored the returned journal record. A malformed or stale journal response could therefore be followed by a Witness append without proof that the journal confirmed `PRIMARY_COMMITTED_WITNESS_PENDING`.
+
+**TDD red**
+- Python test-only commit HEAD: `6ecb513c601843e6efe379714bef8a4ed0ecc51d`; CI run `49294480440` failed at `test_unconfirmed_primary_journal_state_prevents_witness_append` with `RuntimeError not raised`.
+- JavaScript test-only commit HEAD: `50c60aa6185933d3839a438781b60456be9e83d4`; CI run `49294489157` failed at `unconfirmed Primary journal state prevents Witness append` with `Missing expected rejection`.
+- Both failures were the expected behavioral red: the orchestrator proceeded when the journal returned stale `NEW` state.
+
+**TDD green**
+- Security Engine Python PR #24 HEAD: `c2bc4dbfeb50081bb9623b6a70575038b19f5057`; CI run `49294649029`, success. Python 3.11.18 and 3.13.17 each ran 244 tests: 239 passed, 5 skipped, 0 failed.
+- Cloud Connector JavaScript PR #697 HEAD: `980c220623ff0539cdd8ae68503780504d0f0ad4`; CI run `49294658938`, success. Node suite: 384 tests, 379 passed, 5 skipped, 0 failed. Vitest: 27 test files passed. npm audit: 0 vulnerabilities. Syntax and Wrangler checks passed. Staging post-deploy smoke skipped because no deployment occurred.
+- Connector full-history scan run `49294659239`: success. Gitleaks scanned 9,416 commits and reported no leaks. Merge-resolution scan covered 217 merges (216 eligible, 0 unsupported, 0 unscanned). Full-history baseline passed. Legacy allowlist-necessity proof remains `UNKNOWN / NECESSITY_NOT_RUN`.
+
+**Behavior now enforced**
+- After Primary returns `ACCEPTED` or `IDEMPOTENT`, the orchestrator must receive a journal record whose state is exactly `PRIMARY_COMMITTED_WITNESS_PENDING` and whose request ID exactly matches the candidate before it may call Witness.
+- Missing, stale, malformed, or mismatched journal confirmation fails closed and prevents the Witness call.
+- Regression tests assert the Primary call occurred once, the Witness call did not occur, and no authorization/activation schedule is returned.
+
+**Limit**
+The test uses injected fake journals to test orchestration. The return-value check does not itself prove a provider adapter's durability; any production adapter must guarantee commit-before-return and pass crash/restore/PITR qualification. No provider-backed Witness, deployment, merge or Production activation is established.
