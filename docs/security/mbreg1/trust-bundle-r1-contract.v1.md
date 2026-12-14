@@ -63,7 +63,7 @@ A key record MUST NOT contain private key material, secret references, inline ce
 
 The same `keyId` MUST NOT identify different public-key bytes within one bundle. A fingerprint MUST be recomputed from decoded bytes; a supplied fingerprint is never trusted by itself. Two different key IDs with the same public-key fingerprint MUST be rejected unless a future version explicitly defines a safe alias model.
 
-For root-key rotation, the new key MUST have role `MBREG1_ROOT`, status `PREAUTHORIZED`, be valid at the statement's `issuedAt`. Activation is selected by registry revision, not by a timestamp; implementations MUST NOT compare `activationRevision` to key validity timestamps., and authorize the exact statement scope. A `REVOKED` key is never eligible. An `ACTIVE` key is eligible only when it matches the currently verified active-root state; status alone cannot activate it.
+For root-key rotation, the new key MUST have role `MBREG1_ROOT`, status `PREAUTHORIZED`, and be valid at the `issuedAt` timestamp in the R0 rotation statement (`notBefore <= issuedAt < notAfter`). Its scope MUST match the exact statement scope. The `activationRevision` is the registry revision carried by the R0 rotation statement and MUST be greater than the current registry revision floor, as required by R0. It is not a timestamp and MUST NOT be compared with key validity timestamps. A `REVOKED` key is never eligible. An `ACTIVE` key is eligible only when it matches the currently verified active-root state; status alone cannot activate it.
 
 ## 4. Scope and applicability
 
@@ -107,7 +107,7 @@ Before R0 rotation admission, the verifier MUST establish all of the following f
 3. The bundle scope and policy exactly match verifier configuration.
 4. The old key ID and fingerprint match the current active-root state.
 5. The new key ID and fingerprint match exactly one `PREAUTHORIZED` record.
-6. Both keys are valid for the relevant statement/activation interval and exact scope.
+6. Both keys are valid at the R0 rotation statement's `issuedAt` timestamp (`notBefore <= issuedAt < notAfter`); the `activationRevision` is evaluated only against the registry revision floor, never against timestamps. Both keys authorize the exact statement scope.
 7. The new key algorithm is permitted by the pinned policy.
 8. Neither key is revoked at the verified bundle head.
 9. The R0 rotation statement binds the exact bundle version and payload digest.
@@ -156,7 +156,8 @@ Implementations MUST return stable, non-secret classifications at minimum:
 - `TRUST_BUNDLE_KEY_FINGERPRINT_MISMATCH`
 - `TRUST_BUNDLE_KEY_NOT_PREAUTHORIZED`
 - `TRUST_BUNDLE_KEY_REVOKED`
-- `TRUST_BUNDLE_KEY_OUT_OF_SCOPE`\n- `TRUST_BUNDLE_REFERENCE_MISMATCH`
+- `TRUST_BUNDLE_KEY_OUT_OF_SCOPE`
+- `TRUST_BUNDLE_REFERENCE_MISMATCH`
 
 Errors MUST NOT expose private key material, bearer credentials, secret store paths, or raw authorization tokens.
 
@@ -193,6 +194,49 @@ The shared A/B fixture MUST eventually cover:
 27. exact retry after authority re-signs an identical payload.
 
 Every vector MUST assert validation classification, selected active/preauthorized key, trusted version floor before/after, bundle digest, verifier authorization, and whether any durable mutation occurred. Deferred vectors remain `NOT_RUN`, never passes.
+
+### Exact vector-to-classification mapping
+
+Every declarative vector maps to exactly one expected result. Rejections use the stable classification codes above; `VALID`, `IDEMPOTENT`, and `ACCEPT_AND_ADVANCE_FLOOR` are non-error outcomes and do not authorize snapshots or root-key activation.
+
+| Vector ID | Expected result |
+|---|---|
+| `valid-pinned-authority` | `VALID` |
+| `self-signed-unpinned-authority` | `TRUST_BUNDLE_AUTHORITY_UNPINNED` |
+| `authority-signature-tamper` | `TRUST_BUNDLE_SIGNATURE_INVALID` |
+| `payload-mutated-after-signing` | `TRUST_BUNDLE_SIGNATURE_INVALID` |
+| `unknown-top-level-field` | `TRUST_BUNDLE_SCHEMA_INVALID` |
+| `missing-required-field` | `TRUST_BUNDLE_SCHEMA_INVALID` |
+| `null-required-field` | `TRUST_BUNDLE_SCHEMA_INVALID` |
+| `non-finite-number` | `TRUST_BUNDLE_SCHEMA_INVALID` |
+| `unsafe-integer` | `TRUST_BUNDLE_SCHEMA_INVALID` |
+| `duplicate-json-member` | `TRUST_BUNDLE_SCHEMA_INVALID` |
+| `noncanonical-base64url-public-key` | `TRUST_BUNDLE_SCHEMA_INVALID` |
+| `public-key-length-not-32-bytes` | `TRUST_BUNDLE_SCHEMA_INVALID` |
+| `fingerprint-mismatch` | `TRUST_BUNDLE_KEY_FINGERPRINT_MISMATCH` |
+| `duplicate-key-id` | `TRUST_BUNDLE_KEY_DUPLICATE` |
+| `duplicate-key-fingerprint` | `TRUST_BUNDLE_KEY_DUPLICATE` |
+| `wildcard-or-wrong-key-scope` | `TRUST_BUNDLE_KEY_OUT_OF_SCOPE` |
+| `wrong-bundle-scope` | `TRUST_BUNDLE_SCOPE_MISMATCH` |
+| `wrong-bundle-policy` | `TRUST_BUNDLE_POLICY_MISMATCH` |
+| `unsupported-algorithm` | `TRUST_BUNDLE_SCHEMA_INVALID` |
+| `unsupported-key-role` | `TRUST_BUNDLE_SCHEMA_INVALID` |
+| `preauthorized-new-key` | `VALID` |
+| `active-key-not-current-active-root` | `TRUST_BUNDLE_KEY_NOT_PREAUTHORIZED` |
+| `revoked-key` | `TRUST_BUNDLE_KEY_REVOKED` |
+| `bundle-or-key-not-yet-valid` | `TRUST_BUNDLE_NOT_YET_VALID` |
+| `bundle-or-key-expired` | `TRUST_BUNDLE_EXPIRED` |
+| `version-below-floor` | `TRUST_BUNDLE_VERSION_ROLLBACK` |
+| `equal-version-equal-digest` | `IDEMPOTENT` |
+| `equal-version-different-digest` | `TRUST_BUNDLE_VERSION_EQUIVOCATION` |
+| `higher-valid-version` | `ACCEPT_AND_ADVANCE_FLOOR` |
+| `higher-version-invalid-signature` | `TRUST_BUNDLE_SIGNATURE_INVALID` |
+| `missing-or-uncertain-floor` | `TRUST_BUNDLE_VERSION_UNKNOWN` |
+| `stale-cache-after-newer-head` | `TRUST_BUNDLE_VERSION_ROLLBACK` |
+| `rotation-references-wrong-bundle-digest` | `TRUST_BUNDLE_REFERENCE_MISMATCH` |
+| `rotation-references-wrong-bundle-version` | `TRUST_BUNDLE_REFERENCE_MISMATCH` |
+| `identical-payload-authority-resigned` | `IDEMPOTENT` |
+| `bundle-missing` | `TRUST_BUNDLE_MISSING` |
 
 ## 11. Unresolved owner decisions and R1 exit gates
 
