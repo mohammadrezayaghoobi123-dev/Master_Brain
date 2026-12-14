@@ -862,3 +862,38 @@ The six-vector executable slice is still test-double orchestration conformance o
 - The witness test double now accepts the supplied request candidate rather than accidentally reusing a closure-captured initial candidate. A regression in this exact point was exposed by the isolated stale-sequence test and corrected before the latest B CI pass.
 - A/B share the same fixture blob SHA `c7c43b90528e1b7032bc6efe12d3733013b27763`. Six full vectors execute on both orchestrators; six full vectors remain explicit skips. One additional focused test exercises the stale predecessor sequence dimension from the deferred concurrent-rebase scenario, but the full vector remains deferred.
 - Current result remains partial test-double orchestration conformance only. No live witness provider, cryptographic trust-root, production DO namespace, M-of-N quorum, independent admin domain, restore/PITR recovery or production anti-rollback is established.
+
+
+## 42. Concurrent stale-predecessor rebase vector now executable in A/B — 2026-12-14 (supersedes §39–§41 vector counts)
+
+The prior six-vector reports in §§39–41 are historical snapshots. The full concurrent rebase scenario has now been added to the executable set in both languages.
+
+### Canonical fixture
+- Status: `PARTIALLY_CONSUMED_BY_A_AND_B_7_EXECUTABLE_5_DEFERRED`.
+- Canonical fixture and A/B copies are byte-identical at blob SHA `cd511bc77ccf42f124b806e6245ee5ae468c6089`.
+- Seven full scenario IDs execute in A and B; five remain explicit skipped tests.
+
+### Exact-head evidence
+
+- **A / Security Engine PR #19:** head `1c5b1e5311956c14b715c2250ada17d51da9f4de`; CI run `49189613184` passed Python 3.11.18 and 3.13.17. Full suite: 169 tests, five skipped, no failures.
+- **B / Cloud Connector PR #691:** head `4d8641cbab3660fed9e8933ae89b9e433acfa219`; CI run `49189616869` passed npm audit, Node tests, syntax and Wrangler checks. Full suite: 319 tests, 314 pass, five skipped, zero failures. Staging smoke skipped.
+- **B full-history scan** run `49189616864` was still running when this section was first recorded; scan status must be refreshed before a pass claim.
+
+### Concurrent rebase behavior exercised
+
+1. Request `req-J10` advances the primary and witness from revision 9 to 10 and reaches `BOTH_COMMITTED`.
+2. Request `req-K11-old` advances the primary to revision 11, but carries the old witness predecessor digest and sequence 9. The witness is at sequence 10 and returns `PREDECESSOR_STALE`; the orchestrator leaves that transaction pending and does not authorize it.
+3. Request `req-K11-rebased` carries the actual checkpoint digest from J10 and predecessor sequence 10. The primary recognizes the same revision/digest as `IDEMPOTENT`; the witness advances to revision 11 / sequence 11; the exact journal reaches `BOTH_COMMITTED`.
+4. The test asserts the old request remains pending/non-authorizing, the rebased request finalizes, and the final primary/witness state matches the fixture's independent state oracles.
+
+A separate focused test changes the stale candidate's predecessor digest to the actual current digest while retaining the fixture-declared predecessor sequence 9. It still receives `PREDECESSOR_STALE` against live sequence 10, isolating and proving that the sequence dimension is consumed rather than relying only on digest mismatch.
+
+### Remaining five deferred full vectors
+
+- `root-key-rotation-preserves-floor`
+- `primary-restored-below-witness`
+- `witness-restored-below-primary`
+- `both-stores-restored-below-independent-checkpoint`
+- `policy-mismatch-rejected-before-store-mutation`
+
+These remain explicit skips, not passes. Current status is seven of twelve full vectors executed against the actual A/B orchestrator functions with stateful in-memory test doubles. This is still not provider conformance or production anti-rollback proof. Real signed checkpoints, deployed trust-root verification, independent provider administration, M-of-N quorum, live Durable Object qualification and restore/PITR recovery remain outstanding.
