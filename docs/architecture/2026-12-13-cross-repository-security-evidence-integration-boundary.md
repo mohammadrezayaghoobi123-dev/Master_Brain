@@ -789,3 +789,44 @@ Not established: shared twelve-vector fixture consumption by either implementati
 The witness transaction fixture remains schema v2, 12 symbolic scenarios and 30 operations. Structural validation found 12 unique IDs, all expected per-store oracles, and explicit authorization booleans. It is still `PROPOSED_CONFORMANCE_VECTORS_NOT_YET_CONSUMED_BY_A_OR_B`; no behavioral conformance claim is allowed.
 
 **Current classification:** experimental A/B orchestration slice implemented and exact-head CI-verified. Full protocol conformance and production anti-rollback remain **NOT ESTABLISHED**. PR #18, #690, and #31 remain open/draft/unmerged. No resource provisioning, spend, secret/account changes, deployment, merge, or Main/Production mutation occurred.
+
+
+## 39. Shared MBREG1 v2 vectors — first executable A/B slice (2026-12-14)
+
+The same byte-identical schema-v2 fixture has now been copied into both implementation test trees. GitHub reports the same fixture blob SHA in A and B: `2ceeee597b3a7e3ae5d68cb264d732e5ab93c3de`.
+
+### Exact implementation PRs and CI
+
+- **A / Security Engine PR #19**, head `6611a71628fc3daf40f886efa9ef2501dca8cd5a`, stacked on PR #18. CI run `49187552294`: Python 3.11.18 and 3.13.17 jobs both passed. The Python 3.11 test log confirms `test_mbreg1_shared_vectors` ran; the full discovered suite reported 161 tests, OK.
+- **B / Cloud Connector PR #691**, head `e9292c4ee43fa6f55442c27730dc1c52e54cf7ac`, stacked on PR #690. CI run `49187556254`: Node tests, npm audit, syntax and Wrangler checks passed. The test log confirms all six shared-vector orchestrator tests passed; the complete Node suite reported 312 tests, 312 pass, 0 fail. Staging post-deploy smoke was skipped.
+- **B full-history secret scan** run `49187556246` was still in progress at the time of this record; no scan-pass claim is made for PR #691 until its final status is observed.
+
+### What the six executable scenarios actually prove
+
+Both language implementations execute the same six fixture IDs against their actual orchestration function, using stateful in-memory primary/witness/journal test doubles. The tests verify authorization outcome and the fixture's final primary/witness revision, payload digest, sequence, and checkpoint digest:
+
+1. `first-advance`
+2. `exact-idempotent-current-head`
+3. `superseded-idempotency-replay-after-primary-restore`
+4. `primary-commit-witness-unavailable-then-exact-retry`
+5. `lower-revision-after-current-head`
+6. `same-revision-different-digest`
+
+For the outage/retry vector, both suites prove one primary acceptance and two witness attempts, with no second primary advancement. Superseded replay remains non-authorizing and leaves the transaction pending. Primary rollback/equivocation outcomes fail closed without authorizing.
+
+The tests hash symbolic fixture labels into syntactically valid SHA-256 values for the current orchestrator boundary. They do **not** create real signed checkpoint material or verify a production trust root. The test doubles model store outcomes; they do not prove provider linearizability, persistence, independent failure domains, or operational restore resistance.
+
+### Six vectors explicitly deferred
+
+The test suites assert that these IDs remain outside the executable set; they are not silently counted as passes:
+
+- `concurrent-advance-rebase-stale-predecessor`
+- `root-key-rotation-preserves-floor`
+- `primary-restored-below-witness`
+- `witness-restored-below-primary`
+- `both-stores-restored-below-independent-checkpoint`
+- `policy-mismatch-rejected-before-store-mutation`
+
+These require capabilities not yet represented by the current A/B orchestrator interfaces: concurrent predecessor rebase, append-only key-rotation events, restore detection and recovery lock, independently retained evidence, and trusted policy binding. They require a separate implementation slice and must not be simulated as successful production behavior.
+
+**Current classification:** 6/12 shared vectors are now executed on both actual A/B orchestrator functions with test doubles; 6/12 remain explicitly deferred. This is partial orchestration conformance only, not full fixture conformance, provider qualification, or production anti-rollback.
