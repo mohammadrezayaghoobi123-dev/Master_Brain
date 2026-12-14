@@ -45,9 +45,9 @@ The Hub package and API contract are versioned `1.1.0`; the backend package is `
 
 ### 2.3 Trusted Security Engine is not operationally implemented
 
-Its README defines a strong intended trust boundary: target PR content is untrusted; do not execute it; evidence must bind immutable repository/PR/base/head/policy/scanner/run identity; incomplete evidence is UNKNOWN. But the same README says scanner code, workflow dispatch, Sigstore signing, and target-object intake are not yet implemented.
+Its README defines a strong intended trust boundary: target PR content is untrusted; do not execute it; evidence must bind immutable repository/PR/base/head/policy/scanner/run identity; incomplete evidence is UNKNOWN. The live `main` root contents API returned only `README.md`; `.github/workflows/` and `src/` returned 404 (not found). The README itself says scanner code, workflow dispatch, Sigstore signing, and target-object intake are not implemented.
 
-**Consequence:** This repository cannot currently be counted as an independent, functioning security verifier or evidence issuer. It must remain UNKNOWN for operational capability until code, isolation, provenance, signing, and adversarial tests are independently verified.
+**Consequence:** This repository is currently a README-only design placeholder, not an independent functioning security verifier or evidence issuer. It must remain UNKNOWN for operational capability until executable source, isolated workflow, immutable intake, provenance, signing/key lifecycle and adversarial tests are implemented and independently verified.
 
 ### 2.4 Chat-gpt integration is a separate candidate chain
 
@@ -65,7 +65,7 @@ PR #693 is still Draft/open/unmerged at `e3cd2bdfd154ab4b7bf8441e4ab5c6fae4ec61a
 | MB-INT-002 | Governance capability registry omits the operational components | Confirmed documentation gap | Approved capability inventory with owner, provider repo/ref, contract, consumers, side effects, criticality and test IDs |
 | MB-INT-003 | Hub↔Backend candidate compatibility has a successful exact immutable-pair integration run (Hub PR #44 / Backend `a2ac64f` / run `46874421627`); current Hub main `07c0a5c` and Backend main `489d086` are source-compatible by ancestry/blob comparison, but exact integration has not been rerun on this current pair | PROVISIONALLY SUPPORTED for tested pair; current-main pair not re-executed | Run current Hub main integration workflow against its pinned Backend main `489d086`; verify exact SHA assertion, auth, schema, error, idempotency replay/conflict, response-loss, process restart, CORS, readback and deletion |
 | MB-INT-004 | Auto-Memory is caller-triggered, not ambient | Confirmed limitation | Explicit, tested producer integration at approved hooks/call sites; no claim of passive capture |
-| MB-INT-005 | Security Engine remains bootstrap-only | Confirmed blocker | Isolated workflow, immutable intake, scanner digest, signed evidence, key custody/rotation/revocation, independent tests |
+| MB-INT-005 | Security Engine main tree contains only `README.md`; no `src/` or `.github/workflows/` tree exists | Confirmed implementation absence / blocking | Implement isolated workflow, immutable intake, scanner digest, signed evidence, key custody/rotation/revocation and independent adversarial tests before assigning operational capability |
 | MB-INT-006 | Chat-gpt Registry terminalization remains design/audit stage | Confirmed blocker | Durable Ledger terminal receipt, Directory ACK, Registry resolution receipt and Ledger confirmation with exact-scope replay tests |
 | MB-INT-007 | PR #683 quality gate is not green | Confirmed blocker | Exact Sonar issue/block locations, minimal refactor, tests, and passing Quality Gate on new exact head |
 
