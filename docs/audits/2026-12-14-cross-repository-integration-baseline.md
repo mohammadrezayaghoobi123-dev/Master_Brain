@@ -134,9 +134,9 @@ A shared task ID, repository name, API version string, or green isolated test su
 - No merge/deploy or Main/Production mutation is implied by this audit.
 
 ### Gate F — Record the exact-head audit CI result
-- Prior audit head `b7226ac8494afde3848cbfb0c674a673076ecedb` passed Quality Gate run `49373680104`, PR Quality Checks run `49373681182`, Organization Policy run `49373680149`, and Runtime Build and Contract CI run `49373680138`.
+- Audit head `dafb8bb64414e40273de84fe9574cb693a26ed84` passed Quality Gate run `49375486260`, PR Quality Checks run `49375485545`, Organization Policy run `49375485459`, and Runtime Build and Contract CI run `49375485769`.
 - Runtime CI completed all steps successfully: PostgreSQL runtime/integration tests, production dependency audit, Docker Compose validation, production container build, and container smoke test.
-- This is exact-head branch CI evidence only. The current reconciliation update creates a new documentation-only head and requires a fresh exact-head CI check; neither CI result establishes a deployed service identity, production data path, live deployment, backup/restore, or production recovery.
+- This is exact-head branch CI evidence only. It does not establish a deployed service identity, production data path, live deployment, backup/restore, or production recovery.
 
 ## 6. Explicit exclusions and safety invariants
 
