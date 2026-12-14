@@ -105,7 +105,16 @@ For protocol version 1, `eventPayload` is an object with the exact shape `{ "eve
 
 
 
-### 5.4 Durable anti-rollback anchor
+### 5.4 Checkpoint snapshot and Merkle leaf semantics
+
+- `eventPayload` is the complete history snapshot for the checkpoint. Its leaf hash is `SHA-256(0x00 || canonical(eventPayload))`; internal nodes use `SHA-256(0x01 || left || right)`.
+- `treeSize` counts appended checkpoint snapshots; `sequence` counts Witness events. They are related by monotonic progress but are not required to be equal because one snapshot can cover multiple events.
+- The inclusion proof must authenticate the latest checkpoint snapshot leaf: `leafIndex == treeSize - 1`. A proof for an older leaf is insufficient to establish the current head.
+- `consistencyProof.fromTreeSize` must equal the external anchor's tree size and prove that the new tree extends the anchored tree root.
+- In v1, `previousCheckpointDigest` means the digest of the last externally accepted/anchored checkpoint, not an untrusted provider-selected pointer. It must equal the digest held by the external anchor. The complete event history and Merkle consistency proof permit a bounded catch-up from that anchor without trusting a Boolean or a latest-event pointer.
+- A new checkpoint must strictly advance both tree size and event sequence; revision cannot decrease. Exact replay of the same anchored checkpoint is read-only and idempotent.
+
+### 5.5 Durable anti-rollback anchor
 
 The anchor records at least:
 
