@@ -67,7 +67,7 @@ Required semantics:
 - Verify the activation revision is strictly greater than the current witnessed registry revision.
 - Verify the policy ID against trusted configuration; never accept it from an untrusted request.
 - Verify administrative authorization independently from old/new root signatures.
-- Derive a stable request ID from canonical, domain-separated request bytes including immutable identity, current/next key IDs, activation revision, policy ID, R2 proof digest, administrative authorization digest, and expected predecessor checkpoint digest.
+- Derive a stable request ID from canonical, domain-separated rotation intent bytes including immutable identity, current/next key IDs, activation revision, policy ID, pinned admin key ID, R2 proof digest, and expected predecessor checkpoint digest. The admin signature binds the derived request ID; its signature digest is recorded separately in the authority event to avoid a circular dependency.
 - Commit the authority event through the existing Primary-first, Witness-second, journaled, idempotent flow.
 - Verify both durable outcomes and the signed Witness checkpoint.
 - Append ROOT_KEY_ROTATED, preserving registry revision and payload digest while incrementing witness sequence and checkpoint chain.
@@ -99,11 +99,11 @@ No cross-store distributed atomicity claim is permitted. The journal is recovery
 
 The shared conformance suite must assert Primary state, Witness state, journal state, active-root schedule, witness sequence, checkpoint chain, verifier state, and authorization result independently.
 
-## 6. Open policy decision — administrative authority
+## 6. Administrative authority decision — resolved for the verifier contract
 
-The existing Witness design explicitly requires separately approved administrative rotation authority and leaves the exact dual-control principals open. The current R2 implementation has no administrative signing key, threshold, or authority source.
+The owner selected one independently pinned Ed25519 administrative authorization key. The key is separate from the old/new Root keys and the Trust Bundle signer; it is scoped by trusted policy and must fail closed when missing, disabled, revoked, or mismatched. No M-of-N fallback or second-human approval is implied.
 
-Do not invent an administrative key, principal, threshold, approval service, or recovery bypass. Before implementing this input, the owner must select the authority policy (for example, a pinned admin key or an M-of-N approval policy) and its independent custody/revocation model. Until then, R3 must fail closed and root rotation remains unactivated.
+The exact R3 verifier contract, canonical authorization envelope, deterministic request-ID construction, trust separation, and test-only fixture are specified in `docs/architecture/2026-12-14-mbreg1-r3-pinned-admin-authorization-contract.md`. Real key custody, provisioning, and revocation remain out-of-band operational gates. No live key is configured.
 
 ## 7. Integration status
 
@@ -115,6 +115,10 @@ Do not invent an administrative key, principal, threshold, approval service, or 
 - AT12 Primary/Witness state machine: design and earlier experimental orchestration slice exist; provider-backed independent Witness durability is NOT established.
 - R3 root-rotation authority transaction: NOT IMPLEMENTED.
 - Production root rotation / anti-rollback: NOT ESTABLISHED.
+
+## 7.1 R3 administrative authorization implementation boundary
+
+The pinned-key decision is now recorded in the R3 contract. R3 remains a pure authorization verifier until a separately authenticated Witness-head reader and the append-only Primary/Witness transaction are implemented. A successful R3 verifier result MUST NOT be treated as a rotation event or key activation.
 
 ## 8. Release boundary
 
