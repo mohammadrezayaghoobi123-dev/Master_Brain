@@ -53,9 +53,45 @@
       "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
     },
     {
-      "id": "unknown-or-duplicate-top-level-field",
+      "id": "unknown-top-level-field",
       "stage": "TRUST_BUNDLE_VERIFY",
-      "mutation": "unknown-or-duplicate-top-level-field",
+      "mutation": "unknown-top-level-field",
+      "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "missing-required-field",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "missing-required-field",
+      "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "null-required-field",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "null-required-field",
+      "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "non-finite-number",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "non-finite-number",
+      "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "unsafe-integer",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "unsafe-integer",
       "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
       "versionFloorMutation": false,
       "authorizationAllowed": false,
@@ -143,9 +179,18 @@
       "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
     },
     {
-      "id": "unsupported-algorithm-or-role",
+      "id": "unsupported-algorithm",
       "stage": "TRUST_BUNDLE_VERIFY",
-      "mutation": "unsupported-algorithm-or-role",
+      "mutation": "unsupported-algorithm",
+      "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "unsupported-key-role",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "unsupported-key-role",
       "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
       "versionFloorMutation": false,
       "authorizationAllowed": false,
@@ -285,6 +330,15 @@
       "versionFloorMutation": false,
       "authorizationAllowed": false,
       "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "bundle-missing",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "configured-bundle-source-returns-no-bundle",
+      "expectedOutcome": "TRUST_BUNDLE_MISSING",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Missing bundle source fails closed; no cache fallback and no version-floor mutation."
     }
   ],
   "globalAssertions": [
@@ -296,5 +350,5 @@
     "All vectors must be executed by both Python and JavaScript implementations before being marked executed.",
     "Time validity is evaluated against verification time and statement issuedAt only; activationRevision is a registry revision, never a timestamp."
   ],
-  "vectorCount": 30
+  "vectorCount": 36
 }
