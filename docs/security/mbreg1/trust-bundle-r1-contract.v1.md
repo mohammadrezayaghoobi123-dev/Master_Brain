@@ -63,7 +63,7 @@ A key record MUST NOT contain private key material, secret references, inline ce
 
 The same `keyId` MUST NOT identify different public-key bytes within one bundle. A fingerprint MUST be recomputed from decoded bytes; a supplied fingerprint is never trusted by itself. Two different key IDs with the same public-key fingerprint MUST be rejected unless a future version explicitly defines a safe alias model.
 
-For root-key rotation, the new key MUST have role `MBREG1_ROOT`, status `PREAUTHORIZED`, be valid at the statement's `issuedAt` and activation window, and authorize the exact statement scope. A `REVOKED` key is never eligible. An `ACTIVE` key is eligible only when it matches the currently verified active-root state; status alone cannot activate it.
+For root-key rotation, the new key MUST have role `MBREG1_ROOT`, status `PREAUTHORIZED`, be valid at the statement's `issuedAt`. Activation is selected by registry revision, not by a timestamp; implementations MUST NOT compare `activationRevision` to key validity timestamps., and authorize the exact statement scope. A `REVOKED` key is never eligible. An `ACTIVE` key is eligible only when it matches the currently verified active-root state; status alone cannot activate it.
 
 ## 4. Scope and applicability
 
