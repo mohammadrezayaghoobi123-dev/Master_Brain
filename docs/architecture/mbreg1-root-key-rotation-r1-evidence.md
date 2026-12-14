@@ -222,3 +222,47 @@ Updated exact-head results:
 - Master_Brain CI run `49253140147`: success.
 - Core contract, capability, structure, secrets and CI-gate checks passed.
 - Production checklist, user guide, branch-name and Production gate jobs were skipped by workflow conditions; they are not claimed as executed.
+
+
+## 9. R3 pinned administrative authorization — verifier slice
+
+**Decision:** The owner selected one independently pinned Ed25519 administrative key, scoped by trusted local policy. This is separate from both Root keys and the Trust Bundle signer. No M-of-N fallback is implied. No live key or private key was created.
+
+**Shared canonical fixture**
+- Master_Brain: `docs/architecture/mbreg1-r3-pinned-admin-authorization-v1-vectors.json`
+- Security Engine: `tests/fixtures/mbreg1-r3-pinned-admin-authorization-v1-vectors.json`
+- Cloud Connector: `cloud-engineering-connector/test/fixtures/mbreg1-r3-pinned-admin-authorization-v1-vectors.json`
+- Independently fetched Git blob SHA in all three repositories: `e5344bed22d0ee3055ca843d7ec518575fe3014d`.
+- Literal deterministic request ID: `9f990eaa7ab3158bdddc90975a150f91583a4fc8568c695847f1f9608ceb697a`.
+- Request ID hashes canonical rotation intent only. The admin signature binds the derived request ID; its digest is recorded separately to avoid circularity.
+
+**Security Engine A — Python**
+- Draft PR: #23.
+- Branch: `test/mbreg1-r3-admin-auth-a-20261214`.
+- Exact tested HEAD: `d75b5ebfe13f3a1ee452036cd57f9fa487a3e475`.
+- CI run: `49258172275`, success.
+- Python 3.11.18: 219 tests, 214 passed, 5 skipped, 0 failed.
+- Python 3.13.17: 219 tests, 214 passed, 5 skipped, 0 failed.
+- Includes strict typed intent, pinned-policy scope/revocation, Ed25519 signature verification, activation-revision fence, duplicate-member raw JSON boundary, and process-branded Witness-head requirement.
+
+**Cloud Connector B — JavaScript**
+- Draft PR: #696.
+- Branch: `test/mbreg1-r3-admin-auth-b-20261214`.
+- Exact tested HEAD: `216c21a43dce592493853926cdc3218ae66ee043`.
+- Connector CI run: `49258065886`, success.
+- Node suite: 370 tests, 365 passed, 5 skipped, 0 failed.
+- Vitest: 214 passed.
+- npm audit: 0 vulnerabilities.
+- Syntax checks and Wrangler dry-runs: passed.
+- Post-deploy staging smoke: skipped because no deployment occurred.
+- Full-history secret scan run `49258065937` was still in progress at this evidence snapshot; it is NOT claimed as passed.
+
+**Master_Brain contract**
+- Draft PR: #34.
+- Exact HEAD: `90ba54242fb73e21970f67b26350f4d256e91aef`.
+- Master_Brain CI run `49258301958`: success for capabilities, secrets, structure, contracts, and CI Gate. Production checklist, user guide, branch-name and Production Gate jobs were skipped by workflow conditions.
+
+**Critical limits**
+- The R3 code accepts only a process-branded VerifiedWitnessHead produced after an injected checkpoint-verification callback returns true. Tests use an explicitly test-only callback. No provider-backed independent Witness signature verifier/read adapter has been integrated or proven.
+- The R3 verifier is proof-only. It does not write Primary, Witness, or journal; it does not append ROOT_KEY_ROTATED; it does not activate the new root.
+- No real admin key custody, provisioning, revocation service, provider-backed Witness durability, deployment, merge, or Production mutation is established.
