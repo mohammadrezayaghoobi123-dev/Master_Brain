@@ -56,16 +56,19 @@ The witness is independent only if its administrative authority, credentials, re
 
 ## 4. Canonical identity and checkpoint
 
-The witness key MUST be a stable, canonical tuple:
+The witness monotonic partition key MUST be exactly:
 
 - `protocol`: fixed value `MBREG1`.
 - `registry_id`: immutable registry identifier.
 - `trust_domain`: immutable tenant/security boundary.
-- `root_key_id`: identifier of the currently authorized registry root authority.
+
+The `root_key_id` is a signed checkpoint attribute, not part of the partition key. Root-key rotation MUST preserve the same revision floor and checkpoint chain; changing a root-key identifier MUST NOT create a fresh monotonic namespace.
 
 A checkpoint MUST bind at least:
 
-- canonical identity tuple;
+- canonical partition key;
+- authorized `root_key_id` used for the registry payload signature (metadata only; never a partition key);
+- witness signing-key identifier;
 - monotonically increasing registry revision;
 - SHA-256 digest of the exact canonical MBREG1 payload bytes;
 - predecessor checkpoint digest (genesis sentinel only for initial enrollment);
@@ -102,7 +105,7 @@ A lost response after a successful commit MUST be recoverable by repeating the e
 Enrollment is a privileged, separately audited ceremony. It MUST bind the registry identity, trust domain, initial root key ID, genesis revision/digest, policy version, and authorized principals.
 
 The protocol MUST separately define:
-- root-key rotation and revocation;
+- root-key rotation and revocation without floor reset;
 - witness-key rotation and revocation;
 - ownership transfer;
 - tenant split/merge;
@@ -124,7 +127,9 @@ No emergency override may silently lower a revision. Recovery from a corrupted w
 8. Only then mark the snapshot as authenticated for downstream key resolution.
 9. Any error or disagreement between primary store and witness is fail-closed and creates a security event.
 
-The final ordering and whether primary-store advancement precedes witness advancement must be validated against crash/retry semantics. The implementation MUST NOT treat a successful primary write as sufficient if the witness step fails. A retry/reconciliation state machine is required to avoid permanent divergence.
+The proposed default ordering is primary compare-and-advance first, then independent witness compare-and-advance. Authorization is withheld until both durable outcomes are verified and the exact identity, revision, digest, and policy match. This does not claim a distributed atomic transaction. A crash after primary commit leaves the candidate unauthorized; exact retry must return the primary's idempotent result and then retry the witness. A lost witness response is resolved by exact idempotent retry. If the stores diverge after restore or partial progress, the verifier enters a locked reconciliation state and may only move a floor forward.
+
+The detailed protocol and recovery state machine are specified in [MBREG1 Witness Transaction State Machine and Recovery Protocol](2026-12-14-mbreg1-witness-transaction-state-machine.md). It defines externally observable states, the witness request contract, the failure matrix, reconciliation rules, and the adversarial acceptance suite. The ordering is an engineering proposal pending review, not a production-approved operational policy.
 
 ## 8. Required conformance and adversarial tests
 
@@ -164,7 +169,7 @@ A second storage service under the same account, credentials, organization admin
 
 ## 10. Current decision and non-goals
 
-- This document defines a proposed protocol boundary only.
+- This document and the linked transaction-state-machine document define a proposed protocol boundary only.
 - No provider, account, namespace, witness key, root authority, or ownership model is selected.
 - No witness code, runtime wiring, permission, secret, database, or production resource is created.
 - Current A-side SQLite remains local/dev only.
@@ -218,3 +223,18 @@ The v2 primary-store call binds `registry_id/registryId` and `trust_domain/trust
 The v1 shared fixture continues to define revision/digest outcome semantics only. Cross-scope isolation is separately tested; v1 fixture success must not be described as proof of multi-tenant isolation.
 
 This v2 primary-store binding is a prerequisite hardening step, **not** the independent witness described in this proposal. The witness, its separate administrative authority, restore policy, signed checkpoint chain, enrollment ceremony, and crash/retry reconciliation remain unimplemented and production anti-rollback remains NOT ESTABLISHED.
+
+
+## 13. Root-key rotation cannot reset monotonic state
+
+A hostile review identified a namespace-reset hazard if `root_key_id` were included in the witness storage partition key. The monotonic partition key is therefore restricted to `(protocol, registry_id, trust_domain)`. `root_key_id` remains bound into the signed checkpoint and policy decision, but it is not a storage-key dimension. An authorized key rotation must preserve the current revision, digest history, and checkpoint predecessor chain. A new key ID alone is never sufficient to enroll a new genesis floor.
+
+
+## 14. Root-key rotation and concurrent predecessor handling
+
+The linked transaction-state-machine design now specifies an append-only `ROOT_KEY_ROTATED` witness event. It preserves the registry revision floor and advances only the witness sequence/checkpoint chain. The new key has an explicit activation revision; the key ID is never a partition-key dimension. It also distinguishes a stale predecessor caused by a concurrent valid advance (`PREDECESSOR_STALE`, eligible for verified rebase) from an unknown chain predecessor (`CHAIN_MISMATCH`, reject).
+
+
+## 15. Shared witness transaction vectors
+
+The initial language-neutral scenario fixture is `mbreg1-witness-transaction-v1-conformance-vectors.json`. It covers eleven crash/retry, concurrency, root-key rotation, superseded replay, and restore-divergence scenarios. It is symbolic and **not yet consumed by either A or B implementation**; JSON parsing and unique scenario IDs were checked, but no behavioral conformance is claimed.

@@ -671,3 +671,276 @@ The v1 compare-and-advance semantics were previously tested, but the singleton A
 - The Master_Brain integration PR #29 still needs exact-head CI after its documentation update. Prior CI on an earlier docs SHA is not transferable.
 
 **Integration decision:** scope binding is now implemented and tested in the local A adapter and represented in the B verifier/store contract, but production anti-rollback remains NOT ESTABLISHED. Do not connect this path to authoritative security verdicts or downstream authorization until a persistent B provider, independent witness, restore/failover controls, and end-to-end integration evidence exist.
+
+
+## 31. MBREG1 independent-witness transaction state machine (2026-12-14)
+
+A new provider-neutral design artifact is proposed in [MBREG1 Witness Transaction State Machine and Recovery Protocol](2026-12-14-mbreg1-witness-transaction-state-machine.md).
+
+It defines:
+- Primary-first then witness compare-and-advance; authorization only after both exact durable results match.
+- No distributed-transaction or implicit atomicity claim.
+- Explicit verifier states: UNSEEN, PRIMARY_COMMITTED_WITNESS_PENDING, BOTH_COMMITTED, REJECTED, UNKNOWN, and RECONCILIATION_REQUIRED.
+- Exact idempotent retry after primary/witness commit ambiguity.
+- Forward-only reconciliation after independent restore, with no reset, floor lowering, or automatic re-enrollment.
+- Adversarial acceptance cases for partial commit, lost response, concurrency, divergent restores, cross-scope mismatch, and missing payload.
+- Owner-controlled open decisions for witness administration, quorum, outage policy, emergency recovery, provider, and cost.
+- Monotonic partition key fixed to `(protocol, registry_id, trust_domain)`; root-key rotation is signed checkpoint metadata and cannot reset the revision floor.
+- A previously committed request that has been superseded by a later witness checkpoint returns `SUPERSEDED`, not an old idempotent authorization result.
+- Concurrent requests with a stale predecessor may rebase only against a verified signed current head; unknown predecessor chains remain rejected.
+- Root-key rotation is an append-only authority event preserving the current revision floor, with a future activation revision and no new storage partition.
+
+The state machine is design-only and awaits protocol review and owner decisions. It does not create a witness implementation or production authority. No provider or paid resource is provisioned. Production anti-rollback remains NOT ESTABLISHED.
+
+
+The witness transaction vector fixture `docs/architecture/mbreg1-witness-transaction-v1-conformance-vectors.json` is schema version 2 and contains twelve symbolic scenarios. JSON parsing, unique scenario IDs, per-store final-state oracles, and scope attributes were checked. It is not yet consumed by A or B, and no behavioral witness conformance is claimed.
+
+
+## 32. Candidate provider research for independent witness
+
+A limited provider assessment is recorded in `2026-12-14-mbreg1-production-monotonic-store-provider-qualification.md`:
+- Cloudflare SQLite Durable Objects are available on Workers Free within finite quotas and are a candidate for the atomic CAS layer only; a distinct account/admin/restore boundary is mandatory.
+- Sigstore Rekor public transparency log provides append-only Merkle evidence and inclusion/consistency proofs, but is not a per-registry atomic compare-and-advance API. It is a candidate external checkpoint archive/monitor, not a sole CAS witness.
+- immudb provides client-verifiable append-only history but requires a separately administered host and recovery domain.
+
+Recommended candidate for further qualification (not approved): Cloudflare SQLite DO in a separate account/admin boundary plus Rekor as independently operated checkpoint archive and monitor. Rekor identity-indexed lookup completeness, duplicate/equivocation detection, monitor latency, restore detection, and current usage/cost limits must be tested before selection. No resource was provisioned and no no-card guarantee is claimed.
+
+
+## 33. Exact-head validation for witness protocol design PR #31
+
+- Branch head before this evidence note: `dbd98ba6edb11c149dffd09d771b7399e514c495`.
+- Master_Brain push CI run `49178538386`: **PASS** for Check Structure, Secrets Scan, Check Contracts, Check Capabilities, and CI Gate.
+- Lint & Test detected no root Node.js project; dependency install, lint, and tests were therefore **SKIPPED**, not passed.
+- Production Gate was **SKIPPED**.
+- The earlier fixture validation found eleven scenarios; this historical count was superseded by schema version 2 with twelve scenarios. This is structural validation only; the symbolic vectors are not consumed by A or B.
+- No independent Gitar review is present in the PR timeline.
+
+This CI evidence applies only to the exact branch head above and does not establish runtime witness behavior, provider conformance, independent restore resistance, or production anti-rollback.
+
+
+## 34. MBREG1 witness vector hardening and Rekor monitor qualification (2026-12-14)
+
+Master_Brain PR #31 was extended after the initial protocol review.
+
+- Latest documentation branch head before the monitor-plan commit: e07fc7996d5f4083c5d94dacb16d2d15f7055d42.
+- The witness transaction fixture is now schema version 2 and contains 12 unique symbolic scenarios.
+- Every scenario includes expectedPrimaryState and expectedWitnessState as separate final-state oracles.
+- Every candidate-bearing operation binds rootKeyId and policyId; a new negative policy-mismatch scenario requires rejection before either store mutates.
+- Structural validation found 12 unique IDs, all required expected-state fields, and 27 candidate-bearing operations with both scope attributes. This is fixture structure validation only; the symbolic vectors are not consumed by A or B and are not behavioral proof.
+- Initial Gitar review on PR #31 identified exactly two documentation/fixture gaps: missing per-store final-state oracles and missing policy-mismatch coverage. Both were addressed in the latest fixture/state-machine commit; re-review is pending.
+- A Rekor monitor qualification plan now defines API-generation pinning, signed proof-bundle custody, local inclusion/consistency verification, complete tile scanning instead of search-index completeness, per-scope monitor states, independent administration, and adversarial tests.
+- Rekor operational qualification remains NOT QUALIFIED. The public endpoint's deployed API generation and end-to-end proof retrieval/monitor behavior have not been tested.
+- Cloudflare SQLite DO remains a CAS candidate only; PITR/restore rollback requires independently retained Rekor evidence and a separately administered monitor. No resource was provisioned.
+- Exact-head CI for the latest documentation commit has not yet been observed. Earlier CI on a prior SHA does not transfer.
+- PR #31 remains Draft/Open/Unmerged. No runtime, secret, account, namespace, Worker, permission, production, or deployment changes occurred.
+
+**Decision:** Continue provider qualification and adversarial protocol validation only. Production anti-rollback remains NOT ESTABLISHED.
+
+
+## 35. Rekor v2 compatibility gate refinement (2026-12-14)
+
+The monitor qualification plan and provider ADR now explicitly capture Rekor v2 client constraints:
+- v2 TransparencyLogEntry responses must be retained in verification bundles.
+- The documented v2 entry type is hashedrekord 0.0.2; legacy DSSE support is removed from that interface.
+- v2 does not return the old Signed Entry Timestamp or meaningful integrated time; a trusted RFC 3161 timestamp is needed when time evidence is required.
+- SigningConfig may advertise multiple active log URLs/API versions; endpoint and checkpoint-key selection must follow trusted configuration rather than a hard-coded legacy URL.
+- Tile-backed monitors compute inclusion/consistency proofs locally; the old online proof/search APIs are not assumed.
+- Rekor's own log checkpoint witnessing is distinct from the MBREG1 monotonic witness and must not be conflated.
+
+These are specification-derived compatibility requirements, not proof that the current public endpoint has been tested. Rekor remains NOT QUALIFIED. No resources were provisioned.
+
+
+## 36. Rekor split-view resistance gate (2026-12-14)
+
+The Rekor v2 client migration material states that initial v2 checkpoints were not witnessed while the public witness network was pending. Therefore, Rekor-signed checkpoints cannot be treated as independently co-witnessed by default.
+
+The qualification plan now requires either a verified trusted M-of-N Rekor checkpoint-witness policy or an owner-approved quorum of at least two independently operated monitors that compare signed tree roots and consistency proofs. A single monitor remains audit-only and is insufficient for split-view-resistant authorization gating.
+
+Current status: no quorum, operator, witness policy, or monitor infrastructure is selected or tested. Rekor remains NOT QUALIFIED. Production anti-rollback remains NOT ESTABLISHED.
+
+## 37. Exact A/B witness-interface gap (2026-12-14)
+
+A source inspection of the current scope-binding heads confirms that neither implementation yet composes the primary store with an independent witness:
+
+- Security Engine PR #18 (8dfe26359c46e0f64ecbb2d57ae18746cea9dedf): AuthenticatedRegistryAdapter accepts the primary revision store only. No witness interface, signed checkpoint verifier, transaction journal, or BOTH_COMMITTED gate exists.
+- Cloud Connector PR #690 (f24b46cbbb63646d0fc975146bed7d65189a71b3): createAuthenticatedRegistryVerifier accepts the primary revision store only. No witness interface, signed checkpoint verifier, transaction journal, or BOTH_COMMITTED gate exists.
+- The A/B test doubles and shared v1 store fixture validate primary monotonic CAS behavior only. They are not witness conformance tests.
+- The separate witness transaction fixture is schema v2 with 12 symbolic scenarios and remains unconsumed by both implementations.
+
+This is a material integration gap, not a documentation-only caveat. The next implementation work must define a canonical signed witness request/checkpoint schema, add the same injected witness orchestration boundary to A and B, persist/recover pending transaction state, and consume the same vectors against real production seams. Missing witness configuration must never be treated as a successful independent-witness authorization.
+
+No provider resource or deployment is required for this code-level protocol work. Rekor remains NOT QUALIFIED, and no production anti-rollback claim is permitted.
+
+## 38. Exact A/B witness-orchestration implementation update — 2026-12-14 (supersedes §37 source-presence claims)
+
+Section 37 records a pre-orchestration audit and is historical. The exact current source heads now contain an A/B orchestration slice:
+
+- **A / Security Engine PR #18:** `47e5923d7f79dbf3a1d800de0626e828fe4c4177`. Added `scripts/witness_transaction.py` and `scripts/witness_transaction_journal.py`. The authenticated adapter accepts injected primary, witness, checkpoint-verification, and journal dependencies; independent witness is required by default, and snapshot authorization is gated on journal-confirmed `BOTH_COMMITTED`. The local SQLite journal is local/dev only and is not an independent anti-rollback authority. Exact-head CI run `49183383986` passed Python 3.11.18 and 3.13.17 unit tests.
+- **B / Cloud Connector PR #690:** `e15b0e0acf56ea6be77e66b01e43ef7fcc9ad5ee`. Added `security-gate-witness-transaction.js` and `security-gate-witness-transaction-journal.js`. The authenticated verifier requires injected witness configuration by default and gates snapshot return on exact `BOTH_COMMITTED` finalization. The Durable Object journal adapter supports a SQLite `transactionSync()` path and an asynchronous KV fallback; its tests use fake storage, not a live Cloudflare namespace. Exact-head CI run `49184197237` passed Node tests, npm audit, syntax, and Wrangler configuration checks; staging post-deploy smoke was skipped.
+- **B secret scan:** run `49184197304` completed successfully. Gitleaks scanned 9,321 commits / approximately 27.68 MB with no leaks. Merge-resolution coverage: 217 covered, 216 eligible, 0 unsupported, 0 unscanned. Allowlist necessity remains `UNKNOWN / NECESSITY_NOT_RUN`; do not infer allowlist necessity proof from a clean baseline scan.
+- **B static analysis:** SonarCloud Quality Gate passed with zero new/open issues. New-code coverage reporting is 0.0%; coverage ingestion is not integrated, although the exact-head CI tests passed. Gitar latest review had no open findings.
+
+### What this does and does not establish
+
+Established at code/test level: A/B primary-first witness orchestration boundaries, injected checkpoint-verification hooks, durable transaction journals appropriate to each current test adapter, exact retry/pending handling, fail-closed defaults, and a final `BOTH_COMMITTED` authorization gate.
+
+Not established: shared twelve-vector fixture consumption by either implementation; actual provider-backed signed checkpoints or cryptographic trust-root verification against deployed keys; live Cloudflare Durable Object qualification; separate administrative ownership; independent key custody; M-of-N witness/monitor quorum; restore/PITR and correlated-restore resistance; full `UNKNOWN` / `RECONCILIATION_REQUIRED` recovery; downstream sequence fencing; or MBTG1-envelope / MBREG1-witness protocol compatibility.
+
+The witness transaction fixture remains schema v2, 12 symbolic scenarios and 30 operations. Structural validation found 12 unique IDs, all expected per-store oracles, and explicit authorization booleans. It is still `PROPOSED_CONFORMANCE_VECTORS_NOT_YET_CONSUMED_BY_A_OR_B`; no behavioral conformance claim is allowed.
+
+**Current classification:** experimental A/B orchestration slice implemented and exact-head CI-verified. Full protocol conformance and production anti-rollback remain **NOT ESTABLISHED**. PR #18, #690, and #31 remain open/draft/unmerged. No resource provisioning, spend, secret/account changes, deployment, merge, or Main/Production mutation occurred.
+
+
+## 39. Shared MBREG1 v2 vectors — first executable A/B slice (2026-12-14)
+
+The same byte-identical schema-v2 fixture has now been copied into both implementation test trees. GitHub reports the same fixture blob SHA in A and B: `c7c43b90528e1b7032bc6efe12d3733013b27763`.
+
+### Exact implementation PRs and CI
+
+- **A / Security Engine PR #19**, head `6611a71628fc3daf40f886efa9ef2501dca8cd5a`, stacked on PR #18. CI run `49187552294`: Python 3.11.18 and 3.13.17 jobs both passed. The Python 3.11 test log confirms `test_mbreg1_shared_vectors` ran; the full discovered suite reported 161 tests, OK.
+- **B / Cloud Connector PR #691**, head `e9292c4ee43fa6f55442c27730dc1c52e54cf7ac`, stacked on PR #690. CI run `49187556254`: Node tests, npm audit, syntax and Wrangler checks passed. The test log confirms all six shared-vector orchestrator tests passed; the complete Node suite reported 312 tests, 312 pass, 0 fail. Staging post-deploy smoke was skipped.
+- **B full-history secret scan** run `49187556246` was still in progress at the time of this record; no scan-pass claim is made for PR #691 until its final status is observed.
+
+### What the six executable scenarios actually prove
+
+Both language implementations execute the same six fixture IDs against their actual orchestration function, using stateful in-memory primary/witness/journal test doubles. The tests verify authorization outcome and the fixture's final primary/witness revision, payload digest, sequence, and checkpoint digest:
+
+1. `first-advance`
+2. `exact-idempotent-current-head`
+3. `superseded-idempotency-replay-after-primary-restore`
+4. `primary-commit-witness-unavailable-then-exact-retry`
+5. `lower-revision-after-current-head`
+6. `same-revision-different-digest`
+
+For the outage/retry vector, both suites prove one primary acceptance and two witness attempts, with no second primary advancement. Superseded replay remains non-authorizing and leaves the transaction pending. Primary rollback/equivocation outcomes fail closed without authorizing.
+
+The tests hash symbolic fixture labels into syntactically valid SHA-256 values for the current orchestrator boundary. They do **not** create real signed checkpoint material or verify a production trust root. The test doubles model store outcomes; they do not prove provider linearizability, persistence, independent failure domains, or operational restore resistance.
+
+### Six vectors explicitly deferred
+
+The test suites assert that these IDs remain outside the executable set; they are not silently counted as passes:
+
+- `concurrent-advance-rebase-stale-predecessor`
+- `root-key-rotation-preserves-floor`
+- `primary-restored-below-witness`
+- `witness-restored-below-primary`
+- `both-stores-restored-below-independent-checkpoint`
+- `policy-mismatch-rejected-before-store-mutation`
+
+These require capabilities not yet represented by the current A/B orchestrator interfaces: concurrent predecessor rebase, append-only key-rotation events, restore detection and recovery lock, independently retained evidence, and trusted policy binding. They require a separate implementation slice and must not be simulated as successful production behavior.
+
+**Current classification:** 6/12 shared vectors are now executed on both actual A/B orchestrator functions with test doubles; 6/12 remain explicitly deferred. This is partial orchestration conformance only, not full fixture conformance, provider qualification, or production anti-rollback.
+
+
+## 40. Shared-vector red-team review corrections — 2026-12-14
+
+Gitar review of the first executable test cut identified weak oracle checks and insufficiently stateful test doubles. These were treated as valid findings, not waived.
+
+- Deferred vectors now each appear as an explicit skipped test in both language suites. A separate guard compares the fixture's exact 12 scenario IDs against the six executable and six deferred IDs; the skip state is visible in CI rather than inferred from a hard-coded count.
+- Rejection tests now require the exact fixture store outcome in the exception path (`SUPERSEDED`, `ROLLBACK_REJECTED`, or `EQUIVOCATION_REJECTED`), and assert the fixture verifier state.
+- Primary test doubles now derive ACCEPTED / IDEMPOTENT / ROLLBACK_REJECTED / EQUIVOCATION_REJECTED from their stored revision and payload digest; they no longer replay the fixture's expected primary result.
+- Witness test doubles now derive ADVANCED / IDEMPOTENT / SUPERSEDED / PREDECESSOR_STALE from the candidate, current head, request ID, predecessor checkpoint digest, predecessor sequence, root key ID, and policy ID. The fixture result is asserted against the derived result; only the explicitly modeled outage event is injected.
+- The exact-idempotent-current-head vector now records its original request ID and predecessor tuple. Every witness advance candidate now carries `predecessorWitnessSequence`.
+- Checkpoint test digests are independently recomputed in both languages from the same fixed-order canonical tuple (protocol, registry scope, revision, payload digest, sequence, predecessor digest, root key ID, policy ID). The verifier test no longer compares a fixture-sourced checkpoint value with itself. Symbolic checkpoint labels remain labels, not cryptographic proof material.
+- Canonical fixture status now states `PARTIALLY_CONSUMED_BY_A_AND_B_6_EXECUTABLE_6_DEFERRED`; A and B fixture blobs are byte-identical at `c7c43b90528e1b7032bc6efe12d3733013b27763`.
+
+### Verification status after review corrections
+
+- A / Security Engine PR #19 latest head: `92f8717c5441b94830d91506dd24c01865c29426`; CI run `49188947847` passed Python 3.11.18 and 3.13.17; 169 tests passed with six explicit deferred skips.
+- B / Cloud Connector PR #691 latest head: `b0910f2d49aa0aefa32033718099a1c7aee236d0`; Connector CI run `49189074752` passed: 319 tests, 313 pass, six explicit skips, zero failures; npm audit, syntax and Wrangler checks passed. Staging smoke skipped.
+- Master_Brain fixture metadata head `4eb9a08927e490d0fc75452fbc2a66a563893026`; CI run `49188441008` passed Structure, Contracts, Secrets Scan, Capabilities and CI Gate. Root Node lint/tests and Production Gate were skipped/not applicable.
+
+The six-vector executable slice is still test-double orchestration conformance only. Provider CAS semantics, real checkpoint signatures, trust-root pinning, independent witness administration, live Cloudflare DO behavior, restore/PITR recovery, and the six deferred vectors remain unproven.
+
+
+## 41. Current review disposition and exact shared-vector status — 2026-12-14
+
+- A / PR #19 latest head `92f8717c5441b94830d91506dd24c01865c29426`: Python CI passed on 3.11.18 and 3.13.17; 169 tests, six explicitly skipped vectors.
+- B / PR #691 latest head `b0910f2d49aa0aefa32033718099a1c7aee236d0`: connector CI passed; 319 tests, 313 pass, six skipped, zero failures. npm audit, syntax and Wrangler checks passed; staging smoke skipped.
+- B's latest full-history scan `49189074840` was in progress at this point. Earlier scan pass on a prior PR head is not transferable to this head.
+- Gitar findings about silent deferrals, generic rejection assertions, scripted store outcomes, checkpoint-verifier coupling, missing rejection matcher guards, and redundant incident-map checks were corrected or explicitly scoped. The currently visible B review threads for those issues were replied to and resolved. The A review threads are resolved. Review resolution does not replace CI or independent provider qualification.
+- The witness test double now accepts the supplied request candidate rather than accidentally reusing a closure-captured initial candidate. A regression in this exact point was exposed by the isolated stale-sequence test and corrected before the latest B CI pass.
+- A/B share the same fixture blob SHA `c7c43b90528e1b7032bc6efe12d3733013b27763`. Six full vectors execute on both orchestrators; six full vectors remain explicit skips. One additional focused test exercises the stale predecessor sequence dimension from the deferred concurrent-rebase scenario, but the full vector remains deferred.
+- Current result remains partial test-double orchestration conformance only. No live witness provider, cryptographic trust-root, production DO namespace, M-of-N quorum, independent admin domain, restore/PITR recovery or production anti-rollback is established.
+
+
+## 42. Concurrent stale-predecessor rebase vector now executable in A/B — 2026-12-14 (supersedes §39–§41 vector counts)
+
+The prior six-vector reports in §§39–41 are historical snapshots. The full concurrent rebase scenario has now been added to the executable set in both languages.
+
+### Canonical fixture
+- Status: `PARTIALLY_CONSUMED_BY_A_AND_B_7_EXECUTABLE_5_DEFERRED`.
+- Canonical fixture and A/B copies are byte-identical at blob SHA `cd511bc77ccf42f124b806e6245ee5ae468c6089`.
+- Seven full scenario IDs execute in A and B; five remain explicit skipped tests.
+
+### Exact-head evidence
+
+- **A / Security Engine PR #19:** head `1c5b1e5311956c14b715c2250ada17d51da9f4de`; CI run `49189613184` passed Python 3.11.18 and 3.13.17. Full suite: 169 tests, five skipped, no failures.
+- **B / Cloud Connector PR #691:** head `4d8641cbab3660fed9e8933ae89b9e433acfa219`; CI run `49189616869` passed npm audit, Node tests, syntax and Wrangler checks. Full suite: 319 tests, 314 pass, five skipped, zero failures. Staging smoke skipped.
+- **B full-history scan** run `49189616864` was still running when this section was first recorded; scan status must be refreshed before a pass claim.
+
+### Concurrent rebase behavior exercised
+
+1. Request `req-J10` advances the primary and witness from revision 9 to 10 and reaches `BOTH_COMMITTED`.
+2. Request `req-K11-old` advances the primary to revision 11, but carries the old witness predecessor digest and sequence 9. The witness is at sequence 10 and returns `PREDECESSOR_STALE`; the orchestrator leaves that transaction pending and does not authorize it.
+3. Request `req-K11-rebased` carries the actual checkpoint digest from J10 and predecessor sequence 10. The primary recognizes the same revision/digest as `IDEMPOTENT`; the witness advances to revision 11 / sequence 11; the exact journal reaches `BOTH_COMMITTED`.
+4. The test asserts the old request remains pending/non-authorizing, the rebased request finalizes, and the final primary/witness state matches the fixture's independent state oracles.
+
+A separate focused test changes the stale candidate's predecessor digest to the actual current digest while retaining the fixture-declared predecessor sequence 9. It still receives `PREDECESSOR_STALE` against live sequence 10, isolating and proving that the sequence dimension is consumed rather than relying only on digest mismatch.
+
+### Remaining five deferred full vectors
+
+- `root-key-rotation-preserves-floor`
+- `primary-restored-below-witness`
+- `witness-restored-below-primary`
+- `both-stores-restored-below-independent-checkpoint`
+- `policy-mismatch-rejected-before-store-mutation`
+
+These remain explicit skips, not passes. Current status is seven of twelve full vectors executed against the actual A/B orchestrator functions with stateful in-memory test doubles. This is still not provider conformance or production anti-rollback proof. Real signed checkpoints, deployed trust-root verification, independent provider administration, M-of-N quorum, live Durable Object qualification and restore/PITR recovery remain outstanding.
+
+
+## 43. Final rebase-vector review correction and exact-head CI — 2026-12-14
+
+- A / Security Engine PR #19 latest head `6bf3a6da51c7ef777fd16e83200fe81902aff06d`; CI run `49189884566` passed Python 3.11.18 and 3.13.17. Full suite: 169 tests, five skipped.
+- B / Cloud Connector PR #691 latest head `e6672bee76b708ab2c1bd5373dbaa7d757af2215`; connector CI run `49189889073` passed npm audit, Node tests, syntax and Wrangler. Full suite: 319 tests, 314 pass, five skipped, zero failures. Staging smoke skipped.
+- Red-team review identified that the K11-rebased test was resolving the predecessor from live state without using the fixture's declared `checkpoint-J10` label. Both A and B now populate a checkpoint-alias map only after J10's successful commit and resolve the candidate predecessor using the fixture label. An unknown label fails closed.
+- The old K11 request assertion now inspects its actual journal record and verifies it never reaches `BOTH_COMMITTED`; it no longer compares a fixture boolean to a literal.
+- These two latest findings were replied to and resolved. No unresolved Gitar review threads remain on PR #19 or PR #691.
+- B full-history scan run `49189889065` was still running when recorded; no pass claim yet.
+- Seven of twelve full vectors are executable on both A and B; five are explicit skips. This remains stateful test-double orchestration conformance, not live provider conformance or production anti-rollback.
+
+
+## 44. Final exact-head rebase-alias correction — 2026-12-14
+
+- A / Security Engine PR #19 latest head `4da4dfe2d2a8d670ff264a3a32e5d9115b7b6d75`; CI run `49190218274` passed Python 3.11.18 and 3.13.17. Full suite: 169 tests, five deferred skips.
+- The J10 checkpoint alias now resolves from the finalized `req-J10` journal record, not from the live witness-state variable. The fixture's declared `checkpoint-J10` predecessor label drives K11-rebased candidate construction.
+- The test asserts both the fixture's `oldRequestIdAuthorization=false` oracle and the actual journal state `PRIMARY_COMMITTED_WITNESS_PENDING` for K11-old, with no checkpoint.
+- B / Cloud Connector PR #691 current head is `c955ef46b179a3fc93012e0949ff28cb882cb93e`; connector CI run `49190149697` passed (319 tests, 314 pass, five skipped, zero failures; npm audit, syntax and Wrangler passed; staging smoke skipped). Full-history scan `49190149714` passed: Gitleaks scanned 9,336 commits, no leaks; merge-resolution scan 217 covered, 216 eligible, 0 unsupported, 0 unscanned. Allowlist necessity remains `UNKNOWN / NECESSITY_NOT_RUN`. Prior B test CI on `e6672bee...` does not transfer to the new SHA.
+- No unresolved Gitar review threads remain on the latest A/B PR reviews.
+- Seven of twelve full vectors are executable; five remain explicit skips. No provider-backed signed checkpoint, independent live witness, deployed trust root, M-of-N quorum, independent administrative boundary, restore/PITR recovery or production anti-rollback is established.
+
+
+## 45. Latest Master_Brain documentation-head validation — 2026-12-14
+
+- PR #31 head `59d3d8f847ccd909422fd1f99bf91d1a597bb856`.
+- CI run `49190422518`: Check Structure, Check Contracts, Secrets Scan, Check Capabilities, and CI Gate all passed.
+- Root Node Lint/Test setup, install, lint and test steps were skipped because no root Node.js project was detected. User Guide, Branch Name, Production Checklist and Production Gate were also skipped. This is a documentation/contract CI pass, not an application test-suite pass.
+
+
+## 46. Final PR #31 exact-head CI gate — 2026-12-14
+
+- Documentation branch head `4aa2bf0e06d0261043164625af96686afec9b662`.
+- CI run `49190514052`: Check Structure, Check Contracts, Secrets Scan, Check Capabilities, and CI Gate passed.
+- Root Node Lint/Test setup, dependency install, lint and tests were skipped because the repository has no root Node.js project. User Guide, Branch Name, Production Checklist and Production Gate were also skipped.
+- This is a documentation/contract CI pass only; it is not an application test-suite pass or production gate approval.
+
+
+## 47. Authenticated-adapter policy mismatch mutation fence — 2026-12-14
+
+- A / Security Engine PR #19 exact head: `ac7be2e8db034673abb6de2dba7eb3e957f1dc95`; CI run `49191384625` passed on Python 3.11.18 and 3.13.17. Each job ran 170 tests: 165 passed, five explicitly skipped, zero failures. The new `test_rejects_policy_mismatch_before_any_store_or_journal_mutation` was collected and passed on both interpreters.
+- B / Cloud Connector PR #691 exact head: `07357cdd864a7202bb36ee7e949dc5cdeafd7419`; connector CI run `49191300626` passed. Node suite: 320 tests, 315 passed, five explicitly skipped, zero failures; npm audit reported zero vulnerabilities; JavaScript syntax and Wrangler dry-run checks passed. Staging post-deploy smoke was skipped because no deployment was performed.
+- The A and B authenticated snapshot adapters now have explicit regression tests in their existing test suites. Each test supplies a candidate whose `policyId` differs from the verifier's pinned policy, expects rejection at candidate/configuration binding, and asserts zero calls to the primary revision store, witness, and journal. The A test is inside the unittest class and was confirmed collected by both CI interpreter logs. The B test was confirmed executed as Node subtest 86.
+- B full-history secret scan run `49191300615` passed: 9,337 commits scanned, no leaks found; merge-resolution scan complete with 217 covered, 216 eligible, zero unsupported and zero unscanned. Allowlist necessity remains `UNKNOWN / NECESSITY_NOT_RUN`; no necessity proof is claimed.
+- Gitar review threads: zero unresolved on A PR #19 and B PR #691 at the verification checkpoint.
+- Scope limitation: this adds authenticated-adapter-level policy-mismatch coverage, but the shared full transaction vector `policy-mismatch-rejected-before-store-mutation` remains in the explicit deferred set for the A/B orchestrator-vector harness. Therefore the full shared-vector count remains seven executable and five deferred; the adapter test must not be used to relabel that full vector as executed.
+- No production code change, provider provisioning, cloud spend, deployment, merge, or Main/Production mutation. The primary/witness/journal observations are test doubles and do not establish live provider atomicity or production anti-rollback.
