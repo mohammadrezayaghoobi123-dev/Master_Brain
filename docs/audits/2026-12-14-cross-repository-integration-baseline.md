@@ -37,11 +37,11 @@ The inspected `capabilities.yml` still declares only `policy_enforcement` and `t
 
 ### 2.2 MCP Hub is a client/edge, not the memory backend
 
-The MCP Hub README and source describe an MCP stdio server that calls a separate HTTP Brain API through `BRAIN_API_URL`. Protected routes require `BRAIN_API_KEY`, documented as matching backend `API_TOKEN`. Auto-Memory is explicit: a caller must invoke `brain_observe`; stdio MCP does not passively observe the whole conversation. The local SQLite hash store is a deduplication store, not the Brain database.
+The MCP Hub README and source describe an MCP stdio server that calls the Brain API through `BRAIN_API_URL`. The backend source has now been located in `Master_Brain/infra`. Protected routes require `BRAIN_API_KEY`, documented as matching backend `API_TOKEN`; the runtime auth middleware enforces a Bearer token and compares it in constant time. Auto-Memory is explicit: a caller must invoke `brain_observe`; stdio MCP does not passively observe the whole conversation. The local SQLite hash store is a deduplication store, not the Brain database.
 
-The Hub package declares version `1.1.0`; its HTTP contract is separately versioned `1.1.0`. These version labels do not establish compatibility with an unidentified backend release.
+The Hub package and API contract are versioned `1.1.0`; the backend package is `1.0.0`, and its health response reports the backend package version. That difference is not by itself a compatibility failure: the Hub contract explicitly expects health version `1.0.0`. The inspected backend source implements the canonical BrainEntry route/type surface, and the Hub client derives a deterministic request idempotency key. However, the runtime README has an internal contradiction about whether the key is optional (MB-INT-009), and no exact-head end-to-end Hub↔API workflow was inspected in this pass.
 
-**Consequence:** Backend repository/deployment identity, release version, durable storage, backup/restore, migrations, auth implementation, and API compatibility are unresolved until backend evidence is supplied.
+**Consequence:** Backend source identity, API implementation, PostgreSQL schema/migrations and auth implementation are located in `Master_Brain/infra`. Live deployment identity, source-to-deployed-image provenance, backup/restore operation, and end-to-end Hub↔API verification remain UNKNOWN.
 
 ### 2.3 Trusted Security Engine is not operationally implemented
 
@@ -69,8 +69,8 @@ PR #693 is still Draft/open/unmerged at `e3cd2bdfd154ab4b7bf8441e4ab5c6fae4ec61a
 | MB-INT-006 | Chat-gpt Registry terminalization remains design/audit stage | Confirmed blocker | Durable Ledger terminal receipt, Directory ACK, Registry resolution receipt and Ledger confirmation with exact-scope replay tests |
 | MB-INT-007 | PR #683 quality gate is not green | Confirmed blocker | Exact Sonar issue/block locations, minimal refactor, tests, and passing Quality Gate on new exact head |
 
+| MB-INT-008 | PR #693 latest-head Full History Secret Scan run `49293290536` on `198de351c8a0bdc52c49812be60b63d06e7bb832` was still in progress at last poll; earlier head `e3cd2bd` scan `49292564988` succeeded | Previous head scan PASS; current head UNKNOWN pending run completion | Poll run `49293290536` to completion; any later commit requires a new exact-head scan |
 | MB-INT-009 | `infra/README.md` first describes `Idempotency-Key` as optional for `POST /api/brain/entries` and says missing key can create without a receipt; a later bullet says append without a valid key is rejected. The inspected API implementation permits absence and rejects only a supplied invalid key; Hub client computes/sends deterministic keys. | Confirmed documentation contradiction; implementation is internally consistent with the earlier optional-extension paragraph | Correct the later README bullet to state: no key is accepted but not receiver-idempotent; Hub sends a key; never automatically retry an ambiguous unkeyed write. Keep API contract change-free unless separately approved. |
-| MB-INT-008 | PR #693 Full History Secret Scan run `49292564988` succeeded on `e3cd2bd`; after the plan received a documentation-only follow-up commit, run `49293290536` on new head `198de351c8a0bdc52c49812be60b63d06e7bb832` was still in progress at last poll | Previous head scan PASS; current head UNKNOWN pending run completion | Poll run `49293290536` to completion; any later commit requires a new exact-head scan |
 
 ## 4. Required integration contract before implementation
 
@@ -90,11 +90,12 @@ A shared task ID, repository name, API version string, or green isolated test su
 
 ## 5. Atomic remediation sequence
 
-### Gate A — Identify the missing Brain Backend
-- Locate the actual backend repository and deployment without guessing.
-- Record exact source ref, service identity, data store, migrations, API auth and release.
-- Compare the backend implementation against Hub API Contract 1.1.0.
-- Stop if the backend cannot be located or its authority is ambiguous.
+### Gate A — Reconcile the located Brain Backend with governance and deployment records
+- Treat `Master_Brain/infra` as the located backend source; do not create or assume a second backend.
+- Reconcile `docs/PROJECT_BRIEF.md` and `capabilities.yml` with the implemented runtime, after confirming the intended ownership and capability taxonomy.
+- Identify the actual deployed URL/environment/owner and prove deployed image ↔ immutable source SHA; until then deployment state remains UNKNOWN.
+- Compare the backend implementation against Hub API Contract 1.1.0 and preserve the documented `1.0.0` backend health version.
+- Stop any deployment-facing change if service authority or deployment provenance is ambiguous.
 
 ### Gate B — Establish the cross-repo capability registry
 - Add only evidence-backed capabilities to `capabilities.yml`.
@@ -137,4 +138,4 @@ This document is accepted as an audit artifact only when:
 - Planned capabilities are distinguishable from implemented capabilities.
 - No unresolved gap is silently represented as integrated or production-ready.
 
-**Overall integration status:** `BLOCKED — CROSS-REPOSITORY BACKEND IDENTITY AND TRUSTED EVIDENCE GAPS`.
+**Overall integration status:** `BLOCKED — GOVERNANCE/RUNTIME CONTRACT DRIFT, UNVERIFIED DEPLOYMENT PROVENANCE, AND TRUSTED EVIDENCE GAPS`.
