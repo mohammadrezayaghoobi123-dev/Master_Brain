@@ -264,6 +264,6 @@ Updated exact-head results:
 - Evidence-ledger HEAD: `46083d942d56735d8455f82d5442c50899152de6`; CI run `49259787880`: success for capabilities, contracts, secrets, structure, Lint & Test, and CI Gate. Production checklist, user guide, branch-name and Production Gate jobs were skipped.
 
 **Critical limits**
-- The R3 code accepts only a process-branded VerifiedWitnessHead produced after an injected checkpoint-verification callback returns true. Tests use an explicitly test-only callback. No provider-backed independent Witness signature verifier/read adapter has been integrated or proven.
+- The R3 code accepts only a process-branded VerifiedWitnessHead produced after an injected checkpoint-verification callback returns true over immutable canonical checkpoint bytes. The pinned admin public key is snapshotted before asynchronous verification. Tests use an explicitly test-only callback. No provider-backed independent Witness signature verifier/read adapter has been integrated or proven.
 - The R3 verifier is proof-only. It does not write Primary, Witness, or journal; it does not append ROOT_KEY_ROTATED; it does not activate the new root.
 - No real admin key custody, provisioning, revocation service, provider-backed Witness durability, deployment, merge, or Production mutation is established.
