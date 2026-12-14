@@ -22,21 +22,21 @@ The R3 transaction result contains a process-local activation-schedule object. R
 ### Python Security Engine PR #25
 
 - PR: https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/25
-- Head: `6490b7c73cd6af8d2570781919eaf43472ed9622`
-- CI run: `49301047513` — SUCCESS.
-- Python 3.11.18: 247 tests, 5 skipped, 0 failures.
+- Head: `1d1d1877e828ee936ed5cbf5077b3b61cd068cfc`
+- CI run: `49301504048` — SUCCESS.
+- Python 3.11.18: 261 tests, 5 skipped, 0 failures.
 - Python 3.13.17: 247 tests, 5 skipped, 0 failures.
 
 ### JavaScript Cloud Connector PR #698
 
 - PR: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/698
-- Head: `35c170a87b6c732710022dda7152134b01794e9f`
-- Connector CI run: `49301054580` — SUCCESS.
-- Node suite: 387 tests, 382 passed, 5 skipped, 0 failures.
+- Head: `2dd4d11d50eea76cf7821c9c8d967322660afd89`
+- Connector CI run: `49301515128` — SUCCESS.
+- Node suite: 389 tests, 384 passed, 5 skipped, 0 failures.
 - npm audit: 0 vulnerabilities.
 - JavaScript syntax and Wrangler dry-run checks: passed.
 - Staging post-deploy smoke: skipped because no deployment occurred.
-- Full-history secret scan run `49301054627`: still in progress at evidence capture; no pass claim.
+- Full-history secret scan run `49301515196`: still in progress at evidence update; no pass claim.
 
 ## 3. Test boundary and limitations
 
