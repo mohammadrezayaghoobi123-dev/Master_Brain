@@ -27,12 +27,12 @@ This choice does not imply a second human approver. The single pinned key is the
 R3 is a pure verifier/proposal builder. It accepts:
 1. the R2 signed Rotation Statement and a validator-issued Trust Bundle;
 2. a trusted pinned-admin policy object supplied by local configuration;
-3. a verified current Witness head snapshot, including current registry revision and checkpoint digest;
+3. a process-branded VerifiedWitnessHead produced only after the configured Witness checkpoint-verification callback accepts the complete signed checkpoint;
 4. the proposed activation revision and administrative signature.
 
 It returns an immutable verified authorization proposal. It MUST NOT write Primary, Witness, journal, registry, key schedule, or active-root state. A successful R3 result is not a completed rotation.
 
-The caller MUST obtain the current Witness head through an independently authenticated, signature-verified read path. A caller-supplied unverified revision/checkpoint is not authoritative. The future transaction adapter must preserve this provenance and fail closed if the Witness head cannot be verified.
+The caller MUST obtain the current Witness head through an independently authenticated, signature-verified read path and pass it through verify_witness_head / verifyWitnessHead. R3 accepts only a process-branded VerifiedWitnessHead and rejects ordinary mappings/objects. The injected callback must verify the complete signed checkpoint, scope, sequence, predecessor chain, signer status, and trusted Witness source. The current tests use an explicitly test-only callback; they do not establish provider-backed Witness verification or durability.
 
 ## 3. Canonical intent and deterministic request ID
 
