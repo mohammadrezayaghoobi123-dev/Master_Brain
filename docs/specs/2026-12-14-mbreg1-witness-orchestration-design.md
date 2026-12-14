@@ -101,3 +101,28 @@ No Main/Production changes, cloud resources, secrets, deployments, or merges are
 ## 9. Known source-boundary mismatch to resolve during implementation
 
 The A-side adapter currently imports MBTG1 envelope primitives and documents MBTG1 terminology in places while the cross-repository protocol is called MBREG1. The implementation must not silently rename or break the existing envelope contract. The design/adapter boundary must explicitly distinguish the existing envelope protocol identifier from the MBREG1 monotonic-witness transaction protocol identifier and add compatibility tests before changing any wire-level value.
+
+
+## 10. Implementation checkpoint — 2026-12-14
+
+The implementation has progressed beyond the original design-only source baseline, but does not yet satisfy the full design or production acceptance gate.
+
+### Exact-head implementation status
+
+- A / Security Engine PR #18: `47e5923d7f79dbf3a1d800de0626e828fe4c4177`. The authenticated adapter now wires an injected witness transaction, checkpoint verifier, and transaction journal. Default behavior fails closed when independent witness configuration is absent. Authorization requires journal-confirmed `BOTH_COMMITTED`. A local SQLite journal supports atomic state transitions and exact retry/recovery.
+- B / Cloud Connector PR #690: `e15b0e0acf56ea6be77e66b01e43ef7fcc9ad5ee`. The authenticated verifier now wires an injected witness transaction and journal, with fail-closed default behavior. The journal adapter has a SQLite Durable Object `transactionSync()` path and an asynchronous KV fallback; current tests use fake storage, not a live Cloudflare namespace.
+- Exact-head CI: A run `49183383986` passed on Python 3.11.18 and 3.13.17. B run `49184197237` passed Node tests, npm audit, syntax, and Wrangler configuration checks. B staging post-deploy smoke was skipped.
+- B full-history scan `49184197304` passed Gitleaks over 9,321 commits with no leaks; allowlist necessity remains `UNKNOWN / NECESSITY_NOT_RUN`.
+- B SonarCloud Quality Gate passed with zero new/open issues; new-code coverage reporting remains 0.0% and is not integrated despite passing CI tests.
+
+### Explicit delta from the normative design
+
+Implemented in the current test branches: trusted scope binding; deterministic request identity; primary-first orchestration; durable `PRIMARY_COMMITTED_WITNESS_PENDING` recovery metadata; exact retry; checkpoint-verification hook; final `BOTH_COMMITTED` gate; local A SQLite journal; B Durable Object journal adapter code.
+
+Not yet demonstrated: actual provider-backed signed checkpoints; cryptographic verifier with production-pinned keys; shared twelve-vector fixture execution by both implementations; full `UNKNOWN` and `RECONCILIATION_REQUIRED` lifecycle; real concurrent multi-process/provider race behavior; live Cloudflare runtime and restore/PITR qualification; independent administration and key custody; M-of-N witness/monitor quorum; end-to-end downstream sequence fencing; MBTG1/MBREG1 compatibility resolution.
+
+The shared fixture remains symbolic and is still marked `PROPOSED_CONFORMANCE_VECTORS_NOT_YET_CONSUMED_BY_A_OR_B`. It must not be described as a passing conformance suite. Provider test doubles and fake Durable Object storage prove adapter/orchestration behavior only, not provider durability or administrative independence.
+
+### Gate
+
+Current result: **experimental A/B orchestration slice — implemented and exact-head CI-verified; full protocol conformance and production anti-rollback NOT ESTABLISHED**. Both PRs remain draft/open/unmerged. No resource provisioning, spend, merge, deployment, or Main/Production change is included.
