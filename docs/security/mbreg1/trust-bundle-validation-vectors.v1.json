@@ -1,0 +1,271 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "MBREG1-TRUST-BUNDLE-VALIDATION-VECTORS-V1",
+  "status": "SPECIFIED_NOT_EXECUTED",
+  "executionBoundary": "Declarative conformance specification only; no A/B runtime consumer is claimed by this file.",
+  "canonicalizationProfile": "Existing MBREG1 cross-language canonical JSON profile; duplicate-member detection occurs before ordinary object materialization.",
+  "defaultTrustedState": {
+    "authorityId": "fixture-authority",
+    "protocol": "MBREG1",
+    "registryId": "fixture-registry",
+    "trustDomain": "fixture-domain",
+    "policyId": "fixture-policy",
+    "verifiedBundleVersion": 7,
+    "verifiedPayloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "activeRootKeyId": "root-old",
+    "activeRootKeyFingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "vectors": [
+    {
+      "id": "valid-pinned-authority",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "valid-pinned-authority",
+      "expectedOutcome": "VALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "self-signed-unpinned-authority",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "self-signed-unpinned-authority",
+      "expectedOutcome": "TRUST_BUNDLE_AUTHORITY_UNPINNED",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "authority-signature-tamper",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "authority-signature-tamper",
+      "expectedOutcome": "TRUST_BUNDLE_SIGNATURE_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "payload-mutated-after-signing",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "payload-mutated-after-signing",
+      "expectedOutcome": "TRUST_BUNDLE_SIGNATURE_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "unknown-or-duplicate-top-level-field",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "unknown-or-duplicate-top-level-field",
+      "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "duplicate-json-member",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "duplicate-json-member",
+      "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "noncanonical-base64url-public-key",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "noncanonical-base64url-public-key",
+      "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "public-key-length-not-32-bytes",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "public-key-length-not-32-bytes",
+      "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "fingerprint-mismatch",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "fingerprint-mismatch",
+      "expectedOutcome": "TRUST_BUNDLE_KEY_FINGERPRINT_MISMATCH",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "duplicate-key-id",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "duplicate-key-id",
+      "expectedOutcome": "TRUST_BUNDLE_KEY_DUPLICATE",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "duplicate-key-fingerprint",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "duplicate-key-fingerprint",
+      "expectedOutcome": "TRUST_BUNDLE_KEY_DUPLICATE",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "wildcard-or-wrong-key-scope",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "wildcard-or-wrong-key-scope",
+      "expectedOutcome": "TRUST_BUNDLE_KEY_OUT_OF_SCOPE",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "wrong-bundle-scope-or-policy",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "wrong-bundle-scope-or-policy",
+      "expectedOutcome": "TRUST_BUNDLE_SCOPE_MISMATCH",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "unsupported-algorithm-or-role",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "unsupported-algorithm-or-role",
+      "expectedOutcome": "TRUST_BUNDLE_SCHEMA_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "preauthorized-new-key",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "preauthorized-new-key",
+      "expectedOutcome": "VALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "active-key-not-current-active-root",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "active-key-not-current-active-root",
+      "expectedOutcome": "TRUST_BUNDLE_KEY_NOT_PREAUTHORIZED",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "revoked-key",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "revoked-key",
+      "expectedOutcome": "TRUST_BUNDLE_KEY_REVOKED",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "not-yet-valid-or-expired",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "not-yet-valid-or-expired",
+      "expectedOutcome": "TRUST_BUNDLE_EXPIRED",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "version-below-floor",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "version-below-floor",
+      "expectedOutcome": "TRUST_BUNDLE_VERSION_ROLLBACK",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "equal-version-equal-digest",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "equal-version-equal-digest",
+      "expectedOutcome": "IDEMPOTENT",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "equal-version-different-digest",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "equal-version-different-digest",
+      "expectedOutcome": "TRUST_BUNDLE_VERSION_EQUIVOCATION",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "higher-valid-version",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "higher-valid-version",
+      "expectedOutcome": "ACCEPT_AND_ADVANCE_FLOOR",
+      "versionFloorMutation": true,
+      "authorizationAllowed": false,
+      "notes": "Acceptance advances the bundle version floor only after every cryptographic, structural, scope, policy, validity, and key-integrity check succeeds. This vector does not authorize a root-key rotation or snapshot."
+    },
+    {
+      "id": "higher-version-invalid-signature",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "higher-version-invalid-signature",
+      "expectedOutcome": "TRUST_BUNDLE_SIGNATURE_INVALID",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "missing-or-uncertain-floor",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "missing-or-uncertain-floor",
+      "expectedOutcome": "TRUST_BUNDLE_VERSION_UNKNOWN",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "stale-cache-after-newer-head",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "stale-cache-after-newer-head",
+      "expectedOutcome": "TRUST_BUNDLE_VERSION_ROLLBACK",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "rotation-references-wrong-bundle-digest-or-version",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "rotation-references-wrong-bundle-digest-or-version",
+      "expectedOutcome": "TRUST_BUNDLE_VERSION_EQUIVOCATION",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    },
+    {
+      "id": "identical-payload-authority-resigned",
+      "stage": "TRUST_BUNDLE_VERIFY",
+      "mutation": "identical-payload-authority-resigned",
+      "expectedOutcome": "IDEMPOTENT",
+      "versionFloorMutation": false,
+      "authorizationAllowed": false,
+      "notes": "Validation outcome only; root-key rotation admission and snapshot authorization are separate protocol stages."
+    }
+  ],
+  "globalAssertions": [
+    "No invalid or uncertain vector mutates the trusted version floor.",
+    "No Trust Bundle can authorize its own signing authority.",
+    "No vector changes MBREG1 registry revision floor or payload digest.",
+    "Bundle validation alone never authorizes a snapshot or activates a root key.",
+    "The version floor is keyed by the pinned authority and exact (protocol, registryId, trustDomain) scope.",
+    "All vectors must be executed by both Python and JavaScript implementations before being marked executed."
+  ]
+}
