@@ -11,7 +11,7 @@
 
 | Repository | Ref | File / evidence | Observed role |
 |---|---|---|---|
-| `Master_Brain` | `main` | `README.md` blob `188329ca0f41dc4ea2ffdaa562234f64de91130a`; `docs/PROJECT_BRIEF.md` blob `5bad09e333f9ff47b447fba166159b805a7590b3`; `capabilities.yml` blob `b851cda8ae4a7f67a8021e4a811803352476ca28` | Governance, policy enforcement, templates; explicitly no runtime service |
+| `Master_Brain` | `main` | `README.md` blob `188329ca0f41dc4ea2ffdaa562234f64de91130a`; `docs/PROJECT_BRIEF.md` blob `5bad09e333f9ff47b447fba166159b805a7590b3`; `capabilities.yml` blob `b851cda8ae4a7f67a8021e4a811803352476ca28`; `infra/README.md` blob `7c30b48b6e54ea151d954ab07459f7e9d8072780`; `infra/package.json` blob `0411ae0150bc98ec8fa4da1e41cbe75afc9fd75f`; `infra/src/index.js` blob `98e2dbcd320a5280904988041971eac77b6a6a5e`; `infra/src/auth.js` blob `c0ebe53e86a45e0479a37bc375878becb7d1d6d9`; `infra/migrations/001_idempotency.sql` blob `cdf774e607543d3a0f12a8bb6be97955c99dac8a`; `infra/migrations/002_brain_entries_contract.sql` blob `dc71907fbc5ceb18b025489339eb225f25b37032`; `.github/workflows/runtime-ci.yml` blob `21b5cae8ff371e07845def608d08d2c4dbbecf0c` | Governance/policy root **and** an implemented Node.js/Express Brain API runtime backed by PostgreSQL; deployment status not established |
 | `Master-Brain-MCP-Hub` | `main` | `README.md` blob `ff87cd81242b0fb04db7fbee13b24c60721118ec`; `CONTRACTS/api_contract.md` blob `dc6013c1bd578cfd9a93aaac0c9664792c590377`; `CONTRACTS/data_contract.md` blob `5e7ba695ee2c7d2d17fe294626342569109bdbfc`; `src/brain/client.ts` blob `847199aa1f0c623749227e5ecb1c4b2132e5d6f2`; `src/index.ts` blob `eeac622af9bb6bdb154fcc2ff4a78796376e1027`; `package.json` blob `e70ca2473cd703f90957bf5ae9450d3540380226` | MCP protocol edge and HTTP client to an external Brain Backend |
 | `master-brain-security-engine` | `main` | `README.md` blob `09e0a249a780ed7d53c47b128063734b048523ff` | Intended isolated trusted execution plane; README states bootstrap-only |
 | `Chat-gpt` | PR #683 head `69021f3644aa2b1a2b8d60ab0bbc871c90904046` | `docs/architecture/2026-12-10-platform-admission-registry-ledger-integration-contract.md` blob `4065b6c38398f232e3c6c3e306e44eb45efaf494`; PR #683 source/test file inventory | Platform Admission, Scheduler, TenantDirectory, Ledger and Registry integration candidate |
@@ -21,15 +21,19 @@ This is a bounded baseline, not a complete inventory of every repository, deploy
 
 ## 2. Verified architecture facts
 
-### 2.1 Governance root is not the Brain runtime
+### 2.1 Master_Brain contains both governance and a Brain API runtime; its project brief is stale
 
-`Master_Brain/docs/PROJECT_BRIEF.md` explicitly states that the repository has no runtime service and is not deployable. Its `capabilities.yml` currently declares only:
-- `policy_enforcement`
-- `template_provision`
+`Master_Brain/docs/PROJECT_BRIEF.md` says there is no runtime service, lists endpoints as N/A, and says the repository is not deployable. That statement conflicts with the actual `infra/` subtree:
+- `infra/src/index.js` implements an Express Brain API, including `/health`, `/api/brain/health`, `/api/brain/entries`, and the documented Brain read/search/delete routes.
+- `infra/src/auth.js` implements fail-closed Bearer-token authentication using `API_TOKEN` and constant-time token comparison.
+- `infra/package.json` identifies the runtime package as `brain-api` version `1.0.0`.
+- `infra/migrations/001_idempotency.sql` and `002_brain_entries_contract.sql` define PostgreSQL idempotency and canonical BrainEntry storage.
+- `infra/README.md` documents Docker Compose installation, migration order, idempotency, runtime configuration, and the explicit limitation that semantic search returns 501 until a semantic retrieval backend exists.
+- `.github/workflows/runtime-ci.yml` provisions disposable PostgreSQL 16, runs runtime/integration tests, audits production dependencies, validates Compose, builds a container, and smoke-tests the container.
 
-It does not declare the MCP Hub, Brain HTTP API/backend, durable memory storage, embedding/search service, Security Engine, Scheduler, Ledger, or Registry as capabilities. The README also lists `capabilities.yml` and `docs/PROJECT_BRIEF.md` as required governance documents.
+The inspected `capabilities.yml` still declares only `policy_enforcement` and `template_provision`; it does not register this implemented runtime capability. The workflow proves a CI design exists, not that a production deployment is live or that its operational owner/URL is known.
 
-**Consequence:** The phrase “central Brain backend” must not be interpreted as an implemented service inside this repository. A separate backend repository/deployment and its owner, source ref, API contract, data store, and operational authority remain to be identified with evidence.
+**Consequence:** The backend source identity is now located: it is `Master_Brain/infra`, not an unidentified separate repository. The remaining UNKNOWN is the live deployment identity/ownership and production runtime state. The Project Brief, capability registry, and runtime implementation are inconsistent and require an approved documentation/capability reconciliation.
 
 ### 2.2 MCP Hub is a client/edge, not the memory backend
 
@@ -57,14 +61,16 @@ PR #693 is still Draft/open/unmerged at `e3cd2bdfd154ab4b7bf8441e4ab5c6fae4ec61a
 
 | ID | Gap | Current disposition | Required proof before PASS |
 |---|---|---|---|
-| MB-INT-001 | Brain HTTP backend repository/deployment not identified in inspected governance repo | UNKNOWN / blocking | Exact repo, owner, immutable ref, deployment identity, API implementation and data-store ownership |
+| MB-INT-001 | `PROJECT_BRIEF.md` says no runtime exists while `Master_Brain/infra` contains a Node/Express/PostgreSQL Brain API and runtime CI | Confirmed source/documentation contradiction; live deployment remains UNKNOWN | Reconcile Project Brief and capability registry against `infra`; identify deployed URL/environment/owner and prove deployed image ↔ source SHA |
 | MB-INT-002 | Governance capability registry omits the operational components | Confirmed documentation gap | Approved capability inventory with owner, provider repo/ref, contract, consumers, side effects, criticality and test IDs |
-| MB-INT-003 | MCP Hub ↔ backend compatibility cannot be established from Hub-side contract alone | UNKNOWN / blocking | Backend contract and implementation diff against Hub contract; auth, error, idempotency, schema and version compatibility tests |
+| MB-INT-003 | Hub API contract 1.1.0 and `Master_Brain/infra` source are aligned in their documented BrainEntry route/type surface, but no current exact-head end-to-end Hub↔API CI result was inspected; runtime README also contains conflicting Idempotency-Key statements | Partially supported / not end-to-end verified | Correct the README contradiction; run Hub client contract tests against the actual API runtime; verify auth, schema, error, idempotency replay/conflict, restart/retry and readback on exact SHAs |
 | MB-INT-004 | Auto-Memory is caller-triggered, not ambient | Confirmed limitation | Explicit, tested producer integration at approved hooks/call sites; no claim of passive capture |
 | MB-INT-005 | Security Engine remains bootstrap-only | Confirmed blocker | Isolated workflow, immutable intake, scanner digest, signed evidence, key custody/rotation/revocation, independent tests |
 | MB-INT-006 | Chat-gpt Registry terminalization remains design/audit stage | Confirmed blocker | Durable Ledger terminal receipt, Directory ACK, Registry resolution receipt and Ledger confirmation with exact-scope replay tests |
 | MB-INT-007 | PR #683 quality gate is not green | Confirmed blocker | Exact Sonar issue/block locations, minimal refactor, tests, and passing Quality Gate on new exact head |
-| MB-INT-008 | PR #693 latest full-history scan is incomplete at last observation | UNKNOWN / blocking | Completed run conclusion and fresh exact-head CI after any new commit |
+
+| MB-INT-009 | `infra/README.md` first describes `Idempotency-Key` as optional for `POST /api/brain/entries` and says missing key can create without a receipt; a later bullet says append without a valid key is rejected. The inspected API implementation permits absence and rejects only a supplied invalid key; Hub client computes/sends deterministic keys. | Confirmed documentation contradiction; implementation is internally consistent with the earlier optional-extension paragraph | Correct the later README bullet to state: no key is accepted but not receiver-idempotent; Hub sends a key; never automatically retry an ambiguous unkeyed write. Keep API contract change-free unless separately approved. |
+| MB-INT-008 | PR #693 Full History Secret Scan run `49292564988` succeeded on `e3cd2bd`; after the plan received a documentation-only follow-up commit, run `49293290536` on new head `198de351c8a0bdc52c49812be60b63d06e7bb832` was still in progress at last poll | Previous head scan PASS; current head UNKNOWN pending run completion | Poll run `49293290536` to completion; any later commit requires a new exact-head scan |
 
 ## 4. Required integration contract before implementation
 
