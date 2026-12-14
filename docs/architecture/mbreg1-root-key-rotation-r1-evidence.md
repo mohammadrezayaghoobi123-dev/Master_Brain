@@ -332,8 +332,9 @@ Updated exact-head results:
 - Both implementation PRs remain Draft and unmerged.
 
 **Master_Brain documentation evidence**
-- Evidence-ledger update HEAD before the R4 gap document: `befcc92be9f8fc91269aff490f8bb18cded70882`; CI run `49293383912` succeeded for capabilities, structure, contracts, secrets, root CI workflow guardrails, and CI Gate. Root Node setup/lint/test, Production checklist, branch name, user guide and Production Gate were skipped/not applicable. This is documentation/contract CI, not an application test-suite or Production Gate pass.
-- R4 gap-analysis document added at `docs/architecture/2026-12-14-mbreg1-r4-snapshot-root-selection-gap-analysis.md`. A fresh CI run for the commit that adds this document is required; the prior docs CI does not transfer to a later HEAD.
+- Earlier evidence-ledger HEAD `befcc92be9f8fc91269aff490f8bb18cded70882`; CI run `49293383912` succeeded for capabilities, structure, contracts, secrets, root CI workflow guardrails, and CI Gate. Root Node setup/lint/test, Production checklist, branch name, user guide and Production Gate were skipped/not applicable.
+- R4 gap-analysis document: `docs/architecture/2026-12-14-mbreg1-r4-snapshot-root-selection-gap-analysis.md`.
+- Exact-head documentation CI on the combined evidence-ledger + R4-document HEAD `f2775afbffc0d911fa215e5f5f5b8ec328cadf06`, run `49294037921`: success for structure, capabilities, secrets, contracts, root CI workflow guardrails, and CI Gate. Root Node setup/lint/test, branch name, Production checklist, user guide and Production Gate were skipped/not applicable. This is documentation/contract CI, not an application test-suite or Production Gate pass.
 
 **R4 integration blocker confirmed by source inspection**
 - Python `scripts/registry_snapshot_adapter.py` stores one configured `root_public_key_raw` and verifies every schema-v1 snapshot with that fixed key. Schema v1 has no signed `root_key_id`.
