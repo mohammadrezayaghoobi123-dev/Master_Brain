@@ -1,7 +1,7 @@
 # MBREG1 R4 Snapshot Root-Selection Gap Analysis
 
 **Date:** 2026-12-14  
-**Status:** Option A controlled-migration policy approved; runtime changes remain gated on independently verifiable Witness schedule reconstruction.  
+**Status:** Option A approved. First R4 runtime slice now reconstructs the schedule from a fresh provider-verified Witness-history read (Python/JS PRs #25/#698); snapshot Schema v2 and runtime root selection remain NOT IMPLEMENTED.  
 **Depends on:** R1 Trust Bundle validation, R2 dual-signed Rotation Statement, R3 pinned-admin authorization, R3 ROOT_KEY_ROTATED transaction candidate, AT12 Witness state machine.  
 **Release boundary:** No merge, deployment, key provisioning, activation, provider selection, or Production mutation.
 
@@ -126,4 +126,4 @@ No provider is selected in this document. Cloudflare Durable Objects, local SQLi
 
 This document is a gap analysis and proposed R4 boundary only. Do not change the schema-v1 runtime, add a static new Root key, create live keys, activate the R3 schedule, provision a provider, deploy, merge, or modify Production until the R4 contract is reviewed and the provider/evidence boundary is specified.
 
-**Current status:** R1/R2/R3 application-level test slices exist. R3 transaction orchestration is test-only. Option A is approved and recorded; R4 runtime root selection remains **NOT IMPLEMENTED** until a provider contract can reconstruct and verify current Witness-history inclusion/continuity after restart. End-to-end root rotation and snapshot verification remain **NOT ESTABLISHED**.
+**Current status:** R1/R2/R3 application-level test slices exist. R3 transaction orchestration is test-only. Option A is approved and recorded. R4 schedule reconstruction exists in isolated Python/JS PRs #25/#698 and exact-head CI passed; tests use fake providers only. Snapshot Schema v2, runtime root selection, v1 downgrade enforcement, real provider qualification, and end-to-end anti-rollback remain **NOT ESTABLISHED**.
