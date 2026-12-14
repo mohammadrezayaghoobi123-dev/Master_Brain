@@ -128,4 +128,6 @@ The raw-input parser exists and its unit tests pass on the exact CI heads above.
 
 ### Current full-history scan
 
-Cloud Connector full-history scan run `49249155119` is still in progress at this evidence snapshot. It is not recorded as passed. No deployment, live key activation, private-key custody change, or provider resource provisioning occurred.
+Cloud Connector full-history scan run `49249155119` concluded `success`. Its PR diff scan, merge-resolution diff scan, fetched-ref/reachable-commit scan, orchestration checks, and read-only Git object audit all completed successfully. This applies to the scanned repository history at that exact run; it is not a claim about secrets outside the repository. No deployment, live key activation, private-key custody change, or provider resource provisioning occurred.
+
+Master_Brain evidence-ledger CI run `49249313822` concluded `success`, including capabilities, secret scan, structure, contract checks, and CI Gate.
