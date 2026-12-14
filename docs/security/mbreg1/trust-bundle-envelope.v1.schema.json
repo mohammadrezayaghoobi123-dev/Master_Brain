@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.master-brain.invalid/mbreg1/trust-bundle-envelope.v1.schema.json",
+  "title": "MBREG1 Trust Bundle Envelope v1",
+  "description": "Structural validation only. Cryptographic authority pinning, canonical byte validation, duplicate-member detection, scope/policy checks, key uniqueness by ID/fingerprint, validity, and monotonic version-floor checks MUST be performed by the verifier.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "payload",
+    "signature"
+  ],
+  "properties": {
+    "payload": {
+      "$ref": "#/$defs/payload"
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{86}$",
+      "description": "Detached Ed25519 signature over MBREG1-TRUST-BUNDLE-AUTH-V1\\0 || canonicalPayloadBytes; canonical unpadded Base64URL encoding of exactly 64 bytes."
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "scopePair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "registryId",
+        "trustDomain"
+      ],
+      "properties": {
+        "registryId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "trustDomain": {
+          "$ref": "#/$defs/identifier"
+        }
+      }
+    },
+    "key": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "keyId",
+        "algorithm",
+        "publicKey",
+        "fingerprint",
+        "role",
+        "status",
+        "notBefore",
+        "notAfter",
+        "scopes"
+      ],
+      "properties": {
+        "keyId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "algorithm": {
+          "const": "Ed25519"
+        },
+        "publicKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "description": "Canonical unpadded Base64URL encoding of exactly 32 raw Ed25519 public-key bytes."
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/digest"
+        },
+        "role": {
+          "const": "MBREG1_ROOT"
+        },
+        "status": {
+          "enum": [
+            "PREAUTHORIZED",
+            "ACTIVE",
+            "REVOKED"
+          ]
+        },
+        "notBefore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "notAfter": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "scopes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/scopePair"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "bundleId",
+        "version",
+        "authorityId",
+        "scope",
+        "issuedAt",
+        "expiresAt",
+        "keys",
+        "policyId"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "bundleId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "authorityId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "protocol",
+            "registryId",
+            "trustDomain"
+          ],
+          "properties": {
+            "protocol": {
+              "const": "MBREG1"
+            },
+            "registryId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "trustDomain": {
+              "$ref": "#/$defs/identifier"
+            }
+          }
+        },
+        "issuedAt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expiresAt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "keys": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        },
+        "policyId": {
+          "$ref": "#/$defs/identifier"
+        }
+      }
+    }
+  }
+}
