@@ -53,7 +53,7 @@ The deterministic request ID is:
 
 ~~~text
 SHA-256(
-  "MBREG1-ROOT-ROTATION-REQUEST-v1\\0"
+  "MBREG1-ROOT-ROTATION-REQUEST-v1\0"
   || UTF8(JCS(intent))
 )
 ~~~
@@ -90,7 +90,7 @@ The exact envelope is:
 The authorization object must have exactly the fields shown. Its values must equal the locally reconstructed intent plus the derived request ID. The signed message is:
 
 ~~~text
-"MBREG1-ROOT-ROTATION-ADMIN-AUTH-v1\\0" || UTF8(JCS(authorization))
+"MBREG1-ROOT-ROTATION-ADMIN-AUTH-v1\0" || UTF8(JCS(authorization))
 ~~~
 
 The signature must verify under the exact 32-byte public key pinned by trusted policy. The signature is 64 bytes, encoded as canonical unpadded Base64URL. The request cannot select or replace the policy or public key.
