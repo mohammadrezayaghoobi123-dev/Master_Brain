@@ -2,7 +2,7 @@
 
 > Governance root and Brain API runtime for the Activi-AI organization.
 
-## 1. Project Overview
+## 1. Projekt-Übersicht
 
 | Field | Value |
 |---|---|
@@ -11,7 +11,7 @@
 | **Status** | active |
 | **Criticality** | CRITICAL |
 
-## 2. Purpose
+## 2. Zweck
 
 Master_Brain contains both governance assets and the Brain API runtime:
 - Organization policies, templates, CI enforcement and project documentation.
