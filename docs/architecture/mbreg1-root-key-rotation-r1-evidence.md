@@ -255,7 +255,7 @@ Updated exact-head results:
 - npm audit: 0 vulnerabilities.
 - Syntax checks and Wrangler dry-runs: passed.
 - Post-deploy staging smoke: skipped because no deployment occurred.
-- Full-history secret scan for the preceding Connector HEAD `216c21a43dce592493853926cdc3218ae66ee043`, run `49258065937`: success. Gitleaks scanned 9,390 commits / ~27.90 MB and reported no leaks; merge-resolution scan covered 217 merges (216 eligible, 0 unsupported, 0 unscanned). Full-history baseline passed. The scan for the current HEAD `86e827a0100ed28f46a194455fc11e00e60bda11`, run `49259309248`, was still in progress at this evidence snapshot. The separate legacy allowlist-necessity proof remains `UNKNOWN / NOT RUN` because its independent full-coordinate oracle and reviewed 16-scan matrix are not implemented; no allowlist-necessity PASS is claimed.
+- Full-history secret scan for the preceding Connector HEAD `216c21a43dce592493853926cdc3218ae66ee043`, run `49258065937`: success. Gitleaks scanned 9,390 commits / ~27.90 MB and reported no leaks; merge-resolution scan covered 217 merges (216 eligible, 0 unsupported, 0 unscanned). Full-history baseline passed. The scan for the current HEAD `86e827a0100ed28f46a194455fc11e00e60bda11`, run `49259309248`, also succeeded: 9,395 commits / ~27.90 MB scanned with no leaks; merge-resolution scan complete for 217 merges (216 eligible, 0 unsupported, 0 unscanned). Full-history baseline passed. The separate legacy allowlist-necessity proof remains `UNKNOWN / NOT RUN` because its independent full-coordinate oracle and reviewed 16-scan matrix are not implemented; no allowlist-necessity PASS is claimed.
 
 **Master_Brain contract**
 - Draft PR: #34.
