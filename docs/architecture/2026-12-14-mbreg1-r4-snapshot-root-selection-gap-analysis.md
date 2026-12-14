@@ -1,7 +1,7 @@
 # MBREG1 R4 Snapshot Root-Selection Gap Analysis
 
 **Date:** 2026-12-14  
-**Status:** Architecture gap analysis / proposed contract boundary; no runtime changes.  
+**Status:** Option A controlled-migration policy approved; runtime changes remain gated on independently verifiable Witness schedule reconstruction.  
 **Depends on:** R1 Trust Bundle validation, R2 dual-signed Rotation Statement, R3 pinned-admin authorization, R3 ROOT_KEY_ROTATED transaction candidate, AT12 Witness state machine.  
 **Release boundary:** No merge, deployment, key provisioning, activation, provider selection, or Production mutation.
 
@@ -50,7 +50,7 @@ R3 must therefore remain test-only and non-activating until R4 is specified and 
 7. A verifier restart must be able to reconstruct the same schedule from independently verifiable evidence. A process-local brand alone is not durable authority.
 8. Once a verifier is operating under an activated schedule, it must reject legacy schema-v1 snapshots unless a separately specified, explicit migration policy authorizes them. No implicit schema downgrade is allowed.
 
-## 3. Proposed wire-format boundary (not yet approved for implementation)
+## 3. Approved wire-format boundary — Option A controlled migration
 
 Proposed schema version 2 adds a mandatory `root_key_id` field to the signed payload:
 
@@ -74,7 +74,7 @@ MB-SECURITY-GATE-REGISTRY-SNAPSHOT-V2\0
 
 The existing `mbreg1` protocol envelope prefix may remain, but the schema version and domain separator must be explicit and consistently checked in both languages. The verifier may parse the canonical payload to obtain `root_key_id`, but it must resolve that ID only against trusted, validator-issued key material and the verified activation schedule before verifying the signature.
 
-The exact migration rule for schema v1 must be settled before implementation. The safe default is: schema v1 is accepted only by an explicitly configured legacy single-root verifier with no active rotation schedule; a verifier configured with an R3/R4 schedule rejects schema v1.
+**Approved migration rule (Option A):** schema v1 is accepted only by an explicitly configured legacy single-root verifier with no active rotation schedule. A verifier configured to consume an R3/R4 schedule MUST reject schema v1 before signature verification and MUST NOT fall back to the legacy pinned root. Schema v2 is the new path and requires signed `root_key_id`, the V2 domain separator, Trust Bundle key lookup, and the activation-revision fence. The decision and implementation sequence are recorded in `2026-12-14-mbreg1-r4-controlled-migration-decision.md`.
 
 ## 4. Activation-schedule provenance gap
 
@@ -126,4 +126,4 @@ No provider is selected in this document. Cloudflare Durable Objects, local SQLi
 
 This document is a gap analysis and proposed R4 boundary only. Do not change the schema-v1 runtime, add a static new Root key, create live keys, activate the R3 schedule, provision a provider, deploy, merge, or modify Production until the R4 contract is reviewed and the provider/evidence boundary is specified.
 
-**Current status:** R1/R2/R3 application-level test slices exist. R3 transaction orchestration is test-only. End-to-end root rotation and snapshot verification remain **NOT ESTABLISHED**.
+**Current status:** R1/R2/R3 application-level test slices exist. R3 transaction orchestration is test-only. Option A is approved and recorded; R4 runtime root selection remains **NOT IMPLEMENTED** until a provider contract can reconstruct and verify current Witness-history inclusion/continuity after restart. End-to-end root rotation and snapshot verification remain **NOT ESTABLISHED**.
