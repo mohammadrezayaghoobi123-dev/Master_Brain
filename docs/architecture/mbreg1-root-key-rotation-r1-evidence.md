@@ -239,8 +239,8 @@ Updated exact-head results:
 **Security Engine A — Python**
 - Draft PR: #23.
 - Branch: `test/mbreg1-r3-admin-auth-a-20261214`.
-- Exact tested HEAD: `d75b5ebfe13f3a1ee452036cd57f9fa487a3e475`.
-- CI run: `49258172275`, success.
+- Exact tested HEAD: `ad0c118f94882918378c18febe380d096f83c4e3`.
+- CI run: `49259464585`, success.
 - Python 3.11.18: 219 tests, 214 passed, 5 skipped, 0 failed.
 - Python 3.13.17: 219 tests, 214 passed, 5 skipped, 0 failed.
 - Includes strict typed intent, pinned-policy scope/revocation, Ed25519 signature verification, activation-revision fence, duplicate-member raw JSON boundary, and process-branded Witness-head requirement.
@@ -248,19 +248,19 @@ Updated exact-head results:
 **Cloud Connector B — JavaScript**
 - Draft PR: #696.
 - Branch: `test/mbreg1-r3-admin-auth-b-20261214`.
-- Exact tested HEAD: `216c21a43dce592493853926cdc3218ae66ee043`.
-- Connector CI run: `49258065886`, success.
-- Node suite: 370 tests, 365 passed, 5 skipped, 0 failed.
+- Exact tested HEAD: `86e827a0100ed28f46a194455fc11e00e60bda11`.
+- Connector CI run: `49259309218`, success.
+- Node suite: 372 tests, 367 passed, 5 skipped, 0 failed.
 - Vitest: 214 passed.
 - npm audit: 0 vulnerabilities.
 - Syntax checks and Wrangler dry-runs: passed.
 - Post-deploy staging smoke: skipped because no deployment occurred.
-- Full-history secret scan run `49258065937`: success. Gitleaks scanned 9,390 commits / ~27.90 MB and reported no leaks; merge-resolution scan covered 217 merges (216 eligible, 0 unsupported, 0 unscanned). Full-history baseline passed. The separate legacy allowlist-necessity proof remains `UNKNOWN / NOT RUN` because its independent full-coordinate oracle and reviewed 16-scan matrix are not implemented; no allowlist-necessity PASS is claimed.
+- Full-history secret scan for the preceding Connector HEAD `216c21a43dce592493853926cdc3218ae66ee043`, run `49258065937`: success. Gitleaks scanned 9,390 commits / ~27.90 MB and reported no leaks; merge-resolution scan covered 217 merges (216 eligible, 0 unsupported, 0 unscanned). Full-history baseline passed. The scan for the current HEAD `86e827a0100ed28f46a194455fc11e00e60bda11`, run `49259309248`, was still in progress at this evidence snapshot. The separate legacy allowlist-necessity proof remains `UNKNOWN / NOT RUN` because its independent full-coordinate oracle and reviewed 16-scan matrix are not implemented; no allowlist-necessity PASS is claimed.
 
 **Master_Brain contract**
 - Draft PR: #34.
-- Exact evidence-ledger HEAD: `1630c8e99f8123573f5d4f919507ee0520fda0e3`.
-- Master_Brain CI run `49258520274`: success for capabilities, contracts, secrets, structure, Lint & Test, and CI Gate. Production checklist, user guide, branch-name and Production Gate jobs were skipped by workflow conditions.
+- Exact contract HEAD at this evidence snapshot: `219ef283df0b5a6f40a34f139739803156f0be0d`.
+- Master_Brain CI run `49258980176`: success for capabilities, contracts, secrets, structure, Lint & Test, and CI Gate. Production checklist, user guide, branch-name and Production Gate jobs were skipped by workflow conditions.
 
 **Critical limits**
 - The R3 code accepts only a process-branded VerifiedWitnessHead produced after an injected checkpoint-verification callback returns true. Tests use an explicitly test-only callback. No provider-backed independent Witness signature verifier/read adapter has been integrated or proven.
