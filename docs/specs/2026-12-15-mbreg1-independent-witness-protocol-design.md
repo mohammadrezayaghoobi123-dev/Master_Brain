@@ -1,0 +1,226 @@
+# MBREG1 Independent Witness Protocol — Design Specification
+
+- Status: **Design candidate — awaiting user review**
+- Date: 2026-12-15
+- Scope: R4 Root Key Rotation / Witness read path
+- Design baseline: controlled migration (Option A), with an independently operated Witness and cryptographically verifiable append-only history.
+- Safety boundary: this document does not authorize merge, deployment, Root activation, or changes to Main/Production.
+
+## 1. Problem statement
+
+The current R4 reconstruction path can obtain Witness history through a provider and call a history-verification callback. A Boolean callback result is not, by itself, inspectable evidence that the provider authenticated the Witness identity, verified the checkpoint signature, proved log inclusion and consistency, enforced freshness, or prevented rollback across restart.
+
+The system must distinguish:
+1. a provider response being syntactically valid;
+2. a checkpoint being cryptographically authenticated;
+3. the checkpoint being consistent with a previously trusted log head;
+4. the log head being fresh and monotonic relative to an independently persisted anti-rollback anchor; and
+5. the Witness being operationally independent from Primary.
+
+No R4 activation decision may rely on a bare Boolean, an ordinary `activationSchedule` object, or an unauthenticated provider response.
+
+## 2. Goals
+
+- Define one language-neutral Witness protocol consumed identically by Python and JavaScript.
+- Require a signed, scoped checkpoint and a verifiable append-only log proof.
+- Require explicit inclusion and consistency proofs, with domain-separated SHA-256 hashing and RFC 6962-style Merkle tree semantics.
+- Bind checkpoint identity to protocol, registry, trust domain, Witness identity, log identity, tree size, tree root, sequence, revision, timestamp, and prior checkpoint reference.
+- Enforce freshness, monotonic sequence/tree size, and anti-rollback using a durable anchor outside Primary's administrative and storage failure domain.
+- Detect stale checkpoints, duplicate/replayed sequence values, rollback, conflicting heads/forks, malformed proofs, invalid signatures, and provider failures.
+- Make restart and recovery behavior deterministic and fail-closed.
+- Preserve the existing R4 controlled migration: v1 only before any active rotation schedule; v2 carries `root_key_id`; once a schedule is active, v1 is rejected; no fixed-key fallback.
+- Keep the independent Witness implementation and its operational independence as an explicit proof obligation, not a claim inferred from passing unit tests.
+
+## 3. Non-goals
+
+- This phase does not deploy or provision a Witness service.
+- It does not select a cloud vendor or assume a particular storage product.
+- It does not introduce a second Witness quorum. A second independent Witness may be a later resilience phase.
+- It does not change Main, Production, deployment workflows, or merge policy.
+- It does not claim that a single Witness protects against compromise or collusion of that Witness operator and its signing key.
+- It does not treat staging smoke tests as production evidence.
+
+## 4. Trust and independence model
+
+The Witness trust boundary must be separate from Primary in all of these dimensions:
+
+1. **Administrative identity:** separate organization/account or equivalent independently administered tenant; Primary administrators cannot administer Witness identities.
+2. **Credentials:** distinct authentication material; no shared service token, signing key, secret store, or recovery credential with Primary.
+3. **Signing authority:** a dedicated Witness signing key whose public key is pinned through an independently reviewed trust configuration. It is not a Root Key and cannot sign registry snapshots or Root rotations.
+4. **Storage and failure domain:** append-only Witness log and anti-rollback state are not stored in Primary's database, object store, account, or backup/PITR domain.
+5. **Operations and audit:** Witness access, key rotation, restore, and administrative events are independently auditable. Primary's control plane cannot silently rewrite or truncate the Witness log.
+6. **Network/authentication:** the client authenticates the expected Witness service identity and rejects endpoint substitution. Transport security is required but is not a substitute for signed checkpoints.
+
+A deployment is not considered independent until evidence demonstrates these separations. If only the protocol verifier exists, independence status remains **UNKNOWN**.
+
+## 5. Protocol objects
+
+All JSON objects are canonicalized using RFC 8785 JSON Canonicalization Scheme (JCS), UTF-8 encoded, and signed/hashed with explicit domain separation. Unknown fields are rejected for versioned security-critical objects unless a later protocol version explicitly permits them.
+
+### 5.1 Signed checkpoint
+
+Required fields:
+
+- `protocol`
+- `protocolVersion`
+- `registryId`
+- `trustDomain`
+- `witnessId`
+- `logId`
+- `treeSize` (positive safe integer)
+- `treeRootHash` (lowercase 64-character SHA-256 hex)
+- `sequence` (positive safe integer, strictly increasing)
+- `revision` (non-negative safe integer)
+- `issuedAt` (UTC RFC 3339 timestamp)
+- `previousCheckpointDigest` (digest of the prior accepted checkpoint; genesis uses a protocol-defined null value)
+- `payloadDigest` (digest of canonical Witness event batch or payload)
+- `signingKeyId`
+- `signature`
+
+The signature covers every checkpoint field except `signature`, under a versioned domain string such as `MBREG1-WITNESS-CHECKPOINT-V1\\0`. The signing algorithm is Ed25519. The exact byte encoding and test vectors must be frozen before implementation.
+
+### 5.2 Proof envelope
+
+The provider returns a proof envelope containing:
+
+- the signed checkpoint;
+- an inclusion proof for the requested event or event-batch digest;
+- a consistency proof from the previously accepted tree head to the returned tree head;
+- the canonical event payload or a content-addressed retrieval reference;
+- authenticated Witness service identity metadata;
+- an opaque provider request/response correlation identifier for audit.
+
+The verifier must validate proofs locally. A provider's `verified: true`, `valid: true`, or equivalent Boolean is never accepted as proof.
+
+### 5.3 Durable anti-rollback anchor
+
+The anchor records at least:
+
+- protocol / registry / trust-domain / Witness / log identity tuple;
+- last accepted tree size and root hash;
+- last accepted sequence and checkpoint digest;
+- last accepted revision and issuedAt;
+- anchor generation/version and compare-and-swap token.
+
+The anchor is hosted and administered outside Primary's storage and administrative failure domain. Updates are atomic compare-and-swap operations. A verifier must not advance the anchor until all checkpoint, signature, inclusion, consistency, scope, freshness, and transition checks pass.
+
+## 6. Verification algorithm
+
+For every Witness read:
+
+1. Validate exact object schemas, canonical encoding constraints, integer bounds, digest formats, and trusted scope.
+2. Authenticate the configured Witness endpoint identity and bind it to the expected `witnessId` and `logId`.
+3. Resolve `signingKeyId` only from a separately pinned Witness trust configuration; enforce key validity, revocation, and algorithm policy.
+4. Verify the Ed25519 checkpoint signature over canonical, domain-separated bytes.
+5. Compare the returned head with the durable anchor:
+   - tree size and sequence must not decrease;
+   - equal sequence/tree size is accepted only for the exact same checkpoint digest and root;
+   - a changed root at the same size/sequence is a fork and is rejected;
+   - a larger head must prove consistency from the anchored head.
+6. Verify inclusion proof for every event used to reconstruct the activation schedule.
+7. Verify consistency proof using the specified Merkle algorithm; reject malformed, incomplete, or non-canonical proofs.
+8. Enforce freshness using a trusted clock policy, maximum checkpoint age, and bounded future skew. Clock uncertainty must fail closed or produce **UNKNOWN**, never implicit acceptance.
+9. Validate event ordering, sequence continuity, predecessor digest, registry scope, revision monotonicity, and allowed state transitions.
+10. Atomically advance the external anti-rollback anchor with compare-and-swap. On CAS conflict, reread and re-verify from the newer anchor; never overwrite.
+11. Only after all checks, mint an in-process `VerifiedWitnessHead` capability bound to the exact verified checkpoint digest and scope.
+12. Reconstruct the activation schedule only from the verified event chain and capability. Ordinary caller-created objects cannot mint this capability.
+
+A failure at any step is fail-closed. The caller receives a typed failure category; it must not fall back to a fixed Root Key, an unverified cache, or a v1 snapshot after a schedule is active.
+
+## 7. State transitions and replay/fork handling
+
+- **First contact / genesis:** accept only a pinned genesis checkpoint or an independently provisioned initial anchor. Never trust an arbitrary provider-supplied starting head.
+- **Normal advance:** require strictly increasing sequence/tree size and a valid consistency proof from the anchored head.
+- **Exact replay:** the exact same checkpoint digest may be treated as idempotent read-only evidence; it must not advance state.
+- **Conflicting same-size head:** reject as a fork and raise a security incident.
+- **Rollback:** reject any lower tree size, sequence, revision, or predecessor state.
+- **Gap:** if event sequence continuity cannot be proven, reject reconstruction.
+- **Provider unavailable / timeout:** return unavailable/unknown; do not accept stale data unless a separately specified read-only policy explicitly permits it. No R4 activation while freshness is unknown.
+- **Restore/PITR:** restore of Primary does not restore or reset the external anchor. If the external anchor is unavailable or behind the restored Primary state, activation is blocked pending verified catch-up.
+
+## 8. Cross-language contract
+
+Python and JavaScript implementations must share:
+- exact schema and unknown-field policy;
+- JCS canonicalization behavior;
+- domain-separation strings;
+- Ed25519 signature byte vectors;
+- Merkle leaf/node hashing and tree-shape rules;
+- inclusion/consistency proof vectors;
+- timestamp and integer-bound behavior;
+- typed failure codes and fail-closed semantics.
+
+A checked-in language-neutral vector corpus is the source of truth. Each language must consume the same vectors; duplicating hand-authored expected outputs is prohibited. Tests must include valid and adversarial vectors.
+
+## 9. Required adversarial tests
+
+At minimum:
+
+1. invalid checkpoint signature => rejected before any activation-schedule read;
+2. wrong Witness ID, log ID, registry, or trust domain;
+3. unpinned, expired, revoked, or wrong-algorithm Witness signing key;
+4. tampered checkpoint field or non-canonical JSON;
+5. invalid inclusion proof and invalid consistency proof;
+6. stale checkpoint and excessive future timestamp;
+7. sequence/tree-size/revision rollback;
+8. duplicate sequence with different digest;
+9. same-size conflicting root / split-view fork;
+10. skipped event sequence or broken predecessor digest;
+11. anchor CAS race between concurrent readers;
+12. anchor service timeout, corruption, and unavailable state;
+13. restart with valid persisted anchor;
+14. restart after Primary rollback while external anchor remains ahead;
+15. restore/PITR where Primary state is older than Witness;
+16. provider endpoint substitution and identity mismatch;
+17. Witness signing-key rotation with old/new key overlap and revocation;
+18. Python/JavaScript parity for every valid and invalid vector;
+19. no v1 acceptance after active schedule;
+20. no fixed-key fallback under any failure.
+
+Tests must assert exact typed failure codes and provider/anchor call counts where relevant; broad exception assertions are insufficient.
+
+## 10. R4 integration order
+
+1. Freeze this protocol design and language-neutral vectors.
+2. Implement pure schema/canonicalization/signature/Merkle verification modules in Python and JavaScript, with failure-first tests.
+3. Implement the external anchor interface and deterministic CAS/recovery tests.
+4. Implement the authenticated Witness provider adapters separately from the pure verifier.
+5. Replace Boolean-only history verification with a typed verified-proof result; keep any Boolean adapter test-only and explicitly non-production.
+6. Bind R4 schedule reconstruction to the verified capability and verified event chain.
+7. Re-run R4 snapshot-v2 and root-selection suites, including signature-before-Witness-read.
+8. Run exact-head CI, dependency/security scans, cross-language vectors, and independent code review.
+9. Separately collect deployment evidence proving account, credential, key, storage, and operational independence.
+10. Only then reassess whether R4 can be marked provisionally supported. No automatic merge/deploy/activation follows.
+
+## 11. Acceptance gates
+
+The protocol is **not implementation-complete** until all are true:
+
+- [ ] User-reviewed and frozen protocol contract.
+- [ ] Exact schemas and canonical byte vectors are checked in.
+- [ ] Python and JavaScript verify identical vectors.
+- [ ] Checkpoint signature and Witness identity are locally verified.
+- [ ] Inclusion and consistency proofs are locally verified.
+- [ ] External anchor uses atomic CAS and survives restart.
+- [ ] Rollback, replay, fork, stale-head, and restore/PITR adversarial tests pass.
+- [ ] No Boolean-only production trust path remains.
+- [ ] R4 v1/v2 migration invariants remain intact.
+- [ ] Exact-head CI and security scans pass with skipped tests explicitly accounted for.
+- [ ] Independent operational deployment evidence is reviewed.
+
+Until all gates are met, overall Witness independence and R4 activation readiness remain **UNKNOWN** or **DISPUTED**, as supported by the evidence; they must not be marked PASS.
+
+## 12. Residual risks
+
+A single independent Witness still creates a single trust and availability dependency. Compromise or collusion of its operator and signing authority can undermine its attestations. The protocol provides tamper-evident history and rollback/fork detection relative to trusted anchors; it does not prove that the Witness's recorded events were truthful at source. A later multi-Witness/quorum design may reduce this residual risk but is outside this phase.
+
+## 13. Explicit safety invariants
+
+- No Main or Production changes.
+- No merge or deployment.
+- No Root activation.
+- No OpenClaw or OpenCode dependency.
+- No Boolean-only trust.
+- No fixed-key fallback.
+- No v1 snapshot after an active schedule.
+- No claim of independent Witness operation without external evidence.
