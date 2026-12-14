@@ -201,3 +201,16 @@ Exact-head CI closure:
 - Master_Brain evidence ledger HEAD `44a16844c2abfe358e27077208fd0461cb4692c1`: CI run `49250595089`, success.
 
 These are automated checks on the stated commits; they are not evidence of live-provider durability, production activation, or end-to-end root rotation.
+
+
+### R2 parity correction — strict numeric typing and UTF-8 identifier bounds
+
+A hostile review found a Python/JavaScript semantic mismatch: in Python, `True == 1`; the original Python scope comparison could therefore accept a boolean where the contract requires integer `bundle_version=1`. The Python verifier now checks both exact runtime type and value for each scope-bound field. A regression test proves boolean substitution is rejected.
+
+Both implementations now define the statement identifier maximum as 128 UTF-8 bytes rather than language-specific string length. A 33-emoji identifier (132 UTF-8 bytes) is rejected in both languages. Tests were added to both suites.
+
+Updated exact-head results:
+- Security Engine Python HEAD `8f9a3e2722c00edc9532ec77ad26d92e761d46b2`: CI run `49252777531`, success; Python 3.11.18 and 3.13.17 each ran 208 tests, 203 passed, 5 skipped, 0 failed.
+- Cloud Connector JavaScript HEAD `45f0cb43372cd4ebbe599e4a34230001620ab4d7`: CI run `49252799528`, success; Node 358 tests, 353 passed, 5 skipped, 0 failed; Vitest 214 passed; npm audit found 0 vulnerabilities; syntax and Wrangler checks passed.
+- Full-history secret scan for this latest Connector HEAD: run `49252799572`, still in progress at evidence update time.
+- Staging smoke remains skipped because no deployment occurred.
