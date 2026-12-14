@@ -770,3 +770,22 @@ A source inspection of the current scope-binding heads confirms that neither imp
 This is a material integration gap, not a documentation-only caveat. The next implementation work must define a canonical signed witness request/checkpoint schema, add the same injected witness orchestration boundary to A and B, persist/recover pending transaction state, and consume the same vectors against real production seams. Missing witness configuration must never be treated as a successful independent-witness authorization.
 
 No provider resource or deployment is required for this code-level protocol work. Rekor remains NOT QUALIFIED, and no production anti-rollback claim is permitted.
+
+## 38. Exact A/B witness-orchestration implementation update — 2026-12-14 (supersedes §37 source-presence claims)
+
+Section 37 records a pre-orchestration audit and is historical. The exact current source heads now contain an A/B orchestration slice:
+
+- **A / Security Engine PR #18:** `47e5923d7f79dbf3a1d800de0626e828fe4c4177`. Added `scripts/witness_transaction.py` and `scripts/witness_transaction_journal.py`. The authenticated adapter accepts injected primary, witness, checkpoint-verification, and journal dependencies; independent witness is required by default, and snapshot authorization is gated on journal-confirmed `BOTH_COMMITTED`. The local SQLite journal is local/dev only and is not an independent anti-rollback authority. Exact-head CI run `49183383986` passed Python 3.11.18 and 3.13.17 unit tests.
+- **B / Cloud Connector PR #690:** `e15b0e0acf56ea6be77e66b01e43ef7fcc9ad5ee`. Added `security-gate-witness-transaction.js` and `security-gate-witness-transaction-journal.js`. The authenticated verifier requires injected witness configuration by default and gates snapshot return on exact `BOTH_COMMITTED` finalization. The Durable Object journal adapter supports a SQLite `transactionSync()` path and an asynchronous KV fallback; its tests use fake storage, not a live Cloudflare namespace. Exact-head CI run `49184197237` passed Node tests, npm audit, syntax, and Wrangler configuration checks; staging post-deploy smoke was skipped.
+- **B secret scan:** run `49184197304` completed successfully. Gitleaks scanned 9,321 commits / approximately 27.68 MB with no leaks. Merge-resolution coverage: 217 covered, 216 eligible, 0 unsupported, 0 unscanned. Allowlist necessity remains `UNKNOWN / NECESSITY_NOT_RUN`; do not infer allowlist necessity proof from a clean baseline scan.
+- **B static analysis:** SonarCloud Quality Gate passed with zero new/open issues. New-code coverage reporting is 0.0%; coverage ingestion is not integrated, although the exact-head CI tests passed. Gitar latest review had no open findings.
+
+### What this does and does not establish
+
+Established at code/test level: A/B primary-first witness orchestration boundaries, injected checkpoint-verification hooks, durable transaction journals appropriate to each current test adapter, exact retry/pending handling, fail-closed defaults, and a final `BOTH_COMMITTED` authorization gate.
+
+Not established: shared twelve-vector fixture consumption by either implementation; actual provider-backed signed checkpoints or cryptographic trust-root verification against deployed keys; live Cloudflare Durable Object qualification; separate administrative ownership; independent key custody; M-of-N witness/monitor quorum; restore/PITR and correlated-restore resistance; full `UNKNOWN` / `RECONCILIATION_REQUIRED` recovery; downstream sequence fencing; or MBTG1-envelope / MBREG1-witness protocol compatibility.
+
+The witness transaction fixture remains schema v2, 12 symbolic scenarios and 30 operations. Structural validation found 12 unique IDs, all expected per-store oracles, and explicit authorization booleans. It is still `PROPOSED_CONFORMANCE_VECTORS_NOT_YET_CONSUMED_BY_A_OR_B`; no behavioral conformance claim is allowed.
+
+**Current classification:** experimental A/B orchestration slice implemented and exact-head CI-verified. Full protocol conformance and production anti-rollback remain **NOT ESTABLISHED**. PR #18, #690, and #31 remain open/draft/unmerged. No resource provisioning, spend, secret/account changes, deployment, merge, or Main/Production mutation occurred.
