@@ -131,3 +131,52 @@ The raw-input parser exists and its unit tests pass on the exact CI heads above.
 Cloud Connector full-history scan run `49249155119` concluded `success`. Its PR diff scan, merge-resolution diff scan, fetched-ref/reachable-commit scan, orchestration checks, and read-only Git object audit all completed successfully. This applies to the scanned repository history at that exact run; it is not a claim about secrets outside the repository. No deployment, live key activation, private-key custody change, or provider resource provisioning occurred.
 
 Master_Brain evidence-ledger CI run `49249313822` concluded `success`, including capabilities, secret scan, structure, contract checks, and CI Gate.
+
+
+## 8. R2 dual-signed Rotation Statement — implementation in progress
+
+The shared canonical statement vector is present in:
+- Master_Brain: `docs/architecture/mbreg1-rotation-statement-v1-vectors.json`
+- Security Engine: `tests/fixtures/mbreg1-rotation-statement-v1-vectors.json`
+- Cloud Connector: `cloud-engineering-connector/test/fixtures/mbreg1-rotation-statement-v1-vectors.json`
+
+All three files have identical Git blob SHA:
+
+`eb9aae8db2002369c595d6e5c424c9fb3b9978c0`
+
+Expected canonical statement SHA-256:
+
+`6b165a102d7466b3a82be663141d354777e27449bb62124ba558636fdda2260d`
+
+### R2 contract
+
+- Old root must be `ACTIVE` in the validator-issued Trust Bundle and sign the canonical statement.
+- New root must be `PREAUTHORIZED` in that same bundle and independently sign the same domain-separated canonical bytes, proving possession.
+- Statement binds protocol, registry, trust domain, bundle ID, bundle version, bundle digest, old key ID, and new key ID.
+- Both signature roles are mandatory and key IDs are role-bound.
+- Raw JSON entry points reject duplicate members, malformed UTF-8, oversized input, and excessive nesting.
+- Verifiers reject forged in-memory Trust Bundle objects; they accept only process-local validator-issued instances.
+- Output is a proposed transition only. No activation or persistent state mutation occurs.
+
+### Security Engine A — Python
+
+- Draft PR: #22.
+- Branch: `test/mbreg1-rotation-statement-r2-a-20261214`
+- Current head: `700814e29818938ac866237a4fe35d647a9b2874`
+- CI run: `49250316581`, pending at this snapshot.
+
+### Cloud Connector B — JavaScript
+
+- Draft PR: #695.
+- Branch: `test/mbreg1-rotation-statement-r2-b-20261214`
+- Exact tested head: `1df4dfc63be88dabcec7212773d99943e80fbc01`
+- Connector CI run: `49250370414`, success.
+- Node suite: 356 tests, 351 passed, 5 skipped, 0 failed.
+- Vitest suite: 214 passed.
+- npm audit, syntax checks, and Wrangler dry-run: passed.
+- Staging post-deploy smoke: skipped because no deployment occurred.
+- Full-history secret scan run `49250370444` remains in progress.
+
+### R2 explicit limits
+
+R2 proves the dual-signature transition statement only. It does not implement monotonic Witness/Primary rotation records, CAS, persistence, replay prevention, active-root pointer changes, activation, recovery, or rollback. Those remain separate atomic stages and must not be inferred from R2 verifier success.
