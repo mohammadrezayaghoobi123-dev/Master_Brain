@@ -259,8 +259,8 @@ Updated exact-head results:
 
 **Master_Brain contract**
 - Draft PR: #34.
-- Exact HEAD: `90ba54242fb73e21970f67b26350f4d256e91aef`.
-- Master_Brain CI run `49258301958`: success for capabilities, secrets, structure, contracts, and CI Gate. Production checklist, user guide, branch-name and Production Gate jobs were skipped by workflow conditions.
+- Exact evidence-ledger HEAD: `1630c8e99f8123573f5d4f919507ee0520fda0e3`.
+- Master_Brain CI run `49258520274`: success for capabilities, contracts, secrets, structure, Lint & Test, and CI Gate. Production checklist, user guide, branch-name and Production Gate jobs were skipped by workflow conditions.
 
 **Critical limits**
 - The R3 code accepts only a process-branded VerifiedWitnessHead produced after an injected checkpoint-verification callback returns true. Tests use an explicitly test-only callback. No provider-backed independent Witness signature verifier/read adapter has been integrated or proven.
