@@ -793,7 +793,7 @@ The witness transaction fixture remains schema v2, 12 symbolic scenarios and 30 
 
 ## 39. Shared MBREG1 v2 vectors — first executable A/B slice (2026-12-14)
 
-The same byte-identical schema-v2 fixture has now been copied into both implementation test trees. GitHub reports the same fixture blob SHA in A and B: `2ceeee597b3a7e3ae5d68cb264d732e5ab93c3de`.
+The same byte-identical schema-v2 fixture has now been copied into both implementation test trees. GitHub reports the same fixture blob SHA in A and B: `c7c43b90528e1b7032bc6efe12d3733013b27763`.
 
 ### Exact implementation PRs and CI
 
@@ -830,3 +830,24 @@ The test suites assert that these IDs remain outside the executable set; they ar
 These require capabilities not yet represented by the current A/B orchestrator interfaces: concurrent predecessor rebase, append-only key-rotation events, restore detection and recovery lock, independently retained evidence, and trusted policy binding. They require a separate implementation slice and must not be simulated as successful production behavior.
 
 **Current classification:** 6/12 shared vectors are now executed on both actual A/B orchestrator functions with test doubles; 6/12 remain explicitly deferred. This is partial orchestration conformance only, not full fixture conformance, provider qualification, or production anti-rollback.
+
+
+## 40. Shared-vector red-team review corrections — 2026-12-14
+
+Gitar review of the first executable test cut identified weak oracle checks and insufficiently stateful test doubles. These were treated as valid findings, not waived.
+
+- Deferred vectors now each appear as an explicit skipped test in both language suites. A separate guard compares the fixture's exact 12 scenario IDs against the six executable and six deferred IDs; the skip state is visible in CI rather than inferred from a hard-coded count.
+- Rejection tests now require the exact fixture store outcome in the exception path (`SUPERSEDED`, `ROLLBACK_REJECTED`, or `EQUIVOCATION_REJECTED`), and assert the fixture verifier state.
+- Primary test doubles now derive ACCEPTED / IDEMPOTENT / ROLLBACK_REJECTED / EQUIVOCATION_REJECTED from their stored revision and payload digest; they no longer replay the fixture's expected primary result.
+- Witness test doubles now derive ADVANCED / IDEMPOTENT / SUPERSEDED / PREDECESSOR_STALE from the candidate, current head, request ID, predecessor checkpoint digest, predecessor sequence, root key ID, and policy ID. The fixture result is asserted against the derived result; only the explicitly modeled outage event is injected.
+- The exact-idempotent-current-head vector now records its original request ID and predecessor tuple. Every witness advance candidate now carries `predecessorWitnessSequence`.
+- Checkpoint test digests are independently recomputed in both languages from the same fixed-order canonical tuple (protocol, registry scope, revision, payload digest, sequence, predecessor digest, root key ID, policy ID). The verifier test no longer compares a fixture-sourced checkpoint value with itself. Symbolic checkpoint labels remain labels, not cryptographic proof material.
+- Canonical fixture status now states `PARTIALLY_CONSUMED_BY_A_AND_B_6_EXECUTABLE_6_DEFERRED`; A and B fixture blobs are byte-identical at `c7c43b90528e1b7032bc6efe12d3733013b27763`.
+
+### Verification status after review corrections
+
+- A / Security Engine PR #19 latest head: `c2d90483c4dc583d9095f44e24a85ccec59a5f19`; CI run `49188485749` was in progress at the time of this documentation edit.
+- B / Cloud Connector PR #691 latest head: `79a333686d20a371c86b7dee00bf910965dd7667`; CI runs `49188489629` (connector CI) and `49188489509` (full-history scan) were in progress at the time of this documentation edit.
+- Master_Brain fixture metadata head `4eb9a08927e490d0fc75452fbc2a66a563893026`; CI run `49188441008` passed Structure, Contracts, Secrets Scan, Capabilities and CI Gate. Root Node lint/tests and Production Gate were skipped/not applicable.
+
+The six-vector executable slice is still test-double orchestration conformance only. Provider CAS semantics, real checkpoint signatures, trust-root pinning, independent witness administration, live Cloudflare DO behavior, restore/PITR recovery, and the six deferred vectors remain unproven.
