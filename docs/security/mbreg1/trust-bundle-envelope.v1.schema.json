@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.master-brain.invalid/mbreg1/trust-bundle-envelope.v1.schema.json",
+  "$id": "urn:master-brain:mbreg1:trust-bundle-envelope:v1",
   "title": "MBREG1 Trust Bundle Envelope v1",
   "description": "Structural validation only. Cryptographic authority pinning, canonical byte validation, duplicate-member detection, scope/policy checks, key uniqueness by ID/fingerprint, validity, and monotonic version-floor checks MUST be performed by the verifier.",
   "type": "object",
