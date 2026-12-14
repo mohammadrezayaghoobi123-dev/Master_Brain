@@ -163,7 +163,9 @@ Expected canonical statement SHA-256:
 - Draft PR: #22.
 - Branch: `test/mbreg1-rotation-statement-r2-a-20261214`
 - Current head: `700814e29818938ac866237a4fe35d647a9b2874`
-- CI run: `49250316581`, pending at this snapshot.
+- Exact-head CI run: `49250316581` — success.
+- Python 3.11.18: 206 tests run, 201 passed, 5 skipped, 0 failed.
+- Python 3.13.17: 206 tests run, 201 passed, 5 skipped, 0 failed.
 
 ### Cloud Connector B — JavaScript
 
@@ -175,8 +177,27 @@ Expected canonical statement SHA-256:
 - Vitest suite: 214 passed.
 - npm audit, syntax checks, and Wrangler dry-run: passed.
 - Staging post-deploy smoke: skipped because no deployment occurred.
-- Full-history secret scan run `49250370444` remains in progress.
+- Full-history secret scan run `49250370444` — success.
 
 ### R2 explicit limits
 
 R2 proves the dual-signature transition statement only. It does not implement monotonic Witness/Primary rotation records, CAS, persistence, replay prevention, active-root pointer changes, activation, recovery, or rollback. Those remain separate atomic stages and must not be inferred from R2 verifier success.
+
+
+### R2 cross-repository fixture identity and verification closure
+
+The three independently fetched fixture files (Security Engine, Cloud Connector, and Master_Brain) have identical Git blob SHA:
+
+`eb9aae8db2002369c595d6e5c424c9fb3b9978c0`
+
+This confirms byte-identical fixture distribution across the three repositories. The fixture's expected canonical statement SHA-256 is:
+
+`6b165a102d7466b3a82be663141d354777e27449bb62124ba558636fdda2260d`
+
+Exact-head CI closure:
+- Security Engine R2 HEAD `700814e29818938ac866237a4fe35d647a9b2874`: run `49250316581`, success; Python 3.11 and 3.13 each ran 206 tests, 201 passed, 5 skipped.
+- Cloud Connector R2 HEAD `1df4dfc63be88dabcec7212773d99943e80fbc01`: run `49250370414`, success; Node 356 tests (351 passed, 5 skipped), Vitest 214 passed; npm audit, syntax and Wrangler dry-run passed.
+- Cloud Connector full-history secret scan: run `49250370444`, success.
+- Master_Brain evidence ledger HEAD `44a16844c2abfe358e27077208fd0461cb4692c1`: CI run `49250595089`, success.
+
+These are automated checks on the stated commits; they are not evidence of live-provider durability, production activation, or end-to-end root rotation.
