@@ -933,3 +933,14 @@ These remain explicit skips, not passes. Current status is seven of twelve full 
 - CI run `49190514052`: Check Structure, Check Contracts, Secrets Scan, Check Capabilities, and CI Gate passed.
 - Root Node Lint/Test setup, dependency install, lint and tests were skipped because the repository has no root Node.js project. User Guide, Branch Name, Production Checklist and Production Gate were also skipped.
 - This is a documentation/contract CI pass only; it is not an application test-suite pass or production gate approval.
+
+
+## 47. Authenticated-adapter policy mismatch mutation fence — 2026-12-14
+
+- A / Security Engine PR #19 exact head: `ac7be2e8db034673abb6de2dba7eb3e957f1dc95`; CI run `49191384625` passed on Python 3.11.18 and 3.13.17. Each job ran 170 tests: 165 passed, five explicitly skipped, zero failures. The new `test_rejects_policy_mismatch_before_any_store_or_journal_mutation` was collected and passed on both interpreters.
+- B / Cloud Connector PR #691 exact head: `07357cdd864a7202bb36ee7e949dc5cdeafd7419`; connector CI run `49191300626` passed. Node suite: 320 tests, 315 passed, five explicitly skipped, zero failures; npm audit reported zero vulnerabilities; JavaScript syntax and Wrangler dry-run checks passed. Staging post-deploy smoke was skipped because no deployment was performed.
+- The A and B authenticated snapshot adapters now have explicit regression tests in their existing test suites. Each test supplies a candidate whose `policyId` differs from the verifier's pinned policy, expects rejection at candidate/configuration binding, and asserts zero calls to the primary revision store, witness, and journal. The A test is inside the unittest class and was confirmed collected by both CI interpreter logs. The B test was confirmed executed as Node subtest 86.
+- B full-history secret scan run `49191300615` passed: 9,337 commits scanned, no leaks found; merge-resolution scan complete with 217 covered, 216 eligible, zero unsupported and zero unscanned. Allowlist necessity remains `UNKNOWN / NECESSITY_NOT_RUN`; no necessity proof is claimed.
+- Gitar review threads: zero unresolved on A PR #19 and B PR #691 at the verification checkpoint.
+- Scope limitation: this adds authenticated-adapter-level policy-mismatch coverage, but the shared full transaction vector `policy-mismatch-rejected-before-store-mutation` remains in the explicit deferred set for the A/B orchestrator-vector harness. Therefore the full shared-vector count remains seven executable and five deferred; the adapter test must not be used to relabel that full vector as executed.
+- No production code change, provider provisioning, cloud spend, deployment, merge, or Main/Production mutation. The primary/witness/journal observations are test doubles and do not establish live provider atomicity or production anti-rollback.
