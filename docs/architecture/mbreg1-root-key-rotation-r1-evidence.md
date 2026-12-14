@@ -265,5 +265,58 @@ Updated exact-head results:
 
 **Critical limits**
 - The R3 code accepts only a process-branded VerifiedWitnessHead produced after an injected checkpoint-verification callback returns true over immutable canonical checkpoint bytes. The pinned admin public key is snapshotted before asynchronous verification. Tests use an explicitly test-only callback. No provider-backed independent Witness signature verifier/read adapter has been integrated or proven.
-- The R3 verifier is proof-only. It does not write Primary, Witness, or journal; it does not append ROOT_KEY_ROTATED; it does not activate the new root.
-- No real admin key custody, provisioning, revocation service, provider-backed Witness durability, deployment, merge, or Production mutation is established.
+- The R3 administrative verifier remains proof-only. A separate test-only transaction orchestrator now builds and submits a ROOT_KEY_ROTATED candidate through injected Primary/Witness/journal adapters, but all adapters and checkpoint verification used by tests are fakes/test callbacks. No provider-backed Primary/Witness transaction or independent Witness durability is established.
+- No real admin key custody, provisioning, production revocation service, active-root pointer update, deployment, merge, or Production mutation is established.
+
+
+## 10. R3 ROOT_KEY_ROTATED transaction orchestration — test-only A/B implementation
+
+**Shared event fixture identity**
+- Master_Brain: `docs/architecture/mbreg1-r3-root-rotation-event-v1-vectors.json`
+- Security Engine: `tests/fixtures/mbreg1-r3-root-rotation-event-v1-vectors.json`
+- Cloud Connector: `cloud-engineering-connector/test/fixtures/mbreg1-r3-root-rotation-event-v1-vectors.json`
+- Independently fetched Git blob SHA in all three repositories: `ff7bfd7e45143a6a5510f0ad4b1c9027021848df`.
+- Fixture is explicitly `test-vector-only`; it contains symbolic digests and no private key or real Witness signature.
+
+**Security Engine A — Python**
+- Draft PR: [#24](https://github.com/mohammadrezayaghoobi123-dev/master-brain-security-engine/pull/24).
+- Branch: `test/mbreg1-r3-rotation-event-a3-20261214`.
+- Latest exact tested HEAD: `f8c958892f01e8f6d42f56fe8a523ed3ef50a72e`.
+- CI run `49293067292`: success.
+- Python 3.11.18: 243 tests, 238 passed, 5 skipped, 0 failed.
+- Python 3.13.17: 243 tests, 238 passed, 5 skipped, 0 failed.
+- Initial CI run `49263905239` failed because the negative-test harness changed its checkpoint mutation after constructing the checkpoint. The harness now rebuilds the checkpoint after mutation; the regression test therefore exercises the intended altered checkpoint bytes.
+
+**Cloud Connector B — JavaScript**
+- Draft PR: [#697](https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/697).
+- Branch: `test/mbreg1-r3-rotation-event-b3-20261214`.
+- Latest exact tested HEAD: `d9073c66195c32ac81e6c9e6434b93609f7ac8d9`.
+- Connector CI run `49293083053`: success.
+- Node suite: 383 tests, 378 passed, 5 skipped, 0 failed.
+- Vitest: 27 test files passed.
+- `npm audit`: 0 vulnerabilities; syntax and Wrangler checks passed.
+- Initial CI run `49263913581` failed because `ROOT_ROTATION_FIELDS` was declared twice in the journal module. The duplicate declaration was removed.
+- Full-history secret scan for latest HEAD: run `49293083030` was still in progress at this evidence snapshot; no pass is claimed.
+- Staging post-deploy smoke is skipped because no deployment occurred.
+
+**Cross-language journal identity hardening**
+- Both languages now explicitly reject reuse of the same request ID for different transaction event types when the canonical candidate bytes differ.
+- Python regression is included in the exact-head CI above.
+- JavaScript journal key no longer partitions the same request ID by event type; a matching negative regression test is included in the exact-head CI above.
+- This is an idempotency/conflict rule only; it does not change the immutable monotonic partition key `(protocol, registryId, trustDomain)`.
+
+**Implemented test-only transaction properties**
+- Candidate construction requires validator-issued Trust Bundle, process-branded R3 admin authorization, and process-branded verified Witness head.
+- The active Witness root must equal the R2 old Root key; revision and payload digest are preserved; Witness sequence advances by exactly one.
+- Primary is called before Witness; Primary rejection prevents Witness and no activation schedule is returned.
+- Witness failure or checkpoint mismatch leaves the journal pending and unauthorized.
+- Exact retry reuses the same candidate; the Primary call is not repeated after the journal records Primary commit.
+- Only exact journal `BOTH_COMMITTED` plus a newly verified current Witness head with matching sequence and checkpoint digest can return a proposed activation schedule.
+- A superseded current head returns `SUPERSEDED` and no activation schedule.
+
+**Still unproven / not release-ready**
+- These are injected-adapter orchestration tests, not live provider tests. The JavaScript Durable Object journal test uses fake storage; the Python SQLite journal is local/dev recovery metadata and is not an independent anti-rollback authority.
+- No provider-backed signed Witness checkpoint verifier/read adapter, independent Witness operator or failure domain, Primary CAS adapter, live Durable Object namespace, crash/restore/PITR qualification, or cross-store linearizability is proven.
+- The orchestrator returns a proposed activation schedule only. It does not mutate an active-root pointer or prove downstream snapshot verifiers enforce old/new root eligibility at the activation revision.
+- The five existing deferred AT12 shared-vector scenarios remain deferred: primary restore below Witness, Witness restore below Primary, both stores restored below independent evidence, root-key rotation floor preservation in the legacy recovery matrix, and policy mismatch. They are not counted as passes by the R3 event fixture.
+- No deployment, merge, live key provisioning, activation, or Production mutation occurred.
