@@ -285,3 +285,32 @@ Consequently, a passing A/B primary-store test suite MUST NOT be reported as wit
 6. Run exact-head A/B CI and independent hostile review; test the provider only after provider qualification and explicit provisioning approval.
 
 **Security consequence:** current A/B verifier success proves root signature, freshness, identity/policy checks as implemented, and primary-store acceptance. It does not prove an independent witness accepted the same checkpoint. Production anti-rollback remains **NOT ESTABLISHED**.
+
+## 16. Implementation checkpoint — 2026-12-14 (supersedes the source-presence claims in §15)
+
+The exact-head source audit has advanced beyond the earlier baseline recorded in §15. The historical SHA values in §15 describe the pre-orchestration audit and MUST NOT be used as current source references.
+
+### Current implementation evidence
+
+- Security Engine PR #18, exact head `47e5923d7f79dbf3a1d800de0626e828fe4c4177`, adds `scripts/witness_transaction.py` and `scripts/witness_transaction_journal.py`. The authenticated adapter now supports an injected witness transaction, checkpoint-verification dependency, and journal. Independent witness is required by default; the explicit primary-only opt-out is limited to local/dev mode. Snapshot authorization is returned only after the journal confirms `BOTH_COMMITTED`.
+- A's `SQLiteWitnessTransactionJournal` provides local/dev durable transaction records, atomic transitions, exact request/candidate binding, idempotent finalization, and recovery after process/journal reconstruction. It is not an independent anti-rollback authority and remains vulnerable to host/database restore.
+- Cloud Connector PR #690, exact head `e15b0e0acf56ea6be77e66b01e43ef7fcc9ad5ee`, adds `security-gate-witness-transaction.js` and `security-gate-witness-transaction-journal.js`. The authenticated verifier now requires injected witness transaction configuration by default and returns a snapshot only after exact `BOTH_COMMITTED` journal finalization.
+- B's journal adapter includes a SQLite-backed Durable Object `transactionSync()` path and an asynchronous KV transaction fallback. Tests exercise fake storage implementations; no live Durable Object namespace, binding, deployment, or Cloudflare runtime qualification exists.
+- Both implementations require exact request identity on retry, preserve the primary-committed/witness-pending state on witness/checkpoint failure, and prevent a pending transaction from authorizing. The current implemented journal/orchestrator state subset is `NEW`, `PRIMARY_COMMITTED_WITNESS_PENDING`, and `BOTH_COMMITTED`; the full protocol's `UNKNOWN` and `RECONCILIATION_REQUIRED` operational recovery state machines are not yet established end-to-end.
+- Security Engine CI run `49183383986`: Python 3.11.18 and 3.13.17 unit-test jobs passed on the exact A head.
+- Cloud Connector CI run `49184197237`: Node tests, npm dependency audit, JavaScript syntax, and Wrangler configuration checks passed on the exact B head. Staging post-deploy smoke was skipped because no deployment occurred.
+- Cloud Connector full-history secret scan run `49184197304`: Gitleaks scanned 9,321 commits / approximately 27.68 MB and reported no leaks. Merge-resolution coverage reported 217 covered, 216 eligible, 0 unsupported, and 0 unscanned. Allowlist necessity remains `UNKNOWN / NECESSITY_NOT_RUN`.
+- Cloud Connector SonarCloud Quality Gate passed with zero new/open issues in the latest analysis. Reported new-code coverage was 0.0%; CI tests passed separately, but coverage ingestion is not integrated. Gitar's latest review had no open findings.
+
+### Remaining conformance and trust gaps
+
+1. The shared schema-v2 twelve-scenario fixture remains `PROPOSED_CONFORMANCE_VECTORS_NOT_YET_CONSUMED_BY_A_OR_B`. Passing local A/B tests do not establish shared fixture conformance.
+2. Witness and checkpoint verifier remain injected interfaces. There is no qualified live independent witness provider, no real signed-checkpoint verification against a deployed trust root, and no operational witness key custody.
+3. B's Durable Object journal path has only fake-storage tests. Live Cloudflare runtime semantics, binding configuration, deployment, and PITR restore behavior are unqualified. A's SQLite journal is local/dev only.
+4. No separate administrative account/organization boundary has been proven; no M-of-N witness or independently operated monitor quorum is deployed.
+5. The MBTG1 envelope identifier versus MBREG1 witness-transaction identifier boundary remains a compatibility issue requiring explicit tests; no wire-level rename is authorized.
+6. Restore divergence, correlated restore, namespace deletion/recreation, recovery authority, sequence fencing across downstream consumers, and the complete `UNKNOWN` / `RECONCILIATION_REQUIRED` workflow remain incomplete.
+
+### Current decision
+
+The A/B orchestration slice is implemented and exact-head CI-verified, but shared conformance and production anti-rollback are **NOT ESTABLISHED**. Both PRs remain draft/open/unmerged. No cloud resources, secrets, accounts, namespaces, spend, deployment, merge, or Main/Production mutation were performed.
