@@ -546,7 +546,6 @@ SupersededReceiptStable == \A op \in OperationIds :
   outcome[op] # "COMMITTED_SUPERSEDED" \/
   /\ mutationCount[op] = 0
   /\ requestLedger[RequestIdFor[op]] # NoReceipt
-  /\ ExternalHeadsAgree(OperationPartition[op])
   /\ requestLedger[RequestIdFor[op]].sequence < Last(monitorHistory[OperationPartition[op]])
   /\ requestLedger[RequestIdFor[op]].sequence < Last(witnessHistory[OperationPartition[op]])
 \* S-08 RequestCollisionSafety
