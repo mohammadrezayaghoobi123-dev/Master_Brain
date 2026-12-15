@@ -20,9 +20,9 @@ Acceptance requires a single authoritative owner per mutable state and immutable
 | Backend runtime baseline | Master_Brain / Main | `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Main API contract is v1.0.0; data contract still has template placeholders. |
 | Backend API contract | Master_Brain / candidate | `aac2aae8d038de47a43cef3777ad91d86b05c53f` | API contract v1.2.0 candidate; not active Main/Production evidence. |
 | MCP Hub | Master-Brain-MCP-Hub / PR #76 candidate | `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | API contract v1.2.0; revalidate exact-head CI before integration decisions. |
-| Scheduler / Task Admission | Chat-gpt / PR #599 | `8ae771ea27e8d91bc8c9cbe392f1e3895fb293cd` | Draft; 67 files, 367 commits. Current test/Gitleaks/Gitar passed; SonarCloud failed; staging smoke skipped. PR body contains historical verification SHAs. |
+| Scheduler / Task Admission | Chat-gpt / PR #599 | `74dc4b76ca70a6c85e16eb71a4701358f7701dde` | Draft; 68 files, 371 commits. Exact-head test and Gitleaks are IN_PROGRESS; allowlist integrity and Gitar passed; staging smoke skipped. SonarCloud result is not yet observed for this SHA. Prior SHA `8ae771e...` results do not transfer. |
 | Executor / bounded admission | Chat-gpt / PR #603 | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Draft; 53 files, 242 commits. `VERIFYING` correctly fails closed until signed manifest verification and independent durable read-back. Backend authorization and Artifact Registry are not operationally proven. |
-| Dashboard | Chat-gpt / PR #561 | `ff5645e6a5c313e4c3fa16fb50c2d9270a4aceab` | Draft; base is historical #603 SHA `a74f12f7103406afead5cb3bde10dbcc791efc61`, four commits behind current #603. Browser/accessibility/staging acceptance remains unproven. |
+| Dashboard | Chat-gpt / PR #561 | `ff5645e6a5c313e4c3fa16fb50c2d9270a4aceab` | Draft; base is historical #603 SHA `a74f12f7103406afead5cb3bde10dbcc791efc61`, not current #603 head `8e1776a...`. Parent synchronization and browser/accessibility/staging acceptance remain unproven. |
 | TenantDirectory | Chat-gpt / PR #611 | `c953b6ba5b47048927cd7dc8eb5112607bca5fcb` | Draft; separate control-plane candidate based on PR #605; does not establish Registry v15 terminal lifecycle. |
 | TenantRegistry | Chat-gpt / PR #618 | `d6997b6c728af3c21d1c2b41928575d64ecc8122` | Draft; v14 implementation candidate plus v15 reconciliation design. No v15 migration implementation or terminal ACK. |
 | Registry-bound Scheduler | Chat-gpt / PR #683 | `573b320cc683d7ff046c639c51730d485307a6e1` | Draft; claim linkage and immutable admission digest candidate; terminal receipt/Directory ACK/Scope Lock completion absent. |
@@ -99,3 +99,26 @@ Required credential: fine-grained PAT or GitHub App installation token scoped on
 - `UNKNOWN` is neither pass nor fail; it remains unknown until evidence exists.
 
 **Overall disposition: BLOCKED / NOT END-TO-END ACCEPTED.** This matrix is a control artifact, not proof that the listed gaps have been closed.
+
+
+## 8. Exact-head refresh — 2026-12-15 18:xx UTC
+
+This section supersedes earlier Scheduler (#599) and audit-PR verification references where they conflict with the exact heads below.
+
+| PR | Exact observed head | Current observed state | Evidence boundary |
+|---|---|---|---|
+| Master_Brain #35 audit | `87b63b954868d999c80161a64d220224fa30b2d3` | Draft/open/unmerged; changed files: 2. Quality Gate, Quality Gates, Organization Policy, structure, brief, test plan, capabilities, Runtime Build/PostgreSQL and Gitar all SUCCESS on this SHA. | Documentation and acceptance-matrix evidence only; not deployment proof. |
+| Master_Brain #52 conformance | `d7cab0d8d5ffa3a900698c0d1d6c0470be90e0d7` | Draft/open/unmerged. Unit 10/10 and runtime/PostgreSQL checks SUCCESS; both conformance job attempts FAIL at credential precondition. | Five-repository checkout and comparison are not completed; `CROSS_REPO_READ_TOKEN` remains absent/unavailable. |
+| Chat-gpt #599 Scheduler | `74dc4b76ca70a6c85e16eb71a4701358f7701dde` | Draft/open/unmerged; 68 files, 371 commits. Test and Gitleaks currently IN_PROGRESS; allowlist integrity and Gitar SUCCESS; staging smoke SKIPPED. | SonarCloud for this exact SHA not observed yet. Earlier SHA `8ae771e...` status is historical and cannot be carried forward. |
+| Chat-gpt #603 Executor | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Draft/open/unmerged; 53 files, 242 commits. | Candidate only; `VERIFYING` must remain fail-closed pending signed manifest and independent durable read-back. |
+| Chat-gpt #561 Dashboard | `ff5645e6a5c313e4c3fa16fb50c2d9270a4aceab` | Draft/open/unmerged; base `a74f12f...` is historical #603 head, not current #603 `8e1776a...`. | Do not rebase until Executor parent contract is frozen; browser, keyboard, screen-reader and responsive acceptance still unproven. |
+| Chat-gpt #618 TenantRegistry | `d6997b6c728af3c21d1c2b41928575d64ecc8122` | Draft/open/unmerged. | v14 candidate and v15 reconciliation design; migration from both v14 shapes not implemented/proven. |
+| Chat-gpt #683 Registry-bound Scheduler | `573b320cc683d7ff046c639c51730d485307a6e1` | Draft/open/unmerged; current-head branch checks reported successful, staging skipped. | No Registry terminal receipt, exact Directory ACK, or Scope Lock release proof. |
+| Chat-gpt #693 terminalization | `f90c0fa40232661b72e906bf4351c272bad3c0d9` | Draft/open/unmerged; documentation-only. | No runtime terminalization implementation. |
+
+### Refresh interpretation
+
+- PR #599 moved from `8ae771e...` to `74dc4b7...`; the old SHA's test/Sonar/Gitleaks evidence is not evidence for the new head.
+- PR #35's exact observed head has all listed checks complete and successful. This refresh commit will itself require a fresh exact-head run.
+- PR #52's private checkout remains the only explicit external-source credential blocker for its current Gate workflow. Do not convert a missing secret into a skip/pass.
+- No branch was merged, no Main/Production ref was changed, and no deployment or live migration was performed.

@@ -35,6 +35,17 @@ capabilities:
       - unit:check_capabilities
       - integration:full_ci_pipeline
 
+  - name: cross_repository_conformance
+    description: "Verifies immutable source pins and byte-identical protocol contracts across repositories"
+    mode: N/A
+    side_effect: false
+    criticality: BRAIN
+    consumer:
+      - CI
+    tests:
+      - unit:cross_repository_conformance
+      - integration:pinned_repository_vector_conformance
+
   - name: template_provision
     description: "Provides templates for new repositories"
     mode: N/A

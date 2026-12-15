@@ -7,6 +7,7 @@
 | Capability | Mode | Tests | Status |
 |------------|------|-------|--------|
 | policy_enforcement | N/A | unit, integration | Defined |
+| cross_repository_conformance | N/A | unit, integration | Defined |
 | template_provision | N/A | unit | Defined |
 
 ---
@@ -30,6 +31,25 @@
 | unit:check_project_brief | unit | Prüft check_project_brief.py Logik | `python -m pytest tests/test_check_project_brief.py` |
 | unit:check_capabilities | unit | Prüft check_capabilities.py Logik | `python -m pytest tests/test_check_capabilities.py` |
 | integration:full_ci_pipeline | integration | Prüft gesamte CI Pipeline | GitHub Actions Workflow Run |
+
+---
+
+### cross_repository_conformance
+
+**Beschreibung:** Verifies pinned repository commits, Git blob object IDs, and byte-identical protocol vectors without executing external repository code.
+
+**Mode:** N/A (CI-Governance-Control)
+
+**Required Tests:**
+- `unit:` Tests
+- `integration:` Tests
+
+**Test-Definitionen:**
+
+| Test ID | Kategorie | Beschreibung | Command |
+|---------|-----------|--------------|---------|
+| unit:cross_repository_conformance | unit | Validates exact commit pins, blob IDs, path containment, duplicate IDs and byte equivalence | `python -m unittest discover -s tests/ci -p "test_cross_repository_conformance.py" -v` |
+| integration:pinned_repository_vector_conformance | integration | Checks pinned Chat-gpt and Security Engine MBREG1 vectors | `python scripts/ci/check_cross_repository_conformance.py --manifest contracts/cross_repository_sources.json --workspace .` |
 
 ---
 
