@@ -46,6 +46,21 @@ capabilities:
       - unit:template_valid_markdown
       - unit:template_no_todos
 
+  - name: brain_api_runtime
+    description: "Provides the canonical BrainEntry HTTP API backed by PostgreSQL; legacy Memory API remains a separate storage surface"
+    mode: HTTP
+    side_effect: true
+    criticality: BRAIN
+    consumer:
+      - API
+      - Master-Brain-MCP-Hub
+    tests:
+      - unit:api_token_fail_closed
+      - http:canonical_brain_entry_contract
+      - readback:brain_entry_persisted
+      - integration:postgresql_brain_api_contract
+      - integration:hub_backend_compatibility
+
 # Beispiel für ein Runtime-Capability (Referenz für andere Repos):
 #
 #  - name: user_create
