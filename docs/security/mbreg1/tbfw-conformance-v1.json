@@ -1609,11 +1609,11 @@
           "registryId": "registry-alpha",
           "trustDomain": "production-trust",
           "policyId": "policy-v1",
-          "version": 7,
-          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "sequence": 12,
-          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-          "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          "version": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "sequence": 13,
+          "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         },
         "candidate": {
           "authorityId": "tba-main-v1",
@@ -1621,15 +1621,15 @@
           "registryId": "registry-alpha",
           "trustDomain": "production-trust",
           "policyId": "policy-v1",
-          "version": 8,
-          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          "version": 9,
+          "payloadDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
         },
         "requestId": "iso-023-request",
         "requestDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         "tbaSignature": "SYMBOLIC_VALID_SIGNATURE",
         "expectedHeadProof": "SYMBOLIC_VALID_HEAD_PROOF",
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
-        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "expectedCheckpointProofDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
           "authorityId": "tba-main-v1",
@@ -1637,16 +1637,16 @@
           "registryId": "registry-alpha",
           "trustDomain": "production-trust",
           "policyId": "policy-v1",
-          "version": 7,
-          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "sequence": 12,
-          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-          "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          "version": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "sequence": 13,
+          "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         },
         "priorRequest": {
           "requestId": "iso-023-request",
           "requestDigest": "3333333333333333333333333333333333333333333333333333333333333333",
-          "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "bundleVersion": 8,
           "sequence": 13
         }
@@ -1657,14 +1657,14 @@
         "authorizationAllowed": false,
         "incidentClassification": "REQUEST_ID_REUSE_WITH_DIFFERENT_BYTES",
         "versionFloor": {
-          "version": 7,
-          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "sequence": 12
+          "version": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "sequence": 13
         },
         "failClosed": true,
         "writeFrozen": false
       },
-      "notes": "Deterministic declarative conformance case. Symbolic signatures/proofs are not cryptographic execution evidence."
+      "notes": "The request ID already has a committed sequence-13 receipt. The incoming request uses the same ID but a different canonical request digest and different candidate bytes; collision rejection must occur without changing the existing head or receipt."
     },
     {
       "id": "ISO-024",
@@ -1721,7 +1721,7 @@
         "priorRequest": {
           "requestId": "iso-024-original-request",
           "requestDigest": "4444444444444444444444444444444444444444444444444444444444444444",
-          "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "bundleVersion": 8,
           "sequence": 13
         }
@@ -1742,7 +1742,7 @@
         "sameReceipt": true,
         "additionalRetryMutationCount": 0
       },
-      "notes": "Deterministic declarative conformance case. Symbolic signatures/proofs are not cryptographic execution evidence."
+      "notes": "The original version-8 request receipt is at sequence 13. The current version-9 head at sequence 14 links to that exact sequence-13 event digest; exact retry returns the immutable original receipt as superseded without a new event."
     }
   ],
   "globalAssertions": [
