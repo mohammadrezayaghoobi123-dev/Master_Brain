@@ -205,3 +205,17 @@ This section supersedes earlier pending/stale CI notes only where the exact SHA 
 5. **No authorized Main/Production integration:** all relevant candidates remain Draft/open/unmerged; no deployment or production data-path proof is implied.
 
 **Updated overall status:** `BLOCKED — CANDIDATE CI AND CROSS-LANGUAGE VECTORS IMPROVED; MAIN INTEGRATION, DEPLOYMENT PROVENANCE, INDEPENDENT WITNESS/ANCHOR, AND BRANCH-PROTECTION ENFORCEMENT REMAIN UNKNOWN.`
+
+
+## Cross-Repository Conformance Gate — implementation candidate 2026-12-15
+
+- New Draft PR #52: `feat/cross-repository-conformance-gate-20261215-main`, exact current head `5191ce241113287d1b0502b41dd207c4e479549d`, based directly on Main `489d086d38f46165084c7b6c5bf918be83f9fa0a`.
+- The gate pins immutable snapshots for Chat-gpt, Security Engine, MCP Hub, Backend API contract candidate, and Backend runtime/migration.
+- It checks Git origin identity, exact checkout commit, Git blob IDs, required API contract markers, and byte-identical MBREG1 vectors. It reads selected source files only and does not execute external repository code.
+- Exact-head unit run `49561687669`: 8 focused tests PASS, including rejection of wrong commit, wrong origin, wrong blob, missing required contract marker, path traversal, duplicate source IDs and divergent vector bytes.
+- Exact-head organization policy `49561687551`, PR Quality `49561687640`, Quality Gate `49561687418`, and Runtime/PostgreSQL CI `49561687595`: SUCCESS.
+- End-to-end source checkout job fails closed because Actions secret `CROSS_REPO_READ_TOKEN` is not configured. Security Engine is private; the gate does not skip it or claim it verified. Required credential: read-only Contents access to `mohammadrezayaghoobi123-dev/master-brain-security-engine`.
+- This candidate verifies source identity and declared contract/vector conformance only. It does not establish deployed runtime identity, production Witness/Anchor independence, provider anti-rollback, or full Task→Artifact→Ledger→Scheduler→Executor→Dashboard acceptance.
+- PR #52 remains Draft/open/unmerged. No Main/Production mutation, merge, or deployment.
+
+**Updated overall status remains BLOCKED** until the private-source credential is configured, the full conformance job passes, and the wider end-to-end integration/deployment evidence gaps are closed.
