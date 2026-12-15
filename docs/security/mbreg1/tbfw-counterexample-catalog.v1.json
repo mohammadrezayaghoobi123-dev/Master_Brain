@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "CE-S09-001",
+      "property_id": "S-09",
+      "invariant": "EqualVersionDeterminism",
+      "status": "RESOLVED_IN_MODEL",
+      "discovered_in": {
+        "workflow_run_id": "49428158201",
+        "commit_sha": "f73c802906d02d43e55691c2060060f47f4368eb",
+        "run_url": "https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/actions/runs/49428158201",
+        "distinct_states_before_violation": 1186
+      },
+      "minimized_trace": [
+        {
+          "state": 1,
+          "action": "Init",
+          "observation": "Partition p1 is OPEN; local, monitor and Registry Witness heads equal the genesis tuple."
+        },
+        {
+          "state": 2,
+          "action": "Submit(equalDifferent)",
+          "observation": "An equal-version candidate with a different payload digest becomes pending."
+        },
+        {
+          "state": 3,
+          "action": "Apply(equalDifferent)",
+          "observation": "Outcome becomes VERSION_EQUIVOCATION; mutationCount remains 0; freeze becomes FROZEN_EQUIVOCATION."
+        },
+        {
+          "state": 4,
+          "action": "InjectDivergence(p1)",
+          "observation": "The old transition overwrote the freeze with FROZEN_DIVERGENT while the operation outcome remained VERSION_EQUIVOCATION."
+        }
+      ],
+      "violated_property": "S-09 required VERSION_EQUIVOCATION to retain FROZEN_EQUIVOCATION; the fourth transition changed the partition freeze classification.",
+      "root_cause": "Freeze reasons were mutable and later fault-injection transitions could overwrite an earlier terminal security classification.",
+      "correction": "FreezeReject now preserves the first non-OPEN freeze and its incident. RestoreLocal, RestoreMonitorCheckpoint, RestoreWitness and InjectDivergence are enabled only from OPEN or FROZEN_UNWITNESSED.",
+      "regression_evidence": {
+        "workflow_run_id": "49543877677",
+        "commit_sha": "a7fedf29a08003584185d3b57e732829a87c1822",
+        "status": "PASS",
+        "run_url": "https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/actions/runs/49543877677"
+      }
+    },
+    {
+      "id": "CE-SUPERSEDED-001",
+      "property_id": "AUX-01",
+      "invariant": "SupersededReceiptStable",
+      "status": "RESOLVED_IN_MODEL",
+      "discovered_in": {
+        "workflow_run_id": "49430616250",
+        "commit_sha": "20994c05bf953fcf068b3336b7a4a6a7b161ffac",
+        "run_url": "https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/actions/runs/49430616250"
+      },
+      "minimized_trace": [
+        {
+          "state": 1,
+          "action": "Init",
+          "observation": "p1 begins at the genesis head with equal local, monitor and Registry Witness heads."
+        },
+        {
+          "state": 2,
+          "action": "LocalCommit(advance1) and external publication",
+          "observation": "Request req1 commits at sequence 13 and is confirmed by monitor and witness."
+        },
+        {
+          "state": 3,
+          "action": "LocalCommit(advance2) and external publication",
+          "observation": "A newer request commits at sequence 14; the original req1 receipt remains immutable."
+        },
+        {
+          "state": 4,
+          "action": "ResolveExisting(retry1)",
+          "observation": "The exact retry returns COMMITTED_SUPERSEDED based on the then-current external head."
+        },
+        {
+          "state": 5,
+          "action": "RestoreLocal/RestoreMonitorCheckpoint/RestoreWitness",
+          "observation": "A later restore can make current heads diverge or local head stale while monotonic external history retains the higher sequence."
+        }
+      ],
+      "violated_property": "The original stability predicate compared the historical superseded receipt to mutable current local/external head state; later restore could make a previously valid response appear invalid.",
+      "root_cause": "The model conflated a historical idempotent response with current freshness. The old retry branch also consulted the local head alone, which is not an authoritative floor after restore.",
+      "correction": "ResolveExisting now emits COMMITTED_SUPERSEDED only when monitor and Registry Witness heads agree and both monotonic external floors exceed the receipt sequence. SupersededReceiptStable checks those retained monotonic histories, not mutable local state.",
+      "regression_evidence": {
+        "workflow_run_id": "49543877677",
+        "commit_sha": "a7fedf29a08003584185d3b57e732829a87c1822",
+        "status": "PASS",
+        "run_url": "https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/actions/runs/49543877677"
+      }
+    },
+    {
+      "id": "CE-LIVENESS-001",
+      "property_id": "ExplicitActivationPathReachable",
+      "invariant": "RootActivationRequiresExplicitAuthorization",
+      "status": "RESOLVED_IN_MODEL",
+      "discovered_in": {
+        "workflow_run_id": "49543265998",
+        "commit_sha": "1fc0b57748ddf07d5233aea0a240e95e1ad38a68",
+        "run_url": "https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/actions/runs/49543265998"
+      },
+      "minimized_trace": [
+        {
+          "state": 1,
+          "action": "Init",
+          "observation": "rootActivated[p1] is FALSE; rotationGood is NOT_SUBMITTED; no rotation admission exists."
+        },
+        {
+          "state": 2,
+          "action": "Stuttering",
+          "observation": "Without weak fairness for Submit(op), a behavior can stutter forever and never create the pending rotation request, so activation reachability is not guaranteed."
+        }
+      ],
+      "violated_property": "ExplicitActivationPathReachable was false on a stuttering behavior because the request-admission transition was not fair.",
+      "root_cause": "The liveness spec assumed fairness for Apply and ActivateRoot but omitted fairness for the preceding Submit action.",
+      "correction": "LivenessSpec now includes WF_vars(Submit(op)) for each operation, followed by weak fairness for Apply and ActivateRoot; the activation configuration checks the full path.",
+      "regression_evidence": {
+        "workflow_run_id": "49543877677",
+        "commit_sha": "a7fedf29a08003584185d3b57e732829a87c1822",
+        "status": "PASS",
+        "run_url": "https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/actions/runs/49543877677"
+      }
+    }
+  ],
+  "review_findings": [
+    {
+      "id": "RF-S19-VACUOUS-001",
+      "source": "Gitar review on PR #47",
+      "status": "RESOLVED_IN_MODEL",
+      "resolution": "Replaced vacuous NoRootActivation with RootActivationRequiresExplicitAuthorization, added ActivateRoot as the only writer, and proved explicit activation reachability in MC-ROOT-ACTIVATION."
+    },
+    {
+      "id": "RF-S19-AUTH-SET-001",
+      "source": "Gitar review on PR #47",
+      "status": "RESOLVED_IN_MODEL",
+      "resolution": "Changed set indexing to membership and removed the duplicate activation invariant from the activation config."
+    },
+    {
+      "id": "RF-EVIDENCE-STALE-001",
+      "source": "Gitar review on PR #47",
+      "status": "RESOLVED_BY_SOURCE_BLOB_PINNING",
+      "resolution": "Manifest now pins verified source commit plus exact Git blob IDs for model and every config; CI recomputes those Git blob IDs against current checkout so evidence-only commits cannot silently change the model."
+    }
+  ]
+}
