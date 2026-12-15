@@ -128,6 +128,20 @@ class TbfwReferenceOracleTests(unittest.TestCase):
                 actual = self.evaluate(case["input"], case["stimulus"])
                 self.assertEqual("ACCEPTED", actual["outcome"])
 
+    def test_partial_restore_is_rejected_until_every_ordinary_store_matches_checkpoint(self):
+        case = copy.deepcopy(self.vectors["ISO-019"])
+        env = case["stimulus"]["environment"]
+
+        # Restore only TBFW; Registry Witness remains behind the independent floor.
+        env["tbfwHead"] = copy.deepcopy(env["independentCheckpointHead"])
+
+        actual = self.evaluate(case["input"], case["stimulus"])
+        self.assertEqual("ROLLBACK_DETECTED", actual["outcome"])
+        self.assertEqual("TRUST_WITNESS_ROLLBACK_DETECTED", actual["incidentClassification"])
+        self.assertTrue(actual["failClosed"])
+        self.assertTrue(actual["writeFrozen"])
+        self.assertEqual(0, actual["tbfwLogicalMutationCount"])
+
     def test_oracle_result_is_independent_of_expected_assertion_payload(self):
         vector = copy.deepcopy(self.vectors["ISO-001"])
         first = self.evaluate(vector["input"], vector["stimulus"])
