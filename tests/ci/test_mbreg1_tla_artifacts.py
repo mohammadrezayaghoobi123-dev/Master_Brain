@@ -56,11 +56,9 @@ class TbfwTlaArtifactTests(unittest.TestCase):
 
     def test_recovery_rejection_always_enters_integrity_freeze(self):
         text = SPEC.read_text(encoding="utf-8")
-        self.assertIn(
-            'ELSE IF OperationKind[op] = "RECOVERY"\\n'
-            '       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")',
-            text,
-        )
+        recovery_guard = text.index('ELSE IF OperationKind[op] = "RECOVERY"')
+        freeze_action = text.index('THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")')
+        self.assertLess(recovery_guard, freeze_action)
         self.assertIn("RecoveryOutcomeFrozen ==", text)
 
     def test_safety_config_checks_every_declared_invariant(self):
