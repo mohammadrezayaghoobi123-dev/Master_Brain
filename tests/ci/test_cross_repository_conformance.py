@@ -142,6 +142,27 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ConformanceError, "duplicate source id"):
             verify_manifest(self.manifest_path, self.root)
 
+    def test_rejects_wrong_protocol_identifier(self) -> None:
+        self.manifest["equivalence_groups"][0]["protocol"] = "MBREG1-WITNESS-CHECKPOINT-V2"
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "protocol mismatch"):
+            verify_manifest(self.manifest_path, self.root)
+
+    def test_rejects_missing_pinned_file(self) -> None:
+        target = self.chat_dir / "vectors/protocol.json"
+        target.unlink()
+        subprocess.run(
+            ["git", "-C", str(self.chat_dir), "rm", "-q", "vectors/protocol.json"],
+            check=True,
+        )
+        subprocess.run(["git", "-C", str(self.chat_dir), "commit", "-qm", "remove pinned file"], check=True)
+        self.manifest["sources"][0]["commit"] = subprocess.check_output(
+            ["git", "-C", str(self.chat_dir), "rev-parse", "HEAD"], text=True
+        ).strip()
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "pinned file missing"):
+            verify_manifest(self.manifest_path, self.root)
+
 
 if __name__ == "__main__":
     unittest.main()
