@@ -1,4 +1,5 @@
 ---- MODULE TBFWStateMachine ----
+\* Normative candidate baseline: MBREG1 TBFW contract PR #45 at 4f61da11de12a051ac3b8167c73956ce372b8d37.
 EXTENDS Naturals, FiniteSets, Sequences, TLC
 
 CONSTANTS
