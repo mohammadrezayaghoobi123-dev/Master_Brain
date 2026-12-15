@@ -27,7 +27,8 @@ WORKFLOW = ROOT / ".github" / "workflows" / "tbfw-formal-verification.yml"
 
 def git_blob_sha(path):
     data = path.read_bytes()
-    return hashlib.sha1(f"blob {len(data)}\\0".encode("utf-8") + data).hexdigest()
+    header = b"blob " + str(len(data)).encode("ascii") + bytes([0])
+    return hashlib.sha1(header + data).hexdigest()
 
 INVARIANTS = [
     "TypeOK",
