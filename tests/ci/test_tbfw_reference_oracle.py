@@ -93,7 +93,7 @@ class TbfwReferenceOracleTests(unittest.TestCase):
                 env = case["stimulus"]["environment"]
                 for name in store_names:
                     env[name] = copy.deepcopy(env["independentCheckpointHead"])
-                actual = evaluate(case["input"], case["stimulus"])
+                actual = self.evaluate(case["input"], case["stimulus"])
                 self.assertEqual("ACCEPTED", actual["outcome"])
 
     def test_oracle_result_is_independent_of_expected_assertion_payload(self):
