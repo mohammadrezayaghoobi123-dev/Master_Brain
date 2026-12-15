@@ -1,0 +1,115 @@
+import json
+import re
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+MBREG1 = ROOT / "docs" / "security" / "mbreg1"
+FIXTURE_PATH = MBREG1 / "tbfw-conformance-v1.json"
+SCHEMA_PATH = MBREG1 / "tbfw-conformance-v1.schema.json"
+CONTRACT_PATH = MBREG1 / "tbfw-provider-neutral-contract.v1.md"
+
+
+def load_artifacts():
+    return (
+        json.loads(FIXTURE_PATH.read_text(encoding="utf-8")),
+        json.loads(SCHEMA_PATH.read_text(encoding="utf-8")),
+        CONTRACT_PATH.read_text(encoding="utf-8"),
+    )
+
+
+class TbfwConformanceArtifactTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fixture, cls.schema, cls.contract = load_artifacts()
+        cls.vectors = {vector["id"]: vector for vector in cls.fixture["vectors"]}
+
+    def test_fixture_has_24_unique_ordered_vectors(self):
+        self.assertEqual(24, self.fixture["vectorCount"])
+        self.assertEqual(24, len(self.fixture["vectors"]))
+        self.assertEqual(
+            [f"ISO-{number:03d}" for number in range(1, 25)],
+            [vector["id"] for vector in self.fixture["vectors"]],
+        )
+        self.assertEqual(24, len(self.vectors))
+
+    def test_expected_outcomes_are_closed_and_documented(self):
+        expected_schema = self.schema["$defs"]["vector"]["properties"]["expected"]
+        outcomes = expected_schema["properties"]["outcome"]["enum"]
+        self.assertEqual(len(outcomes), len(set(outcomes)))
+        self.assertTrue(all(vector["expected"]["outcome"] in outcomes
+                            for vector in self.fixture["vectors"]))
+        documented = set(re.findall(r"^\\| `([A-Z_]+)` \\|", self.contract, re.MULTILINE))
+        self.assertTrue(set(outcomes).issubset(documented))
+
+    def test_expected_head_binds_complete_head_and_checkpoint_proof(self):
+        input_schema = self.schema["$defs"]["vector"]["properties"]["input"]
+        self.assertIn("requestDigest", input_schema["required"])
+        self.assertIn("expectedCheckpointProofDigest", input_schema["required"])
+        self.assertEqual({"$ref": "#/$defs/head"}, input_schema["properties"]["expectedHead"])
+        required_head_fields = set(self.schema["$defs"]["head"]["required"])
+        for vector in self.fixture["vectors"]:
+            self.assertEqual(required_head_fields, set(vector["input"]["expectedHead"]))
+            self.assertEqual(vector["input"]["currentHead"], vector["input"]["expectedHead"])
+            self.assertRegex(vector["input"]["expectedCheckpointProofDigest"], r"^[0-9a-f]{64}$")
+            self.assertTrue(vector["input"]["requestDigest"])
+
+    def test_exact_retry_reuses_same_request_id_and_digest(self):
+        vector = self.vectors["ISO-007"]
+        self.assertEqual(vector["input"]["requestId"], vector["input"]["retry"]["requestId"])
+        self.assertEqual(vector["input"]["requestDigest"], vector["input"]["retry"]["requestDigest"])
+        self.assertEqual("IDEMPOTENT_RETRY", vector["expected"]["outcome"])
+        self.assertEqual(0, vector["expected"]["additionalRetryMutationCount"])
+        self.assertTrue(vector["expected"]["sameReceipt"])
+
+    def test_unwitnessed_local_commit_is_frozen_and_not_a_verified_head(self):
+        vector = self.vectors["ISO-021"]
+        self.assertEqual("COMMITTED_UNWITNESSED", vector["expected"]["outcome"])
+        self.assertEqual("COMMITTED_UNWITNESSED", vector["expected"]["afterCommitStatus"])
+        self.assertEqual(1, vector["expected"]["tbfwLogicalMutationCount"])
+        self.assertTrue(vector["expected"]["partitionWriteFrozen"])
+        self.assertFalse(vector["expected"]["verifiedCurrentHead"])
+        self.assertFalse(vector["expected"]["authorizationAllowed"])
+
+    def test_equal_version_equal_digest_is_read_only_idempotency(self):
+        vector = self.vectors["ISO-022"]
+        self.assertEqual(7, vector["input"]["candidate"]["version"])
+        self.assertEqual(
+            vector["input"]["currentHead"]["payloadDigest"],
+            vector["input"]["candidate"]["payloadDigest"],
+        )
+        self.assertEqual("IDEMPOTENT", vector["expected"]["outcome"])
+        self.assertEqual(0, vector["expected"]["tbfwLogicalMutationCount"])
+        self.assertTrue(vector["expected"]["sameReceipt"])
+
+    def test_request_id_collision_binds_changed_bytes_to_prior_receipt(self):
+        vector = self.vectors["ISO-023"]
+        prior = vector["input"]["priorRequest"]
+        self.assertEqual(vector["input"]["requestId"], prior["requestId"])
+        self.assertNotEqual(vector["input"]["requestDigest"], prior["requestDigest"])
+        self.assertEqual("REQUEST_ID_COLLISION", vector["expected"]["outcome"])
+        self.assertEqual(0, vector["expected"]["tbfwLogicalMutationCount"])
+
+    def test_superseded_retry_returns_original_receipt_without_mutation(self):
+        vector = self.vectors["ISO-024"]
+        prior = vector["input"]["priorRequest"]
+        self.assertEqual(vector["input"]["requestId"], prior["requestId"])
+        self.assertEqual(vector["input"]["requestDigest"], prior["requestDigest"])
+        self.assertLess(prior["receipt"]["head"]["version"], vector["input"]["currentHead"]["version"])
+        self.assertEqual("COMMITTED_SUPERSEDED", vector["expected"]["outcome"])
+        self.assertEqual(0, vector["expected"]["tbfwLogicalMutationCount"])
+        self.assertTrue(vector["expected"]["sameReceipt"])
+        self.assertTrue(vector["expected"]["originalReceiptPreserved"])
+
+    def test_specialized_scenarios_use_stable_protocol_outcomes(self):
+        self.assertEqual("CAS_CONFLICT_ONE_WINNER", self.vectors["ISO-006"]["expected"]["outcome"])
+        self.assertEqual("DIVERGENCE", self.vectors["ISO-015"]["expected"]["outcome"])
+        self.assertEqual("RECOVERY_DECREMENT_REJECTED", self.vectors["ISO-016"]["expected"]["outcome"])
+        self.assertEqual("REVOKED_KEY_REJECTED", self.vectors["ISO-017"]["expected"]["outcome"])
+        self.assertEqual("EXACT_HEAD_BINDING_REQUIRED", self.vectors["ISO-018"]["expected"]["outcome"])
+        self.assertEqual("ROLLBACK_DETECTED", self.vectors["ISO-019"]["expected"]["outcome"])
+
+
+if __name__ == "__main__":
+    unittest.main()
