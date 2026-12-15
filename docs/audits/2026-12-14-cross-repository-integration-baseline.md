@@ -306,3 +306,8 @@ Added `docs/CONTRACTS/API_DATA_RECONCILIATION_2026-12-15.md` as a source-pinned 
 - Chat-gpt PRs #599, #603, #561, #611, #618, #683 and #693 remain Draft/open/unmerged at the exact heads and bases recorded in the acceptance matrix. Dashboard #561 is still based on historical Executor SHA a74f12f..., not current #603 SHA 8e1776a.... TenantRegistry v15 migration and terminalization remain unproven.
 - Security Engine PR #29 current observed head is 8096f02cea7cff13052065cdfd16fdf48610cf99, Draft/open/unmerged. The code-level verifier tests do not establish live independent witness provider, operator separation or key custody.
 - No Main/Production ref changed; no merge, deployment, secret provisioning, live migration or operational key change occurred.
+
+
+## Contract consumer-pin correction — 2026-12-15
+
+Backend PR #21 was updated atomically at exact HEAD `991ad8cc841db43c6675c36d1221c274f34f86b6`: `CONTRACTS/api_contract.md` now references Hub PR #76 candidate commit `85b61175b039247b52a3cf76baa1a7f05b8a7fd6`, replacing the stale Hub Main reference. The PR remains Draft/open/unmerged and its new exact-head CI is queued/in progress. The candidate reference is corrected; activation and deployed conformance are not implied.

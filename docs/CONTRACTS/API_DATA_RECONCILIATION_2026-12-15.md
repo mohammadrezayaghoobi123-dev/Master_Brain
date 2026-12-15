@@ -29,7 +29,7 @@ These immutable source snapshots do not prove deployed revision identity, produc
 | Hub API contract | 1.2.0 | Documents Hub↔Backend API semantics, response validation, semantic 501 and stats nullability. | CONSUMER CONTRACT CANDIDATE |
 | Hub Data contract | 1.2.1 | Defines BrainEntry domain shape and Hub-local SQLite dedup state machine; explicitly excludes external Backend DB schema. | DOMAIN + LOCAL DEDUP CONTRACT |
 
-**Traceability defect:** the Backend v1.2.0 candidate header references Hub consumer commit `07c0a5c392a50fbd1b4adde93be033f406e76243`, whereas the cross-repository manifest pins Hub commit `85b61175b039247b52a3cf76baa1a7f05b8a7fd6`. The current pinned Hub API and type artifacts were inspected and match the v1.2 domain fields described below, but the candidate's consumer-baseline metadata is stale. Correct it in a separate reviewed contract change; do not silently rewrite history.
+**Traceability correction (Draft candidate):** Backend PR #21 now pins the consumer baseline to Hub PR #76 candidate commit `85b61175b039247b52a3cf76baa1a7f05b8a7fd6`. This was committed as `991ad8cc841db43c6675c36d1221c274f34f86b6` on 2026-12-15. PR #21 and PR #76 both remain Draft/open/unmerged; this fixes the candidate's source reference but does not activate the contract or establish deployed conformance.
 
 ## 3. API/domain conformance matrix
 
