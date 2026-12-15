@@ -289,3 +289,10 @@ This update supersedes earlier Scheduler (#599) status rows that refer to prior 
 Owner-scope correction in Chat-gpt PR #603: all contradictory optional/deferred OpenClaw language in its description was replaced with the current owner decision that OpenClaw is excluded from Master Brain architecture, dependency, integration and acceptance scope. This was a PR-description-only change.
 
 **Disposition remains BLOCKED / NOT END-TO-END ACCEPTED.** No Main/Production mutation, merge, live migration, secret provisioning or deployment was performed.
+
+
+## Backend API/Data contract reconciliation — 2026-12-15
+
+Added `docs/CONTRACTS/API_DATA_RECONCILIATION_2026-12-15.md` as a source-pinned audit artifact. It distinguishes generic Backend Main v1.0 templates from the v1.2.0 candidate, records exact runtime/schema/Hub blobs, identifies stale consumer-baseline metadata, separates BrainEntry from legacy Memory and Hub-local SQLite, and defines falsifiable acceptance tests. No Main contract or runtime was modified.
+
+**Classification:** source-level BrainEntry API/domain alignment provisionally supported; Main documentation canonicalization open; deployed conformance unknown; Task/Artifact/platform integration not accepted.
