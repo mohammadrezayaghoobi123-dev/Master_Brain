@@ -489,6 +489,7 @@ RequestIdempotency == \A op \in OperationIds :
 \* S-08 RequestCollisionSafety
 RequestCollisionSafety == \A op \in OperationIds :
  outcome[op] = "REQUEST_ID_COLLISION" => mutationCount[op] = 0
+RetryNoMutation == RequestIdempotency /\ RequestCollisionSafety
 \* S-09 EqualVersionDeterminism
 EqualVersionDeterminism == \A op \in OperationIds :
  outcome[op] = "VERSION_EQUIVOCATION" =>
