@@ -105,3 +105,26 @@ This gate validates the OpenAPI contract and MBREG1-specific schema invariants. 
 6. SPKI pinning is implemented.
 
 The CI gate is a specification-integrity control, not operational Witness evidence. R4 activation readiness remains UNKNOWN.
+
+
+## 6. Atomic strong-ETag response hardening — exact-head update
+
+A second failure-first pass extended the contract beyond requiring the presence of response ETags: GET 200 and PUT 200/204 now require the exact strong-ETag schema pattern, preventing weak ETags or unvalidated response tokens from being described as valid CAS validators.
+
+The OpenAPI document was reconstructed as one canonical document after an intermediate edit introduced invalid YAML. Final structural readback confirmed exactly one `paths` root and one `components` root, and four strong-ETag pattern declarations (GET response, PUT If-Match, PUT 200 response, PUT 204 response).
+
+Additional regression coverage:
+- Weak GET 200 ETag schema is rejected.
+- Missing strong ETag schema on PUT 200 is rejected.
+- Missing strong ETag schema on PUT 204 is rejected.
+
+Exact final verified candidate:
+- SHA: `7a898f5d9fda1ecbecbe125e5fb2c9b0148380da`.
+- Workflow run: `49639427405`.
+- Job: `152881969678`.
+- Conclusion: **SUCCESS**.
+- Six regression tests passed, zero failed.
+- Full semantic OpenAPI 3.1 validation passed.
+- CLI: `MBREG1 OpenAPI validation PASS (OpenAPI 3.1.0)`.
+
+The earlier failed runs in this hardening cycle were not suppressed: they exposed malformed YAML, missing strong-ETag response constraints, and test-fixture assumptions. Those defects were corrected before the exact-head green run above.
