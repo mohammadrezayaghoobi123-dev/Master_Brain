@@ -66,6 +66,7 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertIn("SPECIFICATION LivenessSpec", text)
         self.assertIn("PROPERTY EventuallyWitnessed", text)
         self.assertIn("PROPERTY ExactRetryTerminates", text)
+        self.assertIn("OperationIds = {\"advance1\", \"retry1\"}", text)
 
     def test_toolchain_is_content_pinned_to_official_stable_release(self):
         data = json.loads(TOOLCHAIN.read_text(encoding="utf-8"))
