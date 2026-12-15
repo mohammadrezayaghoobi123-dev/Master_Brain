@@ -300,15 +300,13 @@ ApplyAdvance(op) ==
   ELSE IF monitorCheckpoint[p].head # head[p] \/ witnessHead[p] # head[p] \/ freeze[p] # "OPEN"
        THEN FreezeReject(op, "FRESHNESS_PROOF_UNAVAILABLE",
             IF freeze[p] = "OPEN" THEN "FROZEN_FRESHNESS_UNAVAILABLE" ELSE freeze[p])
-  ELSE IF OperationKind[op] = "RECOVERY"
-       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
   ELSE IF CandidateVersionFor[op] < head[p].version
        THEN Reject(op, "VERSION_ROLLBACK")
   ELSE IF CandidateVersionFor[op] = head[p].version /\ CandidateDigestFor[op] = head[p].payloadDigest
        THEN Reject(op, "IDEMPOTENT")
   ELSE IF CandidateVersionFor[op] = head[p].version /\ CandidateDigestFor[op] # head[p].payloadDigest
        THEN FreezeReject(op, "VERSION_EQUIVOCATION", "FROZEN_EQUIVOCATION")
-  ELSE IF OperationKind[op] = "RECOVERY"
+  ELSE IF OperationKind[op] = "RECOVERY" /\ CandidateVersionFor[op] # head[p].version
        THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
   ELSE IF CandidateVersionFor[op] > head[p].version /\ OperationKind[op] = "ADVANCE"
        THEN LocalCommit(op)
