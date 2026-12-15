@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 import unittest
@@ -54,6 +55,20 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
             self.assertEqual(required_head_fields, set(vector["input"]["expectedHead"]))
             self.assertEqual(vector["input"]["currentHead"], vector["input"]["expectedHead"])
             self.assertRegex(vector["input"]["expectedCheckpointProofDigest"], r"^[0-9a-f]{64}$")
+            proof = vector["input"]["expectedCheckpointProof"]
+            self.assertEqual(head["authorityId"], proof["partition"]["authorityId"])
+            self.assertEqual(head["protocol"], proof["partition"]["protocol"])
+            self.assertEqual(head["registryId"], proof["partition"]["registryId"])
+            self.assertEqual(head["trustDomain"], proof["partition"]["trustDomain"])
+            self.assertEqual(head["policyId"], proof["partition"]["policyId"])
+            self.assertEqual(head["sequence"], proof["sequence"])
+            self.assertEqual(head["eventDigest"], proof["eventDigest"])
+            self.assertEqual(proof["proofDigest"], vector["input"]["expectedCheckpointProofDigest"])
+            proof_material = {key: value for key, value in proof.items() if key != "proofDigest"}
+            canonical_proof = json.dumps(
+                proof_material, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+            ).encode("utf-8")
+            self.assertEqual(hashlib.sha256(canonical_proof).hexdigest(), proof["proofDigest"])
             self.assertTrue(vector["input"]["requestDigest"])
 
     def test_exact_retry_reuses_same_request_id_and_digest(self):
