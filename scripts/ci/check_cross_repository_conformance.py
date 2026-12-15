@@ -73,6 +73,29 @@ def _inside(base: Path, relative: PurePosixPath, label: str) -> Path:
     return candidate
 
 
+def _git_toplevel(checkout: Path) -> Path:
+    """Return the Git worktree root and reject directories inherited from a parent repo."""
+    import subprocess
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(checkout), "rev-parse", "--show-toplevel"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ConformanceError(f"cannot determine Git top-level for {checkout}: {exc}") from exc
+
+    top_level = Path(result.stdout.strip()).resolve()
+    if top_level != checkout.resolve():
+        raise ConformanceError(
+            f"Git top-level mismatch for checkout {checkout}: discovered {top_level}"
+        )
+    return top_level
+
+
 def _git_origin(checkout: Path) -> str:
     import subprocess
 
@@ -178,6 +201,7 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
         if not checkout.is_dir():
             raise ConformanceError(f"checkout missing for {source_id}: {checkout}")
 
+        _git_toplevel(checkout)
         actual_repository = _git_origin(checkout)
         if actual_repository != repository.casefold():
             raise ConformanceError(
