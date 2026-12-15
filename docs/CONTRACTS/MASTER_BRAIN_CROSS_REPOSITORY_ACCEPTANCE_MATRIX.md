@@ -244,3 +244,34 @@ This section supersedes Section 20's in-progress scan status.
 - No merge, Main mutation, Production operation, migration or deployment occurred.
 
 **Disposition:** #618 → #683 → #693 is now an ancestry-aligned candidate chain. #611 ↔ #618 remains divergent and requires explicit reconciliation; Registry terminalization remains **BLOCKED**.
+
+
+## 23. Atomic TenantDirectory reconciliation repair and refreshed dependency chain — 2026-12-15 19:35 UTC
+
+This section supersedes earlier #618/#683/#693 HEAD and ancestry statements above.
+
+| PR | Exact HEAD | Exact base branch / SHA | Exact-head evidence | Disposition |
+|---|---|---|---|---|
+| Chat-gpt #618 TenantRegistry | `810df4e24c08ab56c71a985c0a4973a34862d9a4` | `audit/tenant-registry-hostile-review-20261208` / `398dd25f2f609c55efeaca84e623608cc9b1a009` | Connector CI `49628400563` SUCCESS (npm audit, configured full npm test, JS/Wrangler checks); Gitleaks Allowlist Integrity `49628400831` SUCCESS; Full History Secret Scan `49628400575` SUCCESS. Staging smoke SKIPPED. | Draft/open/unmerged. Reconciliation-summary fail-closed validation and hostile tests are now present. This does not implement schema-v15 migration or terminal lifecycle. |
+| Chat-gpt #683 Registry-bound Scheduler | `db178a8236f9e183f4f493b36a35443fedd6dcd4` | `feature/tenant-registry-v1-core-20261208` / `810df4e24c08ab56c71a985c0a4973a34862d9a4` | Connector CI `49628819605` IN_PROGRESS; Full History Secret Scan `49628819645` IN_PROGRESS at snapshot. | Draft/open/unmerged. Two-parent synchronization preserves #618 ancestry and ports the same validator/tests. |
+| Chat-gpt #693 Registry terminalization | `344265babf43bca6867a6854ae92c11b81888782` | `feature/scheduler-directory-signer-linkage-20261213` / `db178a8236f9e183f4f493b36a35443fedd6dcd4` | Full History Secret Scan `49628953764` IN_PROGRESS at snapshot. No runtime acceptance is claimed. | Draft/open/unmerged; child compare remains exactly the three documentation/audit/plan files. Validator is inherited from #683. |
+
+### Reconciliation repair details
+
+- The missing PR #611 control-plane behavior was independently reconciled into PR #618 without rebasing or cherry-picking the divergent 203-commit histories.
+- Worker validation now requires the exact summary/row keys, safe counters, counter/result cardinality agreement, unique transition IDs, allowed statuses, bounded reasons without control characters, and a valid pagination cursor bound to the final result row.
+- Both the standalone reconciliation endpoint and the post-Ledger revoke path convert malformed/inconsistent summaries to HTTP 202 with `reconciliation: { status: "unknown" }`; they do not report malformed summaries as authoritative completion.
+- Regression tests cover malformed summaries, inconsistent revoke summaries, duplicate transition IDs, counter/status disagreement, and cursor substitution. Existing fixtures explicitly include nullable `reason`.
+- PR #618 exact-head configured test suite passed in CI. The exact-head Full History Secret Scan and Gitleaks Allowlist Integrity also passed. No Staging smoke was run.
+- The PR #611 and #618 histories remain divergent; the specific fail-closed control-plane correction is now present in #618, but this does not establish that all other #611 changes are integrated.
+
+### Current chain and remaining blockers
+
+- Exact ancestry: #618 `810df4e...` → #683 `db178a8...` → #693 `344265b...`. Branch-to-branch comparisons report 0 commits behind at both parent boundaries.
+- The Registry schema-v15 dual-v14 migration remains unimplemented/unverified; the migration contract itself explicitly requires runtime-backed SQLite transaction evidence.
+- The Registry terminal receipt → exact TenantDirectory ACK → Scope Lock completion path remains unimplemented. #693 is design/planning only; no terminal quorum, independent external-effect witness, or lock release is claimed.
+- The cross-repository conformance Gate PR #52 still fails closed because Actions secret `CROSS_REPO_READ_TOKEN` is unavailable. It must be added by the repository owner as a fine-grained read-only credential scoped to `master-brain-security-engine`; the token must never be pasted into chat.
+- Dashboard browser/accessibility/responsive/Staging acceptance, Backend tenant isolation, Artifact durable read-back, and combined Task→Artifact→Ledger→Scheduler→Executor→Dashboard E2E remain open evidence gaps.
+- OpenClaw remains excluded from active Master Brain scope. No PR was merged; no Main/Production mutation, live migration, secret provisioning, deployment, Cron activation, real tenant enrollment, or permit activation occurred.
+
+**Overall disposition remains BLOCKED / NOT END-TO-END ACCEPTED.** Passing exact-head CI for one branch does not close the cross-repository or operational acceptance gates.
