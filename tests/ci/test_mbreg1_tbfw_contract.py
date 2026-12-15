@@ -121,6 +121,9 @@ class TbfwContractConformanceTests(unittest.TestCase):
         self.assertNotEqual(vector["input"]["requestDigest"], prior["requestDigest"])
         self.assertEqual(0, vector["expected"]["tbfwLogicalMutationCount"])
         self.assertFalse(vector["expected"]["writeFrozen"])
+        self.assertEqual(
+            vector["input"]["currentHead"]["eventDigest"], prior["eventDigest"]
+        )
 
     def test_superseded_exact_retry_returns_original_receipt_without_mutation(self):
         vector = next(v for v in self.fixture["vectors"] if v["id"] == "ISO-024")
@@ -133,6 +136,10 @@ class TbfwContractConformanceTests(unittest.TestCase):
         self.assertEqual(0, vector["expected"]["additionalRetryMutationCount"])
         self.assertGreater(
             vector["input"]["currentHead"]["version"], prior["bundleVersion"]
+        )
+        self.assertEqual(
+            vector["input"]["currentHead"]["predecessorEventDigest"],
+            prior["eventDigest"],
         )
 
     def test_existing_fixture_outcomes_use_canonical_names(self):
