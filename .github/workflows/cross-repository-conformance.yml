@@ -37,39 +37,20 @@ jobs:
 
       - name: Verify read access to pinned Security Engine fixture
         env:
-          CROSS_REPO_READ_TOKEN: ${{ secrets.CROSS_REPO_READ_TOKEN }}
+          GH_TOKEN: ${{ secrets.CROSS_REPO_READ_TOKEN }}
         run: |
           set +x
-          if [ -z "$CROSS_REPO_READ_TOKEN" ]; then
+          if [ -z "$GH_TOKEN" ]; then
             echo "::error::CROSS_REPO_READ_TOKEN is missing or empty; configure a fine-grained read-only credential for the private Security Engine repository."
             exit 1
           fi
-          status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
-            --header "Accept: application/vnd.github+json" \
-            --header "Authorization: Bearer ${CROSS_REPO_READ_TOKEN}" \
-            --header "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/contents/tests/fixtures/mbreg1-witness-protocol-v1.json?ref=8096f02cea7cff13052065cdfd16fdf48610cf99)"
-          case "$status" in
-            200)
-              echo "Pinned Security Engine fixture is readable with the configured credential."
-              ;;
-            401)
-              echo "::error::CROSS_REPO_READ_TOKEN was rejected by GitHub (HTTP 401)."
-              exit 1
-              ;;
-            403)
-              echo "::error::GitHub denied repository access (HTTP 403). Check token repository access and Contents: Read permission."
-              exit 1
-              ;;
-            404)
-              echo "::error::Pinned Security Engine fixture is not visible to this credential (HTTP 404). Check the repository pin and Contents: Read access."
-              exit 1
-              ;;
-            *)
-              echo "::error::GitHub repository-access preflight returned HTTP $status."
-              exit 1
-              ;;
-          esac
+          if gh api --silent --method GET \
+            "repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/contents/tests/fixtures/mbreg1-witness-protocol-v1.json?ref=8096f02cea7cff13052065cdfd16fdf48610cf99"; then
+            echo "Pinned Security Engine fixture is readable with the configured credential."
+          else
+            echo "::error::GitHub denied or could not resolve the pinned Security Engine fixture. Check token validity, repository access, Contents: Read permission, and the immutable file pin."
+            exit 1
+          fi
 
       - name: Checkout pinned Chat-gpt source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
