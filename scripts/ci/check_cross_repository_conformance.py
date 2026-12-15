@@ -57,9 +57,17 @@ def _safe_relative_path(value: Any, label: str) -> PurePosixPath:
 
 
 def _inside(base: Path, relative: PurePosixPath, label: str) -> Path:
-    candidate = (base / Path(*relative.parts)).resolve()
+    """Resolve a manifest path without following any symlink component."""
+    resolved_base = base.resolve()
+    candidate = resolved_base
+    for part in relative.parts:
+        candidate = candidate / part
+        if candidate.is_symlink():
+            raise ConformanceError(f"{label} contains a symlink: {relative}")
+
+    candidate = candidate.resolve()
     try:
-        candidate.relative_to(base.resolve())
+        candidate.relative_to(resolved_base)
     except ValueError as exc:
         raise ConformanceError(f"{label} escapes its checkout: {relative}") from exc
     return candidate
