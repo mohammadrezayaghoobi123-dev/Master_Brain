@@ -13,6 +13,8 @@ SAFETY_CFGS = [
     MBREG1 / "tbfw-state-machine-equivalence.v1.cfg",
     MBREG1 / "tbfw-state-machine-rotation.v1.cfg",
     MBREG1 / "tbfw-state-machine-recovery.v1.cfg",
+    MBREG1 / "tbfw-state-machine-recovery-increase.v1.cfg",
+    MBREG1 / "tbfw-state-machine-recovery-idempotency.v1.cfg",
 ]
 LIVENESS_CFG = MBREG1 / "tbfw-state-machine-liveness.v1.cfg"
 ACTIVATION_CFG = MBREG1 / "tbfw-state-machine-activation.v1.cfg"
@@ -81,6 +83,20 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertIn('predecessorEventDigest |-> "e0", eventDigest |-> "e1"', model)
         self.assertIn("INVARIANT SupersededReceiptStable", config)
 
+    def test_recovery_increase_freezes_and_exact_replay_remains_idempotent(self):
+        model = SPEC.read_text(encoding="utf-8")
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        increase = (MBREG1 / "tbfw-state-machine-recovery-increase.v1.cfg").read_text(encoding="utf-8")
+        replay = (MBREG1 / "tbfw-state-machine-recovery-idempotency.v1.cfg").read_text(encoding="utf-8")
+        self.assertIn("RecoveryExactReplaySafety ==", model)
+        self.assertIn('OperationIds = {"recoveryIncrease"}', increase)
+        self.assertIn("INVARIANT RecoveryNonDecrement", increase)
+        self.assertIn('OperationIds = {"recoveryIdempotent"}', replay)
+        self.assertIn("INVARIANT RecoveryExactReplaySafety", replay)
+        self.assertIn('ActivationAuthorizedPartitions = {}', replay)
+        self.assertIn("tbfw-state-machine-recovery-increase.v1.cfg", workflow)
+        self.assertIn("tbfw-state-machine-recovery-idempotency.v1.cfg", workflow)
+
     def test_rotation_config_explores_publication_race(self):
         text = (MBREG1 / "tbfw-state-machine-rotation.v1.cfg").read_text(encoding="utf-8")
         self.assertIn('OperationIds = {"rotationBad", "rotationGood", "advance1"}', text)
@@ -134,6 +150,8 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertIn("tbfw-state-machine-equivalence.v1.cfg", text)
         self.assertIn("tbfw-state-machine-rotation.v1.cfg", text)
         self.assertIn("tbfw-state-machine-recovery.v1.cfg", text)
+        self.assertIn("tbfw-state-machine-recovery-increase.v1.cfg", text)
+        self.assertIn("tbfw-state-machine-recovery-idempotency.v1.cfg", text)
         self.assertIn("tbfw-state-machine-liveness.v1.cfg", text)
         self.assertIn("tbfw-state-machine-activation.v1.cfg", text)
 
