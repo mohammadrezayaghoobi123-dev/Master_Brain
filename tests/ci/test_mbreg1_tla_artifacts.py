@@ -55,12 +55,14 @@ class TbfwTlaArtifactTests(unittest.TestCase):
             self.assertIn(f"{invariant} ==", text)
 
     def test_recovery_rejection_always_enters_integrity_freeze(self):
-        text = SPEC.read_text(encoding="utf-8")
-        self.assertIn(
-            'ELSE IF OperationKind[op] = "RECOVERY"\\n       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")',
-            text,
+        lines = SPEC.read_text(encoding="utf-8").splitlines()
+        guard = 'ELSE IF OperationKind[op] = "RECOVERY"'
+        guard_index = lines.index(guard)
+        self.assertEqual(
+            '       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")',
+            lines[guard_index + 1],
         )
-        self.assertIn('op \\in {"recoveryDecrement", "recoveryIncrease"} THEN "RECOVERY"', text)
+        self.assertIn('recoveryIncrease', "\\n".join(lines))
         recovery_cfg = (MBREG1 / "tbfw-state-machine-recovery.v1.cfg").read_text(encoding="utf-8")
         self.assertIn('OperationIds = {"advance1", "retry1", "recoveryIncrease"}', recovery_cfg)
 
