@@ -4,8 +4,6 @@ import json
 from pathlib import Path
 import sys
 
-from jsonschema import Draft202012Validator
-
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "docs" / "security" / "mbreg1" / "tbfw-conformance-v1.schema.json"
@@ -13,6 +11,12 @@ FIXTURE_PATH = ROOT / "docs" / "security" / "mbreg1" / "tbfw-conformance-v1.json
 
 
 def main() -> int:
+    try:
+        from jsonschema import Draft202012Validator
+    except ImportError:
+        print("MISSING DEPENDENCY: install requirements-tbfw-schema.txt", file=sys.stderr)
+        return 2
+
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 
