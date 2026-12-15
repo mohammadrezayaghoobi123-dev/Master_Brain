@@ -36,7 +36,8 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
 
     def test_expected_outcomes_are_closed_and_documented(self):
         expected_schema = self.schema["$defs"]["vector"]["properties"]["expected"]
-        outcomes = expected_schema["properties"]["outcome"]["enum"]
+        outcome_schema = expected_schema["properties"]["outcome"]
+        outcomes = self.schema["$defs"]["outcome"]["enum"] if outcome_schema.get("$ref") == "#/$defs/outcome" else outcome_schema["enum"]
         self.assertEqual(len(outcomes), len(set(outcomes)))
         self.assertTrue(all(vector["expected"]["outcome"] in outcomes
                             for vector in self.fixture["vectors"]))
