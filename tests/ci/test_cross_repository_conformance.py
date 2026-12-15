@@ -301,5 +301,19 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             verify_manifest(self.manifest_path, self.root)
 
 
+    def test_rejects_distinct_source_ids_that_alias_the_same_repository(self) -> None:
+        subprocess.run(
+            [
+                "git", "-C", str(self.security_dir), "remote", "set-url", "origin",
+                "https://github.com/example/Chat-gpt.git",
+            ],
+            check=True,
+        )
+        self.manifest["sources"][1]["repository"] = "example/Chat-gpt"
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "must span distinct repositories"):
+            verify_manifest(self.manifest_path, self.root)
+
+
 if __name__ == "__main__":
     unittest.main()
