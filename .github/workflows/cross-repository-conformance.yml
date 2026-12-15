@@ -53,6 +53,30 @@ jobs:
           path: master-brain/.cross-repo/chat-gpt
           persist-credentials: false
 
+      - name: Checkout pinned MCP Hub source
+        uses: actions/checkout@v4
+        with:
+          repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
+          ref: 85b61175b039247b52a3cf76baa1a7f05b8a7fd6
+          path: master-brain/.cross-repo/mcp-hub
+          persist-credentials: false
+
+      - name: Checkout pinned Backend contract source
+        uses: actions/checkout@v4
+        with:
+          repository: mohammadrezayaghoobi123-dev/Master_Brain
+          ref: aac2aae8d038de47a43cef3777ad91d86b05c53f
+          path: master-brain/.cross-repo/backend-contract
+          persist-credentials: false
+
+      - name: Checkout pinned Backend runtime source
+        uses: actions/checkout@v4
+        with:
+          repository: mohammadrezayaghoobi123-dev/Master_Brain
+          ref: 489d086d38f46165084c7b6c5bf918be83f9fa0a
+          path: master-brain/.cross-repo/backend-runtime
+          persist-credentials: false
+
       - name: Checkout pinned Security Engine source
         uses: actions/checkout@v4
         with:
