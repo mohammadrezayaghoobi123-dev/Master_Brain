@@ -282,3 +282,39 @@ No evidence in these CI runs proves an independently administered Witness or dur
 - Production runtime composition and caller-path integration: **UNKNOWN / NOT EVIDENCED**.
 - Independent Witness and external-anchor operational continuity: **UNKNOWN**.
 - R4 activation readiness: **UNKNOWN**. No merge, deployment, or Root activation is authorized by this evidence checkpoint.
+
+
+## 15. Runtime composition implementation checkpoint — 2026-12-15
+
+### 15.1 New composition code
+
+- JavaScript repository `Chat-gpt`, branch `security/mbreg1-independent-witness-protocol-20261215`, head `c36a7276db0aed8bf89a2ddc23148f125104210c`:
+  - Added `cloud-engineering-connector/security-gate-witness-runtime.js`.
+  - `PinnedHttpsWitnessProofProvider.readCurrentProof` validates the requested protocol/registry/trust-domain scope before calling the existing pinned HTTPS transport adapter.
+  - `createIndependentR4RegistryVerifier` composes proof fetching, cryptographic proof verification, activation-schedule reconstruction, and the schema-v2 snapshot verifier callback. It requires injected CAS anchor, monotonic revision store, and independent root-rotation transaction adapters.
+  - Exported the composition API from `cloud-engineering-connector/index.js`.
+  - Exact-head CI run `49427351805`: 424 tests, 419 passed, 0 failed, 5 skipped; npm audit reported 0 vulnerabilities; syntax and Wrangler configuration checks passed. Post-deploy staging smoke was skipped.
+- Python repository `master-brain-security-engine`, branch `security/mbreg1-independent-witness-protocol-20261215`, head `28cd552cd8e1fc0f3249a71129c210e29107dbb8`:
+  - Added `scripts/mbreg1_witness_runtime.py`.
+  - `PinnedHttpsWitnessProofProvider.read_current_proof` validates the exact registry/trust-domain scope before invoking the existing bounded HTTPS reader.
+  - `create_independent_r4_registry_adapter` composes the provider, cryptographic activation-schedule reconstruction, and the registry snapshot adapter. It requires a validated Trust Bundle, typed Witness policy, injected CAS anchor, and independent root-rotation transaction adapters.
+  - Exact-head CI run `49427462793`: 306 tests passed in each Python 3.11 and 3.13 environment, with 5 skipped in each.
+
+### 15.2 Failure-first evidence
+
+For each language, the new provider behavior tests were committed against a temporary explicit `NOT_IMPLEMENTED` seam and observed failing for the intended missing behavior; after implementation, the same focused contract tests passed as part of the exact-head CI. JavaScript additionally tests that the R4 composition refuses an anchor without compare-and-swap and constructs a verifier only when the required trust-boundary adapters are present. Python tests that the adapter factory binds the proof provider and verified schedule closure and rejects an anchor without compare-and-swap.
+
+### 15.3 Remaining non-claims and blockers
+
+- The composition factories now exist, but no inspected Chat-gpt Worker request handler calls `createIndependentR4RegistryVerifier`; the Worker runtime path is not yet integrated.
+- The factories validate required adapter interfaces, not the actual cloud account, operator, credential, storage, backup, or failure-domain independence of the supplied anchor. Those remain deployment evidence requirements.
+- No live independent Witness endpoint, external CAS anchor service, restart/PITR test against real durable storage, or live staging smoke has been demonstrated.
+- The JavaScript full-history Secret Scan for head `c36a7276db0aed8bf89a2ddc23148f125104210c` was still running at the time of this checkpoint; its result must be checked before a final security-scan claim.
+
+### 15.4 Classification after composition work
+
+- Provider-to-verifier composition seam and unit/contract tests: **PROVISIONALLY SUPPORTED** at the exact heads above.
+- Actual Worker/runtime caller wiring: **UNKNOWN / NOT EVIDENCED**.
+- Independent operational Witness and durable anchor: **UNKNOWN**.
+- Full-history Secret Scan for the latest JavaScript head: **PENDING** at checkpoint time.
+- R4 activation readiness: **UNKNOWN**. No merge, deploy, Main/Production change, or Root activation is authorized.
