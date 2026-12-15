@@ -200,11 +200,11 @@ class TbfwContractConformanceTests(unittest.TestCase):
                     self.assertRegex(head["predecessorEventDigest"], HEX_DIGEST)
                     for field in ("authorityId", "protocol", "registryId", "trustDomain", "policyId"):
                         self.assertTrue(isinstance(head[field], str) and head[field].strip())
-                if vector["id"] not in {"ISO-009", "ISO-019"}:
+                if vector["id"] not in {"ISO-007", "ISO-009", "ISO-019", "ISO-021"}:
                     self.assertEqual(vector["input"]["currentHead"], environment["tbfwHead"])
-                if vector["id"] not in {"ISO-008", "ISO-015", "ISO-019"}:
+                if vector["id"] not in {"ISO-007", "ISO-008", "ISO-015", "ISO-019"}:
                     self.assertEqual(vector["input"]["currentHead"], environment["registryWitnessHead"])
-                self.assertEqual(vector["input"]["currentHead"], environment["independentCheckpointHead"])
+                self.assertEqual(vector["input"]["currentHead"], environment["independentCheckpointHead"]) if vector["id"] != "ISO-007" else self.assertEqual(environment["tbfwHead"], environment["independentCheckpointHead"])
                 self.assertIsInstance(environment["revokedKeyFingerprints"], list)
                 self.assertTrue(all(HEX_DIGEST.fullmatch(x) for x in environment["revokedKeyFingerprints"]))
                 if vector["id"] == "ISO-015":
@@ -241,6 +241,17 @@ class TbfwContractConformanceTests(unittest.TestCase):
         self.assertFalse(vectors["ISO-013"]["stimulus"]["environment"]["tbfwAvailable"])
         self.assertFalse(vectors["ISO-020"]["stimulus"]["environment"]["monitorQuorumAvailable"])
         self.assertFalse(vectors["ISO-021"]["stimulus"]["environment"]["monitorPublicationAvailable"])
+        self.assertEqual("candidate", vectors["ISO-006"]["stimulus"]["environment"]["raceWinner"])
+        retry = vectors["ISO-007"]
+        self.assertEqual(retry["input"]["requestId"], retry["input"]["priorRequest"]["requestId"])
+        self.assertEqual(retry["input"]["requestDigest"], retry["input"]["priorRequest"]["requestDigest"])
+        self.assertEqual(retry["stimulus"]["environment"]["tbfwHead"], retry["stimulus"]["environment"]["registryWitnessHead"])
+        crash = vectors["ISO-021"]
+        self.assertEqual(crash["input"]["candidate"]["version"], crash["stimulus"]["environment"]["tbfwHead"]["version"])
+        self.assertGreater(
+            crash["stimulus"]["environment"]["tbfwHead"]["sequence"],
+            crash["stimulus"]["environment"]["registryWitnessHead"]["sequence"],
+        )
         self.assertIn(
             vectors["ISO-017"]["input"]["candidate"]["keyFingerprint"],
             vectors["ISO-017"]["stimulus"]["environment"]["revokedKeyFingerprints"],
