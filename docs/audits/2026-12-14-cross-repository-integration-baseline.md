@@ -164,3 +164,44 @@ This document is accepted as an audit artifact only when:
 - No unresolved gap is silently represented as integrated or production-ready.
 
 **Overall integration status:** `BLOCKED — GOVERNANCE/RUNTIME CONTRACT DRIFT, UNVERIFIED DEPLOYMENT PROVENANCE, AND TRUSTED EVIDENCE GAPS`.
+
+
+## 8. Exact-head integration refresh — 2026-12-15
+
+This section supersedes earlier pending/stale CI notes only where the exact SHA and run are stated. It does not change the overall blocked status or authorize integration into Main/Production.
+
+### 8.1 Backend governance registration
+
+- PR #37 current head `49c4eb470615aebe0048dfbe050d735581f77c81` updates `docs/ARCHITECTURE.md` and `docs/PROJECT_BRIEF.md`; Runtime Build and Contract CI `49294004709`, Quality Gate `49294004475`, PR Quality Checks `49294004629`, and org-policy-enforce `49294004582` all passed.
+- PR #39 now registers the source-verified `brain_api_runtime` capability in `capabilities.yml` and enumerates its unit, HTTP, PostgreSQL readback and Hub integration test obligations. A consistency defect was found during review: the detailed test-plan section included the capability, but the top-level `docs/TEST_PLAN.md` overview matrix omitted it.
+- Atomic correction: add the `brain_api_runtime | HTTP | unit, http, readback, integration | Defined` overview row. Only `docs/TEST_PLAN.md` changed in this correction.
+- PR #39 exact head `75a1623c9bc4eac91b890956214482d66c2ff069`: Runtime Build and Contract CI `49556058690`, PR Quality Checks `49556058743`, Quality Gate `49556058700`, and org-policy-enforce `49556058786` all completed SUCCESS. Runtime CI included PostgreSQL tests, production dependency audit, Compose validation, container build and smoke test.
+- PRs #37 and #39 remain separate Draft/open candidates based on Main. Their independent green checks do not mean their changes are present in Main or in one integrated candidate branch.
+
+### 8.2 MCP Hub / Backend current candidate chain
+
+- PR #73 exact head `fbdbee31c8aac768214b045a3305f286d23ed854`: Hub CI `48759358705` and pinned Backend integration `48759358703` passed.
+- PR #74 exact head `b582139d56648601ecb8ac276cc3f5a776038613`: CI run `49551856156` passed all 8 jobs. The workflow now selects the Backend immutable pin conditionally: the child contract PR uses candidate Backend PR #21 `aac2aae8d038de47a43cef3777ad91d86b05c53f`; other PR #74/Integration checks use Backend Main `489d086d38f46165084c7b6c5bf918be83f9fa0a`.
+- PR #76 exact head `85b61175b039247b52a3cf76baa1a7f05b8a7fd6`, based exactly on PR #74 head `b582139d56648601ecb8ac276cc3f5a776038613`: CI run `49552358621` passed all 8 jobs, including the fail-closed P1 gate, real DNS EAI_AGAIN classification, Node 22/24/26, dependency audit and disposable PostgreSQL integration against the pinned Backend candidate. The integration assertions include empty-store `lastUpdated: null`, non-empty ISO timestamp, replay/conflict, post-commit response loss, process-restart durability, reads, auth and delete.
+- PR #77's exact current Hub-main/Backend-main pair passed run `49295439179`, including immutable Backend SHA verification and PostgreSQL/Hub-client process-restart integration.
+- PR #78 exact head `bdbb43e0df68ae782197e4cbd2f91312be3e5c05` passed Hub CI `49295835614` and pinned Backend integration `49295835524`, removing the identified `cross-spawn@7.1.0` HIGH advisory from that candidate dependency tree by upgrading to 7.1.1. **PR #78 remains unmerged; Hub Main therefore retains the vulnerable dependency until an authorized integration.**
+- PRs #73/#74/#76 and #77/#78 are not one linear chain: #73→#74→#76 is the Integration candidate stack; #77/#78 are Main-based audit/remediation candidates. Do not silently retarget or merge them across those distinct baselines.
+
+### 8.3 MBREG1 cross-language conformance and formal-model refresh
+
+- Chat-gpt PR #701 current exact head `b7975b56af475b9aa015b4f0b754729e61039e06` passed Cloud Engineering Connector CI `49546307663` and Full History Secret Scan `49546307656`.
+- Security Engine PR #29 current exact head `8096f02cea7cff13052065cdfd16fdf48610cf99` passed Security Engine CI `49546295104`.
+- Both branches contain the MBREG1 Witness protocol vector at identical Git blob SHA `4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f`. This is direct evidence that the two language implementations consume byte-identical canonical vector content. It does **not** by itself prove equivalent runtime behavior, independent deployment, provider durability or operational Witness trust-domain separation.
+- Master_Brain PR #50 exact head `e7ccdce72ef23374c2cfddd28e5598c01468d3a6`, run `49554062840`: JSON Schema 2020-12 validation passed for 24 closed/stimulus-complete vectors; six validator-rejection tests and seven independent reference-oracle tests passed. The oracle is test-only and symbolic; it is not a cryptographic verifier or production adapter.
+- Master_Brain PR #51 exact head `1bbe0cbc459545409f77747dc8a665ef67dec276`, formal verification run `49555752182`: TLC safety and conditional-liveness workflow passed. The recovery configuration explored 2,011 generated / 900 distinct states with no error. This is bounded model-checking evidence for the specified finite model, not an unbounded proof or runtime/provider guarantee.
+- The Security Engine open-PR inventory has grown beyond the prior 25-item snapshot; a current open-PR search returned 27 candidates. Superseded siblings and parallel branches must be reconciled before any merge train is formed.
+
+### 8.4 Remaining integration blockers — still NOT PASS
+
+1. **No production deployment provenance:** no verified deployed Backend image digest ↔ source SHA, Hub endpoint ↔ backend identity, or deployed Chat-gpt service bindings.
+2. **No independent production Witness/Anchor:** current MBREG1 PRs implement candidate verifiers/adapters and local test fixtures; provider-backed independent failure domains, key custody, admin separation, WORM/monotonic external anchor and restore proof remain UNKNOWN.
+3. **No end-to-end Task→Artifact→Ledger→Scheduler→Executor→Dashboard acceptance:** candidate PRs across Chat-gpt are numerous and stacked, but green isolated CI does not establish a single integrated exact-ref deployment path.
+4. **No verified branch-protection enforcement:** the GitHub integration receives HTTP 403 for branch-protection settings. Required-check enforcement remains UNKNOWN, even though candidate workflows pass.
+5. **No authorized Main/Production integration:** all relevant candidates remain Draft/open/unmerged; no deployment or production data-path proof is implied.
+
+**Updated overall status:** `BLOCKED — CANDIDATE CI AND CROSS-LANGUAGE VECTORS IMPROVED; MAIN INTEGRATION, DEPLOYMENT PROVENANCE, INDEPENDENT WITNESS/ANCHOR, AND BRANCH-PROTECTION ENFORCEMENT REMAIN UNKNOWN.`
