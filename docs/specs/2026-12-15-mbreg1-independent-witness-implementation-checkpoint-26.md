@@ -133,3 +133,15 @@ Pinned client candidates remained:
 - JavaScript: `5583d9313897cfd51e0795fa0230fd7d5d458cec`.
 
 This is stronger same-run client test conformance evidence, not proof of an independently operated live Anchor service.
+
+
+## 9. Explicit redirect and missing-anchor response semantics
+
+The OpenAPI contract now explicitly declares:
+- GET `3XX`: redirect response; clients must reject redirects and must not follow Location.
+- PUT `3XX`: redirect response; clients must reject redirects and must not follow Location.
+- PUT `404`: Anchor does not exist for the scope; no write occurred and Genesis is not initialized.
+
+Regression test `test_redirects_and_put_missing_anchor_are_explicit` locks these response definitions.
+
+The latest exact-head MBREG1 OpenAPI gate run is `49640233167`, on commit `2dfcf688496ad5b6a9a5699e1b8f6cc18da6a8bc`: **SUCCESS**. All seven regression tests passed and full semantic OpenAPI 3.1 validation passed.
