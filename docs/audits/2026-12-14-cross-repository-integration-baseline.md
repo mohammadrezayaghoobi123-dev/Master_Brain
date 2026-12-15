@@ -296,3 +296,13 @@ Owner-scope correction in Chat-gpt PR #603: all contradictory optional/deferred 
 Added `docs/CONTRACTS/API_DATA_RECONCILIATION_2026-12-15.md` as a source-pinned audit artifact. It distinguishes generic Backend Main v1.0 templates from the v1.2.0 candidate, records exact runtime/schema/Hub blobs, identifies stale consumer-baseline metadata, separates BrainEntry from legacy Memory and Hub-local SQLite, and defines falsifiable acceptance tests. No Main contract or runtime was modified.
 
 **Classification:** source-level BrainEntry API/domain alignment provisionally supported; Main documentation canonicalization open; deployed conformance unknown; Task/Artifact/platform integration not accepted.
+
+
+## Exact-head and Gate workflow refresh — 2026-12-15
+
+- Master_Brain PR #52 advanced to exact HEAD 84629d78602fbcd9e44aaf0524c30f9195ca7782. The workflow now triggers only on pull_request synchronize/open events, removing duplicate push + PR check runs. The 10-test conformance unit job passed. The full conformance job still fails at the credential precondition; all five source checkouts and the verifier are skipped. CROSS_REPO_READ_TOKEN remains unavailable. Runtime Build and Contract CI and org-policy checks were still in progress at the last poll; PR Quality Checks and Quality Gate passed.
+- Master_Brain PR #35 is currently cfb74b120c8a3f150a1a997fd3b99cd48fe53002, Draft/open/unmerged, two documentation files. Its acceptance matrix now includes an exact-head refresh table for PRs #35/#52, MCP Hub #74/#76, Chat-gpt #599/#603/#561/#611/#618/#683/#693 and Security Engine #29. This table is an inventory only, not a combined runtime proof.
+- MCP Hub PR #76 exact HEAD 85b61175b039247b52a3cf76baa1a7f05b8a7fd6 remains Draft/open/unmerged; exact-head CI run 49552358621 passed all eight jobs. PR #74 parent remains Draft/open/unmerged.
+- Chat-gpt PRs #599, #603, #561, #611, #618, #683 and #693 remain Draft/open/unmerged at the exact heads and bases recorded in the acceptance matrix. Dashboard #561 is still based on historical Executor SHA a74f12f..., not current #603 SHA 8e1776a.... TenantRegistry v15 migration and terminalization remain unproven.
+- Security Engine PR #29 current observed head is 8096f02cea7cff13052065cdfd16fdf48610cf99, Draft/open/unmerged. The code-level verifier tests do not establish live independent witness provider, operator separation or key custody.
+- No Main/Production ref changed; no merge, deployment, secret provisioning, live migration or operational key change occurred.
