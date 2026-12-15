@@ -1,23 +1,29 @@
 from __future__ import annotations
 
+import ast
 import copy
+import importlib.util
 import inspect
 import json
-import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "docs" / "security" / "mbreg1" / "tbfw-conformance-v1.json"
 REFERENCE_DIR = ROOT / "tests" / "reference"
-sys.path.insert(0, str(REFERENCE_DIR))
-
-from tbfw_oracle import evaluate  # noqa: E402
-
-
 class TbfwReferenceOracleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        module_path = REFERENCE_DIR / "tbfw_oracle.py"
+        if not module_path.is_file():
+            raise AssertionError(f"independent oracle not implemented: {module_path}")
+        spec = importlib.util.spec_from_file_location("tbfw_oracle_reference", module_path)
+        if spec is None or spec.loader is None:
+            raise AssertionError(f"cannot load independent oracle: {module_path}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        cls.evaluate = staticmethod(module.evaluate)
+        cls.oracle_module_path = module_path
         cls.fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
         cls.vectors = {v["id"]: v for v in cls.fixture["vectors"]}
 
@@ -25,21 +31,27 @@ class TbfwReferenceOracleTests(unittest.TestCase):
         self.assertEqual(24, len(self.vectors))
         for vector in self.fixture["vectors"]:
             with self.subTest(vector=vector["id"]):
-                actual = evaluate(vector["input"], vector["stimulus"])
+                actual = self.evaluate(vector["input"], vector["stimulus"])
                 self.assertEqual(vector["expected"], actual)
 
     def test_oracle_interface_accepts_only_protocol_input_and_stimulus(self):
-        parameters = list(inspect.signature(evaluate).parameters)
+        parameters = list(inspect.signature(self.evaluate).parameters)
         self.assertEqual(["input_data", "stimulus"], parameters)
 
     def test_oracle_isolated_from_runtime_adapter_modules(self):
-        source = inspect.getsource(evaluate)
-        self.assertNotIn('["expected"]', source)
-        self.assertNotIn("expected_result", source)
-        self.assertNotIn("scenario", source)
-        self.assertNotIn("scripts.", source)
-        self.assertNotIn("cloud_engineering_connector", source)
-        self.assertTrue(Path(inspect.getsourcefile(evaluate)).is_relative_to(REFERENCE_DIR))
+        self.assertTrue(self.oracle_module_path.is_relative_to(REFERENCE_DIR))
+        tree = ast.parse(self.oracle_module_path.read_text(encoding="utf-8"))
+        imported = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.add(node.module)
+        for name in imported:
+            self.assertFalse(
+                name.startswith(("scripts", "cloud_engineering_connector", "master_brain")),
+                name,
+            )
 
     def test_authority_signature_scope_and_independence_failures_are_stimulus_sensitive(self):
         cases = [
@@ -67,7 +79,7 @@ class TbfwReferenceOracleTests(unittest.TestCase):
             with self.subTest(vector=vector_id):
                 case = copy.deepcopy(self.vectors[vector_id])
                 repair(case)
-                actual = evaluate(case["input"], case["stimulus"])
+                actual = self.evaluate(case["input"], case["stimulus"])
                 self.assertEqual("ACCEPTED", actual["outcome"])
 
     def test_restore_scenarios_recover_only_when_all_stores_match_checkpoint(self):
@@ -86,10 +98,10 @@ class TbfwReferenceOracleTests(unittest.TestCase):
 
     def test_oracle_result_is_independent_of_expected_assertion_payload(self):
         vector = copy.deepcopy(self.vectors["ISO-001"])
-        first = evaluate(vector["input"], vector["stimulus"])
+        first = self.evaluate(vector["input"], vector["stimulus"])
         vector["expected"] = {"outcome":"FORGED_EXPECTED_VALUE"}
         vector["scenario"] = "misleading-scenario-label"
-        second = evaluate(vector["input"], vector["stimulus"])
+        second = self.evaluate(vector["input"], vector["stimulus"])
         self.assertEqual(first, second)
 
 
