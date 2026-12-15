@@ -56,7 +56,8 @@ An advance request contains exactly:
 - `requestId`: stable opaque identifier, unique within the exact partition.
 - `partition`: exact pinned partition.
 - `candidateEnvelope`: complete R1 Trust Bundle envelope.
-- `expectedHead`: complete previously verified head tuple and proof digest.
+- `expectedHead`: complete previously verified head tuple.
+- `expectedCheckpointProofDigest`: exact independently verified checkpoint-proof digest bound to that head.
 - `requestDigest`: domain-separated digest of the canonical request bytes, excluding transport-only metadata.
 
 The TBFW computes all event-chain fields itself. It rejects unknown fields and ambiguous encodings. Duplicate JSON members MUST be detected before ordinary object parsing.
@@ -175,12 +176,17 @@ The A/B adapters MUST preserve these classifications:
 | `VERSION_ROLLBACK` | Candidate version below head | 0 |
 | `VERSION_EQUIVOCATION` | Same version, different digest | 0; freeze |
 | `CAS_CONFLICT` | Expected head lost a race | 0 for losing request |
+| `CAS_CONFLICT_ONE_WINNER` | Concurrent race aggregate: exactly one candidate wins and the loser is classified `CAS_CONFLICT` | 1 logical event |
 | `REQUEST_ID_COLLISION` | Same request ID, changed request bytes | 0 |
 | `FLOOR_UNAVAILABLE` | No current independent proof | 0 |
 | `ROLLBACK_DETECTED` | Local state behind independent checkpoint | 0; freeze |
 | `DIVERGENCE` | TBFW, monitor, or Registry Witness evidence disagrees | 0; freeze |
 | `REVOKED_KEY_REJECTED` | Bundle attempts to restore a revoked key | 0 |
 | `FRESHNESS_PROOF_UNAVAILABLE` | Independent monitor quorum cannot prove current head | 0; freeze |
+| `INDEPENDENCE_GATE_FAILED` | TBA, TBFW, or monitor administrative/credential boundaries are not independent | 0 |
+| `RECOVERY_DECREMENT_REJECTED` | Recovery attempts to reduce the version or sequence floor | 0; freeze |
+| `EXACT_HEAD_BINDING_REQUIRED` | Rotation reference does not bind the exact verified TBFW head | 0 |
+| `UNKNOWN` | Current head or required evidence is unavailable or unverifiable | 0; no authorization |
 
 Classification names are protocol data and MUST be identical across Python and JavaScript. An adapter MUST NOT collapse `UNKNOWN`, `ROLLBACK_DETECTED`, `VERSION_EQUIVOCATION`, and `CAS_CONFLICT` into one generic error.
 
@@ -209,6 +215,9 @@ Global invariants:
 7. External monitor proofs must survive rollback of TBFW local state.
 8. The same canonical fixture MUST be executed by both language adapters.
 9. Test doubles prove only adapter/state-machine behavior, not provider-level restore resistance.
+10. A local event without a verified external checkpoint is COMMITTED_UNWITNESSED, write-frozen, and never returned as a verified current head.
+11. Equal-version/equal-digest is read-only IDEMPOTENT; same request ID with changed bytes is REQUEST_ID_COLLISION.
+12. A committed request retried after a newer head returns its original immutable receipt as COMMITTED_SUPERSEDED, never as the current head.
 
 ## 9. Integration sequence and gates
 
