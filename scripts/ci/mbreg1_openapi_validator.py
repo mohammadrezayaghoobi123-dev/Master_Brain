@@ -46,7 +46,7 @@ def validate_mbreg1_invariants(spec: dict[str, Any]) -> None:
     scope = next((p for p in path.get("parameters", []) if p.get("name") == "scopeKey" and p.get("in") == "path"), None)
     _require(isinstance(scope, dict) and scope.get("required") is True, "scopeKey must be a required path parameter")
     get_200 = path.get("get", {}).get("responses", {}).get("200", {})
-    _require(get_200.get("headers", {}).get("ETag", {}).get("required") is True, "GET 200 must require ETag")
+    _require_strong_etag_header(get_200.get("headers", {}), "200", "GET")
     put = path.get("put", {})
     if_match = next((p for p in put.get("parameters", []) if p.get("name", "").lower() == "if-match" and p.get("in") == "header"), None)
     _require(isinstance(if_match, dict) and if_match.get("required") is True, "PUT must require If-Match")
@@ -55,7 +55,8 @@ def validate_mbreg1_invariants(spec: dict[str, Any]) -> None:
     _require(pattern == expected_pattern, "If-Match must constrain callers to the exact strong-ETag pattern")
     _require(put.get("requestBody", {}).get("required") is True, "PUT requestBody must be required")
     for status in ("200", "204"):
-        _require(put.get("responses", {}).get(status, {}).get("headers", {}).get("ETag", {}).get("required") is True, f"PUT {status} must require a new ETag")
+        response = put.get("responses", {}).get(status, {})
+        _require_strong_etag_header(response.get("headers", {}), status, "PUT")
     record = spec.get("components", {}).get("schemas", {}).get("AnchorRecord", {})
     _require(record.get("type") == "object" and record.get("additionalProperties") is False, "AnchorRecord must be a closed object")
     props = record.get("properties", {})
