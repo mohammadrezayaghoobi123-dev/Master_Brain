@@ -4,9 +4,9 @@ import copy
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import yaml
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
@@ -19,9 +19,11 @@ from mbreg1_openapi_validator import (  # noqa: E402
 
 
 class Mbreg1OpenApiContractTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.spec_path = ROOT / "docs" / "specs" / "mbreg1-http-cas-anchor-v1.openapi.yaml"
+
     def test_current_anchor_contract_passes_full_validation(self) -> None:
-        spec_path = ROOT / "docs" / "specs" / "mbreg1-http-cas-anchor-v1.openapi.yaml"
-        spec = load_and_validate(spec_path)
+        spec = load_and_validate(self.spec_path)
         self.assertEqual(spec["openapi"], "3.1.0")
 
     def test_duplicate_yaml_mapping_key_is_rejected(self) -> None:
@@ -36,8 +38,7 @@ class Mbreg1OpenApiContractTests(unittest.TestCase):
             validate_openapi_document({"openapi": "3.1.0"})
 
     def test_missing_conditional_write_precondition_is_rejected(self) -> None:
-        spec_path = ROOT / "docs" / "specs" / "mbreg1-http-cas-anchor-v1.openapi.yaml"
-        spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+        spec = yaml.safe_load(self.spec_path.read_text(encoding="utf-8"))
         parameters = spec["paths"]["/v1/anchors/{scopeKey}"]["put"]["parameters"]
         spec["paths"]["/v1/anchors/{scopeKey}"]["put"]["parameters"] = [
             parameter for parameter in parameters if parameter.get("name") != "If-Match"
@@ -45,20 +46,14 @@ class Mbreg1OpenApiContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "PUT must require If-Match"):
             validate_openapi_document(spec, validate_semantics=False)
 
-
-    def test_put_success_responses_require_strong_etags(self) -> None:
-        spec_path = ROOT / "docs" / "specs" / "mbreg1-http-cas-anchor-v1.openapi.yaml"
-        spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
-        responses = spec["paths"]["/v1/anchors/{scopeKey}"]["put"]["responses"]
-        responses["200"]["headers"]["ETag"]["schema"]["pattern"] = r'^W/".+"
-    unittest.main()
-
-        with self.assertRaisesRegex(ValueError, "PUT 200 must require a strong ETag"):
+    def test_get_success_response_requires_a_strong_etag(self) -> None:
+        spec = yaml.safe_load(self.spec_path.read_text(encoding="utf-8"))
+        spec["paths"]["/v1/anchors/{scopeKey}"]["get"]["responses"]["200"]["headers"]["ETag"]["schema"]["pattern"] = 'W/"weak"'
+        with self.assertRaisesRegex(ValueError, "GET 200 must require a strong ETag"):
             validate_openapi_document(spec, validate_semantics=False)
 
-    def test_both_success_statuses_require_strong_etags(self) -> None:
-        spec_path = ROOT / "docs" / "specs" / "mbreg1-http-cas-anchor-v1.openapi.yaml"
-        original = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+    def test_put_success_responses_require_strong_etags(self) -> None:
+        original = yaml.safe_load(self.spec_path.read_text(encoding="utf-8"))
         for status in ("200", "204"):
             with self.subTest(status=status):
                 spec = copy.deepcopy(original)
