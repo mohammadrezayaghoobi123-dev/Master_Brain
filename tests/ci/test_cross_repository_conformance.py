@@ -176,6 +176,32 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ConformanceError, "requires a non-empty protocol identifier"):
             verify_manifest(self.manifest_path, self.root)
 
+    def test_rejects_file_symlink_that_escapes_checkout(self) -> None:
+        outside = self.root / "outside.txt"
+        outside.write_text("must not be read", encoding="utf-8")
+        link = self.chat_dir / "vectors/escape.txt"
+        try:
+            link.symlink_to(outside)
+        except OSError as exc:
+            self.skipTest(f"symlink creation unavailable: {exc}")
+        subprocess.run(
+            ["git", "-C", str(self.chat_dir), "add", "vectors/escape.txt"],
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(self.chat_dir), "commit", "-qm", "add escaping symlink"],
+            check=True,
+        )
+        self.manifest["sources"][0]["commit"] = subprocess.check_output(
+            ["git", "-C", str(self.chat_dir), "rev-parse", "HEAD"], text=True
+        ).strip()
+        self.manifest["sources"][0]["files"].append(
+            {"path": "vectors/escape.txt", "git_blob_sha": git_blob_sha(str(outside).encode())}
+        )
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "escapes its checkout"):
+            verify_manifest(self.manifest_path, self.root)
+
     def test_rejects_non_string_equivalence_member_source_id(self) -> None:
         self.manifest["equivalence_groups"][0]["members"][0]["source_id"] = ["chat_gpt"]
         self.write_manifest()
