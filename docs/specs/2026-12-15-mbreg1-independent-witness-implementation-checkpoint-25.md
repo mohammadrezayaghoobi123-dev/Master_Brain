@@ -83,7 +83,7 @@ Conclusion: **SUCCESS**
 - CLI reported: `MBREG1 OpenAPI validation PASS (OpenAPI 3.1.0)`.
 - Validator dependencies installed successfully from the pinned requirements file.
 
-The final branch head after removal of the unused draft validator and inclusion of this checkpoint is validated by the workflow run triggered from this checkpoint commit; that run must complete before this checkpoint is treated as exact-final-head green evidence.
+The final branch head after removal of the unused draft validator and inclusion of this checkpoint is `ee2e70e2c08e49ca3913251f031acd9862c24471`. Workflow run `49637661058` completed with **SUCCESS** on this exact SHA. It ran all four regression tests successfully and the CLI reported `MBREG1 OpenAPI validation PASS (OpenAPI 3.1.0)`.
 
 ## 4. Dependency provenance
 
