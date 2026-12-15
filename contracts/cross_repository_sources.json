@@ -31,7 +31,7 @@
     {
       "id": "mcp_hub",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "85b61175b039247b52a3cf76baa1a7f05b8a7fd6",
+      "commit": "25287152d7a0bbf7091705880fa655287593dd0a",
       "checkout_dir": ".cross-repo/mcp-hub",
       "files": [
         {
@@ -51,15 +51,15 @@
     {
       "id": "backend_contract",
       "repository": "mohammadrezayaghoobi123-dev/Master_Brain",
-      "commit": "991ad8cc841db43c6675c36d1221c274f34f86b6",
+      "commit": "2a577c94b1b2e54463c7dcb685eb0f6bf2c01c99",
       "checkout_dir": ".cross-repo/backend-contract",
       "files": [
         {
           "path": "CONTRACTS/api_contract.md",
-          "git_blob_sha": "94a393d3cd525dca5624c73aa06ca7d36ffcd7d4",
+          "git_blob_sha": "94621d2c0ae7bd7d3bdb1e768dfdfb7d517b1e3e",
           "required_text": [
             "**Contract version:** 1.2.0",
-            "**Consumer baseline:** Master Brain MCP Hub PR #76 candidate `src/brain/client.ts` and `src/types/index.ts` at `85b61175b039247b52a3cf76baa1a7f05b8a7fd6`",
+            "**Consumer baseline:** Master Brain MCP Hub PR #76 candidate `src/brain/client.ts` and `src/types/index.ts` at `25287152d7a0bbf7091705880fa655287593dd0a`",
             "### GET /api/brain/stats",
             "`lastUpdated`: ISO-8601 string or `null` when empty.",
             "501",

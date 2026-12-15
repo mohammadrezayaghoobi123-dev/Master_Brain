@@ -12,8 +12,8 @@ The manifest, `contracts/cross_repository_sources.json`, currently pins:
 |---|---|---|
 | `mohammadrezayaghoobi123-dev/Chat-gpt` | `b7975b56af475b9aa015b4f0b754729e61039e06` | Cloud Engineering Connector MBREG1 vector |
 | `mohammadrezayaghoobi123-dev/master-brain-security-engine` | `8096f02cea7cff13052065cdfd16fdf48610cf99` | Security Engine MBREG1 fixture |
-| `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub` | `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | Hub API contract v1.2.0 |
-| `mohammadrezayaghoobi123-dev/Master_Brain` | `991ad8cc841db43c6675c36d1221c274f34f86b6` | Backend API contract v1.2.0 |
+| `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub` | `25287152d7a0bbf7091705880fa655287593dd0a` | Hub API contract v1.2.0 |
+| `mohammadrezayaghoobi123-dev/Master_Brain` | `2a577c94b1b2e54463c7dcb685eb0f6bf2c01c99` | Backend API contract v1.2.0 |
 | `mohammadrezayaghoobi123-dev/Master_Brain` | `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Backend runtime and canonical BrainEntry migration |
 
 The two MBREG1 vector files currently have the same Git blob object ID `4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f`. The gate independently verifies:
