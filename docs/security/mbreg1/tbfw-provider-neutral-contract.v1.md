@@ -131,6 +131,7 @@ Performs these steps in order:
 11. Mark the event `WITNESSED` only after the exact external checkpoint is verified and durably associated with the event.
 12. Return the signed receipt and verified current head.
 13. After the witness receipt is durably attached, re-read the current head and independent checkpoint. If a newer witnessed head has already superseded this event, return `COMMITTED_SUPERSEDED` with the original event receipt and the separately verified newer current head. The adapter MUST NOT return `ACCEPTED` while presenting a newer head as though it were the request's own event.
+14. The durable pending record MUST retain the exact predecessor head and predecessor checkpoint-proof digest. On retry, if the independent monitor still reports that predecessor, publish the exact pending event. If the monitor has already committed the exact pending event but local witness finalization was interrupted, `readCheckpoint` MUST return the proof object; verify the TBFW event signature and monitor proof, then idempotently finalize the local witnessed marker. If the monitor reports neither the exact predecessor nor the exact pending event, freeze with `DIVERGENCE`; do not republish a different event or infer success.
 
 No invalid, stale, unauthorized, equivocal, or uncertain candidate may mutate the authoritative version floor.
 
