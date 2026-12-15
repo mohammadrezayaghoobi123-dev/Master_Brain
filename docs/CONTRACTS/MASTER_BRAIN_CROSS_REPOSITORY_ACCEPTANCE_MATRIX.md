@@ -129,3 +129,30 @@ This section supersedes earlier Scheduler (#599) and audit-PR verification refer
 - Exact PR HEAD `85b61175b039247b52a3cf76baa1a7f05b8a7fd6`; workflow run `49552358621` completed **SUCCESS**, all eight jobs passed.
 - The backend contract candidate pin is `aac2aae8d038de47a43cef3777ad91d86b05c53f`. Integration assertions passed for empty-store `lastUpdated: null`, post-write ISO timestamp, concurrent replay, conflicting idempotency key, post-commit response loss, process-restart durability, reads, auth and delete.
 - This confirms exact-head workflow success, not branch-protection enforcement, deployed Backend identity or Production activation. PR #76 remains Draft/open/unmerged.
+
+## 10. Authoritative head refresh — 2026-12-15 18:xx UTC
+
+This table supersedes earlier HEAD/state claims in Sections 2 and 8. Every row is a repository-local PR snapshot, not evidence of a combined runtime.
+
+| PR | Exact HEAD | Exact base | State | Current boundary |
+|---|---|---|---|---|
+| Master_Brain #35 | cfb74b120c8a3f150a1a997fd3b99cd48fe53002 | 489d086d38f46165084c7b6c5bf918be83f9fa0a | Draft/open/unmerged; 2 files | Audit and acceptance-matrix documentation only. Latest exact-head CI must be checked before declaring all checks green. |
+| Master_Brain #52 | 84629d78602fbcd9e44aaf0524c30f9195ca7782 | 489d086d38f46165084c7b6c5bf918be83f9fa0a | Draft/open/unmerged; 7 files | Unit tests 10/10 pass; Runtime Build/PostgreSQL and Quality Gate were still running at refresh. Conformance unit passes; end-to-end job fails closed because CROSS_REPO_READ_TOKEN is unavailable. |
+| MCP Hub #74 | b582139d56648601ecb8ac276cc3f5a776038613 | fbdbee31c8aac768214b045a3305f286d23ed854 | Draft/open/unmerged; 7 files | Parent CI candidate; PR #76 is its child. |
+| MCP Hub #76 | 85b61175b039247b52a3cf76baa1a7f05b8a7fd6 | b582139d56648601ecb8ac276cc3f5a776038613 | Draft/open/unmerged; 4 files | Exact-head CI run 49552358621 passed all 8 jobs. No merge or Production activation. |
+| Chat-gpt #599 | 74dc4b76ca70a6c85e16eb71a4701358f7701dde | c17d5385a62d2d1ea3be7ff7577b52be7ffafb8b | Draft/open/unmerged; 68 files | 371 commits ahead by PR metadata; historical Sonar/scan results are not substitutes for fresh combined-head coverage/staging. |
+| Chat-gpt #603 | 8e1776aac0cf2fc9649f43b51614e304b355bfe2 | 30f67e0d8fc0e48d398fa46fbc3b6a5e70e78b27 | Draft/open/unmerged; 53 files | Executor/Artifact candidate; VERIFYING must remain fail-closed pending signed manifest and independent durable read-back. |
+| Chat-gpt #561 | ff5645e6a5c313e4c3fa16fb50c2d9270a4aceab | a74f12f7103406afead5cb3bde10dbcc791efc61 | Draft/open/unmerged; 22 files | Base is historical #603 head, not current #603 head. Dashboard parent synchronization is still required. |
+| Chat-gpt #611 | c953b6ba5b47048927cd7dc8eb5112607bca5fcb | 8cf79c819fac274dbcc10c9c0c3302b89032dd8f | Draft/open/unmerged; 10 files | TenantDirectory control-plane candidate; does not complete Registry v15 terminal lifecycle. |
+| Chat-gpt #618 | d6997b6c728af3c21d1c2b41928575d64ecc8122 | 398dd25f2f609c55efeaca84e623608cc9b1a009 | Draft/open/unmerged; 34 files | v14 candidate plus v15 reconciliation design; migration remains unproven. |
+| Chat-gpt #683 | 573b320cc683d7ff046c639c51730d485307a6e1 | 9cdb3635aaa675256f9bf0bfd06192747aadc19b | Draft/open/unmerged; 28 files | Registry-bound Scheduler candidate; no terminal receipt, exact Directory ACK or Scope Lock release proof. |
+| Chat-gpt #693 | f90c0fa40232661b72e906bf4351c272bad3c0d9 | 573b320cc683d7ff046c639c51730d485307a6e1 | Draft/open/unmerged; 3 files | Documentation/design only. |
+| Security Engine #29 | 8096f02cea7cff13052065cdfd16fdf48610cf99 | 0420c5d6216bb49efbdc227ea4b6057655d103dd | Draft/open/unmerged; 9 files | Protocol implementation candidate; live provider/operator/key-custody independence is unproven. |
+
+### Gate workflow duplicate-run correction
+
+- PR #52 workflow previously triggered on both branch push and pull_request, creating duplicate check names for the same head SHA.
+- Commit 84629d78602fbcd9e44aaf0524c30f9195ca7782 removes the redundant push trigger. PR synchronize events remain the single check source for branch updates.
+- This is a workflow-only atomic correction. It does not resolve the missing private-repository credential or convert the failed full conformance job into a pass.
+
+**Disposition remains BLOCKED / NOT END-TO-END ACCEPTED.** All PRs listed above remain Draft/open/unmerged; Main and Production remain unchanged.
