@@ -35,6 +35,7 @@ INVARIANTS = [
     "SingleWinnerCAS",
     "CompleteHeadCAS",
     "RequestReceiptMatchesEvent",
+    "SupersededReceiptStable",
     "LocalHeadHistoryConsistent",
     "UnwitnessedImpliesFrozen",
     "NoFalseFreshness",
@@ -45,7 +46,7 @@ INVARIANTS = [
     "RetryNoMutation",
     "RevokedKeyNoMutation",
     "NoImplicitTrustEnrollment",
-    "NoRootActivation",
+    "RootActivationRequiresExplicitAuthorization",
     "RotationBindingExact",
     "MonitorProofBinding",
 ]
@@ -90,6 +91,10 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         config = ACTIVATION_CFG.read_text(encoding="utf-8")
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("ExplicitActivationPathReachable ==", model)
+        self.assertIn("ActivationAuthorization", model)
+        self.assertIn("ActivateRoot(p)", model)
+        self.assertIn('ActivationAuthorization = [p \\in Partitions |-> p = "p1"]', config)
+        self.assertIn('OperationIds = {"rotationGood"}', config)
         self.assertIn("PROPERTY ExplicitActivationPathReachable", config)
         self.assertIn("tbfw-state-machine-activation.v1.cfg", workflow)
 
