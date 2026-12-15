@@ -44,7 +44,12 @@ def _safe_relative_path(value: Any, label: str) -> PurePosixPath:
     if not isinstance(value, str) or not value:
         raise ConformanceError(f"{label} must be a non-empty relative path")
     path = PurePosixPath(value)
-    if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+    if (
+        not path.parts
+        or path.is_absolute()
+        or path.as_posix() != value
+        or any(part in ("", ".", "..") for part in path.parts)
+    ):
         raise ConformanceError(f"unsafe {label}: {value!r}")
     if "\\" in value or "\x00" in value:
         raise ConformanceError(f"unsafe {label}: {value!r}")
