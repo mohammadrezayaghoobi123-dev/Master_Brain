@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import sys
 import tempfile
 import unittest
@@ -43,6 +44,27 @@ class Mbreg1OpenApiContractTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ValueError, "PUT must require If-Match"):
             validate_openapi_document(spec, validate_semantics=False)
+
+
+    def test_put_success_responses_require_strong_etags(self) -> None:
+        spec_path = ROOT / "docs" / "specs" / "mbreg1-http-cas-anchor-v1.openapi.yaml"
+        spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+        responses = spec["paths"]["/v1/anchors/{scopeKey}"]["put"]["responses"]
+        responses["200"]["headers"]["ETag"]["schema"]["pattern"] = r'^W/".+"
+    unittest.main()
+
+        with self.assertRaisesRegex(ValueError, "PUT 200 must require a strong ETag"):
+            validate_openapi_document(spec, validate_semantics=False)
+
+    def test_both_success_statuses_require_strong_etags(self) -> None:
+        spec_path = ROOT / "docs" / "specs" / "mbreg1-http-cas-anchor-v1.openapi.yaml"
+        original = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+        for status in ("200", "204"):
+            with self.subTest(status=status):
+                spec = copy.deepcopy(original)
+                del spec["paths"]["/v1/anchors/{scopeKey}"]["put"]["responses"][status]["headers"]["ETag"]["schema"]["pattern"]
+                with self.assertRaisesRegex(ValueError, f"PUT {status} must require a strong ETag"):
+                    validate_openapi_document(spec, validate_semantics=False)
 
 
 if __name__ == "__main__":
