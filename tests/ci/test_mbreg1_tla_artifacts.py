@@ -12,6 +12,7 @@ SAFETY_CFGS = [
     MBREG1 / "tbfw-state-machine-equivalence.v1.cfg",
     MBREG1 / "tbfw-state-machine-rotation.v1.cfg",
     MBREG1 / "tbfw-state-machine-recovery.v1.cfg",
+    MBREG1 / "tbfw-state-machine-recovery-idempotency.v1.cfg",
 ]
 LIVENESS_CFG = MBREG1 / "tbfw-state-machine-liveness.v1.cfg"
 TOOLCHAIN = MBREG1 / "tla-toolchain.v1.json"
@@ -66,6 +67,13 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertIn('recoveryIncrease', "\\n".join(lines))
         recovery_cfg = (MBREG1 / "tbfw-state-machine-recovery.v1.cfg").read_text(encoding="utf-8")
         self.assertIn('OperationIds = {"advance1", "retry1", "recoveryIncrease"}', recovery_cfg)
+
+    def test_recovery_exact_replay_has_dedicated_safety_model(self):
+        model = SPEC.read_text(encoding="utf-8")
+        config = (MBREG1 / "tbfw-state-machine-recovery-idempotency.v1.cfg").read_text(encoding="utf-8")
+        self.assertIn("RecoveryExactReplaySafety ==", model)
+        self.assertIn("INVARIANT RecoveryExactReplaySafety", config)
+        self.assertIn('OperationIds = {"recoveryIdempotent"}', config)
 
     def test_safety_config_checks_every_declared_invariant(self):
         for config in SAFETY_CFGS:
