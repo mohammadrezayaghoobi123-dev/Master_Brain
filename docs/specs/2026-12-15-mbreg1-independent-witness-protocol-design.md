@@ -250,3 +250,35 @@ A single independent Witness still creates a single trust and availability depen
 - No fixed-key fallback.
 - No v1 snapshot after an active schedule.
 - No claim of independent Witness operation without external evidence.
+
+
+## 14. Implementation evidence checkpoint — 2026-12-15
+
+This section records the state observed on 2026-12-15. It does not amend the protocol or relax any acceptance gate.
+
+### 14.1 Exact implementation heads and CI
+
+- Python repository `mohammadrezayaghoobi123-dev/master-brain-security-engine`, PR #29, head `06cd8e2c84323e74a8d07e60595998eb2ee111e2`: Security Engine CI run `49424807902` completed successfully. The recorded matrix result is 302 tests per Python 3.11 and 3.13 environment, with 5 skipped per environment.
+- JavaScript repository `mohammadrezayaghoobi123-dev/Chat-gpt`, PR #701, head `7d19b58ab2b1a1ab2ae60af560a2bd080a62a9a7`: Cloud Engineering Connector CI run `49424812265` completed successfully; 420 tests, 415 passed, 0 failed, 5 skipped. Post-deploy staging smoke was skipped and is not operational evidence.
+- The same JavaScript head's Full History Secret Scan run `49424812344` completed successfully. Its log records 9,509 commits scanned and “no leaks found”; the merge-resolution scan reports 219 covered, 218 eligible, 0 unsupported, 0 unscanned. The baseline scan is PASS. Allowlist-necessity proof is explicitly `UNKNOWN / NOT RUN` because the independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix are not implemented. Do not describe this as a complete allowlist-necessity pass.
+- Review-thread snapshots: PR #29 has 7 threads, 0 unresolved; PR #701 has 11 threads, 0 unresolved. This is a review-thread status, not independent approval of the entire architecture.
+
+### 14.2 Runtime integration gap
+
+The proof-based reconstruction functions now exist in both language implementations. However, the current evidence does not establish a production runtime composition:
+
+- JavaScript `createAuthenticatedRegistryVerifier` accepts an injected `activationScheduleProvider`, and schema-v2 root selection calls it. The inspected `cloud-engineering-connector/worker.js` contains no reference to the security-gate snapshot verifier or the new Witness reconstruction function; `index.js` only re-exports the worker.
+- Python `AuthenticatedRegistryAdapter` accepts an injected `activation_schedule_provider` and calls it during schema-v2 validation. The new `reconstruct_verified_activation_schedule` function exists, but no production composition root binding the validated Trust Bundle, pinned Witness policy, independent proof provider, external anchor store, and callback was evidenced in this repository inspection.
+- Accordingly, the implementation PRs establish verifier/helper-level behavior, not end-to-end caller integration. Runtime composition remains an explicit blocking acceptance gate.
+
+### 14.3 Operational proof still unknown
+
+No evidence in these CI runs proves an independently administered Witness or durable external CAS anchor. Restart, process-loss, restore/PITR, anchor outage/corruption, concurrent CAS, and real provider continuity remain unproven operational scenarios. The current fake-anchor tests do not establish an independent failure domain. Standard platform HTTPS validation is implemented, but SPKI pinning is not; if SPKI pinning is required by deployment policy, deployment remains blocked pending runtime support.
+
+### 14.4 Current classification
+
+- Protocol/helper implementation and exact-head CI: **PROVISIONALLY SUPPORTED** at the recorded heads, subject to the stated skipped tests and review scope.
+- Full-history secret baseline scan: **PASS**; allowlist necessity: **UNKNOWN / NOT RUN**.
+- Production runtime composition and caller-path integration: **UNKNOWN / NOT EVIDENCED**.
+- Independent Witness and external-anchor operational continuity: **UNKNOWN**.
+- R4 activation readiness: **UNKNOWN**. No merge, deployment, or Root activation is authorized by this evidence checkpoint.
