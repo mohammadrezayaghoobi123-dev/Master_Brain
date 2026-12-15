@@ -555,3 +555,22 @@ These are deterministic in-process protocol simulations. They test client behavi
 PR #701 remains Draft/Open/unmerged at `7ceb58acfd54f2f6868ae95e7671bd278b5e07ae`. PR #30 remains Draft/Open/unmerged at `51a5e1b523691d9b06bd3fb05bbff27780f8b8b3`. No Worker caller wiring, independent endpoint provisioning, credentials, deployment, merge, Main/Production mutation, or Root activation occurred.
 
 This checkpoint advances protocol-client conformance only. Real external CAS linearizability, durable commit semantics, restart/PITR continuity, and independent administrative/failure-domain evidence remain UNKNOWN/BLOCKED.
+
+
+### 21.5 Python parity and completed secret scan
+
+The same root defect was found in the Python HTTP CAS client: it validated that a successful PUT returned a strong ETag but did not reject an ETag identical to the expected token. The Python client now raises the same typed code, `ANCHOR_ETAG_NOT_ADVANCED`, as JavaScript.
+
+Python candidate exact HEAD:
+`0e9e60f384a4959978a66c4f36ce7cad4ff31298`.
+
+Three matching Python tests were added:
+- successful CAS with unchanged ETag is rejected;
+- two concurrent writers with the same prior ETag yield exactly one winner;
+- ambiguous committed PUT followed by connection loss is reconciled by GET without automatic retry.
+
+Security Engine CI run `49631628732`: PASS on Python 3.11.18 and 3.13.17; each job ran 326 tests and the three new CAS tests passed.
+
+The JavaScript Full History Secret Scan run `49631115948` subsequently completed with SUCCESS on exact candidate HEAD `7ceb58acfd54f2f6868ae95e7671bd278b5e07ae`. The PR diff scan, merge-resolution coverage, reachable Git object database audit, every two-parent merge-resolution diff, and every fetched ref/reachable commit scan all completed successfully.
+
+Both language clients now enforce the same successful-CAS ETag advancement rule and the same three adversarial behaviors. This is cross-language client conformance evidence; the independent external service and its real storage semantics remain unproven.
