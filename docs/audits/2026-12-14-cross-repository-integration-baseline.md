@@ -241,3 +241,33 @@ This section supersedes earlier pending/stale CI notes only where the exact SHA 
 - No attempt was made to rewrite Main contracts or infer a production data schema. The next safe step is a reviewed contract reconciliation artifact that maps each live runtime endpoint, request/response shape, database migration, Hub client expectation, and compatibility/version transition to exact refs and tests.
 
 **Updated overall status remains BLOCKED.** Source identity/unit controls are stronger, but private-source checkout is blocked, the Main API contract remains at 1.0.0 while the candidate is 1.2.0, and full Task→Artifact→Ledger→Scheduler→Executor→Dashboard acceptance is not established.
+
+
+## Platform candidate DAG refresh — 2026-12-15
+
+Read-only exact PR metadata and commit comparisons show that the platform candidate is not one synchronized merge train. The following refs are observed snapshots; do not infer operational integration from their individual existence or predecessor CI.
+
+| PR | Current head | Base ref / SHA | Changed files | State | Integration boundary |
+|---|---|---|---:|---|---|
+| Chat-gpt #599 Scheduler | 8ae771ea27e8d91bc8c9cbe392f1e3895fb293cd | main / c17d5385a62d2d1ea3be7ff7577b52be7ffafb8b | 67 | Draft/open | 367 commits ahead; body verification note references a different SHA b40d0b..., so the body evidence is stale relative to current head. |
+| Chat-gpt #603 Executor + bounded admission | 8e1776aac0cf2fc9649f43b51614e304b355bfe2 | feature/admission-queue-capacity-atomic-20261205 / 30f67e0d8fc0e48d398fa46fbc3b6a5e70e78b27 | 53 | Draft/open | 242 commits ahead of its base; Executor Gateway and AT-002 artifact ownership are candidate implementations. VERIFYING remains fail-closed pending signed manifest verification and independent durable-storage read-back. |
+| Chat-gpt #561 Dashboard | ff5645e6a5c313e4c3fa16fb50c2d9270a4aceab | #603 historical head a74f12f7103406afead5cb3bde10dbcc791efc61 | 22 | Draft/open | The current #603 head is four commits ahead of the Dashboard's base; exact compare reports #561's base is an ancestor, not the current #603 head. Reconcile and rerun exact-head dashboard checks before treating it as synchronized. Browser, accessibility, responsive and staging acceptance remain unproven. |
+| Chat-gpt #611 TenantDirectory control plane | c953b6ba5b47048927cd7dc8eb5112607bca5fcb | PR #605 head 8cf79c819fac274dbcc10c9c0c3302b89032dd8f | 10 | Draft/open | Separate control-plane/revocation stack; not a substitute for Registry v15 claim reconciliation or terminal ACK. |
+| Chat-gpt #618 TenantRegistry v1 | d6997b6c728af3c21d1c2b41928575d64ecc8122 | audit branch 398dd25f2f609c55efeaca84e623608cc9b1a009 | 34 | Draft/open | Candidate v14 shape is explicitly not canonical; schema-v15 reconciliation remains required. No ACK, terminal receipt or Scope Lock release is authorized. |
+| Chat-gpt #683 Scheduler/Directory Signer linkage | 573b320cc683d7ff046c639c51730d485307a6e1 | PR #649 head 9cdb3635aaa675256f9bf0bfd06192747aadc19b | 28 | Draft/open | Registry-bound Task Admission linkage only; it does not complete the Registry terminal lifecycle. |
+| Chat-gpt #693 Registry terminalization design | f90c0fa40232661b72e906bf4351c272bad3c0d9 | #683 head 573b320cc683d7ff046c639c51730d485307a6e1 | 3 | Draft/open | Documentation/design only; no runtime terminal receipt or Directory ACK implementation. |
+
+### Required reconciliation order
+
+1. Reconcile #599 against its exact current head and the intended Main/Integration baseline; do not accept its stale verification SHA.
+2. Reconcile #603's base and its current Executor/Artifact contract against the current Ledger and Scheduler candidate refs.
+3. Synchronize #561 to the exact accepted #603 parent only after the parent contract is frozen; rerun Dashboard unit, browser, accessibility, responsive and staging tests.
+4. Resolve TenantDirectory/TenantRegistry schema-v15 lineage and migration compatibility before stacking #611/#618 or #683.
+5. Implement Registry terminal receipt → exact Directory ACK → Scope Lock completion only after the signed evidence and state-machine contracts are approved and tested. PR #693 is design evidence, not implementation.
+6. Build one source-pinned acceptance matrix across Task, Artifact, Ledger, Scheduler, Executor and Dashboard. Every row must identify exact repo/ref, authoritative owner, request/response schema, state transition, durable receipt, idempotency/replay rule, failure recovery, tests and deployment evidence.
+
+### Scope correction
+
+PR #603's pull-request description was corrected to state the current owner scope: OpenClaw is excluded from Master Brain architecture, dependency, integration and acceptance requirements. The correction changed PR metadata only; no source file or runtime was modified.
+
+**Integration conclusion:** multiple substantial candidate implementations exist, but the branch graph is fragmented, some verification records are stale, Dashboard is based on a historical Executor parent, TenantRegistry v14/v15 lineage is unresolved, and terminalization remains design-only. The full platform is therefore **BLOCKED / NOT END-TO-END ACCEPTED**.
