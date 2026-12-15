@@ -144,13 +144,13 @@ Init ==
  /\ requestLedger = [r \in RequestIds |-> NoReceipt]
  /\ freeze = [p \in Partitions |-> "OPEN"]
  /\ rotationAllowed = [p \in Partitions |-> p \in MonitorAvailable /\ p \in WitnessAvailable]
- /\ rotationAdmission = [p \in Partitions |-> NoReceipt]
+ /\ rotationAdmission = [p \in Partitions |-> NoRotationAdmission]
  /\ rootActivated = [p \in Partitions |-> FALSE]
  /\ pending = {}
  /\ outcome = [op \in OperationIds |-> "NOT_SUBMITTED"]
  /\ mutationCount = [op \in OperationIds |-> 0]
  /\ latestCommitOp = [p \in Partitions |-> NoOp]
- /\ commitAudit = [op \in OperationIds |-> NoReceipt]
+ /\ commitAudit = [op \in OperationIds |-> NoCommitAudit]
  /\ partitionIncident = [p \in Partitions |-> "NONE"]
 
 TypeOK ==
@@ -182,13 +182,13 @@ TypeOK ==
  /\ \A r \in RequestIds : requestLedger[r] \in ReceiptType
  /\ freeze \in [Partitions -> FreezeModes]
  /\ rotationAllowed \in [Partitions -> BOOLEAN]
- /\ \A p \in Partitions : rotationAdmission[p] # NoRotationAdmission
+ /\ \A p \in Partitions : rotationAdmission[p] \in RotationAdmissionType
  /\ rootActivated \in [Partitions -> BOOLEAN]
  /\ pending \subseteq OperationIds
  /\ outcome \in [OperationIds -> OutcomeValues]
  /\ mutationCount \in [OperationIds -> {0, 1}]
  /\ latestCommitOp \in [Partitions -> (OperationIds \cup {NoOp})]
- /\ \A op \in OperationIds : commitAudit[op] # NoCommitAudit
+ /\ \A op \in OperationIds : commitAudit[op] \in CommitAuditType
  /\ partitionIncident \in [Partitions -> IncidentValues]
 
 Submit(op) ==
