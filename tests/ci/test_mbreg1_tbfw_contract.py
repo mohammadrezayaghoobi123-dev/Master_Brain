@@ -200,6 +200,11 @@ class TbfwContractConformanceTests(unittest.TestCase):
                     self.assertRegex(head["predecessorEventDigest"], HEX_DIGEST)
                     for field in ("authorityId", "protocol", "registryId", "trustDomain", "policyId"):
                         self.assertTrue(isinstance(head[field], str) and head[field].strip())
+                if vector["id"] not in {"ISO-009", "ISO-019"}:
+                    self.assertEqual(vector["input"]["currentHead"], environment["tbfwHead"])
+                if vector["id"] not in {"ISO-008", "ISO-015", "ISO-019"}:
+                    self.assertEqual(vector["input"]["currentHead"], environment["registryWitnessHead"])
+                self.assertEqual(vector["input"]["currentHead"], environment["independentCheckpointHead"])
                 self.assertIsInstance(environment["revokedKeyFingerprints"], list)
                 self.assertTrue(all(HEX_DIGEST.fullmatch(x) for x in environment["revokedKeyFingerprints"]))
                 if vector["id"] == "ISO-015":
