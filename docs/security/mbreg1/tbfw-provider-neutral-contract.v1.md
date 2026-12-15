@@ -68,6 +68,12 @@ The request digest is exactly:
 
 where `requestWithoutRequestDigest` contains exactly `partition`, `candidateEnvelope`, `requestId`, `expectedHead`, and `expectedCheckpointProofDigest`. The candidate envelope is the original UTF-8 JSON text, represented as a string in the canonical request object; its bytes MUST NOT be parsed and reserialized before the request digest is calculated. No implicit defaults or omitted nullable fields are permitted.
 
+The expected checkpoint proof is a separately verifiable monitor statement with exactly `schemaVersion=1`, `monitorPolicyVersion`, `source=INDEPENDENT_MONITOR_QUORUM`, `partition`, `sequence`, and `eventDigest`. Its digest is:
+
+`expectedCheckpointProofDigest = SHA-256(JCS(checkpointProofStatement))`
+
+The statement MUST bind the exact same partition, sequence, and event digest as `expectedHead`. The proof digest is not required to equal `expectedHead.eventDigest`; it identifies the canonical monitor proof statement. The monitor quorum's detached attestation is verified independently and MUST cover this statement.
+
 ### 2.4 Signed event and external checkpoint
 
 A TBFW head event binds:
