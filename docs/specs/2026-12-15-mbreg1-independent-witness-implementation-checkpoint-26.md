@@ -115,4 +115,4 @@ The OpenAPI file was restored as one canonical document with exactly one top-lev
 
 The validator's strong ETag implementation is in `scripts/ci/mbreg1_openapi_validator.py`; it checks both header requiredness and exact schema pattern, not merely string type.
 
-A full semantic OpenAPI 3.1 CI run `49639427405` passed on predecessor candidate `7a898f5d9fda1ecbecbe125e5fb2c9b0148380da`. A new run on the latest canonical spec commit and this checkpoint is required before claiming exact-final-head green evidence.
+A full semantic OpenAPI 3.1 CI run `49639751779` completed with **SUCCESS** on exact commit `9d5d31041d2109fed41f205af0e5cd9d0cb0fa04`. All six regression tests passed, including weak/missing ETag rejection, and the CLI reported `MBREG1 OpenAPI validation PASS (OpenAPI 3.1.0)`. The preceding run `49639427405` also passed on predecessor candidate `7a898f5d9fda1ecbecbe125e5fb2c9b0148380da`.
