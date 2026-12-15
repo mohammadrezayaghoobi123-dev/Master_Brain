@@ -206,11 +206,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
-,
-        "If-Match must constrain callers to a strong ETag",
-    )
-    _require(
+    raise SystemExit(main())    _require(
         put_operation.get("requestBody", {}).get("required") is True,
         "PUT requestBody must be required",
     )
