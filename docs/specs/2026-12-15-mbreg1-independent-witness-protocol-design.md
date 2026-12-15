@@ -318,3 +318,34 @@ For each language, the new provider behavior tests were committed against a temp
 - Independent operational Witness and durable anchor: **UNKNOWN**.
 - Full-history Secret Scan for the latest JavaScript head: **PASS** for baseline scanning; allowlist necessity remains **UNKNOWN / NOT RUN**.
 - R4 activation readiness: **UNKNOWN**. No merge, deploy, Main/Production change, or Root activation is authorized.
+
+
+## 16. Cloudflare deployment inventory and independence blocker — 2026-12-15
+
+Read-only Cloudflare API inspection was performed for the connected account and deployed Workers. No resource was created, changed, or deployed.
+
+### 16.1 Observed inventory
+
+- Only one Cloudflare account is currently accessible to this connection.
+- The account contains three Workers: `chat-gpt111`, `chat-gpt111-staging`, and `master-brain-cloud-agent`.
+- The deployed `chat-gpt111` architecture has no Durable Object, D1, or KV storage binding for the R4 verifier or Witness anchor; its only observed resource binding is the request rate limiter.
+- `chat-gpt111-staging` has a `WriteControl` Durable Object and rate limiter. `master-brain-cloud-agent` has `AgentBudget` and `AgentSession` Durable Objects, an AI binding, and a rate limiter.
+- The account-wide inventory contains three Durable Object namespaces, zero D1 databases, and two KV namespaces used for OAuth. No Witness Worker or dedicated anchor service was found in this inventory.
+
+### 16.2 Security decision
+
+The existing `WriteControl`, `AgentBudget`, and `AgentSession` Durable Objects are in the same Cloudflare account as Primary and therefore cannot be accepted as the independent Witness anti-rollback anchor required by Section 4. The same-account account administrators and failure domain violate the required independence boundary. The two OAuth KV namespaces are not an anchor and must not be repurposed. No local Durable Object, D1, KV, or in-memory store fallback is permitted.
+
+### 16.3 Current classification
+
+- Runtime composition factories and their tests: **PROVISIONALLY SUPPORTED** at JavaScript head `526b1cf248eb22a4d54bbfc51204378fbc04d095` and Python head `1549da317eeddfa96953384f07db2148f0731dcd`.
+- JavaScript exact-head CI run `49428327913`: 428 tests, 423 passed, 0 failed, 5 skipped; npm audit reported 0 vulnerabilities; syntax/Wrangler checks passed. Post-deploy staging smoke skipped.
+- Python exact-head CI run `49428281111`: 310 tests passed in each Python 3.11 and 3.13 environment, 5 skipped each.
+- JavaScript full-history Secret Scan run `49428327865`: 9,518 commits scanned; no leaks found; merge-resolution scan complete (219 covered, 218 eligible, 0 unsupported, 0 unscanned). Baseline **PASS**; allowlist necessity remains **UNKNOWN / NOT RUN**.
+- Deployed Worker caller wiring: **NOT PRESENT / NOT EVIDENCED**.
+- Independent Witness and external CAS anchor: **BLOCKED / UNKNOWN** because no separately administered account or anchor service is accessible.
+- R4 activation readiness: **UNKNOWN**. No deployment, merge, Main/Production change, or Root activation is authorized.
+
+### 16.4 Required next prerequisite
+
+Before any live R4 caller wiring, a Witness/Anchor service must be provisioned under a separately administered account or provider, with distinct credentials and independently durable CAS storage. The user must identify or connect that independent administrative domain. Existing same-account Cloudflare resources cannot satisfy this requirement, regardless of whether a new namespace or Worker is created inside that account.
