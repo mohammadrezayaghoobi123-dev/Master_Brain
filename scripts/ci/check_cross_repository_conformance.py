@@ -250,15 +250,18 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
                 )
 
         protocol = group.get("protocol")
-        if protocol is not None:
-            try:
-                parsed = json.loads(reference.decode("utf-8"), object_pairs_hook=_unique_object)
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise ConformanceError(f"group {group_id} is not valid UTF-8 JSON: {exc}") from exc
-            if not isinstance(parsed, dict) or parsed.get("protocol") != protocol:
-                raise ConformanceError(
-                    f"protocol mismatch in {group_id}: expected {protocol!r}"
-                )
+        if not isinstance(protocol, str) or not protocol:
+            raise ConformanceError(
+                f"equivalence group {group_id} requires a non-empty protocol identifier"
+            )
+        try:
+            parsed = json.loads(reference.decode("utf-8"), object_pairs_hook=_unique_object)
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ConformanceError(f"group {group_id} is not valid UTF-8 JSON: {exc}") from exc
+        if not isinstance(parsed, dict) or parsed.get("protocol") != protocol:
+            raise ConformanceError(
+                f"protocol mismatch in {group_id}: expected {protocol!r}"
+            )
 
         digest = hashlib.sha256(reference).hexdigest()
         output.append(f"CONFORMANCE PASS {group_id} sha256={digest} members={len(resolved_members)}")
