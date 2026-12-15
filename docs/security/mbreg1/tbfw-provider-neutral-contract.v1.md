@@ -82,7 +82,7 @@ The object hashed contains exactly the event fields listed above except `eventDi
 
 `UTF8("MBREG1-TBFW-EVENT-SIGNATURE-V1\\0") || JCS(eventIncludingEventDigest)`
 
-The detached signature metadata is added only after the event digest is calculated and is not included in the event-digest preimage. `tbaSignatureDigest` is SHA-256 over the decoded 64-byte detached TBA signature, not over the envelope or its Base64URL text. The TBA key ID is the independently pinned key identity used to verify the envelope; it is not supplied by the candidate.
+The detached signature metadata is added only after the event digest is calculated and is not included in the event-digest preimage. It has exactly `keyId`, `algorithm`, and `signature`; `algorithm` is exactly `Ed25519`, `keyId` MUST equal the independently pinned TBFW event-signing key ID, and `signature` is canonical unpadded Base64URL for exactly 64 bytes. The TBFW event-signing key ID and public key are pinned independently of TBA and the monitor quorum. A signer result with an unknown key ID, algorithm, field, or malformed signature MUST be rejected before the TBFW store CAS. `tbaSignatureDigest` is SHA-256 over the decoded 64-byte detached TBA signature, not over the envelope or its Base64URL text. The TBA key ID is the independently pinned key identity used to verify the envelope; it is not supplied by the candidate.
 
 The external monitor quorum signs or otherwise cryptographically attests a checkpoint that binds the TBFW event digest, sequence, exact partition, and monitor-policy version. The verifier MUST pin the monitor trust configuration independently of both TBA and TBFW.
 
