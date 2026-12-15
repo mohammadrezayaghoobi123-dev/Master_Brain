@@ -45,13 +45,31 @@ jobs:
           printf '%s  %s\n' \
             "bee4a54f3ee3d4afc347c3240ec2d9e93b075104" \
             "$RUNNER_TEMP/tla/tla2tools.jar" | sha1sum --check
-      - name: Run safety model
+      - name: Run CAS and idempotency safety model
         env:
           TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
         run: |
-          scripts/ci/run_tbfw_tlc.sh \
-            docs/security/mbreg1/TBFWStateMachine.tla \
-            docs/security/mbreg1/tbfw-state-machine.v1.cfg
+          scripts/ci/run_tbfw_tlc.sh docs/security/mbreg1/TBFWStateMachine.tla docs/security/mbreg1/tbfw-state-machine.v1.cfg
+      - name: Run validation and fail-closed safety model
+        env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
+        run: |
+          scripts/ci/run_tbfw_tlc.sh docs/security/mbreg1/TBFWStateMachine.tla docs/security/mbreg1/tbfw-state-machine-validation.v1.cfg
+      - name: Run equal-version safety model
+        env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
+        run: |
+          scripts/ci/run_tbfw_tlc.sh docs/security/mbreg1/TBFWStateMachine.tla docs/security/mbreg1/tbfw-state-machine-equivalence.v1.cfg
+      - name: Run root-rotation binding safety model
+        env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
+        run: |
+          scripts/ci/run_tbfw_tlc.sh docs/security/mbreg1/TBFWStateMachine.tla docs/security/mbreg1/tbfw-state-machine-rotation.v1.cfg
+      - name: Run crash and restore safety model
+        env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
+        run: |
+          scripts/ci/run_tbfw_tlc.sh docs/security/mbreg1/TBFWStateMachine.tla docs/security/mbreg1/tbfw-state-machine-recovery.v1.cfg
       - name: Run conditional liveness model
         env:
           TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar

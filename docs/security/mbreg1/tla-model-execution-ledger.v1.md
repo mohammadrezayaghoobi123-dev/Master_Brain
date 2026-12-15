@@ -13,7 +13,10 @@
 ## TDD
 - RED: test-only commit 782db1dc7c5b61bb28914142e3efcce386fcb1ab; CI run 49426534050 failed with six expected missing-artifact errors.
 - GREEN: NOT EXECUTED.
-- TLC safety: NOT EXECUTED.
+- First TLC safety attempt: S-09 counterexample after 1,186 distinct states. A later restore/fault could overwrite the partition freeze reason after equal-version equivocation.
+- Correction: terminal freeze classification is preserved; restore/divergence injection is restricted to OPEN or FROZEN_UNWITNESSED states.
+- The combined 16-operation model produced excessive state-space growth; split into five focused safety configurations plus one conditional-liveness configuration.
+- TLC safety: IN PROGRESS on split configurations.
 - TLC liveness: NOT EXECUTED.
 
 ## Model boundary

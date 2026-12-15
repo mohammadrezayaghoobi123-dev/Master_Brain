@@ -450,6 +450,8 @@ State-space reduction is allowed only if it preserves the properties under test.
 | MC-15 | Foreign partition/policy | Rejected with no cross-partition mutation |
 | MC-16 | Recovery decrement | Rejected; monotonic floor retained |
 
+To bound state-space growth, the scenarios are partitioned into five focused safety configurations (CAS/idempotency, validation, equal-version, rotation, recovery) and one separate conditional-liveness configuration. Each configuration reuses the same model and invariant set with a smaller finite operation domain.
+
 For each run preserve the exact TLA+ module SHA, config SHA, TLC version, Java version, command, exit code, state count, distinct state count, depth, elapsed time, and complete output. A run that did not complete is not a pass.
 
 ### 8.3 Counterexample handling
@@ -564,7 +566,12 @@ The following paths are proposed deliverables on the isolated formal-specificati
 |---|---|
 | `docs/security/mbreg1/formal-specification-verification-plan.v1.md` | This plan: scope, assumptions, claims, invariants, gates, and execution sequence |
 | `docs/security/mbreg1/TBFWStateMachine.tla` | Executable TLA+ state-transition model |
-| `docs/security/mbreg1/tbfw-state-machine.v1.cfg` | Finite constants and TLC model-checking configuration |
+| `docs/security/mbreg1/tbfw-state-machine.v1.cfg` | CAS/idempotency TLC configuration |
+| `docs/security/mbreg1/tbfw-state-machine-validation.v1.cfg` | Validation and fail-closed configuration |
+| `docs/security/mbreg1/tbfw-state-machine-equivalence.v1.cfg` | Equal-version/equivocation configuration |
+| `docs/security/mbreg1/tbfw-state-machine-rotation.v1.cfg` | Root-rotation binding configuration |
+| `docs/security/mbreg1/tbfw-state-machine-recovery.v1.cfg` | Crash, retry and restore configuration |
+| `docs/security/mbreg1/tbfw-state-machine-liveness.v1.cfg` | Conditional liveness configuration |
 | `docs/security/mbreg1/tbfw-invariants.v1.md` | Traceable invariant definitions, rationale, and proof boundary |
 | `docs/security/mbreg1/tbfw-evidence-matrix.v1.json` | Machine-readable mapping from requirements to model/tests/evidence |
 | `docs/security/mbreg1/tbfw-counterexample-catalog.v1.json` | Minimized counterexample traces and regression identifiers |

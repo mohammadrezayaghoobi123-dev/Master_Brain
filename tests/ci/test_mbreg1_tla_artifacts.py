@@ -6,7 +6,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MBREG1 = ROOT / "docs" / "security" / "mbreg1"
 SPEC = MBREG1 / "TBFWStateMachine.tla"
-SAFETY_CFG = MBREG1 / "tbfw-state-machine.v1.cfg"
+SAFETY_CFGS = [
+    MBREG1 / "tbfw-state-machine.v1.cfg",
+    MBREG1 / "tbfw-state-machine-validation.v1.cfg",
+    MBREG1 / "tbfw-state-machine-equivalence.v1.cfg",
+    MBREG1 / "tbfw-state-machine-rotation.v1.cfg",
+    MBREG1 / "tbfw-state-machine-recovery.v1.cfg",
+]
 LIVENESS_CFG = MBREG1 / "tbfw-state-machine-liveness.v1.cfg"
 TOOLCHAIN = MBREG1 / "tla-toolchain.v1.json"
 RUNNER = ROOT / "scripts" / "ci" / "run_tbfw_tlc.sh"
@@ -49,10 +55,11 @@ class TbfwTlaArtifactTests(unittest.TestCase):
             self.assertIn(f"{invariant} ==", text)
 
     def test_safety_config_checks_every_declared_invariant(self):
-        text = SAFETY_CFG.read_text(encoding="utf-8")
-        self.assertIn("SPECIFICATION SafetySpec", text)
-        for invariant in INVARIANTS:
-            self.assertIn(f"INVARIANT {invariant}", text)
+        for config in SAFETY_CFGS:
+            text = config.read_text(encoding="utf-8")
+            self.assertIn("SPECIFICATION SafetySpec", text)
+            for invariant in INVARIANTS:
+                self.assertIn(f"INVARIANT {invariant}", text)
 
     def test_liveness_config_uses_fair_spec_and_conditional_properties(self):
         text = LIVENESS_CFG.read_text(encoding="utf-8")
@@ -83,6 +90,10 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         text = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("run_tbfw_tlc.sh", text)
         self.assertIn("tbfw-state-machine.v1.cfg", text)
+        self.assertIn("tbfw-state-machine-validation.v1.cfg", text)
+        self.assertIn("tbfw-state-machine-equivalence.v1.cfg", text)
+        self.assertIn("tbfw-state-machine-rotation.v1.cfg", text)
+        self.assertIn("tbfw-state-machine-recovery.v1.cfg", text)
         self.assertIn("tbfw-state-machine-liveness.v1.cfg", text)
 
 
