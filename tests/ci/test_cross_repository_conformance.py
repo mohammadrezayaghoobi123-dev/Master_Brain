@@ -275,3 +275,32 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_rejects_equivalence_group_members_from_same_repository(self) -> None:
+        duplicate_path = self.chat_dir / "vectors/protocol-copy.json"
+        duplicate_path.write_bytes(self.protocol)
+        subprocess.run(
+            ["git", "-C", str(self.chat_dir), "add", "vectors/protocol-copy.json"],
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(self.chat_dir), "commit", "-qm", "add same-repository protocol copy"],
+            check=True,
+        )
+        self.manifest["sources"][0]["commit"] = subprocess.check_output(
+            ["git", "-C", str(self.chat_dir), "rev-parse", "HEAD"], text=True
+        ).strip()
+        self.manifest["sources"][0]["files"].append(
+            {
+                "path": "vectors/protocol-copy.json",
+                "git_blob_sha": git_blob_sha(self.protocol),
+            }
+        )
+        self.manifest["equivalence_groups"][0]["members"] = [
+            {"source_id": "chat_gpt", "path": "vectors/protocol.json"},
+            {"source_id": "chat_gpt", "path": "vectors/protocol-copy.json"},
+        ]
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "must span distinct repositories"):
+            verify_manifest(self.manifest_path, self.root)
