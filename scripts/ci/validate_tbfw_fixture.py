@@ -1,0 +1,53 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+
+from jsonschema import Draft202012Validator
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA_PATH = ROOT / "docs" / "security" / "mbreg1" / "tbfw-conformance-v1.schema.json"
+FIXTURE_PATH = ROOT / "docs" / "security" / "mbreg1" / "tbfw-conformance-v1.json"
+
+
+def main() -> int:
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    errors = sorted(
+        validator.iter_errors(fixture),
+        key=lambda error: (list(map(str, error.absolute_path)), error.message),
+    )
+    if errors:
+        for error in errors:
+            location = "/".join(map(str, error.absolute_path)) or "<root>"
+            print(f"SCHEMA ERROR at {location}: {error.message}", file=sys.stderr)
+        return 1
+
+    vectors = fixture["vectors"]
+    identifiers = [vector["id"] for vector in vectors]
+    if len(vectors) != 24 or len(set(identifiers)) != len(identifiers):
+        print("SEMANTIC ERROR: expected exactly 24 vectors with unique IDs", file=sys.stderr)
+        return 1
+    mismatches = [
+        vector["id"]
+        for vector in vectors
+        if vector["stimulus"]["kind"] != vector["scenario"]
+    ]
+    if mismatches:
+        print(f"SEMANTIC ERROR: stimulus/scenario identity mismatch: {mismatches}", file=sys.stderr)
+        return 1
+
+    print(
+        "PASS: JSON Schema 2020-12 valid; "
+        f"{len(vectors)} closed, stimulus-complete vectors validated."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
