@@ -164,5 +164,12 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             verify_manifest(self.manifest_path, self.root)
 
 
+    def test_rejects_missing_protocol_identifier(self) -> None:
+        del self.manifest["equivalence_groups"][0]["protocol"]
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "requires a non-empty protocol identifier"):
+            verify_manifest(self.manifest_path, self.root)
+
+
 if __name__ == "__main__":
     unittest.main()
