@@ -174,7 +174,8 @@ class TbfwContractConformanceTests(unittest.TestCase):
             with self.subTest(vector=vector["id"]):
                 stimulus = vector["stimulus"]
                 self.assertEqual(vector["scenario"], stimulus["kind"])
-                self.assertEqual(required_environment, set(stimulus["environment"]))
+                expected_environment = required_environment | ({"raceWinner"} if vector["id"] == "ISO-006" else set())
+                self.assertEqual(expected_environment, set(stimulus["environment"]))
                 environment = stimulus["environment"]
                 for name in (
                     "authorityPinned",
