@@ -219,3 +219,25 @@ This section supersedes earlier pending/stale CI notes only where the exact SHA 
 - PR #52 remains Draft/open/unmerged. No Main/Production mutation, merge, or deployment.
 
 **Updated overall status remains BLOCKED** until the private-source credential is configured, the full conformance job passes, and the wider end-to-end integration/deployment evidence gaps are closed.
+
+
+## Atomic conformance hardening and Main-contract drift — 2026-12-15
+
+### PR #52 hardening refresh
+
+- PR #52 exact head advanced from `5191ce241113287d1b0502b41dd207c4e479549d` to `d7cab0d8d5ffa3a900698c0d1d6c0470be90e0d7` in one atomic Git tree commit.
+- All `actions/checkout` uses are pinned to immutable commit `11bd71901bbe5b1630ceea73d27597364c9af683` (v4.2.2); all `actions/setup-python` uses are pinned to `a26af69be951a213d495a4c3e4e4022e16d87065` (v5.6.0). This includes the token-bearing private Security Engine checkout.
+- Added negative tests for a wrong equivalence-group protocol identifier and a missing pinned file. The focused conformance unit job passed on the new exact head.
+- Exact-head check runs observed: `quality-gates`, `ci:structure`, `ci:brief`, `ci:testplan`, `ci:capabilities`, `ci:gate`, and `quality-gate` passed. The Runtime build/auth/PostgreSQL check was still in progress at the time of this audit refresh.
+- The full conformance job still fails closed at the explicit credential precondition: Actions secret `CROSS_REPO_READ_TOKEN` is absent/unavailable. The Security Engine checkout and subsequent source comparisons are skipped; therefore no full cross-repository PASS is claimed.
+- PR #52 remains Draft/open/unmerged. Main and Production remain unchanged.
+
+### Directly observed API-contract version drift
+
+- Backend Main baseline `489d086d38f46165084c7b6c5bf918be83f9fa0a` contains `CONTRACTS/api_contract.md` at Git blob `4ba9d50b2426a434c3677f23cf750f607dcc8c89`; its declared version is **1.0.0**, with generic placeholder business-endpoint content.
+- Backend contract candidate `aac2aae8d038de47a43cef3777ad91d86b05c53f` contains `CONTRACTS/api_contract.md` at Git blob `42ed50f76086450adf0d1218e1858728930a5e62`; its declared version is **1.2.0** and includes the Brain API contract assertions consumed by the MCP Hub candidate.
+- This is a source-level Main-versus-candidate contract discrepancy, not evidence that the candidate is already active. The PR #52 manifest deliberately pins both the candidate contract and the Main runtime baseline separately.
+- Backend Main `CONTRACTS/data_contract.md` also still contains generic template placeholders (for example `[YOUR_TABLE]` and an unspecified database choice). Do not treat this file as a complete authoritative data model.
+- No attempt was made to rewrite Main contracts or infer a production data schema. The next safe step is a reviewed contract reconciliation artifact that maps each live runtime endpoint, request/response shape, database migration, Hub client expectation, and compatibility/version transition to exact refs and tests.
+
+**Updated overall status remains BLOCKED.** Source identity/unit controls are stronger, but private-source checkout is blocked, the Main API contract remains at 1.0.0 while the candidate is 1.2.0, and full Task→Artifact→Ledger→Scheduler→Executor→Dashboard acceptance is not established.
