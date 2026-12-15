@@ -514,3 +514,8 @@ Changes:
 ### 20.4 Evidence boundary unchanged
 
 These results close the Sonar New Code reliability findings and re-establish tested Python/JavaScript parity for the pinned candidate. They do not prove a live independent Witness service, external CAS linearizability/durability, operational restart/PITR continuity, Worker caller wiring, or R4 activation readiness. Cloudflare inventory still shows no independently administered Witness/anchor service available. PRs #29, #30, and #701 remain Draft/Open/unmerged. No Merge, Deploy, Main/Production mutation, Worker wiring, or Root activation occurred.
+
+
+### 20.5 Subsequent completion — full-history secret scan
+
+After the initial checkpoint above, Chat-gpt Full History Secret Scan run `49629972584` completed with **SUCCESS** on exact JavaScript candidate HEAD `a225724a70b23a97237e3532c34533600b578df4`. The job completed the PR change-range scan, merge-resolution coverage and synthetic-history checks, reachable Git object database audit, every two-parent merge-resolution diff scan, and every fetched ref/reachable commit scan. This closes the previously pending scan item for this exact SHA only; it does not establish that future commits or other repositories have been scanned.
