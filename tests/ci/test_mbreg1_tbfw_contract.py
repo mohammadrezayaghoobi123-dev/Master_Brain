@@ -175,6 +175,35 @@ class TbfwContractConformanceTests(unittest.TestCase):
                 stimulus = vector["stimulus"]
                 self.assertEqual(vector["scenario"], stimulus["kind"])
                 self.assertEqual(required_environment, set(stimulus["environment"]))
+                environment = stimulus["environment"]
+                for name in (
+                    "authorityPinned",
+                    "signatureValid",
+                    "tbfwAvailable",
+                    "monitorQuorumAvailable",
+                    "monitorQuorumIndependent",
+                    "monitorPublicationAvailable",
+                ):
+                    self.assertIsInstance(environment[name], bool)
+                for name in ("adminBoundaryIds", "credentialBoundaryIds"):
+                    boundaries = environment[name]
+                    self.assertEqual({"tbfw", "monitor"}, set(boundaries))
+                    self.assertTrue(all(isinstance(value, str) and value.strip() for value in boundaries.values()))
+                head_fields = set(self.schema["$defs"]["head"]["required"])
+                for name in ("tbfwHead", "registryWitnessHead", "independentCheckpointHead"):
+                    head = environment[name]
+                    self.assertEqual(head_fields, set(head))
+                    self.assertGreater(head["version"], 0)
+                    self.assertGreaterEqual(head["sequence"], 0)
+                    self.assertRegex(head["payloadDigest"], HEX_DIGEST)
+                    self.assertRegex(head["eventDigest"], HEX_DIGEST)
+                self.assertIsInstance(environment["revokedKeyFingerprints"], list)
+                self.assertTrue(all(HEX_DIGEST.fullmatch(x) for x in environment["revokedKeyFingerprints"]))
+                if vector["id"] == "ISO-015":
+                    self.assertIn(
+                        environment["independentCheckpointHead"],
+                        [environment["tbfwHead"], environment["registryWitnessHead"]],
+                    )
 
     def test_high_risk_scenarios_encode_distinct_stimulus_values(self):
         vectors = {v["id"]: v for v in self.fixture["vectors"]}
