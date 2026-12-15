@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 
-from validate_mbreg1_openapi import (  # noqa: E402
+from mbreg1_openapi_validator import (  # noqa: E402
     DuplicateYamlKeyError,
     load_and_validate,
     validate_openapi_document,
