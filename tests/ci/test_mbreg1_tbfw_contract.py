@@ -152,6 +152,10 @@ class TbfwContractConformanceTests(unittest.TestCase):
         ]
         self.assertEqual([], missing, "scenario labels are not executable input stimuli")
 
+        stimulus_schema = self.schema["$defs"]["stimulus"]
+        self.assertIn("stimulus", self.vector_schema["required"])
+        self.assertFalse(stimulus_schema["additionalProperties"])
+        self.assertFalse(stimulus_schema["properties"]["environment"]["additionalProperties"])
         required_environment = {
             "authorityPinned",
             "signatureValid",
@@ -164,6 +168,7 @@ class TbfwContractConformanceTests(unittest.TestCase):
             "tbfwHead",
             "registryWitnessHead",
             "independentCheckpointHead",
+            "revokedKeyFingerprints",
         }
         for vector in self.fixture["vectors"]:
             with self.subTest(vector=vector["id"]):
