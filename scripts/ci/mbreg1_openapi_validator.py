@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Validate the MBREG1 HTTP CAS OpenAPI document strictly."""
 from __future__ import annotations
-
 import argparse
 import sys
 from pathlib import Path
 from typing import Any
-
 import yaml
 from openapi_spec_validator import validate
 
@@ -36,6 +34,13 @@ def _require(condition: bool, message: str) -> None:
     if not condition:
         raise ValueError(f"MBREG1 contract invariant failed: {message}")
 
+_STRONG_ETAG_PATTERN = '^"[' + r"\x21" + r"\x23-\x7e" + r"\x80-\xff" + ']+' + '"' + '$'
+
+def _require_strong_etag_header(headers: dict[str, Any], status: str, operation: str) -> None:
+    etag = headers.get("ETag", {})
+    _require(etag.get("required") is True, f"{operation} {status} must require ETag")
+    _require(etag.get("schema", {}).get("type") == "string" and etag.get("schema", {}).get("pattern") == _STRONG_ETAG_PATTERN, f"{operation} {status} must require a strong ETag")
+
 def validate_mbreg1_invariants(spec: dict[str, Any]) -> None:
     _require(spec.get("openapi") == "3.1.0", "OpenAPI version must be exactly 3.1.0")
     bearer = spec.get("components", {}).get("securitySchemes", {}).get("bearerAuth", {})
@@ -50,9 +55,7 @@ def validate_mbreg1_invariants(spec: dict[str, Any]) -> None:
     put = path.get("put", {})
     if_match = next((p for p in put.get("parameters", []) if p.get("name", "").lower() == "if-match" and p.get("in") == "header"), None)
     _require(isinstance(if_match, dict) and if_match.get("required") is True, "PUT must require If-Match")
-    pattern = if_match.get("schema", {}).get("pattern", "")
-    expected_pattern = '^"[' + r"\x21" + r"\x23-\x7e" + r"\x80-\xff" + ']+' + '"' + '$'
-    _require(pattern == expected_pattern, "If-Match must constrain callers to the exact strong-ETag pattern")
+    _require(if_match.get("schema", {}).get("pattern") == _STRONG_ETAG_PATTERN, "If-Match must constrain callers to the exact strong-ETag pattern")
     _require(put.get("requestBody", {}).get("required") is True, "PUT requestBody must be required")
     for status in ("200", "204"):
         response = put.get("responses", {}).get(status, {})
