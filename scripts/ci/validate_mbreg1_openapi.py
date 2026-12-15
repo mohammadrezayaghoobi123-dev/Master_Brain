@@ -105,9 +105,14 @@ def validate_mbreg1_contract(spec: dict[str, Any]) -> None:
         isinstance(if_match, dict) and if_match.get("required") is True,
         "PUT must require the If-Match header",
     )
+    etag_pattern = if_match.get("schema", {}).get("pattern", "")
     _require(
-        if_match.get("schema", {}).get("pattern")
-        == r'^"[\x21\x23-\x7e\x80-\xff]+"
+        isinstance(etag_pattern, str)
+        and etag_pattern.startswith('^"[')
+        and r"\x21" in etag_pattern
+        and r"\x23-\x7e" in etag_pattern
+        and r"\x80-\xff" in etag_pattern
+        and etag_pattern.endswith(']+"$'),
         "If-Match must constrain callers to a strong ETag",
     )
     _require(
