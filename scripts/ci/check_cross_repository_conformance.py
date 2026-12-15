@@ -185,6 +185,27 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
                 raise ConformanceError(
                     f"blob mismatch for {source_id}:{relative_text}: expected {expected_blob}, got {actual_blob}"
                 )
+
+            required_text = item.get("required_text", [])
+            if not isinstance(required_text, list) or any(
+                not isinstance(marker, str) or not marker for marker in required_text
+            ):
+                raise ConformanceError(
+                    f"required_text for {source_id}:{relative_text} must be a list of non-empty strings"
+                )
+            if required_text:
+                try:
+                    decoded = content.decode("utf-8")
+                except UnicodeDecodeError as exc:
+                    raise ConformanceError(
+                        f"required-text file is not UTF-8: {source_id}:{relative_text}"
+                    ) from exc
+                for marker in required_text:
+                    if marker not in decoded:
+                        raise ConformanceError(
+                            f"required text marker missing for {source_id}:{relative_text}: {marker!r}"
+                        )
+
             file_bytes[(source_id, relative_text)] = content
 
         source_by_id[source_id] = source
