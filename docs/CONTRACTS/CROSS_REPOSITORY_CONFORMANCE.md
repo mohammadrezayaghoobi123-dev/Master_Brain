@@ -19,9 +19,10 @@ The manifest, `contracts/cross_repository_sources.json`, currently pins:
 The two MBREG1 vector files currently have the same Git blob object ID `4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f`. The gate independently verifies:
 1. The checkout HEAD equals the full commit SHA in the manifest.
 2. Every declared file exists within its checkout and its Git blob object ID matches the manifest.
-3. Members of each equivalence group are byte-identical.
+3. Checkout directories are canonical relative paths and may not overlap or nest; file paths reject traversal, noncanonical separators, and symlink escapes.
+4. Members of each equivalence group are byte-identical.
 4. Required contract markers are present in both Hub and Backend API contracts: version 1.2.0, `/api/brain/stats` nullability, explicit HTTP 501 semantic-search unavailability, and Idempotency-Key 409 conflict behavior.
-5. The MBREG1 fixture parses as UTF-8 JSON without duplicate object members and declares the expected protocol identifier.
+6. The MBREG1 fixture parses as UTF-8 JSON without duplicate object members and declares the expected protocol identifier.
 
 The verifier reads files only. It never imports or executes code from external repositories.
 
