@@ -84,6 +84,7 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertIn("PROPERTY EventuallyWitnessed", text)
         self.assertIn("PROPERTY EventuallyUnfrozen", text)
         self.assertIn("PROPERTY ExactRetryTerminates", text)
+        self.assertIn("WF_vars(Submit(op))", SPEC.read_text(encoding="utf-8"))
         self.assertIn("OperationIds = {\"advance1\", \"retry1\"}", text)
 
     def test_activation_probe_requires_reachable_explicit_activation_path(self):
@@ -96,6 +97,8 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertIn('ActivationAuthorizedPartitions = {"p1"}', config)
         self.assertIn('OperationIds = {"rotationGood"}', config)
         self.assertIn("PROPERTY ExplicitActivationPathReachable", config)
+        self.assertIn('ActivationAuthorizedPartitions = {"p1"}', config)
+        self.assertEqual(1, config.count("INVARIANT RootActivationRequiresExplicitAuthorization"))
         self.assertIn("tbfw-state-machine-activation.v1.cfg", workflow)
 
     def test_toolchain_is_content_pinned_to_official_stable_release(self):
