@@ -40,6 +40,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AnchorRecord'
+        '3XX':
+          description: Redirect response; clients must reject redirects and must not follow Location.
         '404':
           description: No Anchor is provisioned for this scope.
         '401':
@@ -89,6 +91,10 @@ paths:
               schema:
                 type: string
                 pattern: '^"[\x21\x23-\x7e\x80-\xff]+"$'
+        '3XX':
+          description: Redirect response; clients must reject redirects and must not follow Location.
+        '404':
+          description: Anchor does not exist for this scope; no write occurred and Genesis is not initialized.
         '400':
           description: Malformed or out-of-scope record.
         '401':
