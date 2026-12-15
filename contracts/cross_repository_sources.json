@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "chat_gpt",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "b7975b56af475b9aa015b4f0b754729e61039e06",
+      "checkout_dir": ".cross-repo/chat-gpt",
+      "files": [
+        {
+          "path": "cloud-engineering-connector/test-vectors/mbreg1-witness-protocol-v1.json",
+          "git_blob_sha": "4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f"
+        }
+      ]
+    },
+    {
+      "id": "security_engine",
+      "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
+      "commit": "8096f02cea7cff13052065cdfd16fdf48610cf99",
+      "checkout_dir": ".cross-repo/security-engine",
+      "files": [
+        {
+          "path": "tests/fixtures/mbreg1-witness-protocol-v1.json",
+          "git_blob_sha": "4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f"
+        }
+      ]
+    }
+  ],
+  "equivalence_groups": [
+    {
+      "id": "mbreg1-witness-protocol-v1",
+      "protocol": "MBREG1-WITNESS-CHECKPOINT-V1",
+      "members": [
+        {
+          "source_id": "chat_gpt",
+          "path": "cloud-engineering-connector/test-vectors/mbreg1-witness-protocol-v1.json"
+        },
+        {
+          "source_id": "security_engine",
+          "path": "tests/fixtures/mbreg1-witness-protocol-v1.json"
+        }
+      ]
+    }
+  ]
+}

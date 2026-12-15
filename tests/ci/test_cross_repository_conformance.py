@@ -1,0 +1,131 @@
+import hashlib
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts.ci.check_cross_repository_conformance import (
+    ConformanceError,
+    verify_manifest,
+)
+
+
+def git_blob_sha(data: bytes) -> str:
+    header = b"blob " + str(len(data)).encode("ascii") + b"\\0"
+    return hashlib.sha1(header + data).hexdigest()
+
+
+def make_repo(root: Path, name: str, relative_file: str, content: bytes) -> tuple[Path, str]:
+    repo = root / name
+    repo.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "ci@example.invalid"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Conformance Test"], check=True)
+    target = repo / relative_file
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(content)
+    subprocess.run(["git", "-C", str(repo), "add", relative_file], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "fixture"], check=True)
+    commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+    return repo, commit
+
+
+class CrossRepositoryConformanceTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.protocol = b'{"protocol":"MBREG1-WITNESS-CHECKPOINT-V1","domainSeparatorHex":"00"}\\n'
+        self.chat_dir, self.chat_commit = make_repo(
+            self.root, "chat", "vectors/protocol.json", self.protocol
+        )
+        self.security_dir, self.security_commit = make_repo(
+            self.root, "security", "fixtures/protocol.json", self.protocol
+        )
+        self.manifest_path = self.root / "manifest.json"
+        self.manifest = {
+            "schema_version": 1,
+            "sources": [
+                {
+                    "id": "chat_gpt",
+                    "repository": "example/Chat-gpt",
+                    "commit": self.chat_commit,
+                    "checkout_dir": "chat",
+                    "files": [
+                        {"path": "vectors/protocol.json", "git_blob_sha": git_blob_sha(self.protocol)}
+                    ],
+                },
+                {
+                    "id": "security_engine",
+                    "repository": "example/security-engine",
+                    "commit": self.security_commit,
+                    "checkout_dir": "security",
+                    "files": [
+                        {"path": "fixtures/protocol.json", "git_blob_sha": git_blob_sha(self.protocol)}
+                    ],
+                },
+            ],
+            "equivalence_groups": [
+                {
+                    "id": "mbreg1-witness-v1",
+                    "protocol": "MBREG1-WITNESS-CHECKPOINT-V1",
+                    "members": [
+                        {"source_id": "chat_gpt", "path": "vectors/protocol.json"},
+                        {"source_id": "security_engine", "path": "fixtures/protocol.json"},
+                    ],
+                }
+            ],
+        }
+        self.write_manifest()
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def write_manifest(self) -> None:
+        self.manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
+
+    def test_accepts_identical_content_at_exact_pinned_commits(self) -> None:
+        result = verify_manifest(self.manifest_path, self.root)
+        self.assertTrue(any("mbreg1-witness-v1" in line for line in result))
+
+    def test_rejects_checkout_at_a_different_commit(self) -> None:
+        self.manifest["sources"][0]["commit"] = "0" * 40
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "commit mismatch"):
+            verify_manifest(self.manifest_path, self.root)
+
+    def test_rejects_file_blob_hash_mismatch(self) -> None:
+        self.manifest["sources"][0]["files"][0]["git_blob_sha"] = "0" * 40
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "blob mismatch"):
+            verify_manifest(self.manifest_path, self.root)
+
+    def test_rejects_semantically_different_protocol_vectors(self) -> None:
+        changed = b'{"protocol":"MBREG1-WITNESS-CHECKPOINT-V2"}\\n'
+        target = self.security_dir / "fixtures/protocol.json"
+        target.write_bytes(changed)
+        subprocess.run(["git", "-C", str(self.security_dir), "add", "fixtures/protocol.json"], check=True)
+        subprocess.run(["git", "-C", str(self.security_dir), "commit", "-qm", "diverge"], check=True)
+        self.manifest["sources"][1]["commit"] = subprocess.check_output(
+            ["git", "-C", str(self.security_dir), "rev-parse", "HEAD"], text=True
+        ).strip()
+        self.manifest["sources"][1]["files"][0]["git_blob_sha"] = git_blob_sha(changed)
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "content differs"):
+            verify_manifest(self.manifest_path, self.root)
+
+    def test_rejects_path_traversal_in_checkout_directory(self) -> None:
+        self.manifest["sources"][0]["checkout_dir"] = "../outside"
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "unsafe checkout_dir"):
+            verify_manifest(self.manifest_path, self.root)
+
+    def test_rejects_duplicate_source_ids(self) -> None:
+        self.manifest["sources"][1]["id"] = "chat_gpt"
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "duplicate source id"):
+            verify_manifest(self.manifest_path, self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
