@@ -62,11 +62,27 @@ An advance request contains exactly:
 
 The TBFW computes all event-chain fields itself. It rejects unknown fields and ambiguous encodings. Duplicate JSON members MUST be detected before ordinary object parsing.
 
+The request digest is exactly:
+
+`SHA-256(UTF8("MBREG1-TBFW-REQUEST-V1\\0") || JCS(requestWithoutRequestDigest))`
+
+where `requestWithoutRequestDigest` contains exactly `partition`, `candidateEnvelope`, `requestId`, `expectedHead`, and `expectedCheckpointProofDigest`. The candidate envelope is the original UTF-8 JSON text, represented as a string in the canonical request object; its bytes MUST NOT be parsed and reserialized before the request digest is calculated. No implicit defaults or omitted nullable fields are permitted.
+
 ### 2.4 Signed event and external checkpoint
 
 A TBFW head event binds:
 
 `partition, version, payloadDigest, sequence, predecessorEventDigest, requestId, requestDigest, tbaKeyId, tbaSignatureDigest, tbfwKeyId, eventDigest`.
+
+The event digest is exactly:
+
+`SHA-256(UTF8("MBREG1-TBFW-EVENT-V1\\0") || JCS(eventWithoutEventDigestAndTbfwSignature))`
+
+The object hashed contains exactly the event fields listed above except `eventDigest` and `tbfwSignature`. The TBFW event signer signs:
+
+`UTF8("MBREG1-TBFW-EVENT-SIGNATURE-V1\\0") || JCS(eventIncludingEventDigest)`
+
+The detached signature metadata is added only after the event digest is calculated and is not included in the event-digest preimage. `tbaSignatureDigest` is SHA-256 over the decoded 64-byte detached TBA signature, not over the envelope or its Base64URL text. The TBA key ID is the independently pinned key identity used to verify the envelope; it is not supplied by the candidate.
 
 The external monitor quorum signs or otherwise cryptographically attests a checkpoint that binds the TBFW event digest, sequence, exact partition, and monitor-policy version. The verifier MUST pin the monitor trust configuration independently of both TBA and TBFW.
 
