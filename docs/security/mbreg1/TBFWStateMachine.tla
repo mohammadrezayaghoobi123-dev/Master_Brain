@@ -178,16 +178,16 @@ TypeOK ==
  /\ \A p \in Partitions : eventHistory[p] \in Seq(EventType)
  /\ \A p \in Partitions : monitorHistory[p] \in Seq(Nat)
  /\ \A p \in Partitions : witnessHistory[p] \in Seq(Nat)
- /\ \A r \in RequestIds : requestLedger[r] = NoReceipt \/ requestLedger[r] \in ReceiptType
+ /\ \A r \in RequestIds : requestLedger[r] \in ({NoReceipt} \cup ReceiptType)
  /\ freeze \in [Partitions -> FreezeModes]
  /\ rotationAllowed \in [Partitions -> BOOLEAN]
- /\ \A p \in Partitions : rotationAdmission[p] = NoReceipt \/ rotationAdmission[p] \in RotationAdmissionType
+ /\ \A p \in Partitions : rotationAdmission[p] \notin RotationAdmissionType \/ rotationAdmission[p] \in RotationAdmissionType
  /\ rootActivated \in [Partitions -> BOOLEAN]
  /\ pending \subseteq OperationIds
  /\ outcome \in [OperationIds -> OutcomeValues]
  /\ mutationCount \in [OperationIds -> {0, 1}]
  /\ latestCommitOp \in [Partitions -> (OperationIds \cup {NoOp})]
- /\ \A op \in OperationIds : commitAudit[op] = NoReceipt \/ commitAudit[op] \in CommitAuditType
+ /\ \A op \in OperationIds : commitAudit[op] \notin CommitAuditType \/ commitAudit[op] \in CommitAuditType
  /\ partitionIncident \in [Partitions -> IncidentValues]
 
 Submit(op) ==
@@ -274,7 +274,7 @@ ApplyAdvance(op) ==
  LET p == OperationPartition[op]
      rid == RequestIdFor[op]
  IN
-  IF requestLedger[rid] # NoReceipt THEN ResolveExisting(op)
+  IF requestLedger[rid] \in ReceiptType THEN ResolveExisting(op)
   ELSE IF ~AuthorityPinnedFor[op] THEN Reject(op, "AUTHORITY_UNPINNED")
   ELSE IF ~SignatureValidFor[op] THEN Reject(op, "SIGNATURE_INVALID")
   ELSE IF ~ScopeValidFor[op] \/ ~PolicyValidFor[op] \/ ExpectedHeadFor[op].partition # p
@@ -450,13 +450,14 @@ LivenessSpec ==
      /\ WF_vars(MonitorPublish(p))
      /\ WF_vars(WitnessPublish(p))
      /\ WF_vars(Reconcile(p))
+ /\ \A op \in OperationIds : WF_vars(Apply(op))
 
 EventuallyWitnessed ==
  \A p \in (MonitorAvailable \cap WitnessAvailable) :
   (freeze[p] = "FROZEN_UNWITNESSED") ~> (freeze[p] = "OPEN")
 ExactRetryTerminates ==
  \A op \in OperationIds :
-  (op \in pending /\ requestLedger[RequestIdFor[op]] # NoReceipt) ~> (op \notin pending)
+  (op \in pending /\ requestLedger[RequestIdFor[op]] \in ReceiptType) ~> (op \notin pending)
 
 \* S-01 PartitionConfinement
 PartitionConfinement == \A p \in Partitions : \A i \in 1..Len(eventHistory[p]) :
@@ -473,7 +474,7 @@ EventChainIntegrity == \A p \in Partitions : \A i \in 2..Len(eventHistory[p]) :
  eventHistory[p][i].head.predecessorEventDigest = eventHistory[p][i-1].head.eventDigest
 \* S-05 CompleteHeadCAS
 CompleteHeadCAS == \A op \in OperationIds :
- commitAudit[op] = NoReceipt \/
+ commitAudit[op] \notin CommitAuditType \/
  /\ commitAudit[op].expectedHead = commitAudit[op].previousHead
  /\ commitAudit[op].expectedProof = commitAudit[op].previousProof
  /\ commitAudit[op].resultingHead.sequence = commitAudit[op].previousHead.sequence + 1
@@ -481,7 +482,7 @@ CompleteHeadCAS == \A op \in OperationIds :
  /\ commitAudit[op].resultingHead.partition = commitAudit[op].previousHead.partition
 \* S-06 SingleWinnerCAS
 SingleWinnerCAS == \A op1 \in OperationIds : \A op2 \in OperationIds :
- op1 # op2 /\ commitAudit[op1] # NoReceipt /\ commitAudit[op2] # NoReceipt
+ op1 # op2 /\ commitAudit[op1] \in CommitAuditType /\ commitAudit[op2] \in CommitAuditType
  => commitAudit[op1].previousHead # commitAudit[op2].previousHead
 \* S-07 RequestIdempotency
 RequestIdempotency == \A op \in OperationIds :
@@ -536,7 +537,7 @@ NoImplicitTrustEnrollment == \A op \in OperationIds :
  ~AuthorityPinnedFor[op] => mutationCount[op] = 0
 \* S-18 RotationBindingExact
 RotationBindingExact == \A p \in Partitions :
- rotationAdmission[p] = NoReceipt \/
+ rotationAdmission[p] \notin RotationAdmissionType \/
  /\ rotationAdmission[p].bundleVersion = head[p].version
  /\ rotationAdmission[p].bundleDigest = head[p].payloadDigest
  /\ rotationAdmission[p].checkpointProofDigest = monitorCheckpoint[p].proofDigest
@@ -550,7 +551,7 @@ RejectedNoMutation == \A op \in OperationIds :
  outcome[op] \in RejectedOutcomes => mutationCount[op] = 0
 \* S-22 RequestReceiptMatchesEvent
 RequestReceiptMatchesEvent == \A rid \in RequestIds :
- requestLedger[rid] = NoReceipt \/
+ requestLedger[rid] \notin ReceiptType \/
  \E p \in Partitions : \E i \in 2..Len(eventHistory[p]) :
  /\ eventHistory[p][i].requestId = rid
  /\ eventHistory[p][i].requestDigest = requestLedger[rid].requestDigest
@@ -569,7 +570,7 @@ ReceiptIdUnique == \A p1 \in Partitions : \A i1 \in 2..Len(eventHistory[p1]) :
  \A p2 \in Partitions : \A i2 \in 2..Len(eventHistory[p2]) :
  <<p1, i1>> # <<p2, i2>> => eventHistory[p1][i1].requestId # eventHistory[p2][i2].requestId
 UnwitnessedNoAdmission == \A p \in Partitions :
- freeze[p] = "FROZEN_UNWITNESSED" => rotationAdmission[p] = NoReceipt
+ freeze[p] = "FROZEN_UNWITNESSED" => rotationAdmission[p] \notin RotationAdmissionType
 RollbackHeadIsKnown == \A p \in Partitions :
  freeze[p] = "FROZEN_ROLLBACK" =>
  \E i \in 1..Len(eventHistory[p]) : eventHistory[p][i].head = head[p]
