@@ -519,3 +519,39 @@ These results close the Sonar New Code reliability findings and re-establish tes
 ### 20.5 Subsequent completion — full-history secret scan
 
 After the initial checkpoint above, Chat-gpt Full History Secret Scan run `49629972584` completed with **SUCCESS** on exact JavaScript candidate HEAD `a225724a70b23a97237e3532c34533600b578df4`. The job completed the PR change-range scan, merge-resolution coverage and synthetic-history checks, reachable Git object database audit, every two-parent merge-resolution diff scan, and every fetched ref/reachable commit scan. This closes the previously pending scan item for this exact SHA only; it does not establish that future commits or other repositories have been scanned.
+
+
+## 21. CAS concurrency and ambiguous-commit hardening checkpoint
+
+### 21.1 Root cause and atomic runtime correction
+
+The JavaScript HTTP CAS client previously required a strong ETag on successful PUT but did not require the returned ETag to differ from the supplied `If-Match` token. This allowed a defective service implementation to claim success without observable version advancement.
+
+On isolated Chat-gpt branch `security/mbreg1-independent-witness-protocol-20261215`, exact candidate HEAD:
+`7ceb58acfd54f2f6868ae95e7671bd278b5e07ae`.
+
+The client now rejects an unchanged ETag with typed error `ANCHOR_ETAG_NOT_ADVANCED`. No retry-write behavior was introduced.
+
+### 21.2 Adversarial conformance tests added
+
+Three tests were added to `cloud-engineering-connector/test/security-gate-http-cas-anchor.test.js`:
+1. A successful PUT response returning the same ETag as the prior token is rejected.
+2. Two concurrent writers using the same prior ETag produce exactly one winner and one conflict; a subsequent GET observes the single committed record.
+3. An ambiguous PUT scenario simulates server-side commit followed by connection loss. The client returns `ANCHOR_UNAVAILABLE`, performs no automatic retry, and a subsequent GET reconciles the committed revision and new ETag.
+
+These are deterministic in-process protocol simulations. They test client behavior and a linearizable fake endpoint; they do not prove a real remote service's storage, transaction, or durability guarantees.
+
+### 21.3 Exact CI evidence
+
+- Chat-gpt Cloud Engineering Connector CI push run `49631106008` on exact candidate HEAD: PASS. Node test job reports 445 tests, 440 passed, 0 failed, 5 skipped. The three new CAS tests passed as cases 80–82. Dependency audit, syntax, and Wrangler configuration checks passed. Post-deploy staging smoke was skipped.
+- SonarQube Cloud Quality Gate comment `7747652646` for PR #701: PASS; 0 new issues, 0 accepted issues, 0 new dependency risks, 0 security hotspots.
+- Security Engine parity PR #30 exact head `51a5e1b523691d9b06bd3fb05bbff27780f8b8b3` pins the exact JavaScript candidate SHA above.
+- Cross-language parity workflow run `49631218940`: both Python 3.11.18 and 3.13.17 jobs PASS; shared fixture byte identity, both language verifiers, six Merkle vectors, and exact canonical outputs passed.
+- Security Engine CI run `49631218659`: Python 3.11.18 and 3.13.17 jobs PASS.
+- Chat-gpt Full History Secret Scan run `49631115948` remained in progress at the time this checkpoint was written. No final secret-scan pass is claimed until it completes.
+
+### 21.4 Status and evidence boundary
+
+PR #701 remains Draft/Open/unmerged at `7ceb58acfd54f2f6868ae95e7671bd278b5e07ae`. PR #30 remains Draft/Open/unmerged at `51a5e1b523691d9b06bd3fb05bbff27780f8b8b3`. No Worker caller wiring, independent endpoint provisioning, credentials, deployment, merge, Main/Production mutation, or Root activation occurred.
+
+This checkpoint advances protocol-client conformance only. Real external CAS linearizability, durable commit semantics, restart/PITR continuity, and independent administrative/failure-domain evidence remain UNKNOWN/BLOCKED.
