@@ -17,7 +17,7 @@ Python implementation:
 - Repository: `master-brain-security-engine`
 - PR: #29
 - Branch: `security/mbreg1-independent-witness-protocol-20261215`
-- Exact candidate: `a6a5fd7a58d952213c9bc5ad2107e9124a3540ca`
+- Exact candidate: `56cf081afd2cec0d174c0807e80f00c162978285`
 - Script: `scripts/mbreg1_remote_cas_conformance.py`
 - Safety tests: `tests/test_mbreg1_remote_cas_conformance.py`
 - Operator guide: `docs/MBREG1-REMOTE-CAS-CONFORMANCE.md`
@@ -51,10 +51,10 @@ The new safety tests cover:
 - HTTPS-only endpoint requirement;
 - monotonic candidate generation and rejection of safe-integer overflow.
 
-Exact Python candidate `a6a5fd7a58d952213c9bc5ad2107e9124a3540ca`:
-- Security Engine CI run `49641863470`: **PASS** on Python 3.11.18 and
+Exact Python candidate `56cf081afd2cec0d174c0807e80f00c162978285`:
+- Security Engine CI run `49642906368`: **PASS** on Python 3.11.18 and
   Python 3.13.17.
-- Gitar check `152890969869`: **PASS**.
+- Gitar check `152894329837`: **PASS**.
 
 These CI results validate code, tests, and safety preconditions. They do not
 prove that any live remote service has been tested.
@@ -63,29 +63,29 @@ prove that any live remote service has been tested.
 
 Security Engine parity PR #30:
 - Branch: `test/mbreg1-cross-language-parity-20261215`
-- Exact head: `5857212977c34bf9bf71233cf7c13dedfabdf6bd`
+- Exact head: `43a5383aa9cba6037cf76e5522ca24a97feb6201`
 - Workflow now pins Python candidate
-  `a6a5fd7a58d952213c9bc5ad2107e9124a3540ca`.
+  `56cf081afd2cec0d174c0807e80f00c162978285`.
 - The Python parity leg now runs both the shared HTTP CAS status suite and the
   remote-probe safety suite.
 - JavaScript candidate remains Chat-gpt PR #701 head
   `5583d9313897cfd51e0795fa0230fd7d5d458cec`.
 
-Exact-head parity run `49641905334`: **PASS** on Python 3.11.18 and 3.13.17.
+Exact-head parity run `49642954232`: **PASS** on Python 3.11.18 and 3.13.17.
 Both matrix legs passed shared fixture byte comparison, Python and JavaScript
 Witness/Merkle parity, Python HTTP CAS status and remote-probe safety tests,
 JavaScript HTTP CAS status tests, and exact canonical verifier output
 comparison.
 
-Security Engine CI run `49641913375` on the parity candidate: **PASS** on
+Security Engine CI run `49642954229` on the parity candidate: **PASS** on
 Python 3.11.18 and 3.13.17.
 
 ## 4. PR state
 
 - Security Engine PR #29: Draft/Open/unmerged; head
-  `a6a5fd7a58d952213c9bc5ad2107e9124a3540ca`.
+  `56cf081afd2cec0d174c0807e80f00c162978285`.
 - Security Engine PR #30: Draft/Open/unmerged; head
-  `5857212977c34bf9bf71233cf7c13dedfabdf6bd`.
+  `43a5383aa9cba6037cf76e5522ca24a97feb6201`.
 - Chat-gpt PR #701: Draft/Open/unmerged; head
   `5583d9313897cfd51e0795fa0230fd7d5d458cec`.
 - Master_Brain design branch before this checkpoint:
