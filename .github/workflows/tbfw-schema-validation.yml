@@ -1,0 +1,44 @@
+name: MBREG1 TBFW JSON Schema Validation
+
+on:
+  push:
+    branches:
+      - 'fix/**'
+      - 'security/**'
+    paths:
+      - 'docs/security/mbreg1/tbfw-conformance-v1.json'
+      - 'docs/security/mbreg1/tbfw-conformance-v1.schema.json'
+      - 'scripts/ci/validate_tbfw_fixture.py'
+      - 'requirements-tbfw-schema.txt'
+      - '.github/workflows/tbfw-schema-validation.yml'
+  pull_request:
+    branches:
+      - main
+      - staging
+      - 'fix/**'
+    paths:
+      - 'docs/security/mbreg1/tbfw-conformance-v1.json'
+      - 'docs/security/mbreg1/tbfw-conformance-v1.schema.json'
+      - 'scripts/ci/validate_tbfw_fixture.py'
+      - 'requirements-tbfw-schema.txt'
+      - '.github/workflows/tbfw-schema-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-tbfw-fixture:
+    name: Validate TBFW fixture against JSON Schema 2020-12
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned schema validator
+        run: |
+          python -m pip install --disable-pip-version-check --no-input --no-deps -r requirements-tbfw-schema.txt
+      - name: Validate schema and all vectors
+        run: python scripts/ci/validate_tbfw_fixture.py
