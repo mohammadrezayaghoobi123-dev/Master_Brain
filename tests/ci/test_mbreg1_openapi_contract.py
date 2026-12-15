@@ -41,7 +41,7 @@ class Mbreg1OpenApiContractTests(unittest.TestCase):
         spec["paths"]["/v1/anchors/{scopeKey}"]["put"]["parameters"] = [
             parameter for parameter in parameters if parameter.get("name") != "If-Match"
         ]
-        with self.assertRaisesRegex(ValueError, "PUT must require the If-Match header"):
+        with self.assertRaisesRegex(ValueError, "PUT must require If-Match"):
             validate_openapi_document(spec, validate_semantics=False)
 
 
