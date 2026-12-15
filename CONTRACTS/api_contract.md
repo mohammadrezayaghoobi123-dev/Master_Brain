@@ -27,6 +27,7 @@ This document describes the implemented HTTP interface. It does not claim that a
 ### GET /api/brain/health
 **Authentication:** none. Checks database connectivity with `SELECT 1`.
 - `200`: `{ "status": "ok", "version": "<version>" }`
+- The response `version` is the service/package version (`process.env.npm_package_version`, with source fallback `1.0.0`), not this document's API contract version `1.2.0`.
 - `500`: `{ "status": "error" }`
 
 ### POST /api/brain/entries
