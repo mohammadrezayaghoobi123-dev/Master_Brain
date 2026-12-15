@@ -18,7 +18,7 @@ Acceptance requires a single authoritative owner per mutable state and immutable
 | Domain | Repository / PR | Exact observed candidate | Evidence boundary |
 |---|---|---|---|
 | Backend runtime baseline | Master_Brain / Main | `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Main API contract is v1.0.0; data contract still has template placeholders. |
-| Backend API contract | Master_Brain / candidate | `aac2aae8d038de47a43cef3777ad91d86b05c53f` | API contract v1.2.0 candidate; not active Main/Production evidence. |
+| Backend API contract | Master_Brain / candidate | `991ad8cc841db43c6675c36d1221c274f34f86b6` | API contract v1.2.0 candidate; not active Main/Production evidence. |
 | MCP Hub | Master-Brain-MCP-Hub / PR #76 | `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | Draft; exact-head CI run `49552358621` passed all 8 jobs: Node 22.14/24/26, npm audit, contract/runtime consistency, Backend/PostgreSQL integration, real EAI_AGAIN classification and P1 gate. Branch-protection enforcement and Production activation remain UNKNOWN. |
 | Scheduler / Task Admission | Chat-gpt / PR #599 | `74dc4b76ca70a6c85e16eb71a4701358f7701dde` | Draft; 68 files, 371 commits. Exact-head Connector CI, SonarCloud (0 new issues, 2.4% duplication), allowlist integrity and Full History Secret Scan all passed. Staging smoke skipped; new-code coverage reports 0.0%. |
 | Executor / bounded admission | Chat-gpt / PR #603 | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Draft; 53 files, 242 commits. `VERIFYING` correctly fails closed until signed manifest verification and independent durable read-back. Backend authorization and Artifact Registry are not operationally proven. |
@@ -127,7 +127,7 @@ This section supersedes earlier Scheduler (#599) and audit-PR verification refer
 ## 9. MCP Hub PR #76 exact-head confirmation — 2026-12-15
 
 - Exact PR HEAD `85b61175b039247b52a3cf76baa1a7f05b8a7fd6`; workflow run `49552358621` completed **SUCCESS**, all eight jobs passed.
-- The backend contract candidate pin is `aac2aae8d038de47a43cef3777ad91d86b05c53f`. Integration assertions passed for empty-store `lastUpdated: null`, post-write ISO timestamp, concurrent replay, conflicting idempotency key, post-commit response loss, process-restart durability, reads, auth and delete.
+- The backend contract candidate pin is `991ad8cc841db43c6675c36d1221c274f34f86b6`. Integration assertions passed for empty-store `lastUpdated: null`, post-write ISO timestamp, concurrent replay, conflicting idempotency key, post-commit response loss, process-restart durability, reads, auth and delete.
 - This confirms exact-head workflow success, not branch-protection enforcement, deployed Backend identity or Production activation. PR #76 remains Draft/open/unmerged.
 
 ## 10. Authoritative head refresh — 2026-12-15 18:xx UTC
@@ -177,3 +177,27 @@ This section supersedes earlier exact-head notes for Backend PR #21, audit PR #3
 - The assertion itself has not yet been exercised against all external checkouts because the missing credential stops the job before checkout. The unit verifier passes; end-to-end conformance remains BLOCKED.
 
 **Disposition remains BLOCKED / NOT END-TO-END ACCEPTED.** Candidate metadata traceability is corrected, but no merge, Main mutation, secret provisioning, migration, staging operation, or Production deployment occurred.
+
+
+## 11. Live evidence refresh — 2026-12-15
+
+This section supersedes earlier Backend PR #21 and Cross-Repository Gate PR #52 head/status statements in this matrix. Evidence below is tied to exact commit SHAs and run IDs.
+
+| PR / component | Exact HEAD | Exact observed checks | Current disposition |
+|---|---|---|---|
+| Master_Brain #21 Backend contract | `991ad8cc841db43c6675c36d1221c274f34f86b6` | Runtime Build/Contract CI `49611394794`, Quality Gate `49611394844`, PR Quality Checks `49611394834`, Organization Policy `49611394838`: all completed SUCCESS. | Draft/open/unmerged; source contract candidate only. |
+| Master_Brain #52 Cross-Repository Gate | `25f2025cf6a09f0ac6488809d906bb1d0f6c5306` | Unit verifier job `152795158078`: SUCCESS. Main conformance job `152795236476`: FAIL at required-secret precondition. All five external/source checkouts and verifier step SKIPPED. Other PR checks: Quality Gate `49615214748`, PR Quality Checks `49615214657`, Runtime Build/Contract CI `49615214805`, Organization Policy `49615214641`: all completed SUCCESS. | Draft/open/unmerged. Five-repository checkout, blob verification and protocol-vector comparison remain BLOCKED; `CROSS_REPO_READ_TOKEN` is absent/unavailable. |
+| MCP Hub #76 consumer candidate | `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | Historical exact-head workflow `49552358621`: 8/8 jobs SUCCESS. | Draft/open/unmerged; not active Main or Production. |
+| Chat-gpt #599 Scheduler candidate | `74dc4b76ca70a6c85e16eb71a4701358f7701dde` | Connector CI `49609702182`, Gitleaks Allowlist Integrity `49609702361`, Full History Secret Scan `49609702203`: SUCCESS. | Draft/open/unmerged. This list is limited to the three observed workflow runs; it does not assert SonarCloud, staging, or combined-parent acceptance. |
+| Chat-gpt #603 Executor candidate | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Lost BTC Scout `47720609027`, Gitleaks Allowlist Integrity `47720609092`, PR 603 Free Security Scans `47720609262`, Connector CI `47720609105`, CTP Evidence Lab Checks `47720609008`, Full History Secret Scan `47720608998`: SUCCESS. | Draft/open/unmerged. `VERIFYING` remains fail-closed pending signed manifest verification and independent durable read-back. |
+| Chat-gpt #683 Registry-bound Scheduler | `573b320cc683d7ff046c639c51730d485307a6e1` | Connector CI `49299036756`, Full History Secret Scan `49299036879`: SUCCESS. | Draft/open/unmerged; only these two observed workflows are asserted. Terminal receipt, exact Directory ACK and Scope Lock release remain unproven. |
+| Chat-gpt #693 terminalization design | `f90c0fa40232661b72e906bf4351c272bad3c0d9` | Full History Secret Scan `49299293480`: SUCCESS. | Draft/open/unmerged; documentation/design only, no runtime terminalization proof. |
+
+### Required interpretation
+
+- The PR #52 workflow pin correction is source-level verified, but the end-to-end conformance job still fails closed before any private or cross-repository checkout.
+- A green isolated PR suite does not establish a combined parent/child head. In particular, Dashboard #561 is still based on historical Executor commit `a74f12f7103406afead5cb3bde10dbcc791efc61`, not current Executor #603 HEAD `8e1776aac0cf2fc9649f43b51614e304b355bfe2`.
+- The current exact-head metadata for this audit PR itself must be re-read after this documentation commit; its previous head and CI results do not carry forward.
+- No merge, Main/Production mutation, secret provisioning, migration, staging operation or deployment is authorized or claimed.
+
+**Disposition: BLOCKED / NOT END-TO-END ACCEPTED.**
