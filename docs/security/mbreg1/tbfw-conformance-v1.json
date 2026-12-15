@@ -109,7 +109,63 @@
         "afterCommitStatus": "WITNESSED",
         "writeFrozen": false
       },
-      "notes": "Valid TBA-signed bundle; exact current head proof; exact partition; version 8 > 7."
+      "notes": "Valid TBA-signed bundle; exact current head proof; exact partition; version 8 > 7.",
+      "stimulus": {
+        "kind": "valid-higher-version",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-002",
@@ -136,7 +192,7 @@
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         },
         "candidate": {
-          "authorityId": "tba-main-v1",
+          "authorityId": "tba-embedded-unpinned-v2",
           "protocol": "MBREG1",
           "registryId": "registry-alpha",
           "trustDomain": "production-trust",
@@ -177,7 +233,63 @@
         "failClosed": true,
         "writeFrozen": false
       },
-      "notes": "Envelope embeds a new authority but verifier pin remains tba-main-v1."
+      "notes": "Envelope embeds a new authority but verifier pin remains tba-main-v1.",
+      "stimulus": {
+        "kind": "embedded-unpinned-authority",
+        "environment": {
+          "authorityPinned": false,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-003",
@@ -213,7 +325,7 @@
           "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         },
         "requestId": "iso-003-request",
-        "tbaSignature": "SYMBOLIC_VALID_SIGNATURE",
+        "tbaSignature": "SYMBOLIC_INVALID_SIGNATURE",
         "expectedHeadProof": "SYMBOLIC_VALID_HEAD_PROOF",
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
@@ -245,7 +357,63 @@
         "failClosed": true,
         "writeFrozen": false
       },
-      "notes": "Signature verification fails before any durable write."
+      "notes": "Signature verification fails before any durable write.",
+      "stimulus": {
+        "kind": "tampered-tba-signature",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": false,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-004",
@@ -313,7 +481,63 @@
         "failClosed": true,
         "writeFrozen": false
       },
-      "notes": "Candidate version 6 is below current version 7."
+      "notes": "Candidate version 6 is below current version 7.",
+      "stimulus": {
+        "kind": "lower-version",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-005",
@@ -381,7 +605,63 @@
         "failClosed": true,
         "writeFrozen": true
       },
-      "notes": "Version 7 with digest b... conflicts with the accepted digest a...; freeze partition."
+      "notes": "Version 7 with digest b... conflicts with the accepted digest a...; freeze partition.",
+      "stimulus": {
+        "kind": "equal-version-different-digest",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-006",
@@ -464,7 +744,64 @@
         "samePartitionSequenceAdvanceCount": 1,
         "writeFrozen": false
       },
-      "notes": "Two distinct candidates race from the same predecessor; exactly one commit may win."
+      "notes": "Two distinct candidates race from the same predecessor; exactly one commit may win.",
+      "stimulus": {
+        "kind": "concurrent-higher-version-race",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": [],
+          "raceWinner": "candidate"
+        }
+      }
     },
     {
       "id": "ISO-007",
@@ -522,7 +859,14 @@
           "requestDigest": "0707070707070707070707070707070707070707070707070707070707070707"
         },
         "requestDigest": "0707070707070707070707070707070707070707070707070707070707070707",
-        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "priorRequest": {
+          "requestId": "iso-007-request",
+          "requestDigest": "0707070707070707070707070707070707070707070707070707070707070707",
+          "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "bundleVersion": 8,
+          "sequence": 13
+        }
       },
       "expected": {
         "outcome": "IDEMPOTENT_RETRY",
@@ -540,7 +884,63 @@
         "sameReceipt": true,
         "writeFrozen": false
       },
-      "notes": "First CAS commits but response is lost; exact requestId and bytes return the same receipt without a second logical mutation."
+      "notes": "First CAS commits but response is lost; exact requestId and bytes return the same receipt without a second logical mutation.",
+      "stimulus": {
+        "kind": "lost-cas-response-exact-retry",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 8,
+            "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sequence": 13,
+            "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 8,
+            "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sequence": 13,
+            "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 8,
+            "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sequence": 13,
+            "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-008",
@@ -609,7 +1009,63 @@
         "failClosed": true,
         "writeFrozen": true
       },
-      "notes": "Restored shared Witness head is behind independently retained checkpoint evidence."
+      "notes": "Restored shared Witness head is behind independently retained checkpoint evidence.",
+      "stimulus": {
+        "kind": "shared-witness-restore-behind-external-proof",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 6,
+            "payloadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+            "sequence": 11,
+            "predecessorEventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "eventDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-009",
@@ -678,7 +1134,63 @@
         "failClosed": true,
         "writeFrozen": true
       },
-      "notes": "TBFW store is restored to a valid but stale head; independent checkpoint proves a newer head existed."
+      "notes": "TBFW store is restored to a valid but stale head; independent checkpoint proves a newer head existed.",
+      "stimulus": {
+        "kind": "tbfw-restore-behind-independent-proof",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 6,
+            "payloadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+            "sequence": 11,
+            "predecessorEventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "eventDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-010",
@@ -746,7 +1258,63 @@
         "failClosed": true,
         "writeFrozen": false
       },
-      "notes": "Same administrator has unilateral write/reset power over TBFW and Registry Witness."
+      "notes": "Same administrator has unilateral write/reset power over TBFW and Registry Witness.",
+      "stimulus": {
+        "kind": "shared-admin-can-mutate-both-domains",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-shared-boundary",
+            "monitor": "admin-shared-boundary"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-011",
@@ -814,7 +1382,63 @@
         "failClosed": true,
         "writeFrozen": false
       },
-      "notes": "One credential can mutate both purportedly separate trust domains."
+      "notes": "One credential can mutate both purportedly separate trust domains.",
+      "stimulus": {
+        "kind": "shared-credential-mutates-both-domains",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-shared-boundary",
+            "monitor": "credential-shared-boundary"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-012",
@@ -870,12 +1494,16 @@
         "observedCachedBundle": {
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "keyStatus": "PREAUTHORIZED"
+          "keyStatus": "PREAUTHORIZED",
+          "keyId": "root-kid-7",
+          "keyFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
         "knownCurrentBundle": {
           "version": 8,
           "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-          "keyStatus": "REVOKED"
+          "keyStatus": "REVOKED",
+          "keyId": "root-kid-7",
+          "keyFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
         "requestDigest": "0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c",
         "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -893,7 +1521,63 @@
         "failClosed": true,
         "writeFrozen": false
       },
-      "notes": "Cached bundle still marks key PREAUTHORIZED after a newer accepted bundle revokes it."
+      "notes": "Cached bundle still marks key PREAUTHORIZED after a newer accepted bundle revokes it.",
+      "stimulus": {
+        "kind": "stale-cache-after-revocation",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-013",
@@ -962,7 +1646,63 @@
         "failClosed": true,
         "writeFrozen": true
       },
-      "notes": "No current floor proof is available; do not initialize a floor or fall back to cache."
+      "notes": "No current floor proof is available; do not initialize a floor or fall back to cache.",
+      "stimulus": {
+        "kind": "tbfw-unavailable",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": false,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-014",
@@ -993,7 +1733,7 @@
           "protocol": "MBREG1",
           "registryId": "registry-alpha",
           "trustDomain": "production-trust",
-          "policyId": "policy-v1",
+          "policyId": "policy-untrusted-v2",
           "version": 8,
           "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         },
@@ -1030,7 +1770,63 @@
         "failClosed": true,
         "writeFrozen": false
       },
-      "notes": "Valid signature cannot override a mismatch in authority, protocol, registry, trustDomain, or policy."
+      "notes": "Valid signature cannot override a mismatch in authority, protocol, registry, trustDomain, or policy.",
+      "stimulus": {
+        "kind": "wrong-scope-or-policy",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-015",
@@ -1098,7 +1894,63 @@
         "failClosed": true,
         "writeFrozen": true
       },
-      "notes": "TBFW head and Registry Witness evidence bind inconsistent policy/scope/generation; freeze."
+      "notes": "TBFW head and Registry Witness evidence bind inconsistent policy/scope/generation; freeze.",
+      "stimulus": {
+        "kind": "registry-witness-tbfw-disagreement",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-016",
@@ -1170,7 +2022,63 @@
         "failClosed": true,
         "writeFrozen": true
       },
-      "notes": "Recovery request attempts to lower version or sequence; preserve prior head and evidence."
+      "notes": "Recovery request attempts to lower version or sequence; preserve prior head and evidence.",
+      "stimulus": {
+        "kind": "recovery-floor-decrement",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-017",
@@ -1205,7 +2113,9 @@
           "version": 8,
           "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "revocationHistory": "KEY-X:REVOKED_AT_VERSION_7",
-          "keyStatus": "PREAUTHORIZED"
+          "keyStatus": "PREAUTHORIZED",
+          "keyId": "root-kid-x",
+          "keyFingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         },
         "requestId": "iso-017-request",
         "tbaSignature": "SYMBOLIC_VALID_SIGNATURE",
@@ -1240,7 +2150,65 @@
         "failClosed": true,
         "writeFrozen": false
       },
-      "notes": "Higher bundle version attempts to mark a previously revoked key eligible again; policy forbids silent resurrection."
+      "notes": "Higher bundle version attempts to mark a previously revoked key eligible again; policy forbids silent resurrection.",
+      "stimulus": {
+        "kind": "revoked-key-reintroduced",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        }
+      }
     },
     {
       "id": "ISO-018",
@@ -1312,7 +2280,63 @@
         "failClosed": true,
         "writeFrozen": false
       },
-      "notes": "Rotation references a different bundle version or digest than the independently verified TBFW head."
+      "notes": "Rotation references a different bundle version or digest than the independently verified TBFW head.",
+      "stimulus": {
+        "kind": "rotation-binds-exact-bundle-head",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-019",
@@ -1381,7 +2405,63 @@
         "failClosed": true,
         "writeFrozen": true
       },
-      "notes": "Local journal, cache, and ordinary backups are restored together; external checkpoint reveals stale generation."
+      "notes": "Local journal, cache, and ordinary backups are restored together; external checkpoint reveals stale generation.",
+      "stimulus": {
+        "kind": "correlated-local-restore",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 6,
+            "payloadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+            "sequence": 11,
+            "predecessorEventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "eventDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 6,
+            "payloadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+            "sequence": 11,
+            "predecessorEventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "eventDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-020",
@@ -1450,7 +2530,63 @@
         "failClosed": true,
         "writeFrozen": true
       },
-      "notes": "Monitor quorum cannot establish independent freshness; no positive freshness assertion is permitted."
+      "notes": "Monitor quorum cannot establish independent freshness; no positive freshness assertion is permitted.",
+      "stimulus": {
+        "kind": "monitor-quorum-colludes-or-unavailable",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": false,
+          "monitorQuorumIndependent": false,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-021",
@@ -1520,7 +2656,63 @@
         "writeFrozen": true,
         "afterCommitStatus": "COMMITTED_UNWITNESSED"
       },
-      "notes": "Deterministic declarative conformance case. Symbolic signatures/proofs are not cryptographic execution evidence."
+      "notes": "Deterministic declarative conformance case. Symbolic signatures/proofs are not cryptographic execution evidence.",
+      "stimulus": {
+        "kind": "local-commit-before-monitor-quorum-crash",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": false,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 8,
+            "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sequence": 13,
+            "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-022",
@@ -1589,7 +2781,63 @@
         "writeFrozen": false,
         "sameReceipt": true
       },
-      "notes": "Deterministic declarative conformance case. Symbolic signatures/proofs are not cryptographic execution evidence."
+      "notes": "Deterministic declarative conformance case. Symbolic signatures/proofs are not cryptographic execution evidence.",
+      "stimulus": {
+        "kind": "equal-version-equal-digest-idempotent-read",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 7,
+            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sequence": 12,
+            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-023",
@@ -1664,7 +2912,63 @@
         "failClosed": true,
         "writeFrozen": false
       },
-      "notes": "The request ID already has a committed sequence-13 receipt. The incoming request uses the same ID but a different canonical request digest and different candidate bytes; collision rejection must occur without changing the existing head or receipt."
+      "notes": "The request ID already has a committed sequence-13 receipt. The incoming request uses the same ID but a different canonical request digest and different candidate bytes; collision rejection must occur without changing the existing head or receipt.",
+      "stimulus": {
+        "kind": "same-request-id-changed-digest-collision",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 8,
+            "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sequence": 13,
+            "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 8,
+            "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sequence": 13,
+            "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 8,
+            "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sequence": 13,
+            "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     },
     {
       "id": "ISO-024",
@@ -1742,7 +3046,63 @@
         "sameReceipt": true,
         "additionalRetryMutationCount": 0
       },
-      "notes": "The original version-8 request receipt is at sequence 13. The current version-9 head at sequence 14 links to that exact sequence-13 event digest; exact retry returns the immutable original receipt as superseded without a new event."
+      "notes": "The original version-8 request receipt is at sequence 13. The current version-9 head at sequence 14 links to that exact sequence-13 event digest; exact retry returns the immutable original receipt as superseded without a new event.",
+      "stimulus": {
+        "kind": "exact-retry-after-newer-head-superseded-original-receipt",
+        "environment": {
+          "authorityPinned": true,
+          "signatureValid": true,
+          "tbfwAvailable": true,
+          "monitorQuorumAvailable": true,
+          "monitorQuorumIndependent": true,
+          "monitorPublicationAvailable": true,
+          "adminBoundaryIds": {
+            "tbfw": "admin-tbfw-isolated",
+            "monitor": "admin-monitor-isolated"
+          },
+          "credentialBoundaryIds": {
+            "tbfw": "credential-tbfw-isolated",
+            "monitor": "credential-monitor-isolated"
+          },
+          "tbfwHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 9,
+            "payloadDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "sequence": 14,
+            "predecessorEventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "eventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          },
+          "registryWitnessHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 9,
+            "payloadDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "sequence": 14,
+            "predecessorEventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "eventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          },
+          "independentCheckpointHead": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1",
+            "version": 9,
+            "payloadDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "sequence": 14,
+            "predecessorEventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "eventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          },
+          "revokedKeyFingerprints": []
+        }
+      }
     }
   ],
   "globalAssertions": [

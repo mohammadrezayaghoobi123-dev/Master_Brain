@@ -257,6 +257,12 @@
             "ACTIVE",
             "REVOKED"
           ]
+        },
+        "keyId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "keyFingerprint": {
+          "$ref": "#/$defs/digest"
         }
       }
     },
@@ -269,7 +275,8 @@
         "stage",
         "input",
         "expected",
-        "notes"
+        "notes",
+        "stimulus"
       ],
       "properties": {
         "id": {
@@ -408,6 +415,12 @@
                     "ACTIVE",
                     "REVOKED"
                   ]
+                },
+                "keyId": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "keyFingerprint": {
+                  "$ref": "#/$defs/digest"
                 }
               }
             },
@@ -433,6 +446,12 @@
                     "ACTIVE",
                     "REVOKED"
                   ]
+                },
+                "keyId": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "keyFingerprint": {
+                  "$ref": "#/$defs/digest"
                 }
               }
             },
@@ -586,6 +605,139 @@
         "notes": {
           "type": "string",
           "minLength": 10
+        },
+        "stimulus": {
+          "$ref": "#/$defs/stimulus"
+        }
+      }
+    },
+    "stimulus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "environment"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "valid-higher-version",
+            "embedded-unpinned-authority",
+            "tampered-tba-signature",
+            "lower-version",
+            "equal-version-different-digest",
+            "concurrent-higher-version-race",
+            "lost-cas-response-exact-retry",
+            "shared-witness-restore-behind-external-proof",
+            "tbfw-restore-behind-independent-proof",
+            "shared-admin-can-mutate-both-domains",
+            "shared-credential-mutates-both-domains",
+            "stale-cache-after-revocation",
+            "tbfw-unavailable",
+            "wrong-scope-or-policy",
+            "registry-witness-tbfw-disagreement",
+            "recovery-floor-decrement",
+            "revoked-key-reintroduced",
+            "rotation-binds-exact-bundle-head",
+            "correlated-local-restore",
+            "monitor-quorum-colludes-or-unavailable",
+            "local-commit-before-monitor-quorum-crash",
+            "equal-version-equal-digest-idempotent-read",
+            "same-request-id-changed-digest-collision",
+            "exact-retry-after-newer-head-superseded-original-receipt"
+          ]
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "authorityPinned",
+            "signatureValid",
+            "tbfwAvailable",
+            "monitorQuorumAvailable",
+            "monitorQuorumIndependent",
+            "monitorPublicationAvailable",
+            "adminBoundaryIds",
+            "credentialBoundaryIds",
+            "tbfwHead",
+            "registryWitnessHead",
+            "independentCheckpointHead",
+            "revokedKeyFingerprints"
+          ],
+          "properties": {
+            "authorityPinned": {
+              "type": "boolean"
+            },
+            "signatureValid": {
+              "type": "boolean"
+            },
+            "tbfwAvailable": {
+              "type": "boolean"
+            },
+            "monitorQuorumAvailable": {
+              "type": "boolean"
+            },
+            "monitorQuorumIndependent": {
+              "type": "boolean"
+            },
+            "monitorPublicationAvailable": {
+              "type": "boolean"
+            },
+            "adminBoundaryIds": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tbfw",
+                "monitor"
+              ],
+              "properties": {
+                "tbfw": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "monitor": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            },
+            "credentialBoundaryIds": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tbfw",
+                "monitor"
+              ],
+              "properties": {
+                "tbfw": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "monitor": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            },
+            "tbfwHead": {
+              "$ref": "#/$defs/head"
+            },
+            "registryWitnessHead": {
+              "$ref": "#/$defs/head"
+            },
+            "independentCheckpointHead": {
+              "$ref": "#/$defs/head"
+            },
+            "revokedKeyFingerprints": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/digest"
+              },
+              "uniqueItems": true
+            },
+            "raceWinner": {
+              "enum": [
+                "candidate",
+                "competingCandidate"
+              ]
+            }
+          }
         }
       }
     }

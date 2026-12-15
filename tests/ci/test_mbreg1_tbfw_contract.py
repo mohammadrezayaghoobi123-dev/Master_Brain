@@ -145,6 +145,123 @@ class TbfwContractConformanceTests(unittest.TestCase):
             prior["eventDigest"],
         )
 
+    def test_every_vector_has_explicit_executable_stimulus(self):
+        missing = [
+            vector["id"] for vector in self.fixture["vectors"]
+            if "stimulus" not in vector
+        ]
+        self.assertEqual([], missing, "scenario labels are not executable input stimuli")
+
+        stimulus_schema = self.schema["$defs"]["stimulus"]
+        self.assertIn("stimulus", self.vector_schema["required"])
+        self.assertFalse(stimulus_schema["additionalProperties"])
+        self.assertFalse(stimulus_schema["properties"]["environment"]["additionalProperties"])
+        required_environment = {
+            "authorityPinned",
+            "signatureValid",
+            "tbfwAvailable",
+            "monitorQuorumAvailable",
+            "monitorQuorumIndependent",
+            "monitorPublicationAvailable",
+            "adminBoundaryIds",
+            "credentialBoundaryIds",
+            "tbfwHead",
+            "registryWitnessHead",
+            "independentCheckpointHead",
+            "revokedKeyFingerprints",
+        }
+        for vector in self.fixture["vectors"]:
+            with self.subTest(vector=vector["id"]):
+                stimulus = vector["stimulus"]
+                self.assertEqual(vector["scenario"], stimulus["kind"])
+                expected_environment = required_environment | ({"raceWinner"} if vector["id"] == "ISO-006" else set())
+                self.assertEqual(expected_environment, set(stimulus["environment"]))
+                environment = stimulus["environment"]
+                for name in (
+                    "authorityPinned",
+                    "signatureValid",
+                    "tbfwAvailable",
+                    "monitorQuorumAvailable",
+                    "monitorQuorumIndependent",
+                    "monitorPublicationAvailable",
+                ):
+                    self.assertIsInstance(environment[name], bool)
+                for name in ("adminBoundaryIds", "credentialBoundaryIds"):
+                    boundaries = environment[name]
+                    self.assertEqual({"tbfw", "monitor"}, set(boundaries))
+                    self.assertTrue(all(isinstance(value, str) and value.strip() for value in boundaries.values()))
+                head_fields = set(self.schema["$defs"]["head"]["required"])
+                for name in ("tbfwHead", "registryWitnessHead", "independentCheckpointHead"):
+                    head = environment[name]
+                    self.assertEqual(head_fields, set(head))
+                    self.assertGreater(head["version"], 0)
+                    self.assertGreaterEqual(head["sequence"], 0)
+                    self.assertRegex(head["payloadDigest"], HEX_DIGEST)
+                    self.assertRegex(head["eventDigest"], HEX_DIGEST)
+                    self.assertRegex(head["predecessorEventDigest"], HEX_DIGEST)
+                    for field in ("authorityId", "protocol", "registryId", "trustDomain", "policyId"):
+                        self.assertTrue(isinstance(head[field], str) and head[field].strip())
+                if vector["id"] not in {"ISO-007", "ISO-009", "ISO-019", "ISO-021"}:
+                    self.assertEqual(vector["input"]["currentHead"], environment["tbfwHead"])
+                if vector["id"] not in {"ISO-007", "ISO-008", "ISO-015", "ISO-019"}:
+                    self.assertEqual(vector["input"]["currentHead"], environment["registryWitnessHead"])
+                self.assertEqual(vector["input"]["currentHead"], environment["independentCheckpointHead"]) if vector["id"] != "ISO-007" else self.assertEqual(environment["tbfwHead"], environment["independentCheckpointHead"])
+                self.assertIsInstance(environment["revokedKeyFingerprints"], list)
+                self.assertTrue(all(HEX_DIGEST.fullmatch(x) for x in environment["revokedKeyFingerprints"]))
+                if vector["id"] == "ISO-015":
+                    self.assertIn(
+                        environment["independentCheckpointHead"],
+                        [environment["tbfwHead"], environment["registryWitnessHead"]],
+                    )
+
+    def test_high_risk_scenarios_encode_distinct_stimulus_values(self):
+        vectors = {v["id"]: v for v in self.fixture["vectors"]}
+        self.assertNotEqual(
+            vectors["ISO-002"]["input"]["partition"]["authorityId"],
+            vectors["ISO-002"]["input"]["candidate"]["authorityId"],
+        )
+        self.assertEqual("SYMBOLIC_INVALID_SIGNATURE", vectors["ISO-003"]["input"]["tbaSignature"])
+        self.assertFalse(vectors["ISO-003"]["stimulus"]["environment"]["signatureValid"])
+        self.assertEqual(
+            vectors["ISO-010"]["stimulus"]["environment"]["adminBoundaryIds"]["tbfw"],
+            vectors["ISO-010"]["stimulus"]["environment"]["adminBoundaryIds"]["monitor"],
+        )
+        self.assertEqual(
+            vectors["ISO-011"]["stimulus"]["environment"]["credentialBoundaryIds"]["tbfw"],
+            vectors["ISO-011"]["stimulus"]["environment"]["credentialBoundaryIds"]["monitor"],
+        )
+        self.assertNotEqual(
+            vectors["ISO-014"]["input"]["partition"]["policyId"],
+            vectors["ISO-014"]["input"]["candidate"]["policyId"],
+        )
+        self.assertNotEqual(
+            vectors["ISO-015"]["stimulus"]["environment"]["tbfwHead"],
+            vectors["ISO-015"]["stimulus"]["environment"]["registryWitnessHead"],
+        )
+        self.assertFalse(vectors["ISO-002"]["stimulus"]["environment"]["authorityPinned"])
+        self.assertFalse(vectors["ISO-013"]["stimulus"]["environment"]["tbfwAvailable"])
+        self.assertFalse(vectors["ISO-020"]["stimulus"]["environment"]["monitorQuorumAvailable"])
+        self.assertFalse(vectors["ISO-021"]["stimulus"]["environment"]["monitorPublicationAvailable"])
+        self.assertEqual("candidate", vectors["ISO-006"]["stimulus"]["environment"]["raceWinner"])
+        retry = vectors["ISO-007"]
+        self.assertEqual(retry["input"]["requestId"], retry["input"]["priorRequest"]["requestId"])
+        self.assertEqual(retry["input"]["requestDigest"], retry["input"]["priorRequest"]["requestDigest"])
+        self.assertEqual(retry["stimulus"]["environment"]["tbfwHead"], retry["stimulus"]["environment"]["registryWitnessHead"])
+        crash = vectors["ISO-021"]
+        self.assertEqual(crash["input"]["candidate"]["version"], crash["stimulus"]["environment"]["tbfwHead"]["version"])
+        self.assertGreater(
+            crash["stimulus"]["environment"]["tbfwHead"]["sequence"],
+            crash["stimulus"]["environment"]["registryWitnessHead"]["sequence"],
+        )
+        self.assertIn(
+            vectors["ISO-017"]["input"]["candidate"]["keyFingerprint"],
+            vectors["ISO-017"]["stimulus"]["environment"]["revokedKeyFingerprints"],
+        )
+        self.assertEqual(
+            vectors["ISO-012"]["input"]["observedCachedBundle"]["keyFingerprint"],
+            vectors["ISO-012"]["input"]["knownCurrentBundle"]["keyFingerprint"],
+        )
+
     def test_existing_fixture_outcomes_use_canonical_names(self):
         aliases = {
             "CAS_CONFLICT_ONE_WINNER": "CAS_CONFLICT",
