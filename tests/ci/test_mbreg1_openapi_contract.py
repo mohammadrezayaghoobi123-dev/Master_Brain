@@ -3,6 +3,8 @@ from __future__ import annotations
 import sys
 import tempfile
 import unittest
+
+import yaml
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,21 +35,13 @@ class Mbreg1OpenApiContractTests(unittest.TestCase):
             validate_openapi_document({"openapi": "3.1.0"})
 
     def test_missing_conditional_write_precondition_is_rejected(self) -> None:
-        spec = {
-            "openapi": "3.1.0",
-            "info": {"title": "test", "version": "1"},
-            "paths": {
-                "/v1/anchors/{scopeKey}": {
-                    "put": {
-                        "parameters": [],
-                        "requestBody": {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}},
-                        "responses": {"204": {"description": "ok"}},
-                    }
-                }
-            },
-            "components": {"schemas": {"AnchorRecord": {"type": "object"}}},
-        }
-        with self.assertRaises(ValueError):
+        spec_path = ROOT / "docs" / "specs" / "mbreg1-http-cas-anchor-v1.openapi.yaml"
+        spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+        parameters = spec["paths"]["/v1/anchors/{scopeKey}"]["put"]["parameters"]
+        spec["paths"]["/v1/anchors/{scopeKey}"]["put"]["parameters"] = [
+            parameter for parameter in parameters if parameter.get("name") != "If-Match"
+        ]
+        with self.assertRaisesRegex(ValueError, "PUT must require the If-Match header"):
             validate_openapi_document(spec, validate_semantics=False)
 
 
