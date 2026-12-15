@@ -730,6 +730,12 @@
                 "$ref": "#/$defs/digest"
               },
               "uniqueItems": true
+            },
+            "raceWinner": {
+              "enum": [
+                "candidate",
+                "competingCandidate"
+              ]
             }
           }
         }
