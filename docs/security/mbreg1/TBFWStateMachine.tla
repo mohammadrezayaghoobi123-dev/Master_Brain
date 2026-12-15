@@ -78,10 +78,14 @@ RequestDigestFor == [op \in OperationIds |->
  [] op = "revokedKey" -> "rd6"
  [] op = "independenceBad" -> "rd7"
  [] OTHER -> "rd8"]
-ExpectedHeadFor == [op \in OperationIds |-> GenesisHead(OperationPartition[op])]
-ExpectedProofFor == [op \in OperationIds |-> "proof0"]
+ExpectedHeadFor == [op \in OperationIds |->
+ IF op = "advance2"
+ THEN [partition |-> "p1", version |-> 8, payloadDigest |-> "d1", sequence |-> 13, predecessorEventDigest |-> "e0", eventDigest |-> "e1"]
+ ELSE GenesisHead(OperationPartition[op])]
+ExpectedProofFor == [op \in OperationIds |-> IF op = "advance2" THEN "proof1" ELSE "proof0"]
 CandidateVersionFor == [op \in OperationIds |->
- IF op \in {"advance1", "advance2", "retry1", "scopeBad", "authorityBad",
+ IF op = "advance2" THEN 9
+ ELSE IF op \in {"advance1", "retry1", "scopeBad", "authorityBad",
  "signatureBad", "revokedKey", "independenceBad", "floorUnavailable"} THEN 8
  ELSE IF op = "collision1" THEN 9
  ELSE IF op \in {"rollback", "recoveryDecrement"} THEN 6 ELSE 7]
@@ -500,6 +504,11 @@ SingleWinnerCAS == \A op1 \in OperationIds : \A op2 \in OperationIds :
 RequestIdempotency == \A op \in OperationIds :
  outcome[op] \in {"IDEMPOTENT", "IDEMPOTENT_RETRY", "COMMITTED_SUPERSEDED"}
  => mutationCount[op] = 0
+SupersededReceiptStable == \A op \in OperationIds :
+ outcome[op] = "COMMITTED_SUPERSEDED" =>
+ /\ mutationCount[op] = 0
+ /\ requestLedger[RequestIdFor[op]] # NoReceipt
+ /\ requestLedger[RequestIdFor[op]].sequence < head[OperationPartition[op]].sequence
 \* S-08 RequestCollisionSafety
 RequestCollisionSafety == \A op \in OperationIds :
  outcome[op] = "REQUEST_ID_COLLISION" => mutationCount[op] = 0

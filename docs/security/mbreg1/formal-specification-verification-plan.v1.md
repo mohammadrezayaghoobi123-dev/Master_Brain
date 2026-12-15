@@ -449,6 +449,7 @@ State-space reduction is allowed only if it preserves the properties under test.
 | MC-14 | Rotation/publication race | Rotation binds one exact verified bundle head |
 | MC-15 | Foreign partition/policy | Rejected with no cross-partition mutation |
 | MC-16 | Recovery decrement | Rejected; monotonic floor retained |
+| MC-17 | Superseded receipt retry | Original receipt remains immutable after a later head commit; retry is mutation-free |
 
 To bound state-space growth, the scenarios are partitioned into five focused safety configurations (CAS/idempotency, validation, equal-version, rotation, recovery) and one separate conditional-liveness configuration. Each configuration reuses the same model and invariant set with a smaller finite operation domain.
 

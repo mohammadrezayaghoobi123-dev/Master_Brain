@@ -34,6 +34,7 @@ INVARIANTS = [
     "SingleWinnerCAS",
     "CompleteHeadCAS",
     "RequestReceiptMatchesEvent",
+    "SupersededReceiptStable",
     "LocalHeadHistoryConsistent",
     "UnwitnessedImpliesFrozen",
     "NoFalseFreshness",
@@ -64,6 +65,13 @@ class TbfwTlaArtifactTests(unittest.TestCase):
             self.assertIn("SPECIFICATION SafetySpec", text)
             for invariant in INVARIANTS:
                 self.assertIn(f"INVARIANT {invariant}", text)
+
+    def test_core_config_checks_superseded_receipt_after_second_commit(self):
+        model = SPEC.read_text(encoding="utf-8")
+        config = (MBREG1 / "tbfw-state-machine.v1.cfg").read_text(encoding="utf-8")
+        self.assertIn('IF op = "advance2" THEN 9', model)
+        self.assertIn('predecessorEventDigest |-> "e0", eventDigest |-> "e1"', model)
+        self.assertIn("INVARIANT SupersededReceiptStable", config)
 
     def test_rotation_config_explores_publication_race(self):
         text = (MBREG1 / "tbfw-state-machine-rotation.v1.cfg").read_text(encoding="utf-8")
