@@ -535,6 +535,13 @@ RecoveryNonDecrement == \A op \in OperationIds :
  outcome[op] = "RECOVERY_DECREMENT_REJECTED" =>
  /\ mutationCount[op] = 0
  /\ freeze[OperationPartition[op]] = "FROZEN_RECOVERY_INTEGRITY"
+RecoveryVersionChangeFrozen == \A op \in OperationIds :
+ (OperationKind[op] = "RECOVERY" /\
+  CandidateVersionFor[op] # ExpectedHeadFor[op].version /\
+  outcome[op] \notin {"NOT_SUBMITTED", "PENDING"}) =>
+ /\ outcome[op] = "RECOVERY_DECREMENT_REJECTED"
+ /\ mutationCount[op] = 0
+ /\ freeze[OperationPartition[op]] = "FROZEN_RECOVERY_INTEGRITY"
 RecoveryExactReplaySafety == \A op \in OperationIds :
  (OperationKind[op] = "RECOVERY" /\
   CandidateVersionFor[op] = head[OperationPartition[op]].version /\
