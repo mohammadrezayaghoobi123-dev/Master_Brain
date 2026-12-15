@@ -1,3 +1,4 @@
+import hashlib
 import json
 import unittest
 from pathlib import Path
@@ -22,6 +23,11 @@ EVIDENCE_MATRIX = MBREG1 / "tbfw-evidence-matrix.v1.json"
 COUNTEREXAMPLES = MBREG1 / "tbfw-counterexample-catalog.v1.json"
 RUNNER = ROOT / "scripts" / "ci" / "run_tbfw_tlc.sh"
 WORKFLOW = ROOT / ".github" / "workflows" / "tbfw-formal-verification.yml"
+
+
+def git_blob_sha(path):
+    data = path.read_bytes()
+    return hashlib.sha1(f"blob {len(data)}\\0".encode("utf-8") + data).hexdigest()
 
 INVARIANTS = [
     "TypeOK",
@@ -97,7 +103,6 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertIn('ActivationAuthorizedPartitions = {"p1"}', config)
         self.assertIn('OperationIds = {"rotationGood"}', config)
         self.assertIn("PROPERTY ExplicitActivationPathReachable", config)
-        self.assertIn('ActivationAuthorizedPartitions = {"p1"}', config)
         self.assertEqual(1, config.count("INVARIANT RootActivationRequiresExplicitAuthorization"))
         self.assertIn("tbfw-state-machine-activation.v1.cfg", workflow)
 
@@ -129,22 +134,25 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertIn("tbfw-state-machine-rotation.v1.cfg", text)
         self.assertIn("tbfw-state-machine-recovery.v1.cfg", text)
         self.assertIn("tbfw-state-machine-liveness.v1.cfg", text)
+        self.assertIn("tbfw-state-machine-activation.v1.cfg", text)
 
 
-    def test_tlc_results_manifest_pins_exact_run_and_model_artifacts(self):
+    def test_tlc_results_manifest_pins_current_source_blobs_and_run(self):
         data = json.loads(RESULTS.read_text(encoding="utf-8"))
         self.assertEqual("PROVEN_WITHIN_MODEL", data["overall_status"])
-        self.assertEqual("49429892366", data["execution"]["workflow_run_id"])
+        self.assertEqual("49543877677", data["execution"]["workflow_run_id"])
         self.assertEqual(
-            "b710584bc494d46a25e7a3b87d2afd45e7ea656d",
-            data["execution"]["commit_sha"],
+            "a7fedf29a08003584185d3b57e732829a87c1822",
+            data["execution"]["verified_source_commit_sha"],
         )
-        self.assertEqual(6, len(data["configurations"]))
+        self.assertEqual(git_blob_sha(SPEC), data["model"]["git_blob_sha"])
+        self.assertEqual(7, len(data["configurations"]))
         for config in data["configurations"]:
             self.assertEqual("PROVEN_WITHIN_MODEL", config["status"])
             self.assertEqual(0, config["states_left_on_queue"])
             self.assertGreater(config["states_generated"], 0)
             self.assertGreaterEqual(config["states_generated"], config["distinct_states"])
+            self.assertEqual(git_blob_sha(ROOT / config["path"]), config["git_blob_sha"])
 
     def test_evidence_matrix_covers_all_safety_and_liveness_claims(self):
         data = json.loads(EVIDENCE_MATRIX.read_text(encoding="utf-8"))
@@ -153,6 +161,9 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertEqual(22, len(safety))
         self.assertEqual(3, len(liveness))
         self.assertTrue(all(item["status"] == "PROVEN_WITHIN_MODEL" for item in data["claims"]))
+        s19 = next(item for item in data["claims"] if item["id"] == "S-19")
+        self.assertEqual("RootActivationRequiresExplicitAuthorization", s19["invariant"])
+        self.assertEqual(["MC-ROOT-ACTIVATION"], s19["configurations"])
 
     def test_counterexample_catalog_retains_resolved_s09_trace(self):
         data = json.loads(COUNTEREXAMPLES.read_text(encoding="utf-8"))
@@ -160,6 +171,10 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertEqual("S-09", case["property_id"])
         self.assertEqual("RESOLVED_IN_MODEL", case["status"])
         self.assertGreaterEqual(len(case["minimized_trace"]), 4)
+        superseded = next(item for item in data["cases"] if item["id"] == "CE-SUPERSEDED-001")
+        self.assertEqual("RESOLVED_IN_MODEL", superseded["status"])
+        fairness = next(item for item in data["cases"] if item["id"] == "CE-LIVENESS-001")
+        self.assertEqual("RESOLVED_IN_MODEL", fairness["status"])
 
 
 if __name__ == "__main__":
