@@ -55,8 +55,10 @@ A regression test injects a synthetic cross-line match and verifies the oracle r
 Security Engine PR #30 branch `test/mbreg1-cross-language-parity-20261215` was updated so `.github/workflows/mbreg1-cross-language-parity.yml` pins the exact current Chat-gpt candidate `df8e278d55a81394bd69cf5e09479165a10c9421` rather than the older `dd55b1856252631d978914a5d43eefc4f4c7f89a`.
 
 - Security Engine parity branch head: `330fd9dea7eaa7df5c352a11c68211c0b471eed3`.
-- Cross-Language Parity run `49668326501`: IN PROGRESS at checkpoint creation.
-- Both Python matrix jobs checked out the pinned current candidate; Python/JavaScript verifier and shared fixture steps were already passing in the 3.11.18 leg. Remaining HTTP CAS tests and final comparison were still running.
+- Cross-Language Parity run `49668326501`: SUCCESS.
+- Python 3.11.18 and 3.13.17 matrix jobs both PASS.
+- Both jobs checked out the exact pinned Chat-gpt candidate `df8e278d55a81394bd69cf5e09479165a10c9421`.
+- Shared fixture byte identity, Python/JavaScript verifier and Merkle vectors, Python HTTP CAS and remote-probe tests, JavaScript HTTP CAS fixture tests, and exact final output comparison all PASS.
 
 ## Important boundaries and unresolved work
 
