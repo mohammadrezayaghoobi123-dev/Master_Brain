@@ -62,7 +62,7 @@ OperationPartition == [op \in OperationIds |->
 RequestIdFor == [op \in OperationIds |->
  IF op \in {"advance1", "retry1", "collision1"} THEN "req1"
  ELSE IF op \in {"rotationBad", "rotationGood", "floorUnavailable"} THEN "req3"
- ELSE "req2"]
+ ELSE IF op = "recoveryIdempotent" THEN "req3" ELSE "req2"]
 RequestDigestFor == [op \in OperationIds |->
  CASE op = "advance1" -> "rd1"
  [] op = "advance2" -> "rd2"
