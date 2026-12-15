@@ -367,7 +367,7 @@ The user approved a vendor-neutral HTTP CAS client contract. This section define
 
 - `GET` returns HTTP 200, `Content-Type: application/json`, a bounded JSON object, and one strong ETag response header.
 - The JSON object contains exactly: `protocol`, `registryId`, `trustDomain`, `witnessId`, `logId`, `treeSize`, `treeRootHash`, `sequence`, `revision`, `checkpointDigest`, and `issuedAt`.
-- The client validates exact fields, requested scope, non-negative safe integers, lowercase SHA-256 digests, content type, response-size limit, and a strong ETag. The ETag becomes the opaque `AnchorRecord.token`.
+- The response body must be compact canonical JSON with recursively sorted object keys (JCS-compatible for this fixed ASCII-key schema); duplicate members and non-canonical encodings are rejected. The client validates exact fields, requested scope, non-negative safe integers, lowercase SHA-256 digests, content type, response-size limit, and a strong ETag. The ETag becomes the opaque `AnchorRecord.token`.
 - HTTP 404 maps to a missing Anchor. The verifier must continue to reject missing Anchor; this client never initializes Genesis.
 - Weak ETags, missing ETags, malformed records, scope mismatch, oversized responses, redirects, and unexpected statuses fail closed.
 
