@@ -42,3 +42,5 @@ jobs:
           python -m pip install --disable-pip-version-check --no-input --no-deps -r requirements-tbfw-schema.txt
       - name: Validate schema and all vectors
         run: python scripts/ci/validate_tbfw_fixture.py
+      - name: Test validator rejection paths
+        run: python -m unittest discover -s tests/ci -p 'test_validate_tbfw_fixture.py' -v
