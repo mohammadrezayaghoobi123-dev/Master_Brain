@@ -30,7 +30,7 @@ def main() -> int:
         or any(not isinstance(identifier, str) for identifier in identifiers)
         or len(set(identifiers)) != len(identifiers)
     ):
-        print("SEMANTIC ERROR: expected 24 vectors with unique string IDs", file=sys.stderr)
+        print("SEMANTIC ERROR: expected 24 vectors with unique IDs (all IDs must be strings)", file=sys.stderr)
         return 1
 
     Draft202012Validator.check_schema(schema)
