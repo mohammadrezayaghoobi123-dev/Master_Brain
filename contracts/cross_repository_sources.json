@@ -51,14 +51,15 @@
     {
       "id": "backend_contract",
       "repository": "mohammadrezayaghoobi123-dev/Master_Brain",
-      "commit": "aac2aae8d038de47a43cef3777ad91d86b05c53f",
+      "commit": "991ad8cc841db43c6675c36d1221c274f34f86b6",
       "checkout_dir": ".cross-repo/backend-contract",
       "files": [
         {
           "path": "CONTRACTS/api_contract.md",
-          "git_blob_sha": "42ed50f76086450adf0d1218e1858728930a5e62",
+          "git_blob_sha": "94a393d3cd525dca5624c73aa06ca7d36ffcd7d4",
           "required_text": [
             "**Contract version:** 1.2.0",
+            "**Consumer baseline:** Master Brain MCP Hub PR #76 candidate `src/brain/client.ts` and `src/types/index.ts` at `85b61175b039247b52a3cf76baa1a7f05b8a7fd6`",
             "### GET /api/brain/stats",
             "`lastUpdated`: ISO-8601 string or `null` when empty.",
             "501",
