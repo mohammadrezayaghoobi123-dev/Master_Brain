@@ -6,7 +6,7 @@ on:
       - "design/mbreg1-independent-witness-protocol-20261215"
     paths:
       - "docs/specs/mbreg1-http-cas-anchor-v1.openapi.yaml"
-      - "scripts/ci/validate_mbreg1_openapi.py"
+      - "scripts/ci/mbreg1_openapi_validator.py"
       - "tests/ci/test_mbreg1_openapi_contract.py"
       - "requirements-mbreg1-openapi.txt"
       - ".github/workflows/mbreg1-openapi-contract.yml"
@@ -14,7 +14,7 @@ on:
     branches: [main]
     paths:
       - "docs/specs/mbreg1-http-cas-anchor-v1.openapi.yaml"
-      - "scripts/ci/validate_mbreg1_openapi.py"
+      - "scripts/ci/mbreg1_openapi_validator.py"
       - "tests/ci/test_mbreg1_openapi_contract.py"
       - "requirements-mbreg1-openapi.txt"
       - ".github/workflows/mbreg1-openapi-contract.yml"
@@ -45,4 +45,4 @@ jobs:
         run: python -m unittest discover -s tests/ci -p "test_mbreg1_openapi_contract.py" -v
 
       - name: Validate OpenAPI 3.1 document
-        run: python scripts/ci/validate_mbreg1_openapi.py docs/specs/mbreg1-http-cas-anchor-v1.openapi.yaml
+        run: python scripts/ci/mbreg1_openapi_validator.py docs/specs/mbreg1-http-cas-anchor-v1.openapi.yaml
