@@ -584,7 +584,7 @@ No runtime adapter or provider binding belongs in this first formal-specificatio
 - Test: JSON parsing, JSON Schema 2020-12 validation, semantic fixture consistency checks
 
 **Interfaces:**
-- Consumes: PR #45 contract/schema/fixture at exact HEAD `30b2daf8666e6a1f4f12f79e60a5a8872a297b4a`, including 24 ISO vectors.
+- Consumes: PR #45 contract/schema/fixture at exact HEAD `4f61da11de12a051ac3b8167c73956ce372b8d37`, including 24 ISO vectors. File blob pins: contract `fe2a9ac0ba8d5fafad29b9de3e6d77a8feeab1b0`; schema `cc3b25ba03e0f6c799d6dc5bdf6cdcffcec1ea0c`; fixture `c8325aa59ce5caa42eae8acc0368134b4de4c215`.
 - Produces: one closed 20-value outcome enum; complete `expectedHead` plus mandatory `expectedCheckpointProofDigest` and `requestDigest`; executable ISO-021..024 coverage; explicit `writeFrozen` and prior-request ledger semantics.
 
 - [x] Add failing semantic checks for every outcome used by the fixture but absent from the contract vocabulary.
