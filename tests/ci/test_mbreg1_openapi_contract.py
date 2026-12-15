@@ -75,5 +75,16 @@ class Mbreg1OpenApiContractTests(unittest.TestCase):
                     validate_openapi_document(spec, validate_semantics=False)
 
 
+    def test_redirects_and_put_missing_anchor_are_explicit(self) -> None:
+        spec = yaml.safe_load(self.spec_path.read_text(encoding="utf-8"))
+        path = spec["paths"]["/v1/anchors/{scopeKey}"]
+        self.assertIn("3XX", path["get"]["responses"])
+        self.assertIn("3XX", path["put"]["responses"])
+        self.assertIn("404", path["put"]["responses"])
+        self.assertIn("redirect", path["get"]["responses"]["3XX"]["description"].lower())
+        self.assertIn("redirect", path["put"]["responses"]["3XX"]["description"].lower())
+        self.assertIn("no write", path["put"]["responses"]["404"]["description"].lower())
+
+
 if __name__ == "__main__":
     unittest.main()
