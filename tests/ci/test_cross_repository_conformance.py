@@ -272,11 +272,6 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ConformanceError, "Git top-level mismatch"):
             verify_manifest(self.manifest_path, self.root)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_rejects_equivalence_group_members_from_same_repository(self) -> None:
         duplicate_path = self.chat_dir / "vectors/protocol-copy.json"
         duplicate_path.write_bytes(self.protocol)
@@ -304,3 +299,7 @@ if __name__ == "__main__":
         self.write_manifest()
         with self.assertRaisesRegex(ConformanceError, "must span distinct repositories"):
             verify_manifest(self.manifest_path, self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
