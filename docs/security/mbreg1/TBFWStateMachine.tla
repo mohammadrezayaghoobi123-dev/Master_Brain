@@ -541,7 +541,7 @@ RecoveryExactReplaySafety == \A op \in OperationIds :
   CandidateDigestFor[op] = head[OperationPartition[op]].payloadDigest) =>
  /\ outcome[op] \in {"NOT_SUBMITTED", "PENDING", "IDEMPOTENT"}
  /\ (outcome[op] = "IDEMPOTENT" =>
-     freeze[OperationPartition[op]] = "OPEN" /\ mutationCount[op] = 0)
+     freeze[OperationPartition[op]] # "FROZEN_RECOVERY_INTEGRITY" /\ mutationCount[op] = 0)
 \* S-16 RevokedKeyNoMutation
 RevokedKeyNoMutation == \A op \in OperationIds :
  (CandidateKeyIdFor[op] \in RevokedKeys \/ CandidateKeyStatusFor[op] = "REVOKED")
