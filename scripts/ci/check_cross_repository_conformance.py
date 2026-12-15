@@ -134,6 +134,7 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
 
     root = workspace_root.resolve()
     source_by_id: dict[str, dict[str, Any]] = {}
+    checkout_paths: list[PurePosixPath] = []
     file_bytes: dict[tuple[str, str], bytes] = {}
     output: list[str] = []
 
@@ -151,6 +152,15 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
             raise ConformanceError(f"invalid repository for source {source_id}")
         expected_commit = _validate_sha(source.get("commit"), f"source {source_id} commit")
         checkout_relative = _safe_relative_path(source.get("checkout_dir"), "checkout_dir")
+        if any(
+            checkout_relative.parts[: len(existing.parts)] == existing.parts
+            or existing.parts[: len(checkout_relative.parts)] == checkout_relative.parts
+            for existing in checkout_paths
+        ):
+            raise ConformanceError(
+                f"overlapping checkout directories: {checkout_relative.as_posix()}"
+            )
+        checkout_paths.append(checkout_relative)
         checkout = _inside(root, checkout_relative, "checkout_dir")
         if not checkout.is_dir():
             raise ConformanceError(f"checkout missing for {source_id}: {checkout}")
