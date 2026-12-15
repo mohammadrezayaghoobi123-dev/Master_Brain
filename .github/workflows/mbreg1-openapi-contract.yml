@@ -1,0 +1,48 @@
+name: MBREG1 OpenAPI Contract
+
+on:
+  push:
+    branches:
+      - "design/mbreg1-independent-witness-protocol-20261215"
+    paths:
+      - "docs/specs/mbreg1-http-cas-anchor-v1.openapi.yaml"
+      - "scripts/ci/validate_mbreg1_openapi.py"
+      - "tests/ci/test_mbreg1_openapi_contract.py"
+      - "requirements-mbreg1-openapi.txt"
+      - ".github/workflows/mbreg1-openapi-contract.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "docs/specs/mbreg1-http-cas-anchor-v1.openapi.yaml"
+      - "scripts/ci/validate_mbreg1_openapi.py"
+      - "tests/ci/test_mbreg1_openapi_contract.py"
+      - "requirements-mbreg1-openapi.txt"
+      - ".github/workflows/mbreg1-openapi-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate MBREG1 OpenAPI 3.1 contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-mbreg1-openapi.txt
+
+      - name: Install pinned validators
+        run: python -m pip install --disable-pip-version-check --no-input -r requirements-mbreg1-openapi.txt
+
+      - name: Run MBREG1 contract regression tests
+        run: python -m unittest discover -s tests/ci -p "test_mbreg1_openapi_contract.py" -v
+
+      - name: Validate OpenAPI 3.1 document
+        run: python scripts/ci/validate_mbreg1_openapi.py docs/specs/mbreg1-http-cas-anchor-v1.openapi.yaml
