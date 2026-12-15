@@ -24,8 +24,8 @@ Acceptance requires a single authoritative owner per mutable state and immutable
 | Executor / bounded admission | Chat-gpt / PR #603 | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Draft; 53 files, 242 commits. `VERIFYING` correctly fails closed until signed manifest verification and independent durable read-back. Backend authorization and Artifact Registry are not operationally proven. |
 | Dashboard | Chat-gpt / PR #561 | `8661fa0b0200e9e0c7de1a2a237e59c0ea0d9203` | Draft; base synchronized to current #603 head `8e1776aac0cf2fc9649f43b51614e304b355bfe2`. Dashboard CI, Connector CI, Gitleaks Allowlist Integrity and Full History Secret Scan pass; browser/accessibility/staging acceptance remain unproven. |
 | TenantDirectory | Chat-gpt / PR #611 | `c953b6ba5b47048927cd7dc8eb5112607bca5fcb` | Draft; separate control-plane candidate based on PR #605; does not establish Registry v15 terminal lifecycle. |
-| TenantRegistry | Chat-gpt / PR #618 | `d6997b6c728af3c21d1c2b41928575d64ecc8122` | Draft; v14 implementation candidate plus v15 reconciliation design. No v15 migration implementation or terminal ACK. |
-| Registry-bound Scheduler | Chat-gpt / PR #683 | `573b320cc683d7ff046c639c51730d485307a6e1` | Draft; claim linkage and immutable admission digest candidate; terminal receipt/Directory ACK/Scope Lock completion absent. |
+| TenantRegistry | Chat-gpt / PR #618 | `d6997b6c728af3c21d1c2b41928575d64ecc8122` | Draft; 34 files; v14 candidate plus v15 reconciliation design. Not descended from PR #611: the two heads diverge at `7ce3a019...` (#618 is 203 commits ahead, 1 behind). Migration and terminal ACK remain unproven. |
+| Registry-bound Scheduler | Chat-gpt / PR #683 | `573b320cc683d7ff046c639c51730d485307a6e1` | Draft; 54 files; now based on exact current PR #618 HEAD `d6997b6c...`; terminal receipt/Directory ACK/Scope Lock completion absent. |
 | Registry terminalization | Chat-gpt / PR #693 | `f90c0fa40232661b72e906bf4351c272bad3c0d9` | Draft; design/planning only, no runtime terminal receipt or Directory ACK. |
 | Security / Witness protocol | master-brain-security-engine / PR #29 | `a477c028e364f97bc368669cc36620c6af23f3d2` | Draft; historical tests 323 per Python version. Live independent provider, operator separation, key custody and recovery are unproven. |
 
@@ -113,7 +113,7 @@ This section supersedes earlier Scheduler (#599) and audit-PR verification refer
 | Chat-gpt #603 Executor | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Draft/open/unmerged; 53 files, 242 commits. | Candidate only; `VERIFYING` must remain fail-closed pending signed manifest and independent durable read-back. |
 | Chat-gpt #561 Dashboard | `8661fa0b0200e9e0c7de1a2a237e59c0ea0d9203` | Draft/open/unmerged; base is current #603 head `8e1776aac0cf2fc9649f43b51614e304b355bfe2`. | Dashboard CI, Connector CI, Gitleaks Allowlist Integrity and Full History Secret Scan pass. Browser, keyboard, screen-reader and responsive acceptance remain unproven. |
 | Chat-gpt #618 TenantRegistry | `d6997b6c728af3c21d1c2b41928575d64ecc8122` | Draft/open/unmerged. | v14 candidate and v15 reconciliation design; migration from both v14 shapes not implemented/proven. |
-| Chat-gpt #683 Registry-bound Scheduler | `573b320cc683d7ff046c639c51730d485307a6e1` | Draft/open/unmerged; current-head branch checks reported successful, staging skipped. | No Registry terminal receipt, exact Directory ACK, or Scope Lock release proof. |
+| Chat-gpt #683 Registry-bound Scheduler | `573b320cc683d7ff046c639c51730d485307a6e1` | Draft/open/unmerged; base synchronized to PR #618 HEAD `d6997b6c...`; 54 files. | Connector CI and Full History Secret Scan passed on exact head before base metadata retarget; no Registry terminal receipt, exact Directory ACK, or Scope Lock release proof. |
 | Chat-gpt #693 terminalization | `f90c0fa40232661b72e906bf4351c272bad3c0d9` | Draft/open/unmerged; documentation-only. | No runtime terminalization implementation. |
 
 ### Refresh interpretation
@@ -145,7 +145,7 @@ This table supersedes earlier HEAD/state claims in Sections 2 and 8. Every row i
 | Chat-gpt #561 | 8661fa0b0200e9e0c7de1a2a237e59c0ea0d9203 | 8e1776aac0cf2fc9649f43b51614e304b355bfe2 | Draft/open/unmerged; 22 files | Parent synchronization complete; Dashboard CI, Connector CI, Gitleaks Allowlist Integrity and Full History Secret Scan pass; UI/Staging acceptance remains open. |
 | Chat-gpt #611 | c953b6ba5b47048927cd7dc8eb5112607bca5fcb | 8cf79c819fac274dbcc10c9c0c3302b89032dd8f | Draft/open/unmerged; 10 files | TenantDirectory control-plane candidate; does not complete Registry v15 terminal lifecycle. |
 | Chat-gpt #618 | d6997b6c728af3c21d1c2b41928575d64ecc8122 | 398dd25f2f609c55efeaca84e623608cc9b1a009 | Draft/open/unmerged; 34 files | v14 candidate plus v15 reconciliation design; migration remains unproven. |
-| Chat-gpt #683 | 573b320cc683d7ff046c639c51730d485307a6e1 | 9cdb3635aaa675256f9bf0bfd06192747aadc19b | Draft/open/unmerged; 28 files | Registry-bound Scheduler candidate; no terminal receipt, exact Directory ACK or Scope Lock release proof. |
+| Chat-gpt #683 | 573b320cc683d7ff046c639c51730d485307a6e1 | d6997b6c728af3c21d1c2b41928575d64ecc8122 | Draft/open/unmerged; 54 files | Base synchronized to current #618 HEAD; no terminal receipt, exact Directory ACK or Scope Lock release proof. |
 | Chat-gpt #693 | f90c0fa40232661b72e906bf4351c272bad3c0d9 | 573b320cc683d7ff046c639c51730d485307a6e1 | Draft/open/unmerged; 3 files | Documentation/design only. |
 | Security Engine #29 | 8096f02cea7cff13052065cdfd16fdf48610cf99 | 0420c5d6216bb49efbdc227ea4b6057655d103dd | Draft/open/unmerged; 9 files | Protocol implementation candidate; live provider/operator/key-custody independence is unproven. |
 
@@ -231,3 +231,16 @@ This section supersedes Section 20's in-progress scan status.
 - PR #561 remains Draft/open/unmerged. Browser, keyboard, screen-reader, cross-viewport and live Staging acceptance remain NOT VERIFIED. No merge, Main mutation, Production operation or deployment occurred.
 
 **Disposition:** source scope, parent synchronization, static CI and full-history secret-scan coverage are verified on the exact Dashboard head; end-to-end UI/Staging acceptance remains **NOT ACCEPTED**.
+
+
+## 22. TenantRegistry → Scheduler → terminalization parent graph — 2026-12-15
+
+- PR #618 TenantRegistry HEAD: `d6997b6c728af3c21d1c2b41928575d64ecc8122`; base remains `audit/tenant-registry-hostile-review-20261208` at `398dd25f2f609c55efeaca84e623608cc9b1a009`; 34 files; Draft/open/unmerged.
+- PR #611 TenantDirectory HEAD: `c953b6ba5b47048927cd7dc8eb5112607bca5fcb`. PR #611 and #618 heads diverge at `7ce3a019b1906d729fb6c335df83a1ec3cdbf53f`: #618 has 203 commits beyond the merge base; #611 has 1 commit not present in #618. Do not retarget #618 to #611 without reconciling the missing commit and overlapping files.
+- PR #683 Scheduler HEAD: `573b320cc683d7ff046c639c51730d485307a6e1`; base now exact PR #618 branch `feature/tenant-registry-v1-core-20261208` / SHA `d6997b6c728af3c21d1c2b41928575d64ecc8122`. Git ancestry confirms #618 HEAD is the exact merge base; #683 is 300 commits ahead, 0 behind. GitHub reports mergeable=true. PR #683 is Draft/open/unmerged; current diff is 54 files.
+- PR #693 terminalization design HEAD `f90c0fa40232661b72e906bf4351c272bad3c0d9` remains based on exact #683 HEAD `573b320cc683d7ff046c639c51730d485307a6e1`; 3 files; documentation/design only.
+- #683 exact-head Connector CI `49299036756` and Full History Secret Scan `49299036879` passed before the base metadata retarget; the code HEAD did not change. Staging smoke remains skipped.
+- The terminal operation chain is still absent: signed Registry terminal receipt, exact TenantDirectory ACK, and TenantRegistry Scope Lock completion. The current #683 candidate must not be called end-to-end accepted.
+- No merge, Main mutation, Production operation, migration or deployment occurred.
+
+**Disposition:** #618 → #683 → #693 is now an ancestry-aligned candidate chain. #611 ↔ #618 remains divergent and requires explicit reconciliation; Registry terminalization remains **BLOCKED**.
