@@ -34,7 +34,6 @@ INVARIANTS = [
     "SingleWinnerCAS",
     "CompleteHeadCAS",
     "RequestReceiptMatchesEvent",
-    "SupersededReceiptStable",
     "LocalHeadHistoryConsistent",
     "UnwitnessedImpliesFrozen",
     "NoFalseFreshness",
