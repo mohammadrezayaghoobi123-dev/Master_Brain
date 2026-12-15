@@ -22,7 +22,7 @@ Acceptance requires a single authoritative owner per mutable state and immutable
 | MCP Hub | Master-Brain-MCP-Hub / PR #76 | `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | Draft; exact-head CI run `49552358621` passed all 8 jobs: Node 22.14/24/26, npm audit, contract/runtime consistency, Backend/PostgreSQL integration, real EAI_AGAIN classification and P1 gate. Branch-protection enforcement and Production activation remain UNKNOWN. |
 | Scheduler / Task Admission | Chat-gpt / PR #599 | `74dc4b76ca70a6c85e16eb71a4701358f7701dde` | Draft; 68 files, 371 commits. Exact-head Connector CI, SonarCloud (0 new issues, 2.4% duplication), allowlist integrity and Full History Secret Scan all passed. Staging smoke skipped; new-code coverage reports 0.0%. |
 | Executor / bounded admission | Chat-gpt / PR #603 | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Draft; 53 files, 242 commits. `VERIFYING` correctly fails closed until signed manifest verification and independent durable read-back. Backend authorization and Artifact Registry are not operationally proven. |
-| Dashboard | Chat-gpt / PR #561 | `ff5645e6a5c313e4c3fa16fb50c2d9270a4aceab` | Draft; base is historical #603 SHA `a74f12f7103406afead5cb3bde10dbcc791efc61`, not current #603 head `8e1776a...`. Parent synchronization and browser/accessibility/staging acceptance remain unproven. |
+| Dashboard | Chat-gpt / PR #561 | `7171bdc9076bc32e661d336a76626418b1004f30` | Draft; base synchronized to current #603 head `8e1776aac0cf2fc9649f43b51614e304b355bfe2`. Dashboard CI and Connector CI pass; Full History Secret Scan pending; browser/accessibility/staging acceptance remain unproven. |
 | TenantDirectory | Chat-gpt / PR #611 | `c953b6ba5b47048927cd7dc8eb5112607bca5fcb` | Draft; separate control-plane candidate based on PR #605; does not establish Registry v15 terminal lifecycle. |
 | TenantRegistry | Chat-gpt / PR #618 | `d6997b6c728af3c21d1c2b41928575d64ecc8122` | Draft; v14 implementation candidate plus v15 reconciliation design. No v15 migration implementation or terminal ACK. |
 | Registry-bound Scheduler | Chat-gpt / PR #683 | `573b320cc683d7ff046c639c51730d485307a6e1` | Draft; claim linkage and immutable admission digest candidate; terminal receipt/Directory ACK/Scope Lock completion absent. |
@@ -111,7 +111,7 @@ This section supersedes earlier Scheduler (#599) and audit-PR verification refer
 | Master_Brain #52 conformance | `d7cab0d8d5ffa3a900698c0d1d6c0470be90e0d7` | Draft/open/unmerged. Unit 10/10 and runtime/PostgreSQL checks SUCCESS; both conformance job attempts FAIL at credential precondition. | Five-repository checkout and comparison are not completed; `CROSS_REPO_READ_TOKEN` remains absent/unavailable. |
 | Chat-gpt #599 Scheduler | `74dc4b76ca70a6c85e16eb71a4701358f7701dde` | Draft/open/unmerged; 68 files, 371 commits. Test and Gitleaks currently IN_PROGRESS; allowlist integrity and Gitar SUCCESS; staging smoke SKIPPED. | SonarCloud for this exact SHA not observed yet. Earlier SHA `8ae771e...` status is historical and cannot be carried forward. |
 | Chat-gpt #603 Executor | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Draft/open/unmerged; 53 files, 242 commits. | Candidate only; `VERIFYING` must remain fail-closed pending signed manifest and independent durable read-back. |
-| Chat-gpt #561 Dashboard | `ff5645e6a5c313e4c3fa16fb50c2d9270a4aceab` | Draft/open/unmerged; base `a74f12f...` is historical #603 head, not current #603 `8e1776a...`. | Do not rebase until Executor parent contract is frozen; browser, keyboard, screen-reader and responsive acceptance still unproven. |
+| Chat-gpt #561 Dashboard | `7171bdc9076bc32e661d336a76626418b1004f30` | Draft/open/unmerged; base is current #603 head `8e1776aac0cf2fc9649f43b51614e304b355bfe2`. | Parent synchronization complete; Dashboard CI and Connector CI pass. Full History scan pending; browser, keyboard, screen-reader and responsive acceptance remain unproven. |
 | Chat-gpt #618 TenantRegistry | `d6997b6c728af3c21d1c2b41928575d64ecc8122` | Draft/open/unmerged. | v14 candidate and v15 reconciliation design; migration from both v14 shapes not implemented/proven. |
 | Chat-gpt #683 Registry-bound Scheduler | `573b320cc683d7ff046c639c51730d485307a6e1` | Draft/open/unmerged; current-head branch checks reported successful, staging skipped. | No Registry terminal receipt, exact Directory ACK, or Scope Lock release proof. |
 | Chat-gpt #693 terminalization | `f90c0fa40232661b72e906bf4351c272bad3c0d9` | Draft/open/unmerged; documentation-only. | No runtime terminalization implementation. |
@@ -142,7 +142,7 @@ This table supersedes earlier HEAD/state claims in Sections 2 and 8. Every row i
 | MCP Hub #76 | 85b61175b039247b52a3cf76baa1a7f05b8a7fd6 | b582139d56648601ecb8ac276cc3f5a776038613 | Draft/open/unmerged; 4 files | Exact-head CI run 49552358621 passed all 8 jobs. No merge or Production activation. |
 | Chat-gpt #599 | 74dc4b76ca70a6c85e16eb71a4701358f7701dde | c17d5385a62d2d1ea3be7ff7577b52be7ffafb8b | Draft/open/unmerged; 68 files | 371 commits ahead by PR metadata; historical Sonar/scan results are not substitutes for fresh combined-head coverage/staging. |
 | Chat-gpt #603 | 8e1776aac0cf2fc9649f43b51614e304b355bfe2 | 30f67e0d8fc0e48d398fa46fbc3b6a5e70e78b27 | Draft/open/unmerged; 53 files | Executor/Artifact candidate; VERIFYING must remain fail-closed pending signed manifest and independent durable read-back. |
-| Chat-gpt #561 | ff5645e6a5c313e4c3fa16fb50c2d9270a4aceab | a74f12f7103406afead5cb3bde10dbcc791efc61 | Draft/open/unmerged; 22 files | Base is historical #603 head, not current #603 head. Dashboard parent synchronization is still required. |
+| Chat-gpt #561 | 7171bdc9076bc32e661d336a76626418b1004f30 | 8e1776aac0cf2fc9649f43b51614e304b355bfe2 | Draft/open/unmerged; 22 files | Parent synchronization complete; exact-head Dashboard CI and Connector CI pass; full-history scan pending. |
 | Chat-gpt #611 | c953b6ba5b47048927cd7dc8eb5112607bca5fcb | 8cf79c819fac274dbcc10c9c0c3302b89032dd8f | Draft/open/unmerged; 10 files | TenantDirectory control-plane candidate; does not complete Registry v15 terminal lifecycle. |
 | Chat-gpt #618 | d6997b6c728af3c21d1c2b41928575d64ecc8122 | 398dd25f2f609c55efeaca84e623608cc9b1a009 | Draft/open/unmerged; 34 files | v14 candidate plus v15 reconciliation design; migration remains unproven. |
 | Chat-gpt #683 | 573b320cc683d7ff046c639c51730d485307a6e1 | 9cdb3635aaa675256f9bf0bfd06192747aadc19b | Draft/open/unmerged; 28 files | Registry-bound Scheduler candidate; no terminal receipt, exact Directory ACK or Scope Lock release proof. |
@@ -196,8 +196,23 @@ This section supersedes earlier Backend PR #21 and Cross-Repository Gate PR #52 
 ### Required interpretation
 
 - The PR #52 workflow pin correction is source-level verified, but the end-to-end conformance job still fails closed before any private or cross-repository checkout.
-- A green isolated PR suite does not establish a combined parent/child head. In particular, Dashboard #561 is still based on historical Executor commit `a74f12f7103406afead5cb3bde10dbcc791efc61`, not current Executor #603 HEAD `8e1776aac0cf2fc9649f43b51614e304b355bfe2`.
+- A green isolated PR suite does not establish a combined parent/child head. Dashboard #561 has now been retargeted to the current Executor #603 HEAD `8e1776aac0cf2fc9649f43b51614e304b355bfe2`; this corrects the former historical-parent mismatch but does not establish browser/accessibility or Staging acceptance.
 - The current exact-head metadata for this audit PR itself must be re-read after this documentation commit; its previous head and CI results do not carry forward.
 - No merge, Main/Production mutation, secret provisioning, migration, staging operation or deployment is authorized or claimed.
 
 **Disposition: BLOCKED / NOT END-TO-END ACCEPTED.**
+
+
+## 20. Dashboard parent and scope correction — 2026-12-15
+
+This section supersedes prior Dashboard #561 parent/scope observations in this matrix.
+
+- Dashboard PR #561 exact HEAD: `7171bdc9076bc32e661d336a76626418b1004f30`.
+- Its base was retargeted to the current Executor PR #603 branch `feature/platform-admission-executor-integrated-20261205`, exact base SHA `8e1776aac0cf2fc9649f43b51614e304b355bfe2`. GitHub reports mergeable=true; PR remains Draft/open/unmerged.
+- Dashboard CI run `49622224915`: SUCCESS; JavaScript syntax and dashboard contract tests passed.
+- Cloud Engineering Connector CI run `49622224645`: SUCCESS; tests, npm audit, syntax and Wrangler configuration checks passed. Post-deploy Staging smoke was SKIPPED.
+- Full History Secret Scan run `49622224658`: IN_PROGRESS at this snapshot; do not infer success.
+- Current Dashboard architecture model contains no OpenClaw runtime module. Current README, active architecture boundary, security-scan scope, and Executor contract explicitly exclude external agent runtimes from Master Brain architecture, integration requirements, acceptance criteria, release blockers and dependency chain. OpenClaw-specific legacy drafts are archived historical material only.
+- Browser, keyboard, screen-reader, cross-viewport and live Staging acceptance remain NOT VERIFIED. No merge, Main mutation, Production operation, credential provisioning or deployment occurred.
+
+**Disposition:** parent synchronization and static contract CI are supported; Dashboard end-to-end acceptance remains **NOT ACCEPTED** pending full-history scan completion and independent UI/Staging evidence.
