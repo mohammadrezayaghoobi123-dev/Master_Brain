@@ -164,6 +164,18 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             verify_manifest(self.manifest_path, self.root)
 
 
+    def test_rejects_boolean_schema_version(self) -> None:
+        self.manifest["schema_version"] = True
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "schema_version must be integer 1"):
+            verify_manifest(self.manifest_path, self.root)
+
+    def test_rejects_whitespace_only_protocol_identifier(self) -> None:
+        self.manifest["equivalence_groups"][0]["protocol"] = "   "
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "requires a non-empty protocol identifier"):
+            verify_manifest(self.manifest_path, self.root)
+
     def test_rejects_non_string_equivalence_member_source_id(self) -> None:
         self.manifest["equivalence_groups"][0]["members"][0]["source_id"] = ["chat_gpt"]
         self.write_manifest()
