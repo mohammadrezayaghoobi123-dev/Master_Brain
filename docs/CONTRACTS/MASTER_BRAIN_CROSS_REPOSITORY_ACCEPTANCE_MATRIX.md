@@ -19,7 +19,7 @@ Acceptance requires a single authoritative owner per mutable state and immutable
 |---|---|---|---|
 | Backend runtime baseline | Master_Brain / Main | `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Main API contract is v1.0.0; data contract still has template placeholders. |
 | Backend API contract | Master_Brain / candidate | `aac2aae8d038de47a43cef3777ad91d86b05c53f` | API contract v1.2.0 candidate; not active Main/Production evidence. |
-| MCP Hub | Master-Brain-MCP-Hub / PR #76 candidate | `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | API contract v1.2.0; revalidate exact-head CI before integration decisions. |
+| MCP Hub | Master-Brain-MCP-Hub / PR #76 | `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | Draft; exact-head CI run `49552358621` passed all 8 jobs: Node 22.14/24/26, npm audit, contract/runtime consistency, Backend/PostgreSQL integration, real EAI_AGAIN classification and P1 gate. Branch-protection enforcement and Production activation remain UNKNOWN. |
 | Scheduler / Task Admission | Chat-gpt / PR #599 | `74dc4b76ca70a6c85e16eb71a4701358f7701dde` | Draft; 68 files, 371 commits. Exact-head Connector CI, SonarCloud (0 new issues, 2.4% duplication), allowlist integrity and Full History Secret Scan all passed. Staging smoke skipped; new-code coverage reports 0.0%. |
 | Executor / bounded admission | Chat-gpt / PR #603 | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Draft; 53 files, 242 commits. `VERIFYING` correctly fails closed until signed manifest verification and independent durable read-back. Backend authorization and Artifact Registry are not operationally proven. |
 | Dashboard | Chat-gpt / PR #561 | `ff5645e6a5c313e4c3fa16fb50c2d9270a4aceab` | Draft; base is historical #603 SHA `a74f12f7103406afead5cb3bde10dbcc791efc61`, not current #603 head `8e1776a...`. Parent synchronization and browser/accessibility/staging acceptance remain unproven. |
@@ -122,3 +122,10 @@ This section supersedes earlier Scheduler (#599) and audit-PR verification refer
 - PR #35 exact current HEAD `04395610f02eab85266da6ebccb7fa3a1da7f8a6` is documentation-only. The latest exact-head runtime build was still in progress at the time of this edit; this commit requires fresh exact-head checks.
 - PR #52's private checkout remains the only explicit external-source credential blocker for its current Gate workflow. Do not convert a missing secret into a skip/pass.
 - No branch was merged, no Main/Production ref was changed, and no deployment or live migration was performed.
+
+
+## 9. MCP Hub PR #76 exact-head confirmation — 2026-12-15
+
+- Exact PR HEAD `85b61175b039247b52a3cf76baa1a7f05b8a7fd6`; workflow run `49552358621` completed **SUCCESS**, all eight jobs passed.
+- The backend contract candidate pin is `aac2aae8d038de47a43cef3777ad91d86b05c53f`. Integration assertions passed for empty-store `lastUpdated: null`, post-write ISO timestamp, concurrent replay, conflicting idempotency key, post-commit response loss, process-restart durability, reads, auth and delete.
+- This confirms exact-head workflow success, not branch-protection enforcement, deployed Backend identity or Production activation. PR #76 remains Draft/open/unmerged.
