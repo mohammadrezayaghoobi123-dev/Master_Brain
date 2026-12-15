@@ -474,6 +474,8 @@ EventuallyUnfrozen ==
 ExactRetryTerminates ==
  \A op \in OperationIds :
   (op \in pending /\ requestLedger[RequestIdFor[op]] # NoReceipt) ~> (op \notin pending)
+ExplicitActivationPathReachable ==
+ <> \E p \in Partitions : rootActivated[p]
 
 \* S-01 PartitionConfinement
 PartitionConfinement == \A p \in Partitions : \A i \in 1..Len(eventHistory[p]) :

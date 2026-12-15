@@ -14,6 +14,7 @@ SAFETY_CFGS = [
     MBREG1 / "tbfw-state-machine-recovery.v1.cfg",
 ]
 LIVENESS_CFG = MBREG1 / "tbfw-state-machine-liveness.v1.cfg"
+ACTIVATION_CFG = MBREG1 / "tbfw-state-machine-activation.v1.cfg"
 TOOLCHAIN = MBREG1 / "tla-toolchain.v1.json"
 
 RESULTS = MBREG1 / "tbfw-tlc-results.v1.json"
@@ -83,6 +84,14 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertIn("PROPERTY EventuallyUnfrozen", text)
         self.assertIn("PROPERTY ExactRetryTerminates", text)
         self.assertIn("OperationIds = {\"advance1\", \"retry1\"}", text)
+
+    def test_activation_probe_requires_reachable_explicit_activation_path(self):
+        model = SPEC.read_text(encoding="utf-8")
+        config = ACTIVATION_CFG.read_text(encoding="utf-8")
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("ExplicitActivationPathReachable ==", model)
+        self.assertIn("PROPERTY ExplicitActivationPathReachable", config)
+        self.assertIn("tbfw-state-machine-activation.v1.cfg", workflow)
 
     def test_toolchain_is_content_pinned_to_official_stable_release(self):
         data = json.loads(TOOLCHAIN.read_text(encoding="utf-8"))

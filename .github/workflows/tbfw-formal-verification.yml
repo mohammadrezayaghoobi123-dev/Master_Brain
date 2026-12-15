@@ -77,3 +77,11 @@ jobs:
           scripts/ci/run_tbfw_tlc.sh \
             docs/security/mbreg1/TBFWStateMachine.tla \
             docs/security/mbreg1/tbfw-state-machine-liveness.v1.cfg
+
+      - name: Run explicit root-activation reachability probe
+        env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
+        run: |
+          scripts/ci/run_tbfw_tlc.sh \
+            docs/security/mbreg1/TBFWStateMachine.tla \
+            docs/security/mbreg1/tbfw-state-machine-activation.v1.cfg
