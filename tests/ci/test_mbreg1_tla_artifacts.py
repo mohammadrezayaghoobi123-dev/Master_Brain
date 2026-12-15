@@ -61,6 +61,10 @@ class TbfwTlaArtifactTests(unittest.TestCase):
             for invariant in INVARIANTS:
                 self.assertIn(f"INVARIANT {invariant}", text)
 
+    def test_rotation_config_explores_publication_race(self):
+        text = (MBREG1 / "tbfw-state-machine-rotation.v1.cfg").read_text(encoding="utf-8")
+        self.assertIn('OperationIds = {"rotationBad", "rotationGood", "advance1"}', text)
+
     def test_liveness_config_uses_fair_spec_and_conditional_properties(self):
         text = LIVENESS_CFG.read_text(encoding="utf-8")
         self.assertIn("SPECIFICATION LivenessSpec", text)
