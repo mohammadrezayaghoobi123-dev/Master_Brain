@@ -392,3 +392,47 @@ The user approved a vendor-neutral HTTP CAS client contract. This section define
 The HTTP client proves only that it spoke HTTPS to the configured endpoint and enforced the client-side CAS contract. It does not prove separate administration, separate credentials in practice, operator identity, durable storage, backup/PITR independence, audit controls, or service continuity. Those remain mandatory operational evidence gates. A new endpoint under the current Primary Cloudflare account does not satisfy independence.
 
 The API contract is approved for draft implementation and contract testing only. No endpoint, credentials, service, account, storage, deployment, merge, or Root activation is authorized by this decision.
+
+
+## 18. HTTP CAS client implementation checkpoint — 2026-12-15
+
+This checkpoint records the approved vendor-neutral client implementation. It does not certify or provision an operational Anchor service.
+
+### 18.1 Implemented artifacts
+
+- Python: `master-brain-security-engine/scripts/mbreg1_http_cas_anchor.py`, implementing the existing `WitnessAnchorStore` interface.
+- Python tests: `tests/test_mbreg1_http_cas_anchor.py`.
+- JavaScript: `Chat-gpt/cloud-engineering-connector/security-gate-http-cas-anchor.js`, implementing the corresponding `readAnchor` / `compareAndSwap` interface.
+- JavaScript tests: `cloud-engineering-connector/test/security-gate-http-cas-anchor.test.js`.
+- JavaScript public module export added in `cloud-engineering-connector/index.js`. The Worker request handler does not instantiate or call this adapter.
+- This section 17 contract and its canonical-record requirement are recorded on the isolated Master_Brain design branch.
+
+### 18.2 Client-side controls implemented
+
+- HTTPS-only configured base URL; no embedded credentials, query, or fragment.
+- Platform TLS CA-chain and hostname validation; redirects are not followed.
+- Secret-backed bearer-token callback; no credential in URL or source.
+- `Cache-Control: no-store`, bounded timeout, bounded response reads, and typed transport failures.
+- Scope-bound resource key derived from the exact ordered five-field scope tuple.
+- Exact record schema, canonical JSON, duplicate-member rejection, digest validation, safe-integer bounds, strong ETag validation, and requested-scope equality.
+- Conditional PUT requires a strong `If-Match` ETag; 409/412 map to CAS conflict; 428 fails closed; successful PUT requires a new strong server ETag.
+- 404 returns missing state only. There is no Genesis bootstrap, local fallback, retry-write, or cache fallback.
+- Both read and write paths enforce the same safe-integer and record-field invariants.
+
+### 18.3 Exact-head verification
+
+- Python PR #29, head `a477c028e364f97bc368669cc36620c6af23f3d2`, CI run `49495134085`: 323 tests passed on Python 3.11 and 3.13; 5 skipped in each matrix job.
+- JavaScript PR #701, head `d56da4e66b2968d9072f59891db28a65439ee002`, CI run `49494827767`: 437 tests, 432 passed, 0 failed, 5 skipped; `npm audit` reported 0 vulnerabilities. Post-deploy staging smoke was skipped.
+- Current review-thread snapshot: Python PR #29 has 11 threads, 0 unresolved; JavaScript PR #701 has 17 threads, 0 unresolved. This is not an independent architectural approval.
+- The latest recorded Full History Secret Scan run `49494475154` is on the earlier JavaScript head `86090a180739160f60506d44644f0e5885d49a7d`, not the current head. That run scanned 9,530 commits with no leaks; merge-resolution scan reports 219 covered, 218 eligible, 0 unsupported, 0 unscanned; baseline PASS. Allowlist necessity remains **UNKNOWN / NOT RUN**. Do not present this as a latest-head scan or as a complete allowlist-necessity PASS.
+
+### 18.4 Remaining blockers and classification
+
+- HTTP CAS client implementation and unit contract tests: **PROVISIONALLY SUPPORTED** at the exact heads above.
+- Live Anchor endpoint, real secret binding, independent operator/account, durable CAS semantics, and service-side ETag/If-Match implementation: **NOT PRESENT / UNKNOWN**.
+- Restart/PITR, ambiguous PUT recovery against a real service, concurrent CAS race, storage durability, and operator separation: **UNKNOWN**.
+- Worker request-path integration: **NOT PRESENT / NOT EVIDENCED**; the adapter is exported but not wired into the Worker or deployed.
+- Latest-head Full History Secret Scan for JavaScript: **NOT EVIDENCED**.
+- Overall independent Witness operation and R4 activation readiness: **UNKNOWN**.
+
+No merge, deployment, Worker wiring, Main/Production change, or Root activation is authorized by this checkpoint.
