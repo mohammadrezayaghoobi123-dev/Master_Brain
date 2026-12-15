@@ -1,0 +1,339 @@
+{
+  "schema_version": 1,
+  "baseline": {
+    "contract_pr": 45,
+    "contract_commit_sha": "4f61da11de12a051ac3b8167c73956ce372b8d37",
+    "adoption_status": "PENDING_MERGE_AND_OWNER_APPROVAL"
+  },
+  "model": {
+    "module": "TBFWStateMachine",
+    "commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d",
+    "blob_sha": "a231a59356cd3bbb03df8f3140753bee43dd0845",
+    "workflow_run_id": "49429892366"
+  },
+  "claims": [
+    {
+      "id": "S-01",
+      "invariant": "PartitionConfinement",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY",
+        "MC-VALIDATION-FAIL-CLOSED",
+        "MC-EQUAL-VERSION",
+        "MC-ROTATION-PUBLICATION-RACE",
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-02",
+      "invariant": "ExternalFloorsMonotonic",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY",
+        "MC-VALIDATION-FAIL-CLOSED",
+        "MC-EQUAL-VERSION",
+        "MC-ROTATION-PUBLICATION-RACE",
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-03",
+      "invariant": "SequenceMonotonic",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY",
+        "MC-VALIDATION-FAIL-CLOSED",
+        "MC-EQUAL-VERSION",
+        "MC-ROTATION-PUBLICATION-RACE",
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-04",
+      "invariant": "EventChainIntegrity",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY",
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-05",
+      "invariant": "CompleteHeadCAS",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-06",
+      "invariant": "SingleWinnerCAS",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-07",
+      "invariant": "RequestIdempotency",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY",
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-08",
+      "invariant": "RequestCollisionSafety",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-09",
+      "invariant": "EqualVersionDeterminism",
+      "configurations": [
+        "MC-EQUAL-VERSION"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-10",
+      "invariant": "UnwitnessedImpliesFrozen",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY",
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-11",
+      "invariant": "MonitorProofBinding",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY",
+        "MC-VALIDATION-FAIL-CLOSED",
+        "MC-EQUAL-VERSION",
+        "MC-ROTATION-PUBLICATION-RACE",
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-12",
+      "invariant": "NoFalseFreshness",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY",
+        "MC-VALIDATION-FAIL-CLOSED",
+        "MC-EQUAL-VERSION",
+        "MC-ROTATION-PUBLICATION-RACE",
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-13",
+      "invariant": "RollbackFreeze",
+      "configurations": [
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-14",
+      "invariant": "DivergenceFreeze",
+      "configurations": [
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-15",
+      "invariant": "RecoveryNonDecrement",
+      "configurations": [
+        "MC-VALIDATION-FAIL-CLOSED"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-16",
+      "invariant": "RevokedKeyNoMutation",
+      "configurations": [
+        "MC-VALIDATION-FAIL-CLOSED"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-17",
+      "invariant": "NoImplicitTrustEnrollment",
+      "configurations": [
+        "MC-VALIDATION-FAIL-CLOSED"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-18",
+      "invariant": "RotationBindingExact",
+      "configurations": [
+        "MC-ROTATION-PUBLICATION-RACE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-19",
+      "invariant": "NoRootActivation",
+      "configurations": [
+        "MC-ROTATION-PUBLICATION-RACE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-20",
+      "invariant": "OutcomeDomain",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY",
+        "MC-VALIDATION-FAIL-CLOSED",
+        "MC-EQUAL-VERSION",
+        "MC-ROTATION-PUBLICATION-RACE",
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-21",
+      "invariant": "RejectedNoMutation",
+      "configurations": [
+        "MC-VALIDATION-FAIL-CLOSED",
+        "MC-EQUAL-VERSION",
+        "MC-ROTATION-PUBLICATION-RACE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "S-22",
+      "invariant": "RequestReceiptMatchesEvent",
+      "configurations": [
+        "MC-CAS-IDEMPOTENCY",
+        "MC-CRASH-RESTORE"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366",
+      "model_commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d"
+    },
+    {
+      "id": "L-01",
+      "property": "EventuallyWitnessed",
+      "configurations": [
+        "MC-CONDITIONAL-LIVENESS"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366"
+    },
+    {
+      "id": "L-02",
+      "property": "EventuallyUnfrozen",
+      "configurations": [
+        "MC-CONDITIONAL-LIVENESS"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366"
+    },
+    {
+      "id": "L-03",
+      "property": "ExactRetryTerminates",
+      "configurations": [
+        "MC-CONDITIONAL-LIVENESS"
+      ],
+      "status": "PROVEN_WITHIN_MODEL",
+      "workflow_run_id": "49429892366"
+    }
+  ],
+  "gates": [
+    {
+      "id": "G0",
+      "name": "Baseline integrity",
+      "status": "PROVEN_WITHIN_MODEL",
+      "evidence": "Exact contract/model/config SHAs pinned."
+    },
+    {
+      "id": "G1",
+      "name": "Contract consistency",
+      "status": "EXPERIMENTALLY_SUPPORTED",
+      "evidence": "PR #45 Gitar approved; 54 tests passed; PR remains unmerged."
+    },
+    {
+      "id": "G2",
+      "name": "Formal model validity",
+      "status": "PROVEN_WITHIN_MODEL",
+      "evidence": "Five safety configurations and three liveness properties passed TLC."
+    },
+    {
+      "id": "G3",
+      "name": "Independent reference oracle",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "G4",
+      "name": "Python/JavaScript adapter differential conformance",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "G5",
+      "name": "Provider qualification",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "G6",
+      "name": "Operational/administrative independence",
+      "status": "NOT_EXECUTED"
+    }
+  ],
+  "explicit_nonclaims": [
+    "No unbounded proof is claimed.",
+    "No provider-level durability or anti-rollback claim is established.",
+    "No cryptographic implementation correctness is established.",
+    "No adapter conformance or Production readiness is established."
+  ]
+}

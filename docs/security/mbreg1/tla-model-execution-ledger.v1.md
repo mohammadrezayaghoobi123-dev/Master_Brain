@@ -16,7 +16,7 @@
 - First TLC safety attempt: S-09 counterexample after 1,186 distinct states. A later restore/fault could overwrite the partition freeze reason after equal-version equivocation.
 - Correction: terminal freeze classification is preserved; restore/divergence injection is restricted to OPEN or FROZEN_UNWITNESSED states.
 - The combined 16-operation model produced excessive state-space growth; split into five focused safety configurations plus one conditional-liveness configuration.
-- TLC safety and liveness passed on PR #46 candidate HEAD; exact integrated-branch rerun pending. See CI run 49428788263 for the prior exact model/config bytes.
+- Exact integrated PR #47 HEAD `b710584bc494d46a25e7a3b87d2afd45e7ea656d` passed TLC run `49429892366` (five safety configurations plus three liveness properties). Root CI run `49429887724` passed 61 tests. See `tbfw-tlc-results.v1.json` for exact source/config blob hashes and state counts.
 
 ## Model boundary
 - Cryptographic signature verification is abstracted as trusted boolean inputs; TBFW and monitor proof digests are deterministic mappings.

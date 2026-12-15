@@ -15,6 +15,10 @@ SAFETY_CFGS = [
 ]
 LIVENESS_CFG = MBREG1 / "tbfw-state-machine-liveness.v1.cfg"
 TOOLCHAIN = MBREG1 / "tla-toolchain.v1.json"
+
+RESULTS = MBREG1 / "tbfw-tlc-results.v1.json"
+EVIDENCE_MATRIX = MBREG1 / "tbfw-evidence-matrix.v1.json"
+COUNTEREXAMPLES = MBREG1 / "tbfw-counterexample-catalog.v1.json"
 RUNNER = ROOT / "scripts" / "ci" / "run_tbfw_tlc.sh"
 WORKFLOW = ROOT / ".github" / "workflows" / "tbfw-formal-verification.yml"
 
@@ -101,6 +105,37 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         self.assertIn("tbfw-state-machine-rotation.v1.cfg", text)
         self.assertIn("tbfw-state-machine-recovery.v1.cfg", text)
         self.assertIn("tbfw-state-machine-liveness.v1.cfg", text)
+
+
+    def test_tlc_results_manifest_pins_exact_run_and_model_artifacts(self):
+        data = json.loads(RESULTS.read_text(encoding="utf-8"))
+        self.assertEqual("PROVEN_WITHIN_MODEL", data["overall_status"])
+        self.assertEqual("49429892366", data["execution"]["workflow_run_id"])
+        self.assertEqual(
+            "b710584bc494d46a25e7a3b87d2afd45e7ea656d",
+            data["execution"]["commit_sha"],
+        )
+        self.assertEqual(6, len(data["configurations"]))
+        for config in data["configurations"]:
+            self.assertEqual("PROVEN_WITHIN_MODEL", config["status"])
+            self.assertEqual(0, config["states_left_on_queue"])
+            self.assertGreater(config["states_generated"], 0)
+            self.assertGreaterEqual(config["states_generated"], config["distinct_states"])
+
+    def test_evidence_matrix_covers_all_safety_and_liveness_claims(self):
+        data = json.loads(EVIDENCE_MATRIX.read_text(encoding="utf-8"))
+        safety = [item for item in data["claims"] if item["id"].startswith("S-")]
+        liveness = [item for item in data["claims"] if item["id"].startswith("L-")]
+        self.assertEqual(22, len(safety))
+        self.assertEqual(3, len(liveness))
+        self.assertTrue(all(item["status"] == "PROVEN_WITHIN_MODEL" for item in data["claims"]))
+
+    def test_counterexample_catalog_retains_resolved_s09_trace(self):
+        data = json.loads(COUNTEREXAMPLES.read_text(encoding="utf-8"))
+        case = next(item for item in data["cases"] if item["id"] == "CE-S09-001")
+        self.assertEqual("S-09", case["property_id"])
+        self.assertEqual("RESOLVED_IN_MODEL", case["status"])
+        self.assertGreaterEqual(len(case["minimized_trace"]), 4)
 
 
 if __name__ == "__main__":

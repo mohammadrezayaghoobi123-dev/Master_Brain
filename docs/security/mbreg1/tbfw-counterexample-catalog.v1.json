@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "CE-S09-001",
+      "property_id": "S-09",
+      "invariant": "EqualVersionDeterminism",
+      "status": "RESOLVED_IN_MODEL",
+      "discovered_in": {
+        "workflow_run_id": "49428158201",
+        "commit_sha": "f73c802906d02d43e55691c2060060f47f4368eb",
+        "run_url": "https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/actions/runs/49428158201",
+        "distinct_states_before_violation": 1186
+      },
+      "minimized_trace": [
+        {
+          "state": 1,
+          "action": "Init",
+          "observation": "Partition p1 is OPEN; local, monitor and Registry Witness heads equal the genesis tuple."
+        },
+        {
+          "state": 2,
+          "action": "Submit(equalDifferent)",
+          "observation": "An equal-version candidate with a different payload digest becomes pending."
+        },
+        {
+          "state": 3,
+          "action": "Apply(equalDifferent)",
+          "observation": "Outcome becomes VERSION_EQUIVOCATION; mutationCount remains 0; freeze becomes FROZEN_EQUIVOCATION."
+        },
+        {
+          "state": 4,
+          "action": "InjectDivergence(p1)",
+          "observation": "The old transition overwrote the freeze with FROZEN_DIVERGENT while the operation outcome remained VERSION_EQUIVOCATION."
+        }
+      ],
+      "violated_property": "S-09 required VERSION_EQUIVOCATION to retain FROZEN_EQUIVOCATION; the fourth transition changed the partition freeze classification.",
+      "root_cause": "Freeze reasons were mutable and later fault-injection transitions could overwrite an earlier terminal security classification.",
+      "correction": "FreezeReject now preserves the first non-OPEN freeze and its incident. RestoreLocal, RestoreMonitorCheckpoint, RestoreWitness and InjectDivergence are enabled only from OPEN or FROZEN_UNWITNESSED.",
+      "regression_evidence": {
+        "workflow_run_id": "49429892366",
+        "commit_sha": "b710584bc494d46a25e7a3b87d2afd45e7ea656d",
+        "status": "PASS",
+        "run_url": "https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/actions/runs/49429892366"
+      }
+    }
+  ]
+}

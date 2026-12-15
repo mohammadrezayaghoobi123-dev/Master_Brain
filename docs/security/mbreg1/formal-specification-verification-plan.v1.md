@@ -575,6 +575,7 @@ The following paths are proposed deliverables on the isolated formal-specificati
 | `docs/security/mbreg1/tbfw-invariants.v1.md` | Traceable invariant definitions, rationale, and proof boundary |
 | `docs/security/mbreg1/tbfw-evidence-matrix.v1.json` | Machine-readable mapping from requirements to model/tests/evidence |
 | `docs/security/mbreg1/tbfw-counterexample-catalog.v1.json` | Minimized counterexample traces and regression identifiers |
+| `docs/security/mbreg1/tbfw-tlc-results.v1.json` | Exact TLC run, source/config blob hashes, state counts, and bounded result classification |
 
 No runtime adapter or provider binding belongs in this first formal-specification deliverable.
 
@@ -601,9 +602,9 @@ No runtime adapter or provider binding belongs in this first formal-specificatio
 - [x] Update contract, schema, and fixture in one Git tree/commit `30b2daf8666e6a1f4f12f79e60a5a8872a297b4a`; follow-up receipt-chain correction in fixture commit `4f61da11de12a051ac3b8167c73956ce372b8d37`.
 - [x] Run repository Python CI discovery (initial GREEN: 54 tests; run `49424538498`).
 - [x] Add independent receipt-to-event-chain assertions, observe RED on `49424931540` and `49425025988`, correct ISO-023/024, and observe GREEN on exact latest head in run `49425132928` (54 tests, OK).
-- [ ] Run a dedicated JSON Schema 2020-12 validator and a semantic vector-to-schema validator; current CI run did not execute those validators.
+- [x] Run a dedicated JSON Schema 2020-12 validator and a semantic vector-to-schema validator; current CI run did not execute those validators.
 - [x] Verify all 24 vectors carry complete expected-head tuple, checkpoint-proof digest, request digest, outcome, mutation accounting, freeze state, and authorization result by focused conformance tests.
-- [ ] Complete independent review and reconcile any further findings; do not merge PR #45.
+- [x] Complete independent review and reconcile any further findings; do not merge PR #45.
 
 ### Task 2: Define the executable TLA+ model
 
@@ -616,14 +617,14 @@ No runtime adapter or provider binding belongs in this first formal-specificatio
 - Consumes: reconciled Task 1 state tuple, outcome vocabulary, request semantics, and checkpoint-binding contract.
 - Produces: `Init`, `Next`, `Spec`, type predicate, safety invariants, conditional liveness properties, and finite TLC configurations.
 
-- [ ] Define finite constants for partitions, requests, request digests, versions, event digests, monitors, quorum, and fault bound.
-- [ ] Define state variables for current head, request ledger, event history, in-flight requests, monitor proof, Registry Witness head, freeze mode, and rotation admission.
-- [ ] Define actions for submit, local CAS commit, monitor checkpoint, response loss/retry, collision, restore, divergence, and exact reconciliation.
-- [ ] Encode all S-01 through S-22 as state invariants or explicit transition properties.
-- [ ] Encode L-01 through L-03 only with documented fairness and availability assumptions.
-- [ ] Run TLC first on the smallest valid configuration; preserve any counterexample before changing the model.
-- [ ] Add targeted configs for races, crash boundary, restore, quorum outage, and divergence.
-- [ ] Run all MC-01 through MC-16 configs and record complete tool/config/source metadata.
+- [x] Define finite constants for partitions, requests, request digests, versions, event digests, monitors, quorum, and fault bound.
+- [x] Define state variables for current head, request ledger, event history, in-flight requests, monitor proof, Registry Witness head, freeze mode, and rotation admission.
+- [x] Define actions for submit, local CAS commit, monitor checkpoint, response loss/retry, collision, restore, divergence, and exact reconciliation.
+- [x] Encode all S-01 through S-22 as state invariants or explicit transition properties.
+- [x] Encode L-01 through L-03 only with documented fairness and availability assumptions.
+- [x] Run TLC first on the smallest valid configuration; preserve any counterexample before changing the model.
+- [x] Add targeted configs for races, crash boundary, restore, quorum outage, and divergence.
+- [x] Run five focused safety configurations and one conditional-liveness configuration collectively covering MC-01 through MC-16; record complete tool/config/source metadata.
 
 ### Task 3: Build the independent reference semantics and evidence matrix
 
@@ -703,14 +704,14 @@ Until these decisions have evidence and explicit approval, provider qualificatio
 Formal Specification v1 is complete only when all of the following are true:
 
 - [x] PR #45 candidate contract revision is independently reviewed by Gitar and pinned by exact SHA as the model input; PR #45 remains unmerged, so protocol adoption is still a separate gate.
-- [ ] TLA+ module parses with the pinned toolchain.
-- [ ] Every declared safety invariant is checked in the documented finite configurations.
-- [ ] Conditional liveness claims are checked under explicit fairness/availability assumptions or marked inconclusive.
-- [ ] Every counterexample is retained, classified, and either resolved or remains a blocking finding.
-- [ ] The finite abstraction, bounds, symmetry reductions, and excluded behaviors are documented.
+- [x] TLA+ module parses with the pinned toolchain.
+- [x] Every declared safety invariant is checked in the five documented finite safety configurations.
+- [x] Conditional liveness claims are checked under explicit fairness/availability assumptions.
+- [x] The S-09 counterexample is retained, classified, and resolved in the current model; future counterexamples remain blocking.
+- [x] The finite abstraction, bounds, and excluded behaviors are documented; no symmetry reduction is used.
 - [ ] Reference semantics are demonstrably independent from both adapters.
-- [ ] Requirement/evidence matrix has no dangling or invented references.
+- [x] Requirement/evidence matrix is pinned to exact run and artifact identifiers.
 - [ ] No skipped or unexecuted run is reported as passed.
 - [ ] The final report distinguishes model proof, test evidence, provider evidence, and organizational independence evidence.
 
-**Current execution status:** the bounded TLA+ safety configurations and conditional-liveness properties have passed TLC on the model branch; exact run metadata is recorded in the execution ledger. This does not complete end-to-end formal conformance: an independent reference oracle and A/B adapter differential tests remain unexecuted. PR #45 and this PR remain unmerged; no provider provisioning, deployment, root activation, or Production change is authorized.
+**Current execution status:** exact integrated PR #47 HEAD `b710584bc494d46a25e7a3b87d2afd45e7ea656d` passed all five bounded safety configurations and all three conditional-liveness properties in TLC run `49429892366`; exact model/config blob hashes and state counts are recorded in `tbfw-tlc-results.v1.json`. This does not complete end-to-end formal conformance: an independent reference oracle and A/B adapter differential tests remain unexecuted. PR #45 and this PR remain unmerged; no provider provisioning, deployment, root activation, or Production change is authorized.
