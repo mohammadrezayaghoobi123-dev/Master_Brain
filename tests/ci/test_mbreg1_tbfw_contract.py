@@ -197,6 +197,9 @@ class TbfwContractConformanceTests(unittest.TestCase):
                     self.assertGreaterEqual(head["sequence"], 0)
                     self.assertRegex(head["payloadDigest"], HEX_DIGEST)
                     self.assertRegex(head["eventDigest"], HEX_DIGEST)
+                    self.assertRegex(head["predecessorEventDigest"], HEX_DIGEST)
+                    for field in ("authorityId", "protocol", "registryId", "trustDomain", "policyId"):
+                        self.assertTrue(isinstance(head[field], str) and head[field].strip())
                 self.assertIsInstance(environment["revokedKeyFingerprints"], list)
                 self.assertTrue(all(HEX_DIGEST.fullmatch(x) for x in environment["revokedKeyFingerprints"]))
                 if vector["id"] == "ISO-015":
@@ -228,6 +231,18 @@ class TbfwContractConformanceTests(unittest.TestCase):
         self.assertNotEqual(
             vectors["ISO-015"]["stimulus"]["environment"]["tbfwHead"],
             vectors["ISO-015"]["stimulus"]["environment"]["registryWitnessHead"],
+        )
+        self.assertFalse(vectors["ISO-002"]["stimulus"]["environment"]["authorityPinned"])
+        self.assertFalse(vectors["ISO-013"]["stimulus"]["environment"]["tbfwAvailable"])
+        self.assertFalse(vectors["ISO-020"]["stimulus"]["environment"]["monitorQuorumAvailable"])
+        self.assertFalse(vectors["ISO-021"]["stimulus"]["environment"]["monitorPublicationAvailable"])
+        self.assertIn(
+            vectors["ISO-017"]["input"]["candidate"]["keyFingerprint"],
+            vectors["ISO-017"]["stimulus"]["environment"]["revokedKeyFingerprints"],
+        )
+        self.assertEqual(
+            vectors["ISO-012"]["input"]["observedCachedBundle"]["keyFingerprint"],
+            vectors["ISO-012"]["input"]["knownCurrentBundle"]["keyFingerprint"],
         )
 
     def test_existing_fixture_outcomes_use_canonical_names(self):
