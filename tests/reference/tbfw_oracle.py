@@ -220,19 +220,36 @@ def evaluate(input_data: dict, stimulus: dict) -> dict:
 
     # Durable request identity is resolved before ordinary version comparison.
     prior = input_data.get("priorRequest")
-    if prior is not None and prior["requestId"] == input_data["requestId"]:
-        if prior["requestDigest"] != input_data["requestDigest"]:
+    retry = input_data.get("retry")
+    if retry is not None:
+        if prior is None:
+            return _result(
+                "FRESHNESS_PROOF_UNAVAILABLE",
+                "TRUST_BUNDLE_VERSION_UNKNOWN",
+                floor_head,
+                fail_closed=True,
+                write_frozen=True,
+            )
+        if (
+            retry["requestId"] != input_data["requestId"]
+            or retry["requestDigest"] != input_data["requestDigest"]
+            or prior["requestId"] != retry["requestId"]
+            or prior["requestDigest"] != retry["requestDigest"]
+        ):
             return _result(
                 "REQUEST_ID_COLLISION",
                 "REQUEST_ID_REUSE_WITH_DIFFERENT_BYTES",
                 tbfw_head,
             )
+        heads_agree = (
+            _same_head(tbfw_head, witness_head)
+            and _same_head(tbfw_head, checkpoint_head)
+        )
         if (
-            prior["sequence"] == tbfw_head["sequence"]
+            heads_agree
+            and prior["sequence"] == tbfw_head["sequence"]
             and prior["bundleVersion"] == tbfw_head["version"]
             and prior["eventDigest"] == tbfw_head["eventDigest"]
-            and _same_head(tbfw_head, witness_head)
-            and _same_head(tbfw_head, checkpoint_head)
         ):
             return _result(
                 "IDEMPOTENT_RETRY",
@@ -244,6 +261,35 @@ def evaluate(input_data: dict, stimulus: dict) -> dict:
                 afterCommitStatus="WITNESSED",
                 additionalRetryMutationCount=0,
                 sameReceipt=True,
+            )
+        if (
+            heads_agree
+            and tbfw_head["sequence"] > prior["sequence"]
+            and tbfw_head["predecessorEventDigest"] == prior["eventDigest"]
+        ):
+            return _result(
+                "COMMITTED_SUPERSEDED",
+                "ORIGINAL_RECEIPT_SUPERSEDED_BY_VERIFIED_NEWER_HEAD",
+                tbfw_head,
+                fail_closed=True,
+                write_frozen=False,
+                afterCommitStatus="WITNESSED",
+                sameReceipt=True,
+                additionalRetryMutationCount=0,
+            )
+        return _result(
+            "FRESHNESS_PROOF_UNAVAILABLE",
+            "TRUST_BUNDLE_VERSION_UNKNOWN",
+            floor_head,
+            fail_closed=True,
+            write_frozen=True,
+        )
+    if prior is not None and prior["requestId"] == input_data["requestId"]:
+        if prior["requestDigest"] != input_data["requestDigest"]:
+            return _result(
+                "REQUEST_ID_COLLISION",
+                "REQUEST_ID_REUSE_WITH_DIFFERENT_BYTES",
+                tbfw_head,
             )
         if (
             tbfw_head["sequence"] > prior["sequence"]
@@ -261,18 +307,6 @@ def evaluate(input_data: dict, stimulus: dict) -> dict:
                 sameReceipt=True,
                 additionalRetryMutationCount=0,
             )
-
-    retry = input_data.get("retry")
-    if retry is not None:
-        # The retry payload is accepted only when the immutable prior receipt
-        # and all three current heads identify the same committed operation.
-        return _result(
-            "FRESHNESS_PROOF_UNAVAILABLE",
-            "TRUST_BUNDLE_VERSION_UNKNOWN",
-            floor_head,
-            fail_closed=True,
-            write_frozen=True,
-        )
 
     # Equal-version semantics distinguish idempotency from equivocation.
     if candidate["version"] < checkpoint_head["version"]:
