@@ -300,14 +300,14 @@ ApplyAdvance(op) ==
   ELSE IF monitorCheckpoint[p].head # head[p] \/ witnessHead[p] # head[p] \/ freeze[p] # "OPEN"
        THEN FreezeReject(op, "FRESHNESS_PROOF_UNAVAILABLE",
             IF freeze[p] = "OPEN" THEN "FROZEN_FRESHNESS_UNAVAILABLE" ELSE freeze[p])
+  ELSE IF CandidateVersionFor[op] < head[p].version
+       THEN Reject(op, "VERSION_ROLLBACK")
   ELSE IF CandidateVersionFor[op] = head[p].version /\ CandidateDigestFor[op] = head[p].payloadDigest
        THEN Reject(op, "IDEMPOTENT")
   ELSE IF CandidateVersionFor[op] = head[p].version /\ CandidateDigestFor[op] # head[p].payloadDigest
        THEN FreezeReject(op, "VERSION_EQUIVOCATION", "FROZEN_EQUIVOCATION")
   ELSE IF OperationKind[op] = "RECOVERY" /\ CandidateVersionFor[op] # head[p].version
        THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
-  ELSE IF CandidateVersionFor[op] < head[p].version
-       THEN Reject(op, "VERSION_ROLLBACK")
   ELSE IF CandidateVersionFor[op] > head[p].version /\ OperationKind[op] = "ADVANCE"
        THEN LocalCommit(op)
   ELSE Reject(op, "RECOVERY_DECREMENT_REJECTED")
@@ -538,7 +538,8 @@ RecoveryNonDecrement == \A op \in OperationIds :
 RecoveryVersionChangeFrozen == \A op \in OperationIds :
  (OperationKind[op] = "RECOVERY" /\
   CandidateVersionFor[op] # ExpectedHeadFor[op].version /\
-  outcome[op] \in {"VERSION_ROLLBACK", "RECOVERY_DECREMENT_REJECTED"}) =>
+  outcome[op] \notin {"NOT_SUBMITTED", "PENDING"}) =>
+ /\ outcome[op] = "RECOVERY_DECREMENT_REJECTED"
  /\ mutationCount[op] = 0
  /\ freeze[OperationPartition[op]] = "FROZEN_RECOVERY_INTEGRITY"
 RecoveryExactReplaySafety == \A op \in OperationIds :

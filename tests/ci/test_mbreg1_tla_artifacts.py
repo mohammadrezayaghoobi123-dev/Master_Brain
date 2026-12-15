@@ -66,7 +66,8 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         )
         self.assertIn('recoveryIncrease', "\\n".join(lines))
         recovery_cfg = (MBREG1 / "tbfw-state-machine-recovery.v1.cfg").read_text(encoding="utf-8")
-        self.assertIn('OperationIds = {"advance1", "retry1", "recoveryIncrease"}', recovery_cfg)
+        self.assertIn('OperationIds = {"recoveryIncrease", "recoveryDecrement"}', recovery_cfg)
+        self.assertIn("INVARIANT RecoveryVersionChangeFrozen", recovery_cfg)
 
     def test_recovery_exact_replay_has_dedicated_safety_model(self):
         model = SPEC.read_text(encoding="utf-8")
