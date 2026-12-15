@@ -62,6 +62,11 @@ test('API contract enum values match runtime validation sets', () => {
   assert.deepEqual(sorted(documentedTools), sorted(runtimeSet('BRAIN_SOURCE_TOOLS')));
 });
 
+test('health version is the service version, not the API contract version', () => {
+  assert.match(runtime, /version: process\.env\.npm_package_version \|\| '1\.0\.0'/);
+  assert.match(apiContract, /response `version` is the service\/package version[\s\S]*not this document's API contract version `1\.2\.0`/);
+});
+
 test('semantic search remains explicitly unavailable and never silently succeeds', () => {
   assert.match(runtime, /if \(mode === 'semantic'\) return res\.status\(501\)\.json\(\{ error: 'SEMANTIC_SEARCH_UNAVAILABLE' \}\);/);
   assert.match(apiContract, /501[\s\S]*SEMANTIC_SEARCH_UNAVAILABLE|SEMANTIC_SEARCH_UNAVAILABLE[\s\S]*501/);
