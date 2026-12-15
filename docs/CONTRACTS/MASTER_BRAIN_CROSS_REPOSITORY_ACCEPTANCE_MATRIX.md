@@ -156,3 +156,24 @@ This table supersedes earlier HEAD/state claims in Sections 2 and 8. Every row i
 - This is a workflow-only atomic correction. It does not resolve the missing private-repository credential or convert the failed full conformance job into a pass.
 
 **Disposition remains BLOCKED / NOT END-TO-END ACCEPTED.** All PRs listed above remain Draft/open/unmerged; Main and Production remain unchanged.
+
+
+## 9. Contract-pin and audit refresh — 2026-12-15
+
+This section supersedes earlier exact-head notes for Backend PR #21, audit PR #35 and Gate PR #52 where their HEADs differ.
+
+| PR | Exact HEAD | Exact-head checks | Current disposition |
+|---|---|---|---|
+| Master_Brain #21 Backend API contract | `991ad8cc841db43c6675c36d1221c274f34f86b6` | Runtime Build/Contract CI `49611394794`, Quality Gate `49611394844`, PR Quality Checks `49611394834`, Organization Policy `49611394838`, Gitar: all SUCCESS. | Draft/open/unmerged. Consumer baseline now explicitly pins Hub PR #76 candidate `85b61175b039247b52a3cf76baa1a7f05b8a7fd6`. No activation/deployment. |
+| Master_Brain #35 integration audit | `38cd2713a9d7432731a9386d418ac58794c5ffcd` | Runtime Build/Contract CI `49611536771`, Quality Gate `49611537024`, PR Quality Checks `49611536986`, Organization Policy `49611536845`, Gitar: all SUCCESS. | Draft/open/unmerged; three documentation files only, including API/Data reconciliation. |
+| Master_Brain #52 cross-repository Gate | `27557b2494d8f904bb8b35fce7cfc03006ee94c8` | Conformance unit SUCCESS; Runtime Build/Contract CI `49611721212`, Quality Gate `49611721258`, PR Quality Checks `49611721291`, Organization Policy `49611721270`: SUCCESS. Gitar was still in progress at refresh. | Draft/open/unmerged. Full conformance FAILS CLOSED at missing/unavailable `CROSS_REPO_READ_TOKEN`; private Security Engine checkout and downstream source comparisons were skipped. |
+| MCP Hub #76 | `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | Historical exact-head run `49552358621`: 8/8 jobs passed. | Draft/open/unmerged; candidate source only, not active Main or Production. |
+
+### Contract-pair pin invariant
+
+- Gate manifest now pins Backend API candidate commit `991ad8cc841db43c6675c36d1221c274f34f86b6` and API contract blob `94a393d3cd525dca5624c73aa06ca7d36ffcd7d4`.
+- Its required-text assertion binds the Backend contract's declared consumer baseline to the same Hub candidate commit pinned by the manifest (`85b61175b039247b52a3cf76baa1a7f05b8a7fd6`).
+- This prevents silent drift between the Backend candidate's consumer metadata and the Hub source pin when the private-source Gate eventually executes.
+- The assertion itself has not yet been exercised against all external checkouts because the missing credential stops the job before checkout. The unit verifier passes; end-to-end conformance remains BLOCKED.
+
+**Disposition remains BLOCKED / NOT END-TO-END ACCEPTED.** Candidate metadata traceability is corrected, but no merge, Main mutation, secret provisioning, migration, staging operation, or Production deployment occurred.
