@@ -498,6 +498,7 @@ LivenessSpec ==
      /\ WF_vars(WitnessPublish(p))
      /\ WF_vars(Reconcile(p))
      /\ WF_vars(ActivateRoot(p))
+ /\ \A op \in OperationIds : WF_vars(Submit(op))
  /\ \A op \in OperationIds : WF_vars(Apply(op))
 
 EventuallyWitnessed ==
