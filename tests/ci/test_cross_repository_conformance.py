@@ -227,5 +227,14 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             verify_manifest(self.manifest_path, self.root)
 
 
+    def test_rejects_duplicate_json_members_in_manifest(self) -> None:
+        self.manifest_path.write_text(
+            '{"schema_version":1,"schema_version":1,"sources":[],"equivalence_groups":[]}',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ConformanceError, "duplicate JSON member: schema_version"):
+            verify_manifest(self.manifest_path, self.root)
+
+
 if __name__ == "__main__":
     unittest.main()
