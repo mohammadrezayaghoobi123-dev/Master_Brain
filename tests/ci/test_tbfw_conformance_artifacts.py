@@ -48,12 +48,14 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
     def test_expected_head_binds_complete_head_and_checkpoint_proof(self):
         input_schema = self.schema["$defs"]["vector"]["properties"]["input"]
         self.assertIn("requestDigest", input_schema["required"])
+        self.assertIn("expectedCheckpointProof", input_schema["required"])
         self.assertIn("expectedCheckpointProofDigest", input_schema["required"])
         self.assertEqual({"$ref": "#/$defs/head"}, input_schema["properties"]["expectedHead"])
         required_head_fields = set(self.schema["$defs"]["head"]["required"])
         for vector in self.fixture["vectors"]:
             self.assertEqual(required_head_fields, set(vector["input"]["expectedHead"]))
             self.assertEqual(vector["input"]["currentHead"], vector["input"]["expectedHead"])
+            head = vector["input"]["expectedHead"]
             self.assertRegex(vector["input"]["expectedCheckpointProofDigest"], r"^[0-9a-f]{64}$")
             proof = vector["input"]["expectedCheckpointProof"]
             self.assertEqual(head["authorityId"], proof["partition"]["authorityId"])
