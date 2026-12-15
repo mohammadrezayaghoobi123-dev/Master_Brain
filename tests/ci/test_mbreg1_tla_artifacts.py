@@ -57,7 +57,7 @@ class TbfwTlaArtifactTests(unittest.TestCase):
 
     def test_recovery_rejection_always_enters_integrity_freeze(self):
         lines = SPEC.read_text(encoding="utf-8").splitlines()
-        guard = '  ELSE IF OperationKind[op] = "RECOVERY"'
+        guard = '  ELSE IF OperationKind[op] = "RECOVERY" /\\ CandidateVersionFor[op] # head[p].version'
         self.assertIn(guard, lines)
         guard_index = lines.index(guard)
         self.assertEqual(
