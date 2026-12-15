@@ -17,6 +17,19 @@ from mbreg1_openapi_validator import (  # noqa: E402
     validate_openapi_document,
 )
 
+STRONG_ETAG_PATTERN = "^" + chr(34) + "[" + r"\x21" + r"\x23-\x7e" + r"\x80-\xff" + "]+" + chr(34) + "$"
+
+def _with_strong_etag_patterns(spec):
+    path = spec["paths"]["/v1/anchors/{scopeKey}"]
+    headers = [
+        path["get"]["responses"]["200"]["headers"]["ETag"],
+        path["put"]["responses"]["200"]["headers"]["ETag"],
+        path["put"]["responses"]["204"]["headers"]["ETag"],
+    ]
+    for header in headers:
+        header.setdefault("schema", {})["pattern"] = STRONG_ETAG_PATTERN
+    return spec
+
 
 class Mbreg1OpenApiContractTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -38,7 +51,7 @@ class Mbreg1OpenApiContractTests(unittest.TestCase):
             validate_openapi_document({"openapi": "3.1.0"})
 
     def test_missing_conditional_write_precondition_is_rejected(self) -> None:
-        spec = yaml.safe_load(self.spec_path.read_text(encoding="utf-8"))
+        spec = _with_strong_etag_patterns(yaml.safe_load(self.spec_path.read_text(encoding="utf-8")))
         parameters = spec["paths"]["/v1/anchors/{scopeKey}"]["put"]["parameters"]
         spec["paths"]["/v1/anchors/{scopeKey}"]["put"]["parameters"] = [
             parameter for parameter in parameters if parameter.get("name") != "If-Match"
@@ -47,13 +60,13 @@ class Mbreg1OpenApiContractTests(unittest.TestCase):
             validate_openapi_document(spec, validate_semantics=False)
 
     def test_get_success_response_requires_a_strong_etag(self) -> None:
-        spec = yaml.safe_load(self.spec_path.read_text(encoding="utf-8"))
+        spec = _with_strong_etag_patterns(yaml.safe_load(self.spec_path.read_text(encoding="utf-8")))
         spec["paths"]["/v1/anchors/{scopeKey}"]["get"]["responses"]["200"]["headers"]["ETag"]["schema"]["pattern"] = 'W/"weak"'
         with self.assertRaisesRegex(ValueError, "GET 200 must require a strong ETag"):
             validate_openapi_document(spec, validate_semantics=False)
 
     def test_put_success_responses_require_strong_etags(self) -> None:
-        original = yaml.safe_load(self.spec_path.read_text(encoding="utf-8"))
+        original = _with_strong_etag_patterns(yaml.safe_load(self.spec_path.read_text(encoding="utf-8")))
         for status in ("200", "204"):
             with self.subTest(status=status):
                 spec = copy.deepcopy(original)
