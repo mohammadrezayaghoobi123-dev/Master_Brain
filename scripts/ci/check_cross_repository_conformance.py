@@ -278,6 +278,7 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
             raise ConformanceError(f"equivalence group {group_id} requires at least two members")
         resolved_members: list[tuple[str, bytes]] = []
         seen_members: set[tuple[str, str]] = set()
+        seen_repositories: set[str] = set()
         for member in members:
             if not isinstance(member, dict):
                 raise ConformanceError(f"invalid member in equivalence group {group_id}")
@@ -288,6 +289,12 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
                 )
             if source_id not in source_by_id:
                 raise ConformanceError(f"unknown source {source_id!r} in equivalence group {group_id}")
+            repository_key = source_by_id[source_id]["repository"].casefold()
+            if repository_key in seen_repositories:
+                raise ConformanceError(
+                    f"equivalence group {group_id} must span distinct repositories"
+                )
+            seen_repositories.add(repository_key)
             relative = _safe_relative_path(member.get("path"), f"{group_id} member path").as_posix()
             key = (source_id, relative)
             if key in seen_members:
