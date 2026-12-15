@@ -116,3 +116,20 @@ The OpenAPI file was restored as one canonical document with exactly one top-lev
 The validator's strong ETag implementation is in `scripts/ci/mbreg1_openapi_validator.py`; it checks both header requiredness and exact schema pattern, not merely string type.
 
 A full semantic OpenAPI 3.1 CI run `49639751779` completed with **SUCCESS** on exact commit `9d5d31041d2109fed41f205af0e5cd9d0cb0fa04`. All six regression tests passed, including weak/missing ETag rejection, and the CLI reported `MBREG1 OpenAPI validation PASS (OpenAPI 3.1.0)`. The preceding run `49639427405` also passed on predecessor candidate `7a898f5d9fda1ecbecbe125e5fb2c9b0148380da`.
+
+
+## 8. Latest exact-head parity confirmation
+
+The parity branch subsequently advanced to `58a035e9ba682ed1c5741cf6a851191ce3832cc8`. Its exact-head workflow run `49639878271` completed with **SUCCESS** on Python 3.11.18 and 3.13.17.
+
+Both matrix legs:
+- verified the shared CAS status fixture byte-for-byte across the pinned Python and JavaScript candidate repositories;
+- ran the existing Witness verifier and Merkle vector parity checks;
+- ran the Python HTTP CAS client suite and JavaScript HTTP CAS client suite against the shared 19-case fixture;
+- compared exact canonical Witness verifier outputs.
+
+Pinned client candidates remained:
+- Python: `0615561188c255bf3cba65a00ceb049bf0c4b3c0`.
+- JavaScript: `5583d9313897cfd51e0795fa0230fd7d5d458cec`.
+
+This is stronger same-run client test conformance evidence, not proof of an independently operated live Anchor service.
