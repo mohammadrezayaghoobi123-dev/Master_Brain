@@ -230,3 +230,14 @@ Global invariants:
 - **T7 — Provider qualification:** only after owner decisions and independently witnessed restore drills. Provider choice remains outside this contract.
 
 Any failed, skipped, deferred, or unknown vector blocks the claim of full conformance. No provider provisioning, deployment, merge, or Production activation is authorized by this document.
+
+
+## 11. Executable conformance stimulus semantics
+
+Each canonical vector has a top-level `stimulus` object. This is test-harness metadata, not part of the production TBFW request and MUST NOT be forwarded to an adapter as request data.
+
+The stimulus explicitly supplies the environment that the adapter must evaluate: authority pinning, signature validity, TBFW availability, monitor quorum availability and independence, monitor publication availability, administrative and credential boundary identifiers, TBFW head, Registry Witness head, independent checkpoint head, and revoked-key fingerprints. Every vector carries every field; baseline values are explicit rather than inherited from an implicit test default.
+
+The reference oracle MUST derive its result from `input` plus `stimulus.environment`. It MUST NOT use `scenario`, `notes`, or `expected` to decide the outcome. The `expected` object is an assertion target only. Scenario names are identifiers for traceability, not substitutes for executable state.
+
+A vector whose stimulus does not produce its declared outcome is invalid and blocks adapter conformance. Symbolic signature-validity flags are abstract test inputs; they do not prove Ed25519 implementation correctness.
