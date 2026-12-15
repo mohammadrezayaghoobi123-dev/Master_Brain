@@ -16,12 +16,13 @@ def git_blob_sha(data: bytes) -> str:
     return hashlib.sha1(header + data).hexdigest()
 
 
-def make_repo(root: Path, name: str, relative_file: str, content: bytes) -> tuple[Path, str]:
+def make_repo(root: Path, name: str, relative_file: str, content: bytes, repository: str) -> tuple[Path, str]:
     repo = root / name
     repo.mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     subprocess.run(["git", "-C", str(repo), "config", "user.email", "ci@example.invalid"], check=True)
     subprocess.run(["git", "-C", str(repo), "config", "user.name", "Conformance Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", f"https://github.com/{repository}.git"], check=True)
     target = repo / relative_file
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(content)
@@ -37,10 +38,10 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.protocol = b'{"protocol":"MBREG1-WITNESS-CHECKPOINT-V1","domainSeparatorHex":"00"}\n'
         self.chat_dir, self.chat_commit = make_repo(
-            self.root, "chat", "vectors/protocol.json", self.protocol
+            self.root, "chat", "vectors/protocol.json", self.protocol, "example/Chat-gpt"
         )
         self.security_dir, self.security_commit = make_repo(
-            self.root, "security", "fixtures/protocol.json", self.protocol
+            self.root, "security", "fixtures/protocol.json", self.protocol, "example/security-engine"
         )
         self.manifest_path = self.root / "manifest.json"
         self.manifest = {
@@ -118,6 +119,15 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         self.manifest["sources"][0]["checkout_dir"] = "../outside"
         self.write_manifest()
         with self.assertRaisesRegex(ConformanceError, "unsafe checkout_dir"):
+            verify_manifest(self.manifest_path, self.root)
+
+    def test_rejects_checkout_from_a_different_repository_origin(self) -> None:
+        subprocess.run(
+            ["git", "-C", str(self.chat_dir), "remote", "set-url", "origin", "https://github.com/attacker/fork.git"],
+            check=True,
+        )
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "repository mismatch"):
             verify_manifest(self.manifest_path, self.root)
 
     def test_rejects_duplicate_source_ids(self) -> None:
