@@ -1,0 +1,61 @@
+name: MBREG1 TBFW Formal Verification
+on:
+  pull_request:
+    paths:
+      - "docs/security/mbreg1/tbfw-state-machine.v1.tla"
+      - "docs/security/mbreg1/tbfw-state-machine*.cfg"
+      - "docs/security/mbreg1/tla-toolchain.v1.json"
+      - "scripts/ci/run_tbfw_tlc.sh"
+      - ".github/workflows/tbfw-formal-verification.yml"
+  push:
+    branches:
+      - "security/mbreg1-tla-model-v1-20261215"
+    paths:
+      - "docs/security/mbreg1/tbfw-state-machine.v1.tla"
+      - "docs/security/mbreg1/tbfw-state-machine*.cfg"
+      - "docs/security/mbreg1/tla-toolchain.v1.json"
+      - "scripts/ci/run_tbfw_tlc.sh"
+      - ".github/workflows/tbfw-formal-verification.yml"
+permissions:
+  contents: read
+jobs:
+  model-check:
+    name: TLC safety and liveness
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Download pinned TLA+ tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tla"
+          curl --fail --location --retry 3 \
+            "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar" \
+            --output "$RUNNER_TEMP/tla/tla2tools.jar"
+          printf '%s  %s\n' \
+            "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88" \
+            "$RUNNER_TEMP/tla/tla2tools.jar" | sha256sum --check
+          printf '%s  %s\n' \
+            "bee4a54f3ee3d4afc347c3240ec2d9e93b075104" \
+            "$RUNNER_TEMP/tla/tla2tools.jar" | sha1sum --check
+      - name: Run safety model
+        env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
+        run: |
+          scripts/ci/run_tbfw_tlc.sh \
+            docs/security/mbreg1/tbfw-state-machine.v1.tla \
+            docs/security/mbreg1/tbfw-state-machine.v1.cfg
+      - name: Run conditional liveness model
+        env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
+        run: |
+          scripts/ci/run_tbfw_tlc.sh \
+            docs/security/mbreg1/tbfw-state-machine.v1.tla \
+            docs/security/mbreg1/tbfw-state-machine-liveness.v1.cfg
