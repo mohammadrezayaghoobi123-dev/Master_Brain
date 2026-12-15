@@ -20,6 +20,18 @@ def main() -> int:
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    if not isinstance(fixture, dict):
+        errors = sorted(
+            validator.iter_errors(fixture),
+            key=lambda error: (list(map(str, error.absolute_path)), error.message),
+        )
+        for error in errors:
+            location = "/".join(map(str, error.absolute_path)) or "<root>"
+            print(f"SCHEMA ERROR at {location}: {error.message}", file=sys.stderr)
+        return 1
+
     vectors = fixture.get("vectors")
     if not isinstance(vectors, list) or len(vectors) != 24:
         print("SEMANTIC ERROR: expected exactly 24 vectors", file=sys.stderr)
@@ -33,8 +45,6 @@ def main() -> int:
         print("SEMANTIC ERROR: expected 24 vectors with unique IDs (all IDs must be strings)", file=sys.stderr)
         return 1
 
-    Draft202012Validator.check_schema(schema)
-    validator = Draft202012Validator(schema)
     errors = sorted(
         validator.iter_errors(fixture),
         key=lambda error: (list(map(str, error.absolute_path)), error.message),
