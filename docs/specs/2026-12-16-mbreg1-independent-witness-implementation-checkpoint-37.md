@@ -94,3 +94,28 @@ Thread closure is not equivalent to a fresh independent review on the latest exa
 ## Safety boundary
 
 No provider resource was provisioned. No credentials were created or requested. No merge, deployment, Main/Production change, Worker wiring, or Root activation occurred.
+
+
+## Addendum — 2026-12-16 exact PR #701 head revalidation
+
+The PR advanced after the original checkpoint text above. The current PR #701 HEAD is now `cd5cd9fad1aa9530e68cc1254c289872be517491` (two commits beyond the previously recorded runtime candidate `0a9e5335f19bdf7a320a8db7771d707cda66cd07`).
+
+The two-commit delta is confined to Gitleaks allowlist identity validation and its tests:
+- Corrected the path check from the literal text `\\x00` to an actual NUL character check `"\x00"`.
+- Added `test_identity_rejects_actual_nul_byte_in_path`, which asserts that a path containing an actual NUL byte is rejected.
+- This change does not modify Witness runtime, Merkle verification, or HTTP CAS code. The parity workflow correctly remains pinned to the exact runtime candidate SHA rather than this security-policy-only PR head.
+
+Exact current-head workflow evidence:
+- Cloud Engineering Connector CI: `49653324832` — SUCCESS; npm audit, tests, syntax and Wrangler checks PASS; post-deploy staging smoke SKIPPED.
+- Gitleaks Allowlist Integrity: `49653324732` — SUCCESS; complete-history checkout, allowlist integrity tests, and policy validation PASS.
+- Full History Secret Scan: `49653324831` — SUCCESS; all fetched refs/reachable commits and two-parent merge-resolution diffs scanned; no leaks found.
+- Full-history baseline log: Gitleaks 8.30.1; 9,670 commits scanned; approximately 28.45 MB scanned; `no leaks found`.
+- Merge-resolution summary: `status=complete covered=225 eligible=224 unsupported=0 unscanned=0`.
+- The same log explicitly reports `NECESSITY_NOT_RUN: UNKNOWN`; independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix remain unimplemented. This is not a PASS for allowlist necessity.
+
+Current review-thread query remains:
+- PR #29: 15 total, 0 unresolved.
+- PR #30: 4 total, 0 unresolved.
+- PR #701: 17 total, 0 unresolved.
+
+The current PR #701 state is Open/Draft. No merge, deploy, Main/Production change, Worker wiring, or Root activation occurred.
