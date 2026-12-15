@@ -211,7 +211,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             {"path": "vectors/escape.txt", "git_blob_sha": git_blob_sha(str(outside).encode())}
         )
         self.write_manifest()
-        with self.assertRaisesRegex(ConformanceError, "escapes its checkout"):
+        with self.assertRaisesRegex(ConformanceError, "symlink"):
             verify_manifest(self.manifest_path, self.root)
 
     def test_rejects_non_string_equivalence_member_source_id(self) -> None:
