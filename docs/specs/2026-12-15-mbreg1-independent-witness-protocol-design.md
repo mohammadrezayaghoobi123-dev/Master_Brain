@@ -309,12 +309,12 @@ For each language, the new provider behavior tests were committed against a temp
 - The composition factories now exist, but no inspected Chat-gpt Worker request handler calls `createIndependentR4RegistryVerifier`; the Worker runtime path is not yet integrated.
 - The factories validate required adapter interfaces, not the actual cloud account, operator, credential, storage, backup, or failure-domain independence of the supplied anchor. Those remain deployment evidence requirements.
 - No live independent Witness endpoint, external CAS anchor service, restart/PITR test against real durable storage, or live staging smoke has been demonstrated.
-- The JavaScript full-history Secret Scan for head `c36a7276db0aed8bf89a2ddc23148f125104210c` was still running at the time of this checkpoint; its result must be checked before a final security-scan claim.
+- The JavaScript full-history Secret Scan for head `c36a7276db0aed8bf89a2ddc23148f125104210c` completed successfully in run `49427351819`: 9,514 commits scanned, no leaks found, merge-resolution scan complete (219 covered, 218 eligible, 0 unsupported, 0 unscanned). The baseline is PASS; allowlist-necessity remains `UNKNOWN / NOT RUN` because the independent full-coordinate oracle and reviewed 16-scan matrix are not implemented.
 
 ### 15.4 Classification after composition work
 
 - Provider-to-verifier composition seam and unit/contract tests: **PROVISIONALLY SUPPORTED** at the exact heads above.
 - Actual Worker/runtime caller wiring: **UNKNOWN / NOT EVIDENCED**.
 - Independent operational Witness and durable anchor: **UNKNOWN**.
-- Full-history Secret Scan for the latest JavaScript head: **PENDING** at checkpoint time.
+- Full-history Secret Scan for the latest JavaScript head: **PASS** for baseline scanning; allowlist necessity remains **UNKNOWN / NOT RUN**.
 - R4 activation readiness: **UNKNOWN**. No merge, deploy, Main/Production change, or Root activation is authorized.
