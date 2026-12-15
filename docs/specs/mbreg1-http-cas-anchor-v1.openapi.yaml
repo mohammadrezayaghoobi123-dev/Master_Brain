@@ -77,6 +77,7 @@ paths:
             ETag:
               required: true
               description: New strong ETag for the committed record.
+                pattern: '^"[\x21\x23-\x7e\x80-\xff]+"$'
               schema:
                 type: string
         '204':
@@ -85,6 +86,7 @@ paths:
             ETag:
               required: true
               description: New strong ETag for the committed record.
+                pattern: '^"[\x21\x23-\x7e\x80-\xff]+"$'
               schema:
                 type: string
         '400':
@@ -209,13 +211,13 @@ components:
               description: New strong ETag for the committed record.
               schema:
                 type: string
-                pattern: '^"[\\x21\\x23-\\x7e\\x80-\\xff]+"
         '204':
           description: CAS committed with no response body.
           headers:
             ETag:
               required: true
               description: New strong ETag for the committed record.
+                pattern: '^"[\x21\x23-\x7e\x80-\xff]+"$'
               schema:
                 type: string
         '400':
@@ -305,7 +307,6 @@ components:
               description: New strong ETag for the committed record.
               schema:
                 type: string
-                pattern: '^"[\\x21\\x23-\\x7e\\x80-\\xff]+"
         '400':
           description: Malformed or out-of-scope record.
         '401':
