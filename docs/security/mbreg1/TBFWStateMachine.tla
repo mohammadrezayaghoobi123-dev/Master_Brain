@@ -214,10 +214,10 @@ FreezeReject(op, code, mode) ==
  IN
   /\ pending' = pending \ {op}
   /\ outcome' = [outcome EXCEPT ![op] = code]
-  /\ freeze' = [freeze EXCEPT ![p] = mode]
+  /\ freeze' = [freeze EXCEPT ![p] = IF freeze[p] = "OPEN" THEN mode ELSE freeze[p]]
   /\ rotationAllowed' = [rotationAllowed EXCEPT ![p] = FALSE]
   /\ rotationAdmission' = [rotationAdmission EXCEPT ![p] = NoRotationAdmission]
-  /\ partitionIncident' = [partitionIncident EXCEPT ![p] = code]
+  /\ partitionIncident' = [partitionIncident EXCEPT ![p] = IF freeze[p] = "OPEN" THEN code ELSE partitionIncident[p]]
   /\ UNCHANGED <<head, monitorCheckpoint, witnessHead, eventHistory,
     monitorHistory, witnessHistory, requestLedger, rootActivated,
     mutationCount, latestCommitOp, commitAudit>>
@@ -376,6 +376,7 @@ Reconcile(p) ==
 
 RestoreLocal(p) ==
  /\ p \in Partitions
+ /\ freeze[p] \in {"OPEN", "FROZEN_UNWITNESSED"}
  /\ head[p].sequence > GenesisHead(p).sequence
  /\ Last(monitorHistory[p]) > GenesisHead(p).sequence
  /\ Last(witnessHistory[p]) > GenesisHead(p).sequence
@@ -390,6 +391,7 @@ RestoreLocal(p) ==
 
 RestoreMonitorCheckpoint(p) ==
  /\ p \in Partitions
+ /\ freeze[p] \in {"OPEN", "FROZEN_UNWITNESSED"}
  /\ Last(monitorHistory[p]) > GenesisHead(p).sequence
  /\ monitorCheckpoint' = [monitorCheckpoint EXCEPT ![p] =
     [head |-> GenesisHead(p), proofDigest |-> "proof0", signers |-> ChosenMonitorQuorum]]
@@ -403,6 +405,7 @@ RestoreMonitorCheckpoint(p) ==
 
 RestoreWitness(p) ==
  /\ p \in Partitions
+ /\ freeze[p] \in {"OPEN", "FROZEN_UNWITNESSED"}
  /\ Last(witnessHistory[p]) > GenesisHead(p).sequence
  /\ witnessHead' = [witnessHead EXCEPT ![p] = GenesisHead(p)]
  /\ freeze' = [freeze EXCEPT ![p] = "FROZEN_ROLLBACK"]
@@ -415,6 +418,7 @@ RestoreWitness(p) ==
 
 InjectDivergence(p) ==
  /\ p \in Partitions
+ /\ freeze[p] \in {"OPEN", "FROZEN_UNWITNESSED"}
  /\ monitorCheckpoint[p].head.sequence = witnessHead[p].sequence
  /\ monitorCheckpoint[p].head.eventDigest = witnessHead[p].eventDigest
  /\ witnessHead' = [witnessHead EXCEPT ![p] =
