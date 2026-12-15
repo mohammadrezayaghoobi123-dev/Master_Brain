@@ -302,6 +302,8 @@ ApplyAdvance(op) ==
             IF freeze[p] = "OPEN" THEN "FROZEN_FRESHNESS_UNAVAILABLE" ELSE freeze[p])
   ELSE IF OperationKind[op] = "RECOVERY" /\ CandidateVersionFor[op] < head[p].version
        THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
+  ELSE IF OperationKind[op] = "RECOVERY"
+       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
   ELSE IF CandidateVersionFor[op] < head[p].version
        THEN Reject(op, "VERSION_ROLLBACK")
   ELSE IF CandidateVersionFor[op] = head[p].version /\ CandidateDigestFor[op] = head[p].payloadDigest
