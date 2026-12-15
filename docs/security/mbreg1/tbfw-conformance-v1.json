@@ -798,7 +798,8 @@
             "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
             "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
           },
-          "revokedKeyFingerprints": []
+          "revokedKeyFingerprints": [],
+          "raceWinner": "candidate"
         }
       }
     },
@@ -858,7 +859,14 @@
           "requestDigest": "0707070707070707070707070707070707070707070707070707070707070707"
         },
         "requestDigest": "0707070707070707070707070707070707070707070707070707070707070707",
-        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "priorRequest": {
+          "requestId": "iso-007-request",
+          "requestDigest": "0707070707070707070707070707070707070707070707070707070707070707",
+          "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "bundleVersion": 8,
+          "sequence": 13
+        }
       },
       "expected": {
         "outcome": "IDEMPOTENT_RETRY",
@@ -900,11 +908,11 @@
             "registryId": "registry-alpha",
             "trustDomain": "production-trust",
             "policyId": "policy-v1",
-            "version": 7,
-            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "sequence": 12,
-            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            "version": 8,
+            "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sequence": 13,
+            "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
           },
           "registryWitnessHead": {
             "authorityId": "tba-main-v1",
@@ -912,11 +920,11 @@
             "registryId": "registry-alpha",
             "trustDomain": "production-trust",
             "policyId": "policy-v1",
-            "version": 7,
-            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "sequence": 12,
-            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            "version": 8,
+            "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sequence": 13,
+            "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
           },
           "independentCheckpointHead": {
             "authorityId": "tba-main-v1",
@@ -924,11 +932,11 @@
             "registryId": "registry-alpha",
             "trustDomain": "production-trust",
             "policyId": "policy-v1",
-            "version": 7,
-            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "sequence": 12,
-            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            "version": 8,
+            "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sequence": 13,
+            "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
           },
           "revokedKeyFingerprints": []
         }
@@ -2672,11 +2680,11 @@
             "registryId": "registry-alpha",
             "trustDomain": "production-trust",
             "policyId": "policy-v1",
-            "version": 7,
-            "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "sequence": 12,
-            "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-            "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            "version": 8,
+            "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sequence": 13,
+            "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
           },
           "registryWitnessHead": {
             "authorityId": "tba-main-v1",
