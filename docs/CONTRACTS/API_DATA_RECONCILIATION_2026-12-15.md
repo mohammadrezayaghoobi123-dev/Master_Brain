@@ -12,7 +12,7 @@
 | Backend additive migration | same commit | `infra/migrations/002_brain_entries_contract.sql` | `dc71907fbc5ceb18b025489339eb225f25b37032` |
 | Backend Main API template | same commit | `CONTRACTS/api_contract.md` | `4ba9d50b2426a434c3677f23cf750f607dcc8c89` |
 | Backend Main Data template | same commit | `CONTRACTS/data_contract.md` | `b88f506fb16e809030c5bd32d9b3e5af3691a3f3` |
-| Backend API candidate | `Master_Brain@aac2aae8d038de47a43cef3777ad91d86b05c53f` | `CONTRACTS/api_contract.md` | `42ed50f76086450adf0d1218e1858728930a5e62` |
+| Backend API candidate | `Master_Brain@991ad8cc841db43c6675c36d1221c274f34f86b6` | `CONTRACTS/api_contract.md` | `94a393d3cd525dca5624c73aa06ca7d36ffcd7d4` |
 | Hub API consumer | `Master-Brain-MCP-Hub@85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | `CONTRACTS/api_contract.md` | `fc3ef923f4287dc2abed6f056f96e236d4dda3bd` |
 | Hub domain/local-dedup contract | same Hub commit | `CONTRACTS/data_contract.md` | `aae9b4b9aec6be9589326a09f463fef20efbc926` |
 | Hub domain types | same Hub commit | `src/types/index.ts` | `874db20161067bb2442df040bd9a4c034ead6d72` |
@@ -84,3 +84,16 @@ Backend `infra/init.sql` contains both legacy `memory` / `memory_idempotency` an
 Use Backend API v1.2.0 and Hub API v1.2.0 as the current **candidate pair** for the BrainEntry HTTP boundary; use Hub Data v1.2.1 for Hub domain and local dedup semantics. Do not treat Backend Main v1.0 templates as authoritative BrainEntry specifications. Do not claim production conformance, cross-service Task/Artifact integration, or exactly-once delivery.
 
 **Classification:** SOURCE-LEVEL API/DOMAIN ALIGNMENT = PROVISIONALLY SUPPORTED; MAIN DOCUMENTATION CANONICALIZATION = OPEN; DEPLOYED CONFORMANCE = UNKNOWN; FULL PLATFORM INTEGRATION = NOT ACCEPTED.
+
+
+## 8. Exact source-pin refresh — 2026-12-15
+
+This section supersedes the earlier Backend API candidate commit/blob references in this file.
+
+| Evidence role | Authoritative candidate | Exact evidence |
+|---|---|---|
+| Backend API contract candidate | Master_Brain PR #21 | Commit `991ad8cc841db43c6675c36d1221c274f34f86b6`; `CONTRACTS/api_contract.md` blob `94a393d3cd525dca5624c73aa06ca7d36ffcd7d4`; PR remains Draft/open/unmerged. |
+| Hub API consumer candidate | Master-Brain-MCP-Hub PR #76 | Commit `85b61175b039247b52a3cf76baa1a7f05b8a7fd6`; PR remains Draft/open/unmerged. |
+| Backend runtime/schema baseline | Master_Brain Main | Commit `489d086d38f46165084c7b6c5bf918be83f9fa0a`; this is the implementation baseline, not evidence of deployed revision identity. |
+
+The Backend PR #21 candidate's declared consumer baseline and the cross-repository Gate manifest now name the same Hub PR #76 candidate. This is a source-reference correction only. The private-source checkout in Master_Brain PR #52 has not run because `CROSS_REPO_READ_TOKEN` is unavailable; therefore the cross-repository blob and protocol comparison remains **BLOCKED / NOT VERIFIED**. No deployment, merge, or Main mutation is implied.
