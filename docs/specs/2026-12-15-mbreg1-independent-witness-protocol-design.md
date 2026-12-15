@@ -437,3 +437,42 @@ This checkpoint records the approved vendor-neutral client implementation. It do
 - Overall independent Witness operation and R4 activation readiness: **UNKNOWN**.
 
 No merge, deployment, Worker wiring, Main/Production change, or Root activation is authorized by this checkpoint.
+
+
+## 19. Cross-language parity hardening checkpoint — 2026-12-15
+
+This checkpoint records the final test-only parity hardening and exact-head CI evidence. It does not change the protocol or production runtime.
+
+### 19.1 Test-gate changes
+
+- Security Engine PR #30 now pins the JavaScript verifier candidate at `b7975b56af475b9aa015b4f0b754729e61039e06` and Python verifier candidate at the PR #30 base SHA `8096f02cea7cff13052065cdfd16fdf48610cf99`.
+- Added an endpoint-origin substitution negative control to both parity runners: a transport-observed capability issued for the pinned endpoint must be rejected when the verifier policy is changed to another origin.
+- Both runtimes must emit the exact error code `WITNESS_IDENTITY_MISMATCH`.
+- JavaScript canonical output ordering now uses deterministic default UTF-16 code-unit ordering rather than locale-dependent `localeCompare`.
+- The parity workflow is explicitly triggered on the hardening branch and retains immutable action pins and the approved runner image.
+- Only parity runners and their workflow were changed; no protocol/runtime source, Worker route, credentials, provider configuration, or deployment behavior changed.
+
+### 19.2 Exact final-head evidence
+
+- Security Engine PR #30 head: `f9e20a91c1b827d10cb3aa1b05fab4cb42f16c14`.
+- Cross-language parity run `49624174993`: **PASS** on Python 3.11.18 and 3.13.17; both jobs verified byte-identical fixture files, ran Python and JavaScript verifiers, checked the six Merkle vectors, and compared exact canonical outputs.
+- Security Engine CI run `49624174969`: **PASS** on Python 3.11.18 and 3.13.17.
+- An initial hardening attempt at `50edfd080227b3dc7fbe9347e535afd39060e61f` failed; the cause was corrected, and the subsequent exact-head runs above passed. The failed run is retained as failure evidence, not reclassified.
+- PR #30 remains Draft/Open and unmerged. Its description was updated to reflect the actual final HEAD and exact CI run IDs.
+
+### 19.3 JavaScript Quality Gate remains separate
+
+- The PR #701 discussion contains a SonarQube Cloud Quality Gate failure on New Code Reliability Rating (required A, observed D).
+- The Sonar issue details were not available through the connected GitHub evidence path in this checkpoint. No claim is made that this gate has been repaired.
+- PR #701 remains Draft/Open; its JavaScript verifier SHA is pinned by PR #30. Any change to that pinned JavaScript candidate requires a deliberate pin update and a fresh exact-head parity run.
+
+### 19.4 Updated classification
+
+- Python/JavaScript parity for the pinned candidates and tested vectors, including endpoint-origin substitution: **PROVISIONALLY SUPPORTED**.
+- Cryptographic correctness beyond the tested vectors: **UNKNOWN**.
+- CAS service linearizability, durable storage, ambiguous-write recovery, and independent administration: **UNKNOWN / NOT EVIDENCED**.
+- Worker request-path wiring and live Witness service: **NOT PRESENT / BLOCKED**.
+- SonarQube New Code Reliability Quality Gate for PR #701: **FAILED / UNRESOLVED**.
+- Operational R4 activation readiness: **UNKNOWN**.
+
+No merge, deployment, Main/Production mutation, Worker wiring, or Root activation is authorized by this checkpoint.
