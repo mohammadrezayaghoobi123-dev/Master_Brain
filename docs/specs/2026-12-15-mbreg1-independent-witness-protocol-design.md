@@ -349,3 +349,46 @@ The existing `WriteControl`, `AgentBudget`, and `AgentSession` Durable Objects a
 ### 16.4 Required next prerequisite
 
 Before any live R4 caller wiring, a Witness/Anchor service must be provisioned under a separately administered account or provider, with distinct credentials and independently durable CAS storage. The user must identify or connect that independent administrative domain. Existing same-account Cloudflare resources cannot satisfy this requirement, regardless of whether a new namespace or Worker is created inside that account.
+
+
+## 17. Vendor-neutral HTTPS CAS Anchor API — approved design decision, 2026-12-15
+
+The user approved a vendor-neutral HTTP CAS client contract. This section defines the client-side wire contract; it does not select, provision, or certify an Anchor operator.
+
+### 17.1 Endpoint and scope addressing
+
+- Configuration contains one canonical HTTPS base URL with no user-info, query, or fragment. The URL is deployment configuration, never request input.
+- The client addresses one Anchor record at `{baseUrl}/v1/anchors/{scopeKey}`.
+- `scopeKey` is unpadded Base64URL of the UTF-8 JSON array `[protocol, registryId, trustDomain, witnessId, logId]`, preserving this exact field order.
+- Redirects are forbidden. TLS uses platform CA-chain and hostname validation. No SPKI pinning is claimed.
+- Every request uses a distinct Anchor bearer credential supplied from a secret-backed callback/binding. The credential must never be embedded in source, URL, error text, or logs.
+
+### 17.2 Read contract
+
+- `GET` returns HTTP 200, `Content-Type: application/json`, a bounded JSON object, and one strong ETag response header.
+- The JSON object contains exactly: `protocol`, `registryId`, `trustDomain`, `witnessId`, `logId`, `treeSize`, `treeRootHash`, `sequence`, `revision`, `checkpointDigest`, and `issuedAt`.
+- The client validates exact fields, requested scope, non-negative safe integers, lowercase SHA-256 digests, content type, response-size limit, and a strong ETag. The ETag becomes the opaque `AnchorRecord.token`.
+- HTTP 404 maps to a missing Anchor. The verifier must continue to reject missing Anchor; this client never initializes Genesis.
+- Weak ETags, missing ETags, malformed records, scope mismatch, oversized responses, redirects, and unexpected statuses fail closed.
+
+### 17.3 Conditional write contract
+
+- `PUT` uses the same scoped resource and sends the exact replacement record fields as JSON.
+- `If-Match` is mandatory and carries the strong ETag returned by the immediately preceding GET. The caller cannot supply a wildcard or weak validator.
+- HTTP 200 or 204 means the CAS committed. HTTP 409 or 412 means a CAS conflict and maps to `false`; the verifier must reread and reverify from the new Anchor head. HTTP 428 is a protocol/configuration error because conditional writes are mandatory.
+- The server, not the client, issues the new ETag. The client must not predict or synthesize the next ETag.
+- An ambiguous network failure after PUT is not interpreted as success. The caller must reread and compare the complete persisted record before treating the operation as committed.
+
+### 17.4 Resource bounds and failure taxonomy
+
+- Default request timeout: 5 seconds; configurable only within 1–15 seconds.
+- Maximum response body: 16 KiB.
+- No redirects, retries that mutate state, automatic Genesis, local persistence fallback, or stale-cache fallback.
+- Failures are typed: `ANCHOR_AUTH_UNAVAILABLE`, `ANCHOR_UNAVAILABLE`, `ANCHOR_HTTP_INVALID`, `ANCHOR_HTTP_UNAVAILABLE`, `ANCHOR_REDIRECT_REJECTED`, `ANCHOR_RESPONSE_TOO_LARGE`, `ANCHOR_CORRUPT`, `ANCHOR_SCOPE_INVALID`, `ANCHOR_TOKEN_INVALID`, and `ANCHOR_PRECONDITION_REQUIRED`.
+- An ambiguous PUT outcome remains UNKNOWN until a fresh GET establishes whether the exact target record was committed.
+
+### 17.5 Independence and acceptance boundary
+
+The HTTP client proves only that it spoke HTTPS to the configured endpoint and enforced the client-side CAS contract. It does not prove separate administration, separate credentials in practice, operator identity, durable storage, backup/PITR independence, audit controls, or service continuity. Those remain mandatory operational evidence gates. A new endpoint under the current Primary Cloudflare account does not satisfy independence.
+
+The API contract is approved for draft implementation and contract testing only. No endpoint, credentials, service, account, storage, deployment, merge, or Root activation is authorized by this decision.
