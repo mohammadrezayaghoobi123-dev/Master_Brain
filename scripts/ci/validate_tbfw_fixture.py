@@ -20,6 +20,19 @@ def main() -> int:
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 
+    vectors = fixture.get("vectors")
+    if not isinstance(vectors, list) or len(vectors) != 24:
+        print("SEMANTIC ERROR: expected exactly 24 vectors", file=sys.stderr)
+        return 1
+    identifiers = [vector.get("id") for vector in vectors if isinstance(vector, dict)]
+    if (
+        len(identifiers) != len(vectors)
+        or any(not isinstance(identifier, str) for identifier in identifiers)
+        or len(set(identifiers)) != len(identifiers)
+    ):
+        print("SEMANTIC ERROR: expected 24 vectors with unique string IDs", file=sys.stderr)
+        return 1
+
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema)
     errors = sorted(
@@ -30,12 +43,6 @@ def main() -> int:
         for error in errors:
             location = "/".join(map(str, error.absolute_path)) or "<root>"
             print(f"SCHEMA ERROR at {location}: {error.message}", file=sys.stderr)
-        return 1
-
-    vectors = fixture["vectors"]
-    identifiers = [vector["id"] for vector in vectors]
-    if len(vectors) != 24 or len(set(identifiers)) != len(identifiers):
-        print("SEMANTIC ERROR: expected exactly 24 vectors with unique IDs", file=sys.stderr)
         return 1
     mismatches = [
         vector["id"]
