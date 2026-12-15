@@ -8,6 +8,7 @@
 |------------|------|-------|--------|
 | policy_enforcement | N/A | unit, integration | Defined |
 | template_provision | N/A | unit | Defined |
+| brain_api_runtime | HTTP | unit, http, readback, integration | Defined |
 
 ---
 
