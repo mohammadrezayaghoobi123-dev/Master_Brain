@@ -22,7 +22,7 @@ Acceptance requires a single authoritative owner per mutable state and immutable
 | MCP Hub | Master-Brain-MCP-Hub / PR #76 | `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | Draft; exact-head CI run `49552358621` passed all 8 jobs: Node 22.14/24/26, npm audit, contract/runtime consistency, Backend/PostgreSQL integration, real EAI_AGAIN classification and P1 gate. Branch-protection enforcement and Production activation remain UNKNOWN. |
 | Scheduler / Task Admission | Chat-gpt / PR #599 | `74dc4b76ca70a6c85e16eb71a4701358f7701dde` | Draft; 68 files, 371 commits. Exact-head Connector CI, SonarCloud (0 new issues, 2.4% duplication), allowlist integrity and Full History Secret Scan all passed. Staging smoke skipped; new-code coverage reports 0.0%. |
 | Executor / bounded admission | Chat-gpt / PR #603 | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Draft; 53 files, 242 commits. `VERIFYING` correctly fails closed until signed manifest verification and independent durable read-back. Backend authorization and Artifact Registry are not operationally proven. |
-| Dashboard | Chat-gpt / PR #561 | `7171bdc9076bc32e661d336a76626418b1004f30` | Draft; base synchronized to current #603 head `8e1776aac0cf2fc9649f43b51614e304b355bfe2`. Dashboard CI and Connector CI pass; Full History Secret Scan pending; browser/accessibility/staging acceptance remain unproven. |
+| Dashboard | Chat-gpt / PR #561 | `8661fa0b0200e9e0c7de1a2a237e59c0ea0d9203` | Draft; base synchronized to current #603 head `8e1776aac0cf2fc9649f43b51614e304b355bfe2`. Dashboard CI, Connector CI, Gitleaks Allowlist Integrity and Full History Secret Scan pass; browser/accessibility/staging acceptance remain unproven. |
 | TenantDirectory | Chat-gpt / PR #611 | `c953b6ba5b47048927cd7dc8eb5112607bca5fcb` | Draft; separate control-plane candidate based on PR #605; does not establish Registry v15 terminal lifecycle. |
 | TenantRegistry | Chat-gpt / PR #618 | `d6997b6c728af3c21d1c2b41928575d64ecc8122` | Draft; v14 implementation candidate plus v15 reconciliation design. No v15 migration implementation or terminal ACK. |
 | Registry-bound Scheduler | Chat-gpt / PR #683 | `573b320cc683d7ff046c639c51730d485307a6e1` | Draft; claim linkage and immutable admission digest candidate; terminal receipt/Directory ACK/Scope Lock completion absent. |
@@ -111,7 +111,7 @@ This section supersedes earlier Scheduler (#599) and audit-PR verification refer
 | Master_Brain #52 conformance | `d7cab0d8d5ffa3a900698c0d1d6c0470be90e0d7` | Draft/open/unmerged. Unit 10/10 and runtime/PostgreSQL checks SUCCESS; both conformance job attempts FAIL at credential precondition. | Five-repository checkout and comparison are not completed; `CROSS_REPO_READ_TOKEN` remains absent/unavailable. |
 | Chat-gpt #599 Scheduler | `74dc4b76ca70a6c85e16eb71a4701358f7701dde` | Draft/open/unmerged; 68 files, 371 commits. Test and Gitleaks currently IN_PROGRESS; allowlist integrity and Gitar SUCCESS; staging smoke SKIPPED. | SonarCloud for this exact SHA not observed yet. Earlier SHA `8ae771e...` status is historical and cannot be carried forward. |
 | Chat-gpt #603 Executor | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Draft/open/unmerged; 53 files, 242 commits. | Candidate only; `VERIFYING` must remain fail-closed pending signed manifest and independent durable read-back. |
-| Chat-gpt #561 Dashboard | `7171bdc9076bc32e661d336a76626418b1004f30` | Draft/open/unmerged; base is current #603 head `8e1776aac0cf2fc9649f43b51614e304b355bfe2`. | Parent synchronization complete; Dashboard CI and Connector CI pass. Full History scan pending; browser, keyboard, screen-reader and responsive acceptance remain unproven. |
+| Chat-gpt #561 Dashboard | `8661fa0b0200e9e0c7de1a2a237e59c0ea0d9203` | Draft/open/unmerged; base is current #603 head `8e1776aac0cf2fc9649f43b51614e304b355bfe2`. | Dashboard CI, Connector CI, Gitleaks Allowlist Integrity and Full History Secret Scan pass. Browser, keyboard, screen-reader and responsive acceptance remain unproven. |
 | Chat-gpt #618 TenantRegistry | `d6997b6c728af3c21d1c2b41928575d64ecc8122` | Draft/open/unmerged. | v14 candidate and v15 reconciliation design; migration from both v14 shapes not implemented/proven. |
 | Chat-gpt #683 Registry-bound Scheduler | `573b320cc683d7ff046c639c51730d485307a6e1` | Draft/open/unmerged; current-head branch checks reported successful, staging skipped. | No Registry terminal receipt, exact Directory ACK, or Scope Lock release proof. |
 | Chat-gpt #693 terminalization | `f90c0fa40232661b72e906bf4351c272bad3c0d9` | Draft/open/unmerged; documentation-only. | No runtime terminalization implementation. |
@@ -142,7 +142,7 @@ This table supersedes earlier HEAD/state claims in Sections 2 and 8. Every row i
 | MCP Hub #76 | 85b61175b039247b52a3cf76baa1a7f05b8a7fd6 | b582139d56648601ecb8ac276cc3f5a776038613 | Draft/open/unmerged; 4 files | Exact-head CI run 49552358621 passed all 8 jobs. No merge or Production activation. |
 | Chat-gpt #599 | 74dc4b76ca70a6c85e16eb71a4701358f7701dde | c17d5385a62d2d1ea3be7ff7577b52be7ffafb8b | Draft/open/unmerged; 68 files | 371 commits ahead by PR metadata; historical Sonar/scan results are not substitutes for fresh combined-head coverage/staging. |
 | Chat-gpt #603 | 8e1776aac0cf2fc9649f43b51614e304b355bfe2 | 30f67e0d8fc0e48d398fa46fbc3b6a5e70e78b27 | Draft/open/unmerged; 53 files | Executor/Artifact candidate; VERIFYING must remain fail-closed pending signed manifest and independent durable read-back. |
-| Chat-gpt #561 | 7171bdc9076bc32e661d336a76626418b1004f30 | 8e1776aac0cf2fc9649f43b51614e304b355bfe2 | Draft/open/unmerged; 22 files | Parent synchronization complete; exact-head Dashboard CI and Connector CI pass; full-history scan pending. |
+| Chat-gpt #561 | 8661fa0b0200e9e0c7de1a2a237e59c0ea0d9203 | 8e1776aac0cf2fc9649f43b51614e304b355bfe2 | Draft/open/unmerged; 22 files | Parent synchronization complete; Dashboard CI, Connector CI, Gitleaks Allowlist Integrity and Full History Secret Scan pass; UI/Staging acceptance remains open. |
 | Chat-gpt #611 | c953b6ba5b47048927cd7dc8eb5112607bca5fcb | 8cf79c819fac274dbcc10c9c0c3302b89032dd8f | Draft/open/unmerged; 10 files | TenantDirectory control-plane candidate; does not complete Registry v15 terminal lifecycle. |
 | Chat-gpt #618 | d6997b6c728af3c21d1c2b41928575d64ecc8122 | 398dd25f2f609c55efeaca84e623608cc9b1a009 | Draft/open/unmerged; 34 files | v14 candidate plus v15 reconciliation design; migration remains unproven. |
 | Chat-gpt #683 | 573b320cc683d7ff046c639c51730d485307a6e1 | 9cdb3635aaa675256f9bf0bfd06192747aadc19b | Draft/open/unmerged; 28 files | Registry-bound Scheduler candidate; no terminal receipt, exact Directory ACK or Scope Lock release proof. |
@@ -216,3 +216,18 @@ This section supersedes prior Dashboard #561 parent/scope observations in this m
 - Browser, keyboard, screen-reader, cross-viewport and live Staging acceptance remain NOT VERIFIED. No merge, Main mutation, Production operation, credential provisioning or deployment occurred.
 
 **Disposition:** parent synchronization and static contract CI are supported; Dashboard end-to-end acceptance remains **NOT ACCEPTED** pending full-history scan completion and independent UI/Staging evidence.
+
+
+## 21. Dashboard full-history scan closure — 2026-12-15
+
+This section supersedes Section 20's in-progress scan status.
+
+- Dashboard PR #561 HEAD: `8661fa0b0200e9e0c7de1a2a237e59c0ea0d9203`; base is exact Executor PR #603 HEAD `8e1776aac0cf2fc9649f43b51614e304b355bfe2`.
+- Dashboard CI `49623429184`: SUCCESS.
+- Cloud Engineering Connector CI `49623429169`: SUCCESS; Staging smoke SKIPPED.
+- Gitleaks Allowlist Integrity `49623429286`: SUCCESS.
+- Full History Secret Scan `49623429278`: SUCCESS; 9,579 commits scanned, no leaks; 9,579/9,579 commit coverage; 219 merge resolutions covered, 218 eligible, zero unsupported and zero unscanned.
+- Six historical false positives were classified from exact source coordinates and added as commit/path/full-line-scoped exceptions. The Gitleaks allowlist now has 44 entries: 15 immutable baseline entries, 2 synthetic fixtures and 27 exact historical line exceptions. The allowlist-necessity proof remains UNKNOWN / NOT RUN; no necessity PASS is claimed.
+- PR #561 remains Draft/open/unmerged. Browser, keyboard, screen-reader, cross-viewport and live Staging acceptance remain NOT VERIFIED. No merge, Main mutation, Production operation or deployment occurred.
+
+**Disposition:** source scope, parent synchronization, static CI and full-history secret-scan coverage are verified on the exact Dashboard head; end-to-end UI/Staging acceptance remains **NOT ACCEPTED**.
