@@ -59,7 +59,7 @@ class TbfwTlaArtifactTests(unittest.TestCase):
         recovery_guard = text.index('ELSE IF OperationKind[op] = "RECOVERY"')
         freeze_action = text.index('THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")')
         self.assertLess(recovery_guard, freeze_action)
-        self.assertIn('OperationKind[op] = "RECOVERY"\\n       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")', text)
+        self.assertIn('op \\in {"recoveryDecrement", "recoveryIncrease"} THEN "RECOVERY"', text)
         recovery_cfg = (MBREG1 / "tbfw-state-machine-recovery.v1.cfg").read_text(encoding="utf-8")
         self.assertIn('OperationIds = {"advance1", "retry1", "recoveryIncrease"}', recovery_cfg)
 
