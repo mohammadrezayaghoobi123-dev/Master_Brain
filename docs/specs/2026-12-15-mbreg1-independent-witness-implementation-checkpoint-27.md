@@ -49,7 +49,9 @@ The new safety tests cover:
 - rejection of production-like registry scope;
 - exact scope confirmation;
 - HTTPS-only endpoint requirement;
-- monotonic candidate generation and rejection of safe-integer overflow.
+- monotonic candidate generation and rejection of safe-integer overflow;
+- failure-handler stderr availability and bounded writer-timeout classification;
+- the full strong-ETag octet range, including valid obs-text and rejection of weak tags.
 
 Exact Python candidate `56cf081afd2cec0d174c0807e80f00c162978285`:
 - Security Engine CI run `49642906368`: **PASS** on Python 3.11.18 and
