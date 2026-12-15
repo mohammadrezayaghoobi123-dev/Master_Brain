@@ -21,6 +21,19 @@ schema_version: "1.0"
 #   - criticality in {MONEY, COMPLIANCE, SECURITY, BRAIN} → mindestens 1x integration:
 #   - consumer includes UI → mindestens 1x e2e: Journey
 
+# Explicit test-only exemptions (not runtime capabilities):
+# These functions are deliberately excluded from the runtime capability registry.
+# They are CI/test harness code only, have no public API/MCP surface, and perform
+# no production state mutation. Their behavior is covered by dedicated tests.
+#
+# - tests/reference/tbfw_oracle.py:
+#     _floor, _result, _same_head, evaluate
+#     Verified by tests/ci/test_tbfw_reference_oracle.py
+# - scripts/ci/validate_tbfw_fixture.py:
+#     main
+#     Verified by tests/ci/test_validate_tbfw_fixture.py and
+#     .github/workflows/tbfw-schema-validation.yml
+#
 capabilities:
   - name: policy_enforcement
     description: "Enforces organizational policies via CI checks"
