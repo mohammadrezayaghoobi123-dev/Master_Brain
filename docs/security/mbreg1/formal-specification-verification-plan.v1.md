@@ -324,7 +324,7 @@ The first TLA+ model must encode these properties as invariants or state predica
 | S-16 | Revocation non-resurrection | A revoked key cannot become eligible merely by reappearing in a higher bundle | Reintroduce revoked fingerprint with new key ID |
 | S-17 | No implicit trust enrollment | Bundle candidate cannot self-pin or enroll its own TBA authority | Embed a new authority key and self-sign |
 | S-18 | Rotation head binding | Rotation admission references exactly one verified current bundle version and digest | Race bundle publication against rotation admission |
-| S-19 | No activation by bundle publication | Bundle acceptance alone does not activate a root or authorize a snapshot | Publish valid bundle with PREAUTHORIZED replacement key |
+| S-19 | No activation by bundle publication | Bundle acceptance alone cannot activate a root; only a separate activation transition with explicit authorization and exact admitted rotation evidence can set `rootActivated` | Publish a valid bundle without activation authorization, then separately test the admitted and authorized activation path |
 | S-20 | Stable outcome vocabulary | Every modeled transition returns one value from the contract/schema closed outcome set | Inject unknown or cross-language-only outcome identifier |
 | S-21 | Rejection mutation safety | Invalid signature/scope/policy/CAS/proof produces zero authoritative head/event mutation | Fault each validation stage before CAS |
 | S-22 | Receipt stability | A committed request receipt is immutable and exact retry returns that receipt | Retry after a newer head supersedes original event |
@@ -603,7 +603,7 @@ No runtime adapter or provider binding belongs in this first formal-specificatio
 - [x] Update contract, schema, and fixture in one Git tree/commit `30b2daf8666e6a1f4f12f79e60a5a8872a297b4a`; follow-up receipt-chain correction in fixture commit `4f61da11de12a051ac3b8167c73956ce372b8d37`.
 - [x] Run repository Python CI discovery (initial GREEN: 54 tests; run `49424538498`).
 - [x] Add independent receipt-to-event-chain assertions, observe RED on `49424931540` and `49425025988`, correct ISO-023/024, and observe GREEN on exact latest head in run `49425132928` (54 tests, OK).
-- [x] Run a dedicated JSON Schema 2020-12 validator and a semantic vector-to-schema validator; current CI run did not execute those validators.
+- [ ] Run a dedicated JSON Schema 2020-12 validator and a semantic vector-to-schema validator; these remain `NOT_EXECUTED`.
 - [x] Verify all 24 vectors carry complete expected-head tuple, checkpoint-proof digest, request digest, outcome, mutation accounting, freeze state, and authorization result by focused conformance tests.
 - [x] Complete independent review and reconcile any further findings; do not merge PR #45.
 
@@ -620,12 +620,12 @@ No runtime adapter or provider binding belongs in this first formal-specificatio
 
 - [x] Define finite constants for partitions, requests, request digests, versions, event digests, monitors, quorum, and fault bound.
 - [x] Define state variables for current head, request ledger, event history, in-flight requests, monitor proof, Registry Witness head, freeze mode, and rotation admission.
-- [x] Define actions for submit, local CAS commit, monitor checkpoint, response loss/retry, collision, restore, divergence, and exact reconciliation.
+- [x] Define actions for submit, local CAS commit, monitor checkpoint, response loss/retry, collision, restore, divergence, exact reconciliation, and explicit root activation guarded by trusted authorization plus exact rotation admission.
 - [x] Encode all S-01 through S-22 as state invariants or explicit transition properties.
 - [x] Encode L-01 through L-03 only with documented fairness and availability assumptions.
 - [x] Run TLC first on the smallest valid configuration; preserve any counterexample before changing the model.
-- [x] Add targeted configs for races, crash boundary, restore, quorum outage, and divergence.
-- [x] Run five focused safety configurations and one conditional-liveness configuration collectively covering MC-01 through MC-16; record complete tool/config/source metadata.
+- [x] Add targeted configs for races, crash boundary, restore, quorum outage, divergence, and explicit root-activation reachability.
+- [x] Run five focused safety configurations, one conditional-liveness configuration, and one explicit root-activation reachability configuration; all seven passed on source commit `a7fedf29a08003584185d3b57e732829a87c1822` (TLC run `49543877677`).
 
 ### Task 3: Build the independent reference semantics and evidence matrix
 
@@ -642,7 +642,7 @@ No runtime adapter or provider binding belongs in this first formal-specificatio
 - [ ] Implement the smallest deterministic transition function that matches the reviewed abstract model.
 - [ ] Compare reference traces against TLC-generated expected transition behavior for representative traces.
 - [ ] Verify that the oracle does not import Python or JavaScript adapter decision logic.
-- [ ] Populate evidence rows for every S- and L-property with exact run/vector/test identifiers and current status.
+- [x] Populate evidence rows for every S- and L-property with exact run/vector/test identifiers and current status; independent reference-oracle evidence remains `NOT_EXECUTED`.
 - [ ] Reject duplicate IDs, missing references, unknown statuses, and unsupported completion claims in matrix validation.
 
 ### Task 4: Execute independent A/B adapter conformance
@@ -706,13 +706,13 @@ Formal Specification v1 is complete only when all of the following are true:
 
 - [x] PR #45 candidate contract revision is independently reviewed by Gitar and pinned by exact SHA as the model input; PR #45 remains unmerged, so protocol adoption is still a separate gate.
 - [x] TLA+ module parses with the pinned toolchain.
-- [x] Every declared safety invariant is checked in the five documented finite safety configurations.
+- [x] Every declared safety invariant is checked in the five documented finite safety configurations; S-19 is non-vacuous and is also exercised by a separate activation-reachability configuration.
 - [x] Conditional liveness claims are checked under explicit fairness/availability assumptions.
-- [x] The S-09 counterexample is retained, classified, and resolved in the current model; future counterexamples remain blocking.
+- [x] The S-09 counterexample is retained and resolved; the S-19 vacuity finding and missing-Submit-fairness liveness counterexample are also resolved and covered by the current model/configs.
 - [x] The finite abstraction, bounds, and excluded behaviors are documented; no symmetry reduction is used.
 - [ ] Reference semantics are demonstrably independent from both adapters.
 - [x] Requirement/evidence matrix is pinned to exact run and artifact identifiers.
-- [ ] No skipped or unexecuted run is reported as passed.
-- [ ] The final report distinguishes model proof, test evidence, provider evidence, and organizational independence evidence.
+- [x] No skipped or unexecuted run is reported as passed; provider, oracle, adapter, and organizational-independence gates remain explicitly unexecuted.
+- [x] The evidence ledger distinguishes bounded model-checking results, repository tests, provider qualification, and organizational-independence evidence.
 
-**Current execution status:** exact integrated PR #47 HEAD `b710584bc494d46a25e7a3b87d2afd45e7ea656d` passed all five bounded safety configurations and all three conditional-liveness properties in TLC run `49429892366`; exact model/config blob hashes and state counts are recorded in `tbfw-tlc-results.v1.json`. This does not complete end-to-end formal conformance: an independent reference oracle and A/B adapter differential tests remain unexecuted. PR #45 and this PR remain unmerged; no provider provisioning, deployment, root activation, or Production change is authorized.
+**Current execution status:** source commit `a7fedf29a08003584185d3b57e732829a87c1822` passed five bounded safety configurations, all three conditional-liveness properties, and the explicit root-activation reachability property in TLC run `49543877677`. Root CI run `49543872245` passed 66 tests. All seven TLC configurations ended with zero states on queue; exact source/config Git blob IDs and state counts are recorded in `tbfw-tlc-results.v1.json` and are asserted against the checked-out files by repository tests. This does not complete end-to-end formal conformance: the independent reference oracle and A/B adapter differential tests remain unexecuted. PR #45 and PR #47 remain Draft/unmerged; no provider provisioning, deployment, root activation, or Production change is authorized.
