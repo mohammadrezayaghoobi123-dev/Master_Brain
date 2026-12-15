@@ -124,6 +124,9 @@ class TbfwContractConformanceTests(unittest.TestCase):
         self.assertEqual(
             vector["input"]["currentHead"]["eventDigest"], prior["eventDigest"]
         )
+        self.assertEqual(
+            vector["input"]["currentHead"]["sequence"], prior["sequence"]
+        )
 
     def test_superseded_exact_retry_returns_original_receipt_without_mutation(self):
         vector = next(v for v in self.fixture["vectors"] if v["id"] == "ISO-024")
