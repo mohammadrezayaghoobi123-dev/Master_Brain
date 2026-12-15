@@ -275,3 +275,40 @@ This section supersedes earlier #618/#683/#693 HEAD and ancestry statements abov
 - OpenClaw remains excluded from active Master Brain scope. No PR was merged; no Main/Production mutation, live migration, secret provisioning, deployment, Cron activation, real tenant enrollment, or permit activation occurred.
 
 **Overall disposition remains BLOCKED / NOT END-TO-END ACCEPTED.** Passing exact-head CI for one branch does not close the cross-repository or operational acceptance gates.
+
+
+## 24. Exact-head closure update — TenantDirectory reconciliation chain — 2026-12-15 19:38 UTC
+
+This section supersedes the IN_PROGRESS statuses in Section 23.
+
+| PR | Exact HEAD | Exact-head verification | Current boundary |
+|---|---|---|---|
+| Chat-gpt #618 | `810df4e24c08ab56c71a985c0a4973a34862d9a4` | Connector CI `49628400563` SUCCESS; Gitleaks Allowlist Integrity `49628400831` SUCCESS; Full History Secret Scan `49628400575` SUCCESS. Gitleaks: 9,581 commits scanned, zero leaks; merge coverage 219/218 eligible, zero unsupported/unscanned. | Draft/open/unmerged. Reconciliation-summary fail-closed validator and hostile tests pass configured CI. |
+| Chat-gpt #683 | `db178a8236f9e183f4f493b36a35443fedd6dcd4` | Connector CI `49628819605` SUCCESS; Full History Secret Scan `49628819645` SUCCESS. Gitleaks: 9,582 commits scanned, zero leaks; merge coverage 220/219 eligible, zero unsupported/unscanned. | Draft/open/unmerged. Two-parent ancestry reconciliation; exact compare to #618 branch: 302 ahead / 0 behind. Staging smoke SKIPPED. |
+| Chat-gpt #693 | `344265babf43bca6867a6854ae92c11b81888782` | Full History Secret Scan `49628953764` SUCCESS. Gitleaks: 9,583 commits scanned, zero leaks; merge coverage 221/220 eligible, zero unsupported/unscanned. | Draft/open/unmerged; exact compare to #683 branch: 21 ahead / 0 behind; delta remains exactly three documentation files. |
+
+### Security-scan interpretation
+
+- All three exact-head full-history baselines above passed with zero leaks.
+- The allowlist-necessity proof remains **UNKNOWN / NOT RUN** on these scans; baseline cleanliness and allowlist integrity do not prove each exception is necessary.
+- #618's exact configured test suite passed; #683's exact configured test suite passed. #693's child delta is documentation-only; parent runtime CI applies to parent SHA #683.
+- Staging smoke was skipped; no deployment or live migration occurred.
+
+### Master_Brain PR #35 exact-head checks
+
+For PR #35 exact HEAD `3058922606894dcb6964de13e047306dda4bb1cd`:
+- PR Quality Checks `49629193666`: SUCCESS.
+- Quality Gate `49629194003`: SUCCESS.
+- Organization Policy `49629193585`: SUCCESS.
+- Runtime Build and Contract CI `49629194054`: SUCCESS.
+- Separate push-triggered `.github/workflows/ci.yml` run `49629186582`: FAILURE with no jobs returned by the connected job-list endpoint. This is an unresolved workflow-level signal; it is not represented as a PR-check pass and no root cause is asserted.
+- PR #35 remains Draft/open/unmerged.
+
+### Still-blocking cross-repository acceptance
+
+1. PR #52's Cross-Repository Conformance Gate still requires Actions secret `CROSS_REPO_READ_TOKEN` to read private `master-brain-security-engine`. The secret must be added by the repository owner with Contents: Read-only; never paste it into chat.
+2. TenantRegistry schema-v15 migration from both known v14 shapes remains unimplemented/unverified.
+3. Signed Registry terminal receipt → exact TenantDirectory ACK → Scope Lock completion remains unimplemented.
+4. Backend tenant isolation, Artifact durable read-back, Dashboard UI/accessibility/Staging acceptance, and combined Task→Artifact→Ledger→Scheduler→Executor→Dashboard E2E remain unproven.
+
+**Disposition remains BLOCKED / NOT END-TO-END ACCEPTED.** The reconciliation validation gap is closed at the source/test boundary on the exact candidate heads above; it does not close the Registry terminal lifecycle or cross-repository operational gates.
