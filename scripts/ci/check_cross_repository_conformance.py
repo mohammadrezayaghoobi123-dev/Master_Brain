@@ -231,6 +231,10 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
             if not isinstance(member, dict):
                 raise ConformanceError(f"invalid member in equivalence group {group_id}")
             source_id = member.get("source_id")
+            if not isinstance(source_id, str) or not source_id:
+                raise ConformanceError(
+                    f"member source_id must be a non-empty string in equivalence group {group_id}"
+                )
             if source_id not in source_by_id:
                 raise ConformanceError(f"unknown source {source_id!r} in equivalence group {group_id}")
             relative = _safe_relative_path(member.get("path"), f"{group_id} member path").as_posix()
