@@ -130,6 +130,12 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ConformanceError, "repository mismatch"):
             verify_manifest(self.manifest_path, self.root)
 
+    def test_rejects_missing_required_contract_marker(self) -> None:
+        self.manifest["sources"][0]["files"][0]["required_text"] = ["missing-contract-marker"]
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "required text marker missing"):
+            verify_manifest(self.manifest_path, self.root)
+
     def test_rejects_duplicate_source_ids(self) -> None:
         self.manifest["sources"][1]["id"] = "chat_gpt"
         self.write_manifest()
