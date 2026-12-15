@@ -9,6 +9,7 @@ on:
       - "scripts/ci/mbreg1_openapi_validator.py"
       - "tests/ci/test_mbreg1_openapi_contract.py"
       - "requirements-mbreg1-openapi.txt"
+      - "docs/specs/2026-12-15-mbreg1-independent-witness-implementation-checkpoint-25.md"
       - ".github/workflows/mbreg1-openapi-contract.yml"
   pull_request:
     branches: [main]
@@ -17,6 +18,7 @@ on:
       - "scripts/ci/mbreg1_openapi_validator.py"
       - "tests/ci/test_mbreg1_openapi_contract.py"
       - "requirements-mbreg1-openapi.txt"
+      - "docs/specs/2026-12-15-mbreg1-independent-witness-implementation-checkpoint-25.md"
       - ".github/workflows/mbreg1-openapi-contract.yml"
 
 permissions:
