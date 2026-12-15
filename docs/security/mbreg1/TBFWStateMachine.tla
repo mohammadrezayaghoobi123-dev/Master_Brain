@@ -6,7 +6,7 @@ CONSTANTS
     Partitions, OperationIds, RequestIds, PayloadDigests, RequestDigests,
     EventDigests, ProofDigests, MonitorMembers, CandidateKeyIds,
     QuorumSize, MaxFaults, ChosenMonitorQuorum, RevokedKeys,
-    MonitorAvailable, WitnessAvailable
+    MonitorAvailable, WitnessAvailable, ActivationAuthorization
 
 NoOp == "NO_OP"
 
@@ -130,14 +130,19 @@ NonDecreasing(s) == \A i \in 1..Len(s) : \A j \in 1..Len(s) : i <= j => s[i] <= 
 
 VARIABLES head, monitorCheckpoint, witnessHead, eventHistory, monitorHistory,
  witnessHistory, requestLedger, freeze, rotationAllowed, rotationAdmission,
- rootActivated, pending, outcome, mutationCount, latestCommitOp, commitAudit,
+ rootActivated, rootActivationEvidence, pending, outcome, mutationCount, latestCommitOp, commitAudit,
  partitionIncident
 vars == <<head, monitorCheckpoint, witnessHead, eventHistory, monitorHistory,
  witnessHistory, requestLedger, freeze, rotationAllowed, rotationAdmission,
- rootActivated, pending, outcome, mutationCount, latestCommitOp, commitAudit,
+ rootActivated, rootActivationEvidence, pending, outcome, mutationCount, latestCommitOp, commitAudit,
  partitionIncident>>
 Last(s) == s[Len(s)]
 LastHead(p) == Last(eventHistory[p]).head
+ExternalFloor(p) == IF Last(monitorHistory[p]) <= Last(witnessHistory[p]) THEN Last(monitorHistory[p]) ELSE Last(witnessHistory[p])
+ExternalHeadsAgree(p) ==
+ /\ monitorCheckpoint[p].head = witnessHead[p]
+ /\ monitorCheckpoint[p].head.sequence = Last(monitorHistory[p])
+ /\ witnessHead[p].sequence = Last(witnessHistory[p])
 HeadInHistory(p, h) == \E i \in 1..Len(eventHistory[p]) : eventHistory[p][i].head = h
 
 Init ==
@@ -153,6 +158,7 @@ Init ==
  /\ rotationAllowed = [p \in Partitions |-> p \in MonitorAvailable /\ p \in WitnessAvailable]
  /\ rotationAdmission = [p \in Partitions |-> NoRotationAdmission]
  /\ rootActivated = [p \in Partitions |-> FALSE]
+ /\ rootActivationEvidence = [p \in Partitions |-> NoRotationAdmission]
  /\ pending = {}
  /\ outcome = [op \in OperationIds |-> "NOT_SUBMITTED"]
  /\ mutationCount = [op \in OperationIds |-> 0]
@@ -191,6 +197,8 @@ TypeOK ==
  /\ rotationAllowed \in [Partitions -> BOOLEAN]
  /\ \A p \in Partitions : rotationAdmission[p] \in RotationAdmissionType
  /\ rootActivated \in [Partitions -> BOOLEAN]
+ /\ rootActivationEvidence \in [Partitions -> RotationAdmissionType]
+ /\ ActivationAuthorization \in [Partitions -> BOOLEAN]
  /\ pending \subseteq OperationIds
  /\ outcome \in [OperationIds -> OutcomeValues]
  /\ mutationCount \in [OperationIds -> {0, 1}]
@@ -205,14 +213,14 @@ Submit(op) ==
  /\ outcome' = [outcome EXCEPT ![op] = "PENDING"]
  /\ UNCHANGED <<head, monitorCheckpoint, witnessHead, eventHistory, monitorHistory,
    witnessHistory, requestLedger, freeze, rotationAllowed, rotationAdmission,
-   rootActivated, mutationCount, latestCommitOp, commitAudit, partitionIncident>>
+   rootActivated, rootActivationEvidence, mutationCount, latestCommitOp, commitAudit, partitionIncident>>
 
 Reject(op, code) ==
  /\ pending' = pending \ {op}
  /\ outcome' = [outcome EXCEPT ![op] = code]
  /\ UNCHANGED <<head, monitorCheckpoint, witnessHead, eventHistory, monitorHistory,
    witnessHistory, requestLedger, freeze, rotationAllowed, rotationAdmission,
-   rootActivated, mutationCount, latestCommitOp, commitAudit, partitionIncident>>
+   rootActivated, rootActivationEvidence, mutationCount, latestCommitOp, commitAudit, partitionIncident>>
 
 FreezeReject(op, code, mode) ==
  LET p == OperationPartition[op]
@@ -224,7 +232,7 @@ FreezeReject(op, code, mode) ==
   /\ rotationAdmission' = [rotationAdmission EXCEPT ![p] = NoRotationAdmission]
   /\ partitionIncident' = [partitionIncident EXCEPT ![p] = IF freeze[p] = "OPEN" THEN code ELSE partitionIncident[p]]
   /\ UNCHANGED <<head, monitorCheckpoint, witnessHead, eventHistory,
-    monitorHistory, witnessHistory, requestLedger, rootActivated,
+    monitorHistory, witnessHistory, requestLedger, rootActivated, rootActivationEvidence,
     mutationCount, latestCommitOp, commitAudit>>
 
 ResolveExisting(op) ==
@@ -237,13 +245,22 @@ ResolveExisting(op) ==
   ELSE
    /\ pending' = pending \ {op}
    /\ outcome' = [outcome EXCEPT ![op] =
-      IF head[p].sequence < receipt.sequence THEN "FRESHNESS_PROOF_UNAVAILABLE"
-      ELSE IF head[p].sequence > receipt.sequence THEN "COMMITTED_SUPERSEDED"
-      ELSE IF freeze[p] = "FROZEN_UNWITNESSED" THEN "COMMITTED_UNWITNESSED"
-      ELSE "IDEMPOTENT_RETRY"]
+      IF freeze[p] = "FROZEN_UNWITNESSED" /\
+         head[p].sequence = receipt.sequence /\
+         head[p].eventDigest = receipt.eventDigest
+      THEN "COMMITTED_UNWITNESSED"
+      ELSE IF ExternalHeadsAgree(p) /\ ExternalFloor(p) > receipt.sequence
+      THEN "COMMITTED_SUPERSEDED"
+      ELSE IF freeze[p] = "OPEN" /\
+              head[p] = monitorCheckpoint[p].head /\
+              head[p] = witnessHead[p] /\
+              head[p].sequence = receipt.sequence /\
+              head[p].eventDigest = receipt.eventDigest
+      THEN "IDEMPOTENT_RETRY"
+      ELSE "FRESHNESS_PROOF_UNAVAILABLE"]
    /\ UNCHANGED <<head, monitorCheckpoint, witnessHead, eventHistory,
      monitorHistory, witnessHistory, requestLedger, freeze, rotationAllowed,
-     rotationAdmission, rootActivated, mutationCount, latestCommitOp,
+     rotationAdmission, rootActivated, rootActivationEvidence, mutationCount, latestCommitOp,
      commitAudit, partitionIncident>>
 
 LocalCommit(op) ==
@@ -276,7 +293,7 @@ LocalCommit(op) ==
        previousHead |-> oldHead, previousProof |-> monitorCheckpoint[p].proofDigest,
        resultingHead |-> newHead]]
   /\ UNCHANGED <<monitorCheckpoint, witnessHead, monitorHistory, witnessHistory,
-    rootActivated, partitionIncident>>
+    rootActivated, rootActivationEvidence, partitionIncident>>
 
 ApplyAdvance(op) ==
  LET p == OperationPartition[op]
@@ -334,7 +351,7 @@ ApplyRotation(op) ==
         checkpointProofDigest |-> monitorCheckpoint[p].proofDigest]]
    /\ UNCHANGED <<head, monitorCheckpoint, witnessHead, eventHistory,
      monitorHistory, witnessHistory, requestLedger, freeze, rotationAllowed,
-     rootActivated, mutationCount, latestCommitOp, commitAudit, partitionIncident>>
+     rootActivated, rootActivationEvidence, mutationCount, latestCommitOp, commitAudit, partitionIncident>>
 
 Apply(op) ==
  /\ op \in pending
@@ -350,7 +367,7 @@ MonitorPublish(p) ==
      signers |-> ChosenMonitorQuorum]]
  /\ monitorHistory' = [monitorHistory EXCEPT ![p] = Append(@, head[p].sequence)]
  /\ UNCHANGED <<head, witnessHead, eventHistory, witnessHistory, requestLedger,
-   freeze, rotationAllowed, rotationAdmission, rootActivated, pending, outcome,
+   freeze, rotationAllowed, rotationAdmission, rootActivated, rootActivationEvidence, pending, outcome,
    mutationCount, latestCommitOp, commitAudit, partitionIncident>>
 
 WitnessPublish(p) ==
@@ -362,7 +379,7 @@ WitnessPublish(p) ==
  /\ witnessHead' = [witnessHead EXCEPT ![p] = head[p]]
  /\ witnessHistory' = [witnessHistory EXCEPT ![p] = Append(@, head[p].sequence)]
  /\ UNCHANGED <<head, monitorCheckpoint, eventHistory, monitorHistory,
-   requestLedger, freeze, rotationAllowed, rotationAdmission, rootActivated,
+   requestLedger, freeze, rotationAllowed, rotationAdmission, rootActivated, rootActivationEvidence,
    pending, outcome, mutationCount, latestCommitOp, commitAudit, partitionIncident>>
 
 Reconcile(p) ==
@@ -377,7 +394,7 @@ Reconcile(p) ==
  /\ outcome' = [outcome EXCEPT ![latestCommitOp[p]] = "ACCEPTED"]
  /\ UNCHANGED <<head, monitorCheckpoint, witnessHead, eventHistory,
    monitorHistory, witnessHistory, requestLedger, rotationAdmission,
-   rootActivated, pending, mutationCount, latestCommitOp, commitAudit>>
+   rootActivated, rootActivationEvidence, pending, mutationCount, latestCommitOp, commitAudit>>
 
 RestoreLocal(p) ==
  /\ p \in Partitions
@@ -391,7 +408,7 @@ RestoreLocal(p) ==
  /\ rotationAdmission' = [rotationAdmission EXCEPT ![p] = NoRotationAdmission]
  /\ partitionIncident' = [partitionIncident EXCEPT ![p] = "ROLLBACK_DETECTED"]
  /\ UNCHANGED <<monitorCheckpoint, witnessHead, eventHistory, monitorHistory,
-   witnessHistory, requestLedger, rootActivated, pending, outcome,
+   witnessHistory, requestLedger, rootActivated, rootActivationEvidence, pending, outcome,
    mutationCount, latestCommitOp, commitAudit>>
 
 RestoreMonitorCheckpoint(p) ==
@@ -405,7 +422,7 @@ RestoreMonitorCheckpoint(p) ==
  /\ rotationAdmission' = [rotationAdmission EXCEPT ![p] = NoRotationAdmission]
  /\ partitionIncident' = [partitionIncident EXCEPT ![p] = "ROLLBACK_DETECTED"]
  /\ UNCHANGED <<head, witnessHead, eventHistory, monitorHistory, witnessHistory,
-   requestLedger, rootActivated, pending, outcome, mutationCount,
+   requestLedger, rootActivated, rootActivationEvidence, pending, outcome, mutationCount,
    latestCommitOp, commitAudit>>
 
 RestoreWitness(p) ==
@@ -418,7 +435,7 @@ RestoreWitness(p) ==
  /\ rotationAdmission' = [rotationAdmission EXCEPT ![p] = NoRotationAdmission]
  /\ partitionIncident' = [partitionIncident EXCEPT ![p] = "ROLLBACK_DETECTED"]
  /\ UNCHANGED <<head, monitorCheckpoint, eventHistory, monitorHistory,
-   witnessHistory, requestLedger, rootActivated, pending, outcome, mutationCount,
+   witnessHistory, requestLedger, rootActivated, rootActivationEvidence, pending, outcome, mutationCount,
    latestCommitOp, commitAudit>>
 
 InjectDivergence(p) ==
@@ -433,8 +450,24 @@ InjectDivergence(p) ==
  /\ rotationAdmission' = [rotationAdmission EXCEPT ![p] = NoRotationAdmission]
  /\ partitionIncident' = [partitionIncident EXCEPT ![p] = "DIVERGENCE"]
  /\ UNCHANGED <<head, monitorCheckpoint, eventHistory, monitorHistory,
-   witnessHistory, requestLedger, rootActivated, pending, outcome, mutationCount,
+   witnessHistory, requestLedger, rootActivated, rootActivationEvidence, pending, outcome, mutationCount,
    latestCommitOp, commitAudit>>
+
+ActivateRoot(p) ==
+ /\ p \in Partitions
+ /\ ~rootActivated[p]
+ /\ ActivationAuthorization[p]
+ /\ rotationAdmission[p] # NoRotationAdmission
+ /\ rotationAllowed[p]
+ /\ rotationAdmission[p].bundleVersion = head[p].version
+ /\ rotationAdmission[p].bundleDigest = head[p].payloadDigest
+ /\ rotationAdmission[p].checkpointProofDigest = monitorCheckpoint[p].proofDigest
+ /\ rootActivated' = [rootActivated EXCEPT ![p] = TRUE]
+ /\ rootActivationEvidence' = [rootActivationEvidence EXCEPT ![p] = rotationAdmission[p]]
+ /\ UNCHANGED <<head, monitorCheckpoint, witnessHead, eventHistory,
+   monitorHistory, witnessHistory, requestLedger, freeze, rotationAllowed,
+   rotationAdmission, pending, outcome, mutationCount, latestCommitOp,
+   commitAudit, partitionIncident>>
 
 Next ==
  \/ \E op \in OperationIds : Submit(op)
@@ -446,6 +479,7 @@ Next ==
  \/ \E p \in Partitions : RestoreMonitorCheckpoint(p)
  \/ \E p \in Partitions : RestoreWitness(p)
  \/ \E p \in Partitions : InjectDivergence(p)
+ \/ \E p \in Partitions : ActivateRoot(p)
 
 NextLiveness ==
  \/ \E op \in OperationIds : Submit(op)
@@ -453,6 +487,7 @@ NextLiveness ==
  \/ \E p \in Partitions : MonitorPublish(p)
  \/ \E p \in Partitions : WitnessPublish(p)
  \/ \E p \in Partitions : Reconcile(p)
+ \/ \E p \in Partitions : ActivateRoot(p)
 
 SafetySpec == Init /\ [][Next]_vars
 LivenessSpec ==
@@ -462,6 +497,7 @@ LivenessSpec ==
      /\ WF_vars(MonitorPublish(p))
      /\ WF_vars(WitnessPublish(p))
      /\ WF_vars(Reconcile(p))
+     /\ WF_vars(ActivateRoot(p))
  /\ \A op \in OperationIds : WF_vars(Apply(op))
 
 EventuallyWitnessed ==
@@ -507,10 +543,15 @@ RequestIdempotency == \A op \in OperationIds :
  outcome[op] \in {"IDEMPOTENT", "IDEMPOTENT_RETRY", "COMMITTED_SUPERSEDED"}
  => mutationCount[op] = 0
 SupersededReceiptStable == \A op \in OperationIds :
- outcome[op] = "COMMITTED_SUPERSEDED" =>
- /\ mutationCount[op] = 0
- /\ requestLedger[RequestIdFor[op]] # NoReceipt
- /\ requestLedger[RequestIdFor[op]].sequence < head[OperationPartition[op]].sequence
+  outcome[op] = "COMMITTED_SUPERSEDED" =>
+  LET p == OperationPartition[op]
+      receipt == requestLedger[RequestIdFor[op]]
+  IN
+   /\ mutationCount[op] = 0
+   /\ receipt # NoReceipt
+   /\ ExternalHeadsAgree(p)
+   /\ receipt.sequence < Last(monitorHistory[p])
+   /\ receipt.sequence < Last(witnessHistory[p])
 \* S-08 RequestCollisionSafety
 RequestCollisionSafety == \A op \in OperationIds :
  outcome[op] = "REQUEST_ID_COLLISION" => mutationCount[op] = 0
@@ -565,8 +606,13 @@ RotationBindingExact == \A p \in Partitions :
  /\ rotationAdmission[p].bundleDigest = head[p].payloadDigest
  /\ rotationAdmission[p].checkpointProofDigest = monitorCheckpoint[p].proofDigest
  /\ rotationAllowed[p]
-\* S-19 NoRootActivation
-NoRootActivation == \A p \in Partitions : rootActivated[p] = FALSE
+\* S-19 RootActivationRequiresExplicitAuthorization
+RootActivationRequiresExplicitAuthorization == \A p \in Partitions : rootActivated[p] =>
+ /\ ActivationAuthorization[p]
+ /\ rootActivationEvidence[p] # NoRotationAdmission
+ /\ rootActivationEvidence[p].bundleVersion > 0
+ /\ rootActivationEvidence[p].bundleDigest \in PayloadDigests
+ /\ rootActivationEvidence[p].checkpointProofDigest \in ProofDigests
 \* S-20 OutcomeDomain
 OutcomeDomain == \A op \in OperationIds : outcome[op] \in OutcomeValues
 \* S-21 RejectedNoMutation
