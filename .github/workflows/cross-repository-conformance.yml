@@ -1,9 +1,8 @@
 name: Cross-Repository Conformance Gate
 
 on:
-  push:
-    branches:
-      - "feat/cross-repository-conformance-gate-*"
+  # PR synchronize events cover every branch update while keeping one
+  # authoritative check run per head SHA (no duplicate push + PR checks).
   pull_request:
     branches: [main]
 
