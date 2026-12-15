@@ -271,3 +271,21 @@ Read-only exact PR metadata and commit comparisons show that the platform candid
 PR #603's pull-request description was corrected to state the current owner scope: OpenClaw is excluded from Master Brain architecture, dependency, integration and acceptance requirements. The correction changed PR metadata only; no source file or runtime was modified.
 
 **Integration conclusion:** multiple substantial candidate implementations exist, but the branch graph is fragmented, some verification records are stale, Dashboard is based on a historical Executor parent, TenantRegistry v14/v15 lineage is unresolved, and terminalization remains design-only. The full platform is therefore **BLOCKED / NOT END-TO-END ACCEPTED**.
+
+
+## Exact-head platform refresh — 2026-12-15
+
+This update supersedes earlier Scheduler (#599) status rows that refer to prior SHAs.
+
+- Chat-gpt PR #599 current head: `74dc4b76ca70a6c85e16eb71a4701358f7701dde`; 68 files, 371 commits; Draft/open/unmerged. Exact-head test, Gitleaks, allowlist integrity, SonarCloud and Gitar passed. Staging smoke was skipped. The latest acceptance-matrix row also records Full History Secret Scan as passed; new-code coverage remains 0.0%, so do not equate green static analysis with test coverage or staging acceptance.
+- Chat-gpt PR #603 current head: `8e1776aac0cf2fc9649f43b51614e304b355bfe2`; 53 files, 242 commits; Draft/open/unmerged. Artifact verification remains fail-closed pending signed manifest verification and independent durable read-back.
+- Chat-gpt PR #561 current head: `ff5645e6a5c313e4c3fa16fb50c2d9270a4aceab`; its base remains historical Executor SHA `a74f12f7103406afead5cb3bde10dbcc791efc61`, not current #603 head `8e1776a...`. No rebase or parent synchronization was performed; browser, keyboard, screen-reader, responsive and staging acceptance remain unproven.
+- Chat-gpt PR #618 remains at `d6997b6c728af3c21d1c2b41928575d64ecc8122`; v14 candidate and v15 reconciliation design only. Migration from both v14 shapes remains unproven.
+- Chat-gpt PR #683 remains at `573b320cc683d7ff046c639c51730d485307a6e1`; branch CI/security checks passed but staging was skipped. Terminal receipt, exact Directory ACK and Scope Lock release remain unproven.
+- Chat-gpt PR #693 remains at `f90c0fa40232661b72e906bf4351c272bad3c0d9`; documentation/design only, not a runtime implementation.
+- Master_Brain PR #52 remains blocked at the private Security Engine checkout because `CROSS_REPO_READ_TOKEN` is absent/unavailable. Its 10 focused tests and runtime CI pass, but the five-source end-to-end conformance result is not established.
+- Master_Brain PR #35 current head at the start of this refresh was `ea95b259c8fdfe41c01599589840569389e11ec7`; exact-head Test Plan and Runtime CI were still running when inspected. Recheck before reporting completion.
+
+Owner-scope correction in Chat-gpt PR #603: all contradictory optional/deferred OpenClaw language in its description was replaced with the current owner decision that OpenClaw is excluded from Master Brain architecture, dependency, integration and acceptance scope. This was a PR-description-only change.
+
+**Disposition remains BLOCKED / NOT END-TO-END ACCEPTED.** No Main/Production mutation, merge, live migration, secret provisioning or deployment was performed.
