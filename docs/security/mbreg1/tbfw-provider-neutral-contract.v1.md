@@ -62,9 +62,11 @@ An advance request contains exactly:
 
 The TBFW computes all event-chain fields itself. It rejects unknown fields and ambiguous encodings. Duplicate JSON members MUST be detected before ordinary object parsing.
 
+In all three domain-separated preimages below, `0x00` denotes exactly one NUL octet with byte value zero. It is not the two literal characters backslash and zero.
+
 The request digest is exactly:
 
-`SHA-256(UTF8("MBREG1-TBFW-REQUEST-V1\\0") || JCS(requestWithoutRequestDigest))`
+`SHA-256(UTF8("MBREG1-TBFW-REQUEST-V1") || 0x00 || JCS(requestWithoutRequestDigest))`
 
 where `requestWithoutRequestDigest` contains exactly `partition`, `candidateEnvelope`, `requestId`, `expectedHead`, and `expectedCheckpointProofDigest`. The candidate envelope is the original UTF-8 JSON text, represented as a string in the canonical request object; its bytes MUST NOT be parsed and reserialized before the request digest is calculated. No implicit defaults or omitted nullable fields are permitted.
 
@@ -82,13 +84,13 @@ A TBFW head event binds:
 
 The event digest is exactly:
 
-`SHA-256(UTF8("MBREG1-TBFW-EVENT-V1\\0") || JCS(eventWithoutEventDigestAndTbfwSignature))`
+`SHA-256(UTF8("MBREG1-TBFW-EVENT-V1") || 0x00 || JCS(eventWithoutEventDigestAndTbfwSignature))`
 
 The object hashed contains exactly the event fields listed above except `eventDigest` and `tbfwSignature`. The TBFW event signer signs:
 
-`UTF8("MBREG1-TBFW-EVENT-SIGNATURE-V1\\0") || JCS(eventIncludingEventDigest)`
+`UTF8("MBREG1-TBFW-EVENT-SIGNATURE-V1") || 0x00 || JCS(eventIncludingEventDigest)`
 
-The detached signature metadata is added only after the event digest is calculated and is not included in the event-digest preimage. It has exactly `keyId`, `algorithm`, and `signature`; `algorithm` is exactly `Ed25519`, `keyId` MUST equal the independently pinned TBFW event-signing key ID, and `signature` is canonical unpadded Base64URL for exactly 64 bytes. The TBFW event-signing key ID and public key are pinned independently of TBA and the monitor quorum. A signer result with an unknown key ID, algorithm, field, or malformed signature MUST be rejected before the TBFW store CAS. `tbaSignatureDigest` is SHA-256 over the decoded 64-byte detached TBA signature, not over the envelope or its Base64URL text. The TBA key ID is the independently pinned key identity used to verify the envelope; it is not supplied by the candidate.
+The detached signature metadata is stored in the event field `tbfwSignature` and is added only after the event digest is calculated; it is not included in the event-digest preimage. It has exactly `keyId`, `algorithm`, and `signature`; `algorithm` is exactly `Ed25519`, `keyId` MUST equal the event's `tbfwKeyId` and the independently pinned TBFW event-signing key ID, and `signature` is canonical unpadded Base64URL for exactly 64 bytes. The TBFW event-signing key ID and public key are pinned independently of TBA and the monitor quorum. A signer result with an unknown key ID, algorithm, field, or malformed signature MUST be rejected before the TBFW store CAS. `tbaSignatureDigest` is SHA-256 over the decoded 64-byte detached TBA signature, not over the envelope or its Base64URL text. The TBA key ID is the independently pinned key identity used to verify the envelope; it is not supplied by the candidate.
 
 The external monitor quorum signs or otherwise cryptographically attests a checkpoint that binds the TBFW event digest, sequence, exact partition, and monitor-policy version. The verifier MUST pin the monitor trust configuration independently of both TBA and TBFW.
 
