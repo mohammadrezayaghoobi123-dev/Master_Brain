@@ -13,7 +13,8 @@ import hashlib
 import json
 import re
 import sys
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+from urllib.parse import urlparse, PurePosixPath
 from typing import Any
 
 
@@ -57,6 +58,34 @@ def _inside(base: Path, relative: PurePosixPath, label: str) -> Path:
     except ValueError as exc:
         raise ConformanceError(f"{label} escapes its checkout: {relative}") from exc
     return candidate
+
+
+def _git_origin(checkout: Path) -> str:
+    import subprocess
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(checkout), "remote", "get-url", "origin"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ConformanceError(f"cannot determine Git origin for {checkout}: {exc}") from exc
+
+    remote = result.stdout.strip()
+    if remote.startswith("git@github.com:"):
+        repository = remote.removeprefix("git@github.com:")
+    else:
+        parsed = urlparse(remote)
+        if parsed.hostname != "github.com" or parsed.scheme not in ("https", "ssh"):
+            raise ConformanceError(f"unsupported Git origin URL for {checkout}: {remote!r}")
+        repository = parsed.path.lstrip("/")
+
+    if repository.endswith(".git"):
+        repository = repository[:-4]
+    return repository.casefold()
 
 
 def _git_head(checkout: Path) -> str:
@@ -121,6 +150,12 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
         checkout = _inside(root, checkout_relative, "checkout_dir")
         if not checkout.is_dir():
             raise ConformanceError(f"checkout missing for {source_id}: {checkout}")
+
+        actual_repository = _git_origin(checkout)
+        if actual_repository != repository.casefold():
+            raise ConformanceError(
+                f"repository mismatch for {source_id}: expected {repository}, got {actual_repository}"
+            )
 
         actual_commit = _git_head(checkout)
         if actual_commit != expected_commit:
