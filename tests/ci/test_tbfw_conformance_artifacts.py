@@ -40,7 +40,7 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
         self.assertEqual(len(outcomes), len(set(outcomes)))
         self.assertTrue(all(vector["expected"]["outcome"] in outcomes
                             for vector in self.fixture["vectors"]))
-        documented = set(re.findall(r"^\\| `([A-Z_]+)` \\|", self.contract, re.MULTILINE))
+        documented = set(re.findall(r"^\| `([A-Z_]+)` \|", self.contract, re.MULTILINE))
         self.assertTrue(set(outcomes).issubset(documented))
 
     def test_expected_head_binds_complete_head_and_checkpoint_proof(self):
