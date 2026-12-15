@@ -1,80 +1,101 @@
-# MBREG1 Independent Witness Implementation — Checkpoint 37
+# MBREG1 Independent Witness Implementation — Checkpoint 37 (Revalidated)
 
 Date: 2026-12-16
 
 ## Scope
 
-This checkpoint closes the full-history secret-scan execution gate that remained in progress at Checkpoint 36. It records exact workflow evidence and preserves the remaining allowlist-necessity uncertainty.
+This checkpoint supersedes the earlier draft of Checkpoint 37 and records exact-head evidence after the connector PR advanced. It closes the full-history secret-scan execution gate and refreshes the cross-language parity workflow against the exact latest PR heads.
 
 No merge, deployment, Worker request-path wiring, Main/Production modification, or Root activation was performed.
 
-## Exact candidate and workflow
+## Exact current PR candidates
 
-- Repository: `mohammadrezayaghoobi123-dev/Chat-gpt`
-- PR: #701
-- Exact candidate SHA: `0a9e5335f19bdf7a320a8db7771d707cda66cd07`
-- Workflow run: `49652165373`
-- Job: `Gitleaks PR diff and all fetched refs`
-- Job conclusion: SUCCESS
+- Chat-gpt PR #701: `cd5cd9fad1aa9530e68cc1254c289872be517491`
+- Security Engine PR #29: `30ddbd7a1a3a695f09d0f07d11e94796bc59e8ef`
+- Security Engine PR #30: `8f5520bad7821fcd31a4d8b9f33d89c129dd47bf`
 
-## Full-history scan evidence
+All three PRs remain Open / Draft / Unmerged.
 
-The workflow log reports:
+PR #701 advanced by two commits from the previously checkpointed JavaScript candidate `0a9e5335f19bdf7a320a8db7771d707cda66cd07`. GitHub compare reports only two files changed:
+- `security/tests/test_gitleaks_necessity_identity.py`
+- `security/validate_gitleaks_allowlists.py`
 
-- Gitleaks version: 8.30.1.
-- 9,662 commits scanned.
-- Approximately 28,440,170 bytes (28.44 MB) scanned.
-- Result: `no leaks found`.
-- Full-history baseline: PASS.
-- Redacted baseline report: valid empty JSON array.
-- Synthetic HMAC allowlists: both pinned to verified exact source lines.
-- Merge-resolution scanner: `status=complete covered=225 eligible=224 unsupported=0 unscanned=0`.
-- One octopus merge was scanned conservatively using first-parent mode.
-- Every fetched Git ref and reachable commit was included in the completed scan job.
+The Witness protocol implementation and its tests are byte-identical to the previous candidate. The latest commit adds a test rejecting an actual NUL byte in a Gitleaks finding path. The validator changes strengthen full-coordinate finding identity and allowlist necessity evidence checks.
 
-The scanner's Git object audit separately reported 9,994 reachable commits and 225 merge commits in the checked-out object inventory. The baseline Gitleaks run reports 9,662 commits; these are distinct enumerations/scopes and must not be conflated.
+The parity workflow was updated and committed at PR #30 head `8f5520bad7821fcd31a4d8b9f33d89c129dd47bf` to pin exact current candidates:
+- Python PR #29: `30ddbd7a1a3a695f09d0f07d11e94796bc59e8ef`
+- JavaScript PR #701: `cd5cd9fad1aa9530e68cc1254c289872be517491`
 
-## Explicit unresolved classification
+## Exact-head CI and security evidence
 
-The workflow explicitly reported:
+### Chat-gpt PR #701
+
+- Cloud Engineering Connector CI: run `49653324832`, SUCCESS.
+  - npm dependency advisory audit: PASS.
+  - Tests: PASS.
+  - JavaScript syntax and Wrangler configuration checks: PASS.
+  - Post-deploy staging smoke: SKIPPED; no live deployment evidence is claimed.
+- Full History Secret Scan: run `49653324831`, SUCCESS.
+  - Gitleaks version: 8.30.1.
+  - 9,670 commits scanned; approximately 28,449,114 bytes (28.45 MB).
+  - Result: `no leaks found`.
+  - Full-history baseline: PASS.
+  - Redacted baseline report: valid empty JSON array.
+  - Merge-resolution scanner: `status=complete covered=225 eligible=224 unsupported=0 unscanned=0`.
+  - One octopus merge was conservatively scanned using first-parent mode.
+  - All fetched Git refs and reachable commits were included in the completed scan job.
+  - The separate Git object inventory observed 10,002 reachable commits and 225 merge commits. Do not conflate this object inventory count with Gitleaks' 9,670 scanned-commit count.
+- Gitleaks Allowlist Integrity: run `49653324732`, SUCCESS.
+  - Allowlist integrity tests: PASS.
+  - Allowlist policy validation: PASS.
+
+### Security Engine PR #29
+
+- Security Engine CI: run `49652173873`, SUCCESS.
+- Python 3.11.18 and 3.13.17 unit-test matrix: PASS.
+
+### Security Engine PR #30
+
+- Security Engine CI: run `49663645368`, SUCCESS.
+- Cross-Language Parity: run `49663645383`, SUCCESS.
+- Python 3.11.18 and 3.13.17 matrix legs both PASS.
+- Both legs checked byte-identical shared fixtures, Python and JavaScript Witness/Merkle vectors, Python HTTP CAS and remote-probe safety tests, JavaScript HTTP CAS fixture tests, and exact verifier output parity.
+- The parity workflow pins the exact current PR #29 and PR #701 candidate SHAs listed above.
+
+## Explicit unresolved allowlist classification
+
+The full-history workflow explicitly reports:
 
 `NECESSITY_NOT_RUN: UNKNOWN`
 
 Reason:
-- Independent full-coordinate oracle is not implemented.
-- Reviewed 16-scan legacy allowlist matrix is not implemented.
+- An independent full-coordinate oracle is not implemented.
+- The reviewed 16-scan legacy allowlist necessity matrix is not implemented.
 
 Therefore:
 - Full-history baseline scan: PASS.
 - Merge-resolution coverage scan: PASS.
-- Allowlist necessity proof: UNKNOWN / NOT RUN.
-- This checkpoint does not claim that any legacy allowlist is necessary or fully justified.
+- Gitleaks allowlist integrity: PASS.
+- Legacy allowlist necessity proof: UNKNOWN / NOT RUN.
+- No claim is made that any legacy allowlist is necessary or fully justified.
 
-## PR communication
+## Review thread inventory
 
-A top-level evidence comment was added to PR #701 (comment ID `7750592838`) with the exact scan results and the explicit `NECESSITY_NOT_RUN` limitation.
-
-## Current branch and PR state
-
-At checkpoint time:
-- PR #29 HEAD: `30ddbd7a1a3a695f09d0f07d11e94796bc59e8ef`, OPEN, Draft.
-- PR #30 HEAD: `7e72ece293080f9b98bcfedadfa1758a68642cf7`, OPEN, Draft.
-- PR #701 HEAD: `0a9e5335f19bdf7a320a8db7771d707cda66cd07`, OPEN, Draft.
-
-Review thread state at last query:
+Latest thread inventory:
+- PR #701: 17 total, 0 unresolved.
 - PR #29: 15 total, 0 unresolved.
 - PR #30: 4 total, 0 unresolved.
-- PR #701: 17 total, 0 unresolved.
 
-Thread closure is not equivalent to a fresh independent review on the latest exact heads. Gitar review submissions in the available timeline predate the final December 16 candidate commits.
+These are thread-resolution counts only; they do not represent a new independent Gitar review on every exact latest head.
 
-## Classification after this checkpoint
+## Classification
 
 - Python Witness CI: PASS (3.11.18 and 3.13.17).
-- JavaScript Witness CI: PASS.
-- Cross-language Witness/Merkle and HTTP CAS parity: PASS (Python 3.11.18 and 3.13.17).
-- Full-history Gitleaks baseline: PASS, no leaks found in 9,662 scanned commits.
-- Merge-resolution coverage: PASS, 225 covered, 0 unscanned.
+- JavaScript CI on exact current PR #701 head: PASS.
+- Cross-language Witness/Merkle and HTTP CAS parity on exact current candidate pins: PASS (Python 3.11.18 and 3.13.17).
+- Full-history Gitleaks baseline on exact current PR #701 head: PASS; no leaks found in 9,670 scanned commits.
+- Merge-resolution coverage: PASS; 225 covered, 0 unscanned.
+- Gitleaks allowlist integrity on exact current PR #701 head: PASS.
 - Legacy allowlist necessity: UNKNOWN / NOT RUN.
 - Live staging smoke: NOT RUN.
 - Independent Witness provider and independently administered CAS anchor: BLOCKED / UNKNOWN.
@@ -94,28 +115,3 @@ Thread closure is not equivalent to a fresh independent review on the latest exa
 ## Safety boundary
 
 No provider resource was provisioned. No credentials were created or requested. No merge, deployment, Main/Production change, Worker wiring, or Root activation occurred.
-
-
-## Addendum — 2026-12-16 exact PR #701 head revalidation
-
-The PR advanced after the original checkpoint text above. The current PR #701 HEAD is now `cd5cd9fad1aa9530e68cc1254c289872be517491` (two commits beyond the previously recorded runtime candidate `0a9e5335f19bdf7a320a8db7771d707cda66cd07`).
-
-The two-commit delta is confined to Gitleaks allowlist identity validation and its tests:
-- Corrected the path check from the literal text `\\x00` to an actual NUL character check `"\x00"`.
-- Added `test_identity_rejects_actual_nul_byte_in_path`, which asserts that a path containing an actual NUL byte is rejected.
-- This change does not modify Witness runtime, Merkle verification, or HTTP CAS code. The parity workflow correctly remains pinned to the exact runtime candidate SHA rather than this security-policy-only PR head.
-
-Exact current-head workflow evidence:
-- Cloud Engineering Connector CI: `49653324832` — SUCCESS; npm audit, tests, syntax and Wrangler checks PASS; post-deploy staging smoke SKIPPED.
-- Gitleaks Allowlist Integrity: `49653324732` — SUCCESS; complete-history checkout, allowlist integrity tests, and policy validation PASS.
-- Full History Secret Scan: `49653324831` — SUCCESS; all fetched refs/reachable commits and two-parent merge-resolution diffs scanned; no leaks found.
-- Full-history baseline log: Gitleaks 8.30.1; 9,670 commits scanned; approximately 28.45 MB scanned; `no leaks found`.
-- Merge-resolution summary: `status=complete covered=225 eligible=224 unsupported=0 unscanned=0`.
-- The same log explicitly reports `NECESSITY_NOT_RUN: UNKNOWN`; independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix remain unimplemented. This is not a PASS for allowlist necessity.
-
-Current review-thread query remains:
-- PR #29: 15 total, 0 unresolved.
-- PR #30: 4 total, 0 unresolved.
-- PR #701: 17 total, 0 unresolved.
-
-The current PR #701 state is Open/Draft. No merge, deploy, Main/Production change, Worker wiring, or Root activation occurred.
