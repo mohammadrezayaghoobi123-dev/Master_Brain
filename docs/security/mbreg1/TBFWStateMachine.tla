@@ -310,6 +310,8 @@ ApplyAdvance(op) ==
        THEN Reject(op, "IDEMPOTENT")
   ELSE IF CandidateVersionFor[op] = head[p].version /\ CandidateDigestFor[op] # head[p].payloadDigest
        THEN FreezeReject(op, "VERSION_EQUIVOCATION", "FROZEN_EQUIVOCATION")
+  ELSE IF OperationKind[op] = "RECOVERY"
+       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
   ELSE IF CandidateVersionFor[op] > head[p].version /\ OperationKind[op] = "ADVANCE"
        THEN LocalCommit(op)
   ELSE Reject(op, "RECOVERY_DECREMENT_REJECTED")
