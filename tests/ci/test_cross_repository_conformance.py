@@ -262,5 +262,16 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             verify_manifest(self.manifest_path, self.root)
 
 
+    def test_rejects_checkout_directory_that_inherits_parent_git_repository(self) -> None:
+        nested = self.chat_dir / "nested-checkout"
+        (nested / "vectors").mkdir(parents=True)
+        (nested / "vectors/protocol.json").write_bytes(self.protocol)
+        self.manifest["sources"][0]["checkout_dir"] = "chat/nested-checkout"
+        self.manifest["sources"][0]["files"][0]["path"] = "vectors/protocol.json"
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "Git top-level mismatch"):
+            verify_manifest(self.manifest_path, self.root)
+
+
 if __name__ == "__main__":
     unittest.main()
