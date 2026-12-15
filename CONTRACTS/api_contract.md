@@ -4,7 +4,7 @@
 **Status:** Source-aligned documentation
 **Implementation baseline:** `infra/src/index.js` at `489d086d38f46165084c7b6c5bf918be83f9fa0a`
 **Database baseline:** `infra/init.sql` at the same commit
-**Consumer baseline:** Master Brain MCP Hub PR #76 candidate `src/brain/client.ts` and `src/types/index.ts` at `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` (Draft/open; not merged or active Main).
+**Consumer baseline:** Master Brain MCP Hub PR #76 candidate `src/brain/client.ts` and `src/types/index.ts` at `25287152d7a0bbf7091705880fa655287593dd0a` (Draft/open; not merged or active Main).
 
 This document describes the implemented HTTP interface. It does not claim that an endpoint is deployed or reachable in a particular environment. A deployment must be verified separately.
 
