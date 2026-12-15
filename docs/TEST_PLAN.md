@@ -49,7 +49,7 @@
 | Test ID | Kategorie | Beschreibung | Command |
 |---------|-----------|--------------|---------|
 | unit:cross_repository_conformance | unit | Validates exact commit pins, blob IDs, path containment, duplicate IDs and byte equivalence | `python -m unittest discover -s tests/ci -p "test_cross_repository_conformance.py" -v` |
-| integration:pinned_repository_vector_conformance | integration | Checks pinned Chat-gpt and Security Engine MBREG1 vectors | `python scripts/ci/check_cross_repository_conformance.py --manifest contracts/cross_repository_sources.json --workspace .` |
+| integration:pinned_repository_vector_conformance | integration | Verifies immutable Chat-gpt, Security Engine, MCP Hub and Backend source pins; MBREG1 byte equality; API contract markers; and Backend runtime/migration blob identities | `python scripts/ci/check_cross_repository_conformance.py --manifest contracts/cross_repository_sources.json --workspace .` |
 
 ---
 
