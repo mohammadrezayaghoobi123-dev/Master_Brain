@@ -118,8 +118,6 @@ ProofDigestFor == [e \in EventDigests |->
  [] e \in {"e4", "e9", "e14"} -> "proof4"
  [] OTHER -> "proof5"]
 
-LastHead(p) == eventHistory[p][Len(eventHistory[p])].head
-HeadInHistory(p, h) == \E i \in 1..Len(eventHistory[p]) : eventHistory[p][i].head = h
 NonDecreasing(s) == \A i \in 1..Len(s) : \A j \in 1..Len(s) : i <= j => s[i] <= s[j]
 
 VARIABLES head, monitorCheckpoint, witnessHead, eventHistory, monitorHistory,
@@ -130,6 +128,9 @@ vars == <<head, monitorCheckpoint, witnessHead, eventHistory, monitorHistory,
  witnessHistory, requestLedger, freeze, rotationAllowed, rotationAdmission,
  rootActivated, pending, outcome, mutationCount, latestCommitOp, commitAudit,
  partitionIncident>>
+Last(s) == s[Len(s)]
+LastHead(p) == Last(eventHistory[p]).head
+HeadInHistory(p, h) == \E i \in 1..Len(eventHistory[p]) : eventHistory[p][i].head = h
 
 Init ==
  /\ head = [p \in Partitions |-> GenesisHead(p)]
