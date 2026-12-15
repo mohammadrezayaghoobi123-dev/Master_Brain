@@ -176,6 +176,12 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ConformanceError, "requires a non-empty protocol identifier"):
             verify_manifest(self.manifest_path, self.root)
 
+    def test_rejects_noncanonical_checkout_path(self) -> None:
+        self.manifest["sources"][0]["checkout_dir"] = "chat/./nested"
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "unsafe checkout_dir"):
+            verify_manifest(self.manifest_path, self.root)
+
     def test_rejects_overlapping_checkout_directories(self) -> None:
         self.manifest["sources"][1]["checkout_dir"] = "chat/nested"
         self.write_manifest()
