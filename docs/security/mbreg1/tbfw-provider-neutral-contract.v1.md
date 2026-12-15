@@ -130,6 +130,7 @@ Performs these steps in order:
 10. Obtain an independent monitor-quorum checkpoint for that event.
 11. Mark the event `WITNESSED` only after the exact external checkpoint is verified and durably associated with the event.
 12. Return the signed receipt and verified current head.
+13. After the witness receipt is durably attached, re-read the current head and independent checkpoint. If a newer witnessed head has already superseded this event, return `COMMITTED_SUPERSEDED` with the original event receipt and the separately verified newer current head. The adapter MUST NOT return `ACCEPTED` while presenting a newer head as though it were the request's own event.
 
 No invalid, stale, unauthorized, equivocal, or uncertain candidate may mutate the authoritative version floor.
 
