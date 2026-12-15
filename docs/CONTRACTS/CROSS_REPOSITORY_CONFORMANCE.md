@@ -31,7 +31,7 @@ Chat-gpt is public. Security Engine is private. GitHub's default repository-scop
 
 Configure repository Actions secret `CROSS_REPO_READ_TOKEN` in **Master_Brain** with a fine-grained token or GitHub App installation token that has **Contents: read only** access to **master-brain-security-engine**. Do not grant write, administration, workflow, or organization permissions. The token is used only by the Security Engine checkout step and is not persisted by `actions/checkout`.
 
-The workflow deliberately fails closed if this credential is absent. Unit tests run in a separate job and remain independently observable. Do not mark the overall conformance gate successful by skipping the private source.
+Before checkout, the workflow requests the exact pinned Security Engine fixture through the GitHub Contents API. This proves that the configured credential can read the required file, rather than merely read repository metadata. HTTP 401, 403, and 404 are reported distinctly; the checkout remains the final verification. The workflow deliberately fails closed if this credential is absent or cannot read the pinned file. Unit tests run in a separate job and remain independently observable. Do not mark the overall conformance gate successful by skipping the private source.
 
 ## Updating pins safely
 
