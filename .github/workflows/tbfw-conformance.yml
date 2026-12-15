@@ -1,0 +1,48 @@
+name: MBREG1 TBFW Conformance Validation
+on:
+  pull_request:
+    paths:
+      - "docs/security/mbreg1/tbfw-provider-neutral-contract.v1.md"
+      - "docs/security/mbreg1/tbfw-conformance-v1.json"
+      - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
+      - "tests/ci/test_tbfw_conformance_artifacts.py"
+      - ".github/workflows/tbfw-conformance.yml"
+  push:
+    branches:
+      - "fix/mbreg1-tbfw-conformance-v1-20261215"
+    paths:
+      - "docs/security/mbreg1/tbfw-provider-neutral-contract.v1.md"
+      - "docs/security/mbreg1/tbfw-conformance-v1.json"
+      - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
+      - "tests/ci/test_tbfw_conformance_artifacts.py"
+      - ".github/workflows/tbfw-conformance.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    name: Validate closed TBFW schema and fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install pinned JSON Schema validator
+        run: python -m pip install --disable-pip-version-check jsonschema==4.25.1
+      - name: Validate Draft 2020-12 schema and fixture
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+
+          root = Path(".")
+          schema = json.loads((root / "docs/security/mbreg1/tbfw-conformance-v1.schema.json").read_text())
+          fixture = json.loads((root / "docs/security/mbreg1/tbfw-conformance-v1.json").read_text())
+          Draft202012Validator.check_schema(schema)
+          Draft202012Validator(schema).validate(fixture)
+          print("TBFW schema and 24-vector fixture are valid.")
+          PY
+      - name: Run semantic artifact tests
+        run: python -m unittest tests.ci.test_tbfw_conformance_artifacts -v

@@ -51,12 +51,12 @@
       "$ref": "#/$defs/trustedState"
     },
     "vectorCount": {
-      "const": 20
+      "const": 24
     },
     "vectors": {
       "type": "array",
-      "minItems": 20,
-      "maxItems": 20,
+      "minItems": 24,
+      "maxItems": 24,
       "items": {
         "$ref": "#/$defs/vector"
       }
@@ -71,6 +71,44 @@
     }
   },
   "$defs": {
+    "checkpointProof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "monitorPolicyVersion",
+        "source",
+        "partition",
+        "sequence",
+        "eventDigest",
+        "proofDigest"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "monitorPolicyVersion": {
+          "$ref": "#/$defs/identifier"
+        },
+        "source": {
+          "const": "INDEPENDENT_MONITOR_QUORUM"
+        },
+        "partition": {
+          "$ref": "#/$defs/partition"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "eventDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "proofDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
     "identifier": {
       "type": "string",
       "minLength": 1,
@@ -294,7 +332,10 @@
             "expectedHeadProof",
             "independentCheckpoint",
             "operation",
-            "expectedHead"
+            "expectedHead",
+            "requestDigest",
+            "expectedCheckpointProof",
+            "expectedCheckpointProofDigest"
           ],
           "properties": {
             "partition": {
@@ -325,30 +366,7 @@
               "const": "ADVANCE_OR_VERIFY"
             },
             "expectedHead": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "version",
-                "payloadDigest",
-                "sequence",
-                "eventDigest"
-              ],
-              "properties": {
-                "version": {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                "payloadDigest": {
-                  "$ref": "#/$defs/digest"
-                },
-                "sequence": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "eventDigest": {
-                  "$ref": "#/$defs/digest"
-                }
-              }
+              "$ref": "#/$defs/head"
             },
             "fault": {
               "type": "string"
@@ -457,6 +475,19 @@
                   ]
                 }
               }
+            },
+            "requestDigest": {
+              "type": "string",
+              "minLength": 1
+            },
+            "expectedCheckpointProof": {
+              "$ref": "#/$defs/checkpointProof"
+            },
+            "expectedCheckpointProofDigest": {
+              "$ref": "#/$defs/digest"
+            },
+            "priorRequest": {
+              "$ref": "#/$defs/priorRequest"
             }
           }
         },
@@ -473,7 +504,7 @@
           ],
           "properties": {
             "outcome": {
-              "$ref": "#/$defs/identifier"
+              "$ref": "#/$defs/outcome"
             },
             "tbfwLogicalMutationCount": {
               "type": "integer",
@@ -518,7 +549,7 @@
               "maximum": 1
             },
             "loserOutcome": {
-              "type": "string"
+              "$ref": "#/$defs/outcome"
             },
             "afterCommitStatus": {
               "enum": [
@@ -539,6 +570,15 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 1
+            },
+            "partitionWriteFrozen": {
+              "type": "boolean"
+            },
+            "verifiedCurrentHead": {
+              "type": "boolean"
+            },
+            "originalReceiptPreserved": {
+              "type": "boolean"
             }
           }
         },
@@ -547,6 +587,75 @@
           "minLength": 10
         }
       }
+    },
+    "priorRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requestId",
+        "requestDigest",
+        "receipt"
+      ],
+      "properties": {
+        "requestId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "requestDigest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receipt": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "receiptId",
+            "status",
+            "head",
+            "receiptDigest"
+          ],
+          "properties": {
+            "receiptId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "status": {
+              "const": "WITNESSED"
+            },
+            "head": {
+              "$ref": "#/$defs/head"
+            },
+            "receiptDigest": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "ACCEPTED",
+        "IDEMPOTENT",
+        "IDEMPOTENT_RETRY",
+        "COMMITTED_UNWITNESSED",
+        "COMMITTED_SUPERSEDED",
+        "AUTHORITY_UNPINNED",
+        "SIGNATURE_INVALID",
+        "SCOPE_POLICY_MISMATCH",
+        "VERSION_ROLLBACK",
+        "VERSION_EQUIVOCATION",
+        "CAS_CONFLICT",
+        "CAS_CONFLICT_ONE_WINNER",
+        "REQUEST_ID_COLLISION",
+        "FLOOR_UNAVAILABLE",
+        "ROLLBACK_DETECTED",
+        "DIVERGENCE",
+        "REVOKED_KEY_REJECTED",
+        "FRESHNESS_PROOF_UNAVAILABLE",
+        "INDEPENDENCE_GATE_FAILED",
+        "RECOVERY_DECREMENT_REJECTED",
+        "EXACT_HEAD_BINDING_REQUIRED",
+        "UNKNOWN"
+      ]
     }
   }
 }

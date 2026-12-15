@@ -56,16 +56,41 @@ An advance request contains exactly:
 - `requestId`: stable opaque identifier, unique within the exact partition.
 - `partition`: exact pinned partition.
 - `candidateEnvelope`: complete R1 Trust Bundle envelope.
-- `expectedHead`: complete previously verified head tuple and proof digest.
+- `expectedHead`: complete previously verified head tuple.
+- `expectedCheckpointProofDigest`: exact independently verified checkpoint-proof digest bound to that head.
 - `requestDigest`: domain-separated digest of the canonical request bytes, excluding transport-only metadata.
 
 The TBFW computes all event-chain fields itself. It rejects unknown fields and ambiguous encodings. Duplicate JSON members MUST be detected before ordinary object parsing.
+
+In all three domain-separated preimages below, `0x00` denotes exactly one NUL octet with byte value zero. It is not the two literal characters backslash and zero.
+
+The request digest is exactly:
+
+`SHA-256(UTF8("MBREG1-TBFW-REQUEST-V1") || 0x00 || JCS(requestWithoutRequestDigest))`
+
+where `requestWithoutRequestDigest` contains exactly `partition`, `candidateEnvelope`, `requestId`, `expectedHead`, and `expectedCheckpointProofDigest`. The candidate envelope is the original UTF-8 JSON text, represented as a string in the canonical request object; its bytes MUST NOT be parsed and reserialized before the request digest is calculated. No implicit defaults or omitted nullable fields are permitted.
+
+The expected checkpoint proof is a separately verifiable monitor statement with exactly `schemaVersion=1`, `monitorPolicyVersion`, `source=INDEPENDENT_MONITOR_QUORUM`, `partition`, `sequence`, and `eventDigest`. Its digest is:
+
+`expectedCheckpointProofDigest = SHA-256(JCS(checkpointProofStatement))`
+
+The statement MUST bind the exact same partition, sequence, and event digest as `expectedHead`. The proof digest is not required to equal `expectedHead.eventDigest`; it identifies the canonical monitor proof statement. The monitor quorum's detached attestation is verified independently and MUST cover this statement.
 
 ### 2.4 Signed event and external checkpoint
 
 A TBFW head event binds:
 
 `partition, version, payloadDigest, sequence, predecessorEventDigest, requestId, requestDigest, tbaKeyId, tbaSignatureDigest, tbfwKeyId, eventDigest`.
+
+The event digest is exactly:
+
+`SHA-256(UTF8("MBREG1-TBFW-EVENT-V1") || 0x00 || JCS(eventWithoutEventDigestAndTbfwSignature))`
+
+The object hashed contains exactly the event fields listed above except `eventDigest` and `tbfwSignature`. The TBFW event signer signs:
+
+`UTF8("MBREG1-TBFW-EVENT-SIGNATURE-V1") || 0x00 || JCS(eventIncludingEventDigest)`
+
+The detached signature metadata is stored in the event field `tbfwSignature` and is added only after the event digest is calculated; it is not included in the event-digest preimage. It has exactly `keyId`, `algorithm`, and `signature`; `algorithm` is exactly `Ed25519`, `keyId` MUST equal the event's `tbfwKeyId` and the independently pinned TBFW event-signing key ID, and `signature` is canonical unpadded Base64URL for exactly 64 bytes. The TBFW event-signing key ID and public key are pinned independently of TBA and the monitor quorum. A signer result with an unknown key ID, algorithm, field, or malformed signature MUST be rejected before the TBFW store CAS. `tbaSignatureDigest` is SHA-256 over the decoded 64-byte detached TBA signature, not over the envelope or its Base64URL text. The TBA key ID is the independently pinned key identity used to verify the envelope; it is not supplied by the candidate.
 
 The external monitor quorum signs or otherwise cryptographically attests a checkpoint that binds the TBFW event digest, sequence, exact partition, and monitor-policy version. The verifier MUST pin the monitor trust configuration independently of both TBA and TBFW.
 
@@ -105,6 +130,8 @@ Performs these steps in order:
 10. Obtain an independent monitor-quorum checkpoint for that event.
 11. Mark the event `WITNESSED` only after the exact external checkpoint is verified and durably associated with the event.
 12. Return the signed receipt and verified current head.
+13. After the witness receipt is durably attached, re-read the current head and independent checkpoint. If a newer witnessed head has already superseded this event, return `COMMITTED_SUPERSEDED` with the original event receipt and the separately verified newer current head. The adapter MUST NOT return `ACCEPTED` while presenting a newer head as though it were the request's own event.
+14. The durable pending record MUST retain the exact predecessor head and predecessor checkpoint-proof digest. On retry, if the independent monitor still reports that predecessor, publish the exact pending event. If the monitor has already committed the exact pending event but local witness finalization was interrupted, `readCheckpoint` MUST return the proof object; verify the TBFW event signature and monitor proof, then idempotently finalize the local witnessed marker. If the monitor reports neither the exact predecessor nor the exact pending event, freeze with `DIVERGENCE`; do not republish a different event or infer success.
 
 No invalid, stale, unauthorized, equivocal, or uncertain candidate may mutate the authoritative version floor.
 
@@ -175,12 +202,17 @@ The A/B adapters MUST preserve these classifications:
 | `VERSION_ROLLBACK` | Candidate version below head | 0 |
 | `VERSION_EQUIVOCATION` | Same version, different digest | 0; freeze |
 | `CAS_CONFLICT` | Expected head lost a race | 0 for losing request |
+| `CAS_CONFLICT_ONE_WINNER` | Concurrent race aggregate: exactly one candidate wins and the loser is classified `CAS_CONFLICT` | 1 logical event |
 | `REQUEST_ID_COLLISION` | Same request ID, changed request bytes | 0 |
 | `FLOOR_UNAVAILABLE` | No current independent proof | 0 |
 | `ROLLBACK_DETECTED` | Local state behind independent checkpoint | 0; freeze |
 | `DIVERGENCE` | TBFW, monitor, or Registry Witness evidence disagrees | 0; freeze |
 | `REVOKED_KEY_REJECTED` | Bundle attempts to restore a revoked key | 0 |
 | `FRESHNESS_PROOF_UNAVAILABLE` | Independent monitor quorum cannot prove current head | 0; freeze |
+| `INDEPENDENCE_GATE_FAILED` | TBA, TBFW, or monitor administrative/credential boundaries are not independent | 0 |
+| `RECOVERY_DECREMENT_REJECTED` | Recovery attempts to reduce the version or sequence floor | 0; freeze |
+| `EXACT_HEAD_BINDING_REQUIRED` | Rotation reference does not bind the exact verified TBFW head | 0 |
+| `UNKNOWN` | Current head or required evidence is unavailable or unverifiable | 0; no authorization |
 
 Classification names are protocol data and MUST be identical across Python and JavaScript. An adapter MUST NOT collapse `UNKNOWN`, `ROLLBACK_DETECTED`, `VERSION_EQUIVOCATION`, and `CAS_CONFLICT` into one generic error.
 
@@ -209,6 +241,9 @@ Global invariants:
 7. External monitor proofs must survive rollback of TBFW local state.
 8. The same canonical fixture MUST be executed by both language adapters.
 9. Test doubles prove only adapter/state-machine behavior, not provider-level restore resistance.
+10. A local event without a verified external checkpoint is COMMITTED_UNWITNESSED, write-frozen, and never returned as a verified current head.
+11. Equal-version/equal-digest is read-only IDEMPOTENT; same request ID with changed bytes is REQUEST_ID_COLLISION.
+12. A committed request retried after a newer head returns its original immutable receipt as COMMITTED_SUPERSEDED, never as the current head.
 
 ## 9. Integration sequence and gates
 
