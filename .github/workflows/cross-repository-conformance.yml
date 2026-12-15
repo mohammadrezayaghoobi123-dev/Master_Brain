@@ -35,20 +35,15 @@ jobs:
         with:
           path: master-brain
 
-      - name: Require read-only cross-repository credential
-        env:
-          CROSS_REPO_READ_TOKEN: ${{ secrets.CROSS_REPO_READ_TOKEN }}
-        run: |
-          if [ -z "$CROSS_REPO_READ_TOKEN" ]; then
-            echo "::error::CROSS_REPO_READ_TOKEN is required to read the private Security Engine repository."
-            exit 1
-          fi
-
       - name: Verify read access to private Security Engine repository
         env:
           CROSS_REPO_READ_TOKEN: ${{ secrets.CROSS_REPO_READ_TOKEN }}
         run: |
           set +x
+          if [ -z "$CROSS_REPO_READ_TOKEN" ]; then
+            echo "::error::CROSS_REPO_READ_TOKEN is missing or empty; configure a fine-grained read-only credential for the private Security Engine repository."
+            exit 1
+          fi
           status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
             --header "Accept: application/vnd.github+json" \
             --header "Authorization: Bearer ${CROSS_REPO_READ_TOKEN}" \
