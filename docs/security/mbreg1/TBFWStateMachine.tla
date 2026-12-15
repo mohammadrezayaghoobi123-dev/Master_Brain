@@ -56,7 +56,7 @@ NoCommitAudit == [expectedHead |-> GenesisHead(DefaultPartition), expectedProof 
 
 OperationKind == [op \in OperationIds |->
  IF op \in {"rotationBad", "rotationGood"} THEN "ROTATE"
- ELSE IF op \in {"recoveryDecrement", "recoveryIncrease"} THEN "RECOVERY" ELSE "ADVANCE"]
+ ELSE IF op \in {"recoveryDecrement", "recoveryIncrease", "recoveryIdempotent"} THEN "RECOVERY" ELSE "ADVANCE"]
 OperationPartition == [op \in OperationIds |->
  IF op \in {"scopeBad", "floorUnavailable"} THEN "p2" ELSE "p1"]
 RequestIdFor == [op \in OperationIds |->
@@ -85,7 +85,7 @@ CandidateVersionFor == [op \in OperationIds |->
  ELSE IF op = "collision1" THEN 9
  ELSE IF op \in {"rollback", "recoveryDecrement"} THEN 6 ELSE 7]
 CandidateDigestFor == [op \in OperationIds |->
- IF op = "equalSame" THEN "d0" ELSE IF op \in {"advance2", "collision1"} THEN "d2" ELSE "d1"]
+ IF op \in {"equalSame", "recoveryIdempotent"} THEN "d0" ELSE IF op \in {"advance2", "collision1"} THEN "d2" ELSE "d1"]
 AuthorityPinnedFor == [op \in OperationIds |-> op # "authorityBad"]
 SignatureValidFor == [op \in OperationIds |-> op # "signatureBad"]
 ScopeValidFor == [op \in OperationIds |-> op # "scopeBad"]
@@ -537,6 +537,13 @@ RecoveryNonDecrement == \A op \in OperationIds :
  outcome[op] = "RECOVERY_DECREMENT_REJECTED" =>
  /\ mutationCount[op] = 0
  /\ freeze[OperationPartition[op]] = "FROZEN_RECOVERY_INTEGRITY"
+RecoveryExactReplaySafety == \A op \in OperationIds :
+ (OperationKind[op] = "RECOVERY" /\
+  CandidateVersionFor[op] = head[OperationPartition[op]].version /\
+  CandidateDigestFor[op] = head[OperationPartition[op]].payloadDigest) =>
+ /\ outcome[op] \in {"NOT_SUBMITTED", "PENDING", "IDEMPOTENT"}
+ /\ (outcome[op] = "IDEMPOTENT" =>
+     freeze[OperationPartition[op]] = "OPEN" /\ mutationCount[op] = 0)
 \* S-16 RevokedKeyNoMutation
 RevokedKeyNoMutation == \A op \in OperationIds :
  (CandidateKeyIdFor[op] \in RevokedKeys \/ CandidateKeyStatusFor[op] = "REVOKED")
