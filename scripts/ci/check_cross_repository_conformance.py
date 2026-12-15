@@ -118,8 +118,12 @@ def _validate_sha(value: Any, label: str) -> str:
 def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
     """Verify every pinned checkout, file object ID, and byte-equivalence group."""
     manifest = _load_json(manifest_path)
-    if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
-        raise ConformanceError("manifest schema_version must be 1")
+    if (
+        not isinstance(manifest, dict)
+        or type(manifest.get("schema_version")) is not int
+        or manifest["schema_version"] != 1
+    ):
+        raise ConformanceError("manifest schema_version must be integer 1")
 
     sources = manifest.get("sources")
     groups = manifest.get("equivalence_groups")
@@ -254,7 +258,7 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
                 )
 
         protocol = group.get("protocol")
-        if not isinstance(protocol, str) or not protocol:
+        if not isinstance(protocol, str) or not protocol.strip():
             raise ConformanceError(
                 f"equivalence group {group_id} requires a non-empty protocol identifier"
             )
