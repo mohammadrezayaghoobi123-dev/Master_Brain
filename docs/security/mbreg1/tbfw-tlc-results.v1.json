@@ -147,7 +147,7 @@
     {
       "id": "MC-ROOT-ACTIVATION",
       "path": "docs/security/mbreg1/tbfw-state-machine-activation.v1.cfg",
-      "git_blob_sha": "4a381727580734357f5fcbf1efc3a8b1a4c274d3",
+      "git_blob_sha": "884addf048aa6468e4b4b548f5ce310a207959e8",
       "status": "PROVEN_WITHIN_MODEL",
       "states_generated": 4,
       "distinct_states": 4,
