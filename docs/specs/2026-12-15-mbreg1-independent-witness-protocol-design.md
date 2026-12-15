@@ -405,6 +405,7 @@ This checkpoint records the approved vendor-neutral client implementation. It do
 - JavaScript: `Chat-gpt/cloud-engineering-connector/security-gate-http-cas-anchor.js`, implementing the corresponding `readAnchor` / `compareAndSwap` interface.
 - JavaScript tests: `cloud-engineering-connector/test/security-gate-http-cas-anchor.test.js`.
 - JavaScript public module export added in `cloud-engineering-connector/index.js`. The Worker request handler does not instantiate or call this adapter.
+- Vendor-neutral server wire contract: `docs/specs/mbreg1-http-cas-anchor-v1.openapi.yaml` (OpenAPI 3.1.0), including strong consistency, no Genesis bootstrap, mandatory conditional writes, typed status outcomes, exact schema, and strong ETag requirements.
 - This section 17 contract and its canonical-record requirement are recorded on the isolated Master_Brain design branch.
 
 ### 18.2 Client-side controls implemented
