@@ -9,7 +9,10 @@
       "files": [
         {
           "path": "cloud-engineering-connector/test-vectors/mbreg1-witness-protocol-v1.json",
-          "git_blob_sha": "4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f"
+          "git_blob_sha": "4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f",
+          "required_text": [
+            "MBREG1-WITNESS-CHECKPOINT-V1"
+          ]
         }
       ]
     },
@@ -22,6 +25,62 @@
         {
           "path": "tests/fixtures/mbreg1-witness-protocol-v1.json",
           "git_blob_sha": "4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f"
+        }
+      ]
+    },
+    {
+      "id": "mcp_hub",
+      "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+      "commit": "85b61175b039247b52a3cf76baa1a7f05b8a7fd6",
+      "checkout_dir": ".cross-repo/mcp-hub",
+      "files": [
+        {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "fc3ef923f4287dc2abed6f056f96e236d4dda3bd",
+          "required_text": [
+            "**Version:** 1.2.0",
+            "### GET /api/brain/stats",
+            "lastUpdated` is an ISO-8601 string when the BrainEntry store is non-empty and `null` when it is empty",
+            "HTTP 501",
+            "Idempotency-Key",
+            "HTTP 409"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "backend_contract",
+      "repository": "mohammadrezayaghoobi123-dev/Master_Brain",
+      "commit": "aac2aae8d038de47a43cef3777ad91d86b05c53f",
+      "checkout_dir": ".cross-repo/backend-contract",
+      "files": [
+        {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "42ed50f76086450adf0d1218e1858728930a5e62",
+          "required_text": [
+            "**Contract version:** 1.2.0",
+            "### GET /api/brain/stats",
+            "`lastUpdated`: ISO-8601 string or `null` when empty.",
+            "501",
+            "Idempotency-Key",
+            "409"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "backend_runtime",
+      "repository": "mohammadrezayaghoobi123-dev/Master_Brain",
+      "commit": "489d086d38f46165084c7b6c5bf918be83f9fa0a",
+      "checkout_dir": ".cross-repo/backend-runtime",
+      "files": [
+        {
+          "path": "infra/src/index.js",
+          "git_blob_sha": "98e2dbcd320a5280904988041971eac77b6a6a5e"
+        },
+        {
+          "path": "infra/migrations/002_brain_entries_contract.sql",
+          "git_blob_sha": "dc71907fbc5ceb18b025489339eb225f25b37032"
         }
       ]
     }
