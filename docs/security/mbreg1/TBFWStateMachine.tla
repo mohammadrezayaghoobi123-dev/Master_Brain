@@ -56,7 +56,7 @@ NoCommitAudit == [expectedHead |-> GenesisHead(DefaultPartition), expectedProof 
 
 OperationKind == [op \in OperationIds |->
  IF op \in {"rotationBad", "rotationGood"} THEN "ROTATE"
- ELSE IF op \in {"recoveryDecrement", "recoveryIncrease"} THEN "RECOVERY" ELSE "ADVANCE"]
+ ELSE IF op = "recoveryDecrement" THEN "RECOVERY" ELSE "ADVANCE"]
 OperationPartition == [op \in OperationIds |->
  IF op \in {"scopeBad", "floorUnavailable"} THEN "p2" ELSE "p1"]
 RequestIdFor == [op \in OperationIds |->
@@ -81,7 +81,7 @@ ExpectedHeadFor == [op \in OperationIds |-> GenesisHead(OperationPartition[op])]
 ExpectedProofFor == [op \in OperationIds |-> "proof0"]
 CandidateVersionFor == [op \in OperationIds |->
  IF op \in {"advance1", "advance2", "retry1", "scopeBad", "authorityBad",
- "signatureBad", "revokedKey", "independenceBad", "floorUnavailable", "recoveryIncrease"} THEN 8
+ "signatureBad", "revokedKey", "independenceBad", "floorUnavailable"} THEN 8
  ELSE IF op = "collision1" THEN 9
  ELSE IF op \in {"rollback", "recoveryDecrement"} THEN 6 ELSE 7]
 CandidateDigestFor == [op \in OperationIds |->
@@ -301,8 +301,6 @@ ApplyAdvance(op) ==
        THEN FreezeReject(op, "FRESHNESS_PROOF_UNAVAILABLE",
             IF freeze[p] = "OPEN" THEN "FROZEN_FRESHNESS_UNAVAILABLE" ELSE freeze[p])
   ELSE IF OperationKind[op] = "RECOVERY" /\ CandidateVersionFor[op] < head[p].version
-       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
-  ELSE IF OperationKind[op] = "RECOVERY"
        THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
   ELSE IF CandidateVersionFor[op] < head[p].version
        THEN Reject(op, "VERSION_ROLLBACK")
