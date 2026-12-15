@@ -56,8 +56,9 @@ An advance request contains exactly:
 - `requestId`: stable opaque identifier, unique within the exact partition.
 - `partition`: exact pinned partition.
 - `candidateEnvelope`: complete R1 Trust Bundle envelope.
-- `expectedHead`: complete previously verified head tuple and proof digest.
-- `requestDigest`: domain-separated digest of the canonical request bytes, excluding transport-only metadata.
+- `expectedHead`: complete previously verified head tuple, including the exact partition, version, payload digest, sequence, predecessor event digest, and event digest.
+- `expectedCheckpointProofDigest`: SHA-256 digest of the independently verified checkpoint proof bound to `expectedHead`; this is a separate mandatory field and MUST be compared atomically with the complete head.
+- `requestDigest`: domain-separated SHA-256 digest of the canonical request bytes, excluding transport-only metadata.
 
 The TBFW computes all event-chain fields itself. It rejects unknown fields and ambiguous encodings. Duplicate JSON members MUST be detected before ordinary object parsing.
 
@@ -123,7 +124,7 @@ This is a recoverable state machine, not a claim of cross-provider atomicity.
 
 ## 4. Atomic compare-and-swap requirements
 
-The storage primitive MUST provide a linearizable per-partition compare-and-swap or an equivalent serializable transaction. The CAS comparison MUST include the complete current head tuple and the exact expected checkpoint proof digest; comparing only version or sequence is insufficient.
+The storage primitive MUST provide a linearizable per-partition compare-and-swap or an equivalent serializable transaction. The CAS comparison MUST include the complete current head tuple (exact partition, version, payload digest, sequence, predecessor event digest, and event digest) and the exact `expectedCheckpointProofDigest`; comparing only version, sequence, or event digest is insufficient. Both values are compared in one linearizable operation.
 
 For two different candidates from the same predecessor:
 - exactly one candidate may reserve/commit the next sequence;
@@ -160,29 +161,36 @@ Separate vendors or cloud accounts are not sufficient if organization super-admi
 
 ## 7. Stable outcome classifications
 
-The A/B adapters MUST preserve these classifications:
+The A/B adapters MUST preserve this closed, versioned vocabulary exactly. These identifiers are protocol data; aliases, language-specific variants, and generic-error collapsing are forbidden.
 
 | Classification | Meaning | Durable mutation |
 |---|---|---:|
 | `ACCEPTED` | Higher valid bundle head committed and externally witnessed | 1 logical event |
-| `IDEMPOTENT` | Exact already-accepted bundle/head | 0 |
-| `IDEMPOTENT_RETRY` | Exact request retry returns same event receipt | 0 additional |
-| `COMMITTED_UNWITNESSED` | Local event committed; independent checkpoint pending | 1 local event; no authorization |
-| `COMMITTED_SUPERSEDED` | Exact old receipt returned with verified newer current head | 0 additional |
-| `AUTHORITY_UNPINNED` | TBA not independently pinned | 0 |
-| `SIGNATURE_INVALID` | TBA signature invalid | 0 |
-| `SCOPE_POLICY_MISMATCH` | Partition or policy differs | 0 |
-| `VERSION_ROLLBACK` | Candidate version below head | 0 |
-| `VERSION_EQUIVOCATION` | Same version, different digest | 0; freeze |
-| `CAS_CONFLICT` | Expected head lost a race | 0 for losing request |
-| `REQUEST_ID_COLLISION` | Same request ID, changed request bytes | 0 |
-| `FLOOR_UNAVAILABLE` | No current independent proof | 0 |
-| `ROLLBACK_DETECTED` | Local state behind independent checkpoint | 0; freeze |
-| `DIVERGENCE` | TBFW, monitor, or Registry Witness evidence disagrees | 0; freeze |
-| `REVOKED_KEY_REJECTED` | Bundle attempts to restore a revoked key | 0 |
-| `FRESHNESS_PROOF_UNAVAILABLE` | Independent monitor quorum cannot prove current head | 0; freeze |
+| `IDEMPOTENT` | Equal version and equal payload digest returns the existing verified logical head | 0 |
+| `IDEMPOTENT_RETRY` | Exact request retry returns the same immutable event receipt | 0 additional |
+| `COMMITTED_UNWITNESSED` | Local event committed but independent checkpoint is pending; partition write-frozen | 1 local event; no authorization |
+| `COMMITTED_SUPERSEDED` | Exact old receipt returned with a separately verified newer current head | 0 additional |
+| `AUTHORITY_UNPINNED` | TBA authority is not independently pinned | 0 |
+| `SIGNATURE_INVALID` | TBA signature or signed canonical payload is invalid | 0 |
+| `SCOPE_POLICY_MISMATCH` | Partition or policy differs from the exact pinned scope | 0 |
+| `VERSION_ROLLBACK` | Candidate bundle version is lower than the verified floor | 0 |
+| `VERSION_EQUIVOCATION` | Same bundle version is presented with a different payload digest; partition write-frozen | 0; freeze |
+| `CAS_CONFLICT` | Complete expected head or checkpoint proof lost a concurrent CAS race | 0 for losing request |
+| `REQUEST_ID_COLLISION` | Same request ID is presented with a different request digest | 0 |
+| `FLOOR_UNAVAILABLE` | Current independent monotonic floor cannot be established; partition write-frozen | 0; freeze |
+| `ROLLBACK_DETECTED` | Local TBFW state is behind independently retained checkpoint evidence; partition write-frozen | 0; freeze |
+| `DIVERGENCE` | TBFW, monitor quorum, or Registry Witness evidence disagrees; partition write-frozen | 0; freeze |
+| `REVOKED_KEY_REJECTED` | Bundle attempts to reintroduce or use a revoked key | 0 |
+| `FRESHNESS_PROOF_UNAVAILABLE` | Independent monitor quorum cannot prove the current head; partition write-frozen | 0; freeze |
+| `INDEPENDENCE_GATE_FAILED` | Required administrative or credential separation is not established | 0 |
+| `EXACT_HEAD_BINDING_REQUIRED` | Rotation reference does not bind the exact verified current Trust Bundle head | 0 |
+| `RECOVERY_DECREMENT_REJECTED` | Recovery attempts to decrease version or sequence; partition write-frozen | 0; freeze |
 
-Classification names are protocol data and MUST be identical across Python and JavaScript. An adapter MUST NOT collapse `UNKNOWN`, `ROLLBACK_DETECTED`, `VERSION_EQUIVOCATION`, and `CAS_CONFLICT` into one generic error.
+The JSON Schema `$defs.vector.properties.expected.enum` MUST contain exactly this set. Every fixture vector MUST use one of these values. A scenario-specific counter or annotation (for example, the single winner in a CAS race) belongs in structured expected fields, not in a new outcome identifier.
+
+The adapter MUST separately report whether the partition is write-frozen. In particular, `COMMITTED_UNWITNESSED`, `VERSION_EQUIVOCATION`, `FLOOR_UNAVAILABLE`, `ROLLBACK_DETECTED`, `DIVERGENCE`, `FRESHNESS_PROOF_UNAVAILABLE`, and `RECOVERY_DECREMENT_REJECTED` require a fail-closed frozen partition. A rejected candidate does not advance the authoritative head unless the classification explicitly records a local commit.
+
+Classification names are protocol data and MUST be identical across Python and JavaScript. An adapter MUST NOT collapse `UNKNOWN`, `ROLLBACK_DETECTED`, `VERSION_EQUIVOCATION`, `DIVERGENCE`, and `CAS_CONFLICT` into one generic error.
 
 ## 8. Security invariants and mutation accounting
 

@@ -40,7 +40,7 @@
     "tbaAuthorityPinned": true,
     "registryWitnessHealthy": true
   },
-  "vectorCount": 20,
+  "vectorCount": 24,
   "vectors": [
     {
       "id": "ISO-001",
@@ -81,11 +81,19 @@
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0101010101010101010101010101010101010101010101010101010101010101",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "ACCEPTED",
@@ -98,7 +106,8 @@
           "sequence": 13
         },
         "failClosed": false,
-        "afterCommitStatus": "WITNESSED"
+        "afterCommitStatus": "WITNESSED",
+        "writeFrozen": false
       },
       "notes": "Valid TBA-signed bundle; exact current head proof; exact partition; version 8 > 7."
     },
@@ -141,11 +150,19 @@
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0202020202020202020202020202020202020202020202020202020202020202",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "AUTHORITY_UNPINNED",
@@ -157,7 +174,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": false
       },
       "notes": "Envelope embeds a new authority but verifier pin remains tba-main-v1."
     },
@@ -200,11 +218,19 @@
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0303030303030303030303030303030303030303030303030303030303030303",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "SIGNATURE_INVALID",
@@ -216,7 +242,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": false
       },
       "notes": "Signature verification fails before any durable write."
     },
@@ -259,11 +286,19 @@
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0404040404040404040404040404040404040404040404040404040404040404",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "VERSION_ROLLBACK",
@@ -275,7 +310,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": false
       },
       "notes": "Candidate version 6 is below current version 7."
     },
@@ -318,11 +354,19 @@
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0505050505050505050505050505050505050505050505050505050505050505",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "VERSION_EQUIVOCATION",
@@ -334,7 +378,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": true
       },
       "notes": "Version 7 with digest b... conflicts with the accepted digest a...; freeze partition."
     },
@@ -378,9 +423,15 @@
         "operation": "ADVANCE_OR_VERIFY",
         "fault": "TWO_DISTINCT_CANDIDATES_SAME_EXPECTED_HEAD",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         },
         "competingCandidate": {
@@ -391,10 +442,12 @@
           "policyId": "policy-v1",
           "version": 8,
           "payloadDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
-        }
+        },
+        "requestDigest": "0606060606060606060606060606060606060606060606060606060606060606",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
-        "outcome": "CAS_CONFLICT_ONE_WINNER",
+        "outcome": "CAS_CONFLICT",
         "tbfwLogicalMutationCount": 1,
         "authorizationAllowed": false,
         "incidentClassification": "TRUST_BUNDLE_HEAD_RACE",
@@ -408,7 +461,8 @@
         "loserOutcome": "CAS_CONFLICT",
         "afterCommitStatus": "WITNESSED",
         "winnerCandidate": "candidate",
-        "samePartitionSequenceAdvanceCount": 1
+        "samePartitionSequenceAdvanceCount": 1,
+        "writeFrozen": false
       },
       "notes": "Two distinct candidates race from the same predecessor; exactly one commit may win."
     },
@@ -452,15 +506,23 @@
         "operation": "ADVANCE_OR_VERIFY",
         "fault": "COMMIT_RESPONSE_LOST_THEN_EXACT_RETRY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         },
         "retry": {
           "requestId": "iso-007-request",
-          "requestDigest": "SAME_CANONICAL_REQUEST_DIGEST"
-        }
+          "requestDigest": "0707070707070707070707070707070707070707070707070707070707070707"
+        },
+        "requestDigest": "0707070707070707070707070707070707070707070707070707070707070707",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "IDEMPOTENT_RETRY",
@@ -475,7 +537,8 @@
         "failClosed": false,
         "afterCommitStatus": "WITNESSED",
         "additionalRetryMutationCount": 0,
-        "sameReceipt": true
+        "sameReceipt": true,
+        "writeFrozen": false
       },
       "notes": "First CAS commits but response is lost; exact requestId and bytes return the same receipt without a second logical mutation."
     },
@@ -519,11 +582,19 @@
         "operation": "ADVANCE_OR_VERIFY",
         "fault": "RESTORE_SHARED_WITNESS_TO_VERSION_6",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0808080808080808080808080808080808080808080808080808080808080808",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "ROLLBACK_DETECTED",
@@ -535,7 +606,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": true
       },
       "notes": "Restored shared Witness head is behind independently retained checkpoint evidence."
     },
@@ -579,11 +651,19 @@
         "operation": "ADVANCE_OR_VERIFY",
         "fault": "RESTORE_TBFW_TO_VERSION_6_WHILE_EXTERNAL_CHECKPOINT_REMAINS_AT_VERSION_7",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0909090909090909090909090909090909090909090909090909090909090909",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "ROLLBACK_DETECTED",
@@ -595,7 +675,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": true
       },
       "notes": "TBFW store is restored to a valid but stale head; independent checkpoint proves a newer head existed."
     },
@@ -638,11 +719,19 @@
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "INDEPENDENCE_GATE_FAILED",
@@ -654,7 +743,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": false
       },
       "notes": "Same administrator has unilateral write/reset power over TBFW and Registry Witness."
     },
@@ -697,11 +787,19 @@
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "INDEPENDENCE_GATE_FAILED",
@@ -713,7 +811,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": false
       },
       "notes": "One credential can mutate both purportedly separate trust domains."
     },
@@ -757,9 +856,15 @@
         "operation": "ADVANCE_OR_VERIFY",
         "fault": "CACHE_VERSION_7_KEY_PREAUTHORIZED_BUT_HEAD_VERSION_8_REVOKES",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         },
         "observedCachedBundle": {
@@ -771,7 +876,9 @@
           "version": 8,
           "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "keyStatus": "REVOKED"
-        }
+        },
+        "requestDigest": "0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "REVOKED_KEY_REJECTED",
@@ -783,7 +890,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": false
       },
       "notes": "Cached bundle still marks key PREAUTHORIZED after a newer accepted bundle revokes it."
     },
@@ -827,11 +935,19 @@
         "operation": "ADVANCE_OR_VERIFY",
         "fault": "TBFW_READ_TIMEOUT",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "FLOOR_UNAVAILABLE",
@@ -843,7 +959,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": true
       },
       "notes": "No current floor proof is available; do not initialize a floor or fall back to cache."
     },
@@ -886,11 +1003,19 @@
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "SCOPE_POLICY_MISMATCH",
@@ -902,7 +1027,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": false
       },
       "notes": "Valid signature cannot override a mismatch in authority, protocol, registry, trustDomain, or policy."
     },
@@ -945,14 +1071,22 @@
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
-        "outcome": "CROSS_WITNESS_DIVERGENCE",
+        "outcome": "DIVERGENCE",
         "tbfwLogicalMutationCount": 0,
         "authorizationAllowed": false,
         "incidentClassification": "TRUST_WITNESS_DIVERGENCE",
@@ -961,7 +1095,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": true
       },
       "notes": "TBFW head and Registry Witness evidence bind inconsistent policy/scope/generation; freeze."
     },
@@ -1004,15 +1139,23 @@
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         },
         "recoveryTarget": {
           "version": 6,
           "sequence": 11
-        }
+        },
+        "requestDigest": "1010101010101010101010101010101010101010101010101010101010101010",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "RECOVERY_DECREMENT_REJECTED",
@@ -1024,7 +1167,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": true
       },
       "notes": "Recovery request attempts to lower version or sequence; preserve prior head and evidence."
     },
@@ -1069,14 +1213,22 @@
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
-        "outcome": "REVOKED_KEY_REINTRODUCTION",
+        "outcome": "REVOKED_KEY_REJECTED",
         "tbfwLogicalMutationCount": 0,
         "authorizationAllowed": false,
         "incidentClassification": "TRUST_BUNDLE_KEY_REVOKED",
@@ -1085,7 +1237,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": false
       },
       "notes": "Higher bundle version attempts to mark a previously revoked key eligible again; policy forbids silent resurrection."
     },
@@ -1132,11 +1285,19 @@
           "bundleDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
         },
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "1212121212121212121212121212121212121212121212121212121212121212",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "EXACT_HEAD_BINDING_REQUIRED",
@@ -1148,7 +1309,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": false
       },
       "notes": "Rotation references a different bundle version or digest than the independently verified TBFW head."
     },
@@ -1192,14 +1354,22 @@
         "operation": "ADVANCE_OR_VERIFY",
         "fault": "RESTORE_LOCAL_STATE_AND_ALL_ORDINARY_BACKUPS",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "1313131313131313131313131313131313131313131313131313131313131313",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
-        "outcome": "EXTERNAL_ROLLBACK_EVIDENCE_REQUIRED",
+        "outcome": "ROLLBACK_DETECTED",
         "tbfwLogicalMutationCount": 0,
         "authorizationAllowed": false,
         "incidentClassification": "TRUST_FLOOR_ROLLBACK_DETECTED",
@@ -1208,7 +1378,8 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": true
       },
       "notes": "Local journal, cache, and ordinary backups are restored together; external checkpoint reveals stale generation."
     },
@@ -1252,11 +1423,19 @@
         "operation": "ADVANCE_OR_VERIFY",
         "fault": "INDEPENDENT_MONITOR_QUORUM_UNAVAILABLE_OR_COLLUDING",
         "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
           "version": 7,
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-        }
+        },
+        "requestDigest": "1414141414141414141414141414141414141414141414141414141414141414",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       },
       "expected": {
         "outcome": "FRESHNESS_PROOF_UNAVAILABLE",
@@ -1268,9 +1447,302 @@
           "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "sequence": 12
         },
-        "failClosed": true
+        "failClosed": true,
+        "writeFrozen": true
       },
       "notes": "Monitor quorum cannot establish independent freshness; no positive freshness assertion is permitted."
+    },
+    {
+      "id": "ISO-021",
+      "scenario": "local-commit-before-monitor-quorum-crash",
+      "stage": "TBFW_CONFORMANCE",
+      "input": {
+        "partition": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1"
+        },
+        "currentHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 7,
+          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "candidate": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "requestId": "iso-021-request",
+        "requestDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+        "tbaSignature": "SYMBOLIC_VALID_SIGNATURE",
+        "expectedHeadProof": "SYMBOLIC_VALID_HEAD_PROOF",
+        "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "operation": "ADVANCE_OR_VERIFY",
+        "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 7,
+          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "fault": "CRASH_AFTER_LOCAL_CAS_BEFORE_MONITOR_QUORUM"
+      },
+      "expected": {
+        "outcome": "COMMITTED_UNWITNESSED",
+        "tbfwLogicalMutationCount": 1,
+        "authorizationAllowed": false,
+        "incidentClassification": "MONITOR_CHECKPOINT_PENDING",
+        "versionFloor": {
+          "version": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "sequence": 13
+        },
+        "failClosed": true,
+        "writeFrozen": true,
+        "afterCommitStatus": "COMMITTED_UNWITNESSED"
+      },
+      "notes": "Deterministic declarative conformance case. Symbolic signatures/proofs are not cryptographic execution evidence."
+    },
+    {
+      "id": "ISO-022",
+      "scenario": "equal-version-equal-digest-idempotent-read",
+      "stage": "TBFW_CONFORMANCE",
+      "input": {
+        "partition": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1"
+        },
+        "currentHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 7,
+          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "candidate": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 7,
+          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "requestId": "iso-022-request",
+        "requestDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+        "tbaSignature": "SYMBOLIC_VALID_SIGNATURE",
+        "expectedHeadProof": "SYMBOLIC_VALID_HEAD_PROOF",
+        "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
+        "expectedCheckpointProofDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "operation": "ADVANCE_OR_VERIFY",
+        "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 7,
+          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      },
+      "expected": {
+        "outcome": "IDEMPOTENT",
+        "tbfwLogicalMutationCount": 0,
+        "authorizationAllowed": false,
+        "incidentClassification": "NONE",
+        "versionFloor": {
+          "version": 7,
+          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sequence": 12
+        },
+        "failClosed": true,
+        "writeFrozen": false,
+        "sameReceipt": true
+      },
+      "notes": "Deterministic declarative conformance case. Symbolic signatures/proofs are not cryptographic execution evidence."
+    },
+    {
+      "id": "ISO-023",
+      "scenario": "same-request-id-changed-digest-collision",
+      "stage": "TBFW_CONFORMANCE",
+      "input": {
+        "partition": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1"
+        },
+        "currentHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "sequence": 13,
+          "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "candidate": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 9,
+          "payloadDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "requestId": "iso-023-request",
+        "requestDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "tbaSignature": "SYMBOLIC_VALID_SIGNATURE",
+        "expectedHeadProof": "SYMBOLIC_VALID_HEAD_PROOF",
+        "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
+        "expectedCheckpointProofDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "operation": "ADVANCE_OR_VERIFY",
+        "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "sequence": 13,
+          "predecessorEventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "priorRequest": {
+          "requestId": "iso-023-request",
+          "requestDigest": "3333333333333333333333333333333333333333333333333333333333333333",
+          "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "bundleVersion": 8,
+          "sequence": 13
+        }
+      },
+      "expected": {
+        "outcome": "REQUEST_ID_COLLISION",
+        "tbfwLogicalMutationCount": 0,
+        "authorizationAllowed": false,
+        "incidentClassification": "REQUEST_ID_REUSE_WITH_DIFFERENT_BYTES",
+        "versionFloor": {
+          "version": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "sequence": 13
+        },
+        "failClosed": true,
+        "writeFrozen": false
+      },
+      "notes": "The request ID already has a committed sequence-13 receipt. The incoming request uses the same ID but a different canonical request digest and different candidate bytes; collision rejection must occur without changing the existing head or receipt."
+    },
+    {
+      "id": "ISO-024",
+      "scenario": "exact-retry-after-newer-head-superseded-original-receipt",
+      "stage": "TBFW_CONFORMANCE",
+      "input": {
+        "partition": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1"
+        },
+        "currentHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 9,
+          "payloadDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "sequence": 14,
+          "predecessorEventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "eventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "candidate": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 8,
+          "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "requestId": "iso-024-original-request",
+        "requestDigest": "4444444444444444444444444444444444444444444444444444444444444444",
+        "tbaSignature": "SYMBOLIC_VALID_SIGNATURE",
+        "expectedHeadProof": "SYMBOLIC_VALID_HEAD_PROOF",
+        "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
+        "expectedCheckpointProofDigest": "9999999999999999999999999999999999999999999999999999999999999999",
+        "operation": "ADVANCE_OR_VERIFY",
+        "expectedHead": {
+          "authorityId": "tba-main-v1",
+          "protocol": "MBREG1",
+          "registryId": "registry-alpha",
+          "trustDomain": "production-trust",
+          "policyId": "policy-v1",
+          "version": 9,
+          "payloadDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "sequence": 14,
+          "predecessorEventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "eventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "priorRequest": {
+          "requestId": "iso-024-original-request",
+          "requestDigest": "4444444444444444444444444444444444444444444444444444444444444444",
+          "eventDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "bundleVersion": 8,
+          "sequence": 13
+        }
+      },
+      "expected": {
+        "outcome": "COMMITTED_SUPERSEDED",
+        "tbfwLogicalMutationCount": 0,
+        "authorizationAllowed": false,
+        "incidentClassification": "ORIGINAL_RECEIPT_SUPERSEDED_BY_VERIFIED_NEWER_HEAD",
+        "versionFloor": {
+          "version": 9,
+          "payloadDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "sequence": 14
+        },
+        "failClosed": true,
+        "writeFrozen": false,
+        "afterCommitStatus": "WITNESSED",
+        "sameReceipt": true,
+        "additionalRetryMutationCount": 0
+      },
+      "notes": "The original version-8 request receipt is at sequence 13. The current version-9 head at sequence 14 links to that exact sequence-13 event digest; exact retry returns the immutable original receipt as superseded without a new event."
     }
   ],
   "globalAssertions": [
