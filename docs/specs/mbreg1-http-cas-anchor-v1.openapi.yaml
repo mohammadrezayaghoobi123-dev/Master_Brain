@@ -78,7 +78,7 @@ paths:
           description: Strong ETag returned by the immediately preceding GET.
           schema:
             type: string
-            pattern: '^"[\\x21\\x23-\\x7e\\x80-\\xff]+"
+            pattern: '^"[\x21\x23-\x7e\x80-\xff]+"$'
       requestBody:
         required: true
         content:
