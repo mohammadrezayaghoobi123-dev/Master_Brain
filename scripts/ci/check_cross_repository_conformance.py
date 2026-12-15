@@ -13,8 +13,8 @@ import hashlib
 import json
 import re
 import sys
-from pathlib import Path
-from urllib.parse import urlparse, PurePosixPath
+from pathlib import Path, PurePosixPath
+from urllib.parse import urlparse
 from typing import Any
 
 
