@@ -12,7 +12,7 @@ from scripts.ci.check_cross_repository_conformance import (
 
 
 def git_blob_sha(data: bytes) -> str:
-    header = b"blob " + str(len(data)).encode("ascii") + b"\\0"
+    header = b"blob " + str(len(data)).encode("ascii") + b"\0"
     return hashlib.sha1(header + data).hexdigest()
 
 
@@ -35,7 +35,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        self.protocol = b'{"protocol":"MBREG1-WITNESS-CHECKPOINT-V1","domainSeparatorHex":"00"}\\n'
+        self.protocol = b'{"protocol":"MBREG1-WITNESS-CHECKPOINT-V1","domainSeparatorHex":"00"}\n'
         self.chat_dir, self.chat_commit = make_repo(
             self.root, "chat", "vectors/protocol.json", self.protocol
         )
@@ -101,7 +101,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             verify_manifest(self.manifest_path, self.root)
 
     def test_rejects_semantically_different_protocol_vectors(self) -> None:
-        changed = b'{"protocol":"MBREG1-WITNESS-CHECKPOINT-V2"}\\n'
+        changed = b'{"protocol":"MBREG1-WITNESS-CHECKPOINT-V2"}\n'
         target = self.security_dir / "fixtures/protocol.json"
         target.write_bytes(changed)
         subprocess.run(["git", "-C", str(self.security_dir), "add", "fixtures/protocol.json"], check=True)
