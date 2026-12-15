@@ -6,7 +6,7 @@ CONSTANTS
     Partitions, OperationIds, RequestIds, PayloadDigests, RequestDigests,
     EventDigests, ProofDigests, MonitorMembers, CandidateKeyIds,
     QuorumSize, MaxFaults, ChosenMonitorQuorum, RevokedKeys,
-    MonitorAvailable, WitnessAvailable, ActivationAuthorization
+    MonitorAvailable, WitnessAvailable, ActivationAuthorizedPartitions
 
 NoOp == "NO_OP"
 
@@ -198,7 +198,7 @@ TypeOK ==
  /\ \A p \in Partitions : rotationAdmission[p] \in RotationAdmissionType
  /\ rootActivated \in [Partitions -> BOOLEAN]
  /\ rootActivationEvidence \in [Partitions -> RotationAdmissionType]
- /\ ActivationAuthorization \in [Partitions -> BOOLEAN]
+ /\ ActivationAuthorizedPartitions \subseteq Partitions
  /\ pending \subseteq OperationIds
  /\ outcome \in [OperationIds -> OutcomeValues]
  /\ mutationCount \in [OperationIds -> {0, 1}]
@@ -456,7 +456,7 @@ InjectDivergence(p) ==
 ActivateRoot(p) ==
  /\ p \in Partitions
  /\ ~rootActivated[p]
- /\ ActivationAuthorization[p]
+ /\ p \in ActivationAuthorizedPartitions
  /\ rotationAdmission[p] # NoRotationAdmission
  /\ rotationAllowed[p]
  /\ rotationAdmission[p].bundleVersion = head[p].version
@@ -608,7 +608,7 @@ RotationBindingExact == \A p \in Partitions :
  /\ rotationAllowed[p]
 \* S-19 RootActivationRequiresExplicitAuthorization
 RootActivationRequiresExplicitAuthorization == \A p \in Partitions : rootActivated[p] =>
- /\ ActivationAuthorization[p]
+ /\ ActivationAuthorizedPartitions[p]
  /\ rootActivationEvidence[p] # NoRotationAdmission
  /\ rootActivationEvidence[p].bundleVersion > 0
  /\ rootActivationEvidence[p].bundleDigest \in PayloadDigests
