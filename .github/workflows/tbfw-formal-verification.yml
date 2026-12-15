@@ -70,6 +70,11 @@ jobs:
           TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
         run: |
           scripts/ci/run_tbfw_tlc.sh docs/security/mbreg1/TBFWStateMachine.tla docs/security/mbreg1/tbfw-state-machine-recovery.v1.cfg
+      - name: Run exact recovery idempotency safety model
+        env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
+        run: |
+          scripts/ci/run_tbfw_tlc.sh docs/security/mbreg1/TBFWStateMachine.tla docs/security/mbreg1/tbfw-state-machine-recovery-idempotency.v1.cfg
       - name: Run conditional liveness model
         env:
           TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar

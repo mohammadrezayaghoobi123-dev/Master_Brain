@@ -56,13 +56,13 @@ NoCommitAudit == [expectedHead |-> GenesisHead(DefaultPartition), expectedProof 
 
 OperationKind == [op \in OperationIds |->
  IF op \in {"rotationBad", "rotationGood"} THEN "ROTATE"
- ELSE IF op = "recoveryDecrement" THEN "RECOVERY" ELSE "ADVANCE"]
+ ELSE IF op \in {"recoveryDecrement", "recoveryIncrease", "recoveryIdempotent"} THEN "RECOVERY" ELSE "ADVANCE"]
 OperationPartition == [op \in OperationIds |->
  IF op \in {"scopeBad", "floorUnavailable"} THEN "p2" ELSE "p1"]
 RequestIdFor == [op \in OperationIds |->
  IF op \in {"advance1", "retry1", "collision1"} THEN "req1"
  ELSE IF op \in {"rotationBad", "rotationGood", "floorUnavailable"} THEN "req3"
- ELSE "req2"]
+ ELSE IF op = "recoveryIdempotent" THEN "req3" ELSE "req2"]
 RequestDigestFor == [op \in OperationIds |->
  CASE op = "advance1" -> "rd1"
  [] op = "advance2" -> "rd2"
@@ -81,11 +81,11 @@ ExpectedHeadFor == [op \in OperationIds |-> GenesisHead(OperationPartition[op])]
 ExpectedProofFor == [op \in OperationIds |-> "proof0"]
 CandidateVersionFor == [op \in OperationIds |->
  IF op \in {"advance1", "advance2", "retry1", "scopeBad", "authorityBad",
- "signatureBad", "revokedKey", "independenceBad", "floorUnavailable"} THEN 8
+ "signatureBad", "revokedKey", "independenceBad", "floorUnavailable", "recoveryIncrease"} THEN 8
  ELSE IF op = "collision1" THEN 9
  ELSE IF op \in {"rollback", "recoveryDecrement"} THEN 6 ELSE 7]
 CandidateDigestFor == [op \in OperationIds |->
- IF op = "equalSame" THEN "d0" ELSE IF op \in {"advance2", "collision1"} THEN "d2" ELSE "d1"]
+ IF op \in {"equalSame", "recoveryIdempotent"} THEN "d0" ELSE IF op \in {"advance2", "collision1"} THEN "d2" ELSE "d1"]
 AuthorityPinnedFor == [op \in OperationIds |-> op # "authorityBad"]
 SignatureValidFor == [op \in OperationIds |-> op # "signatureBad"]
 ScopeValidFor == [op \in OperationIds |-> op # "scopeBad"]
@@ -300,14 +300,14 @@ ApplyAdvance(op) ==
   ELSE IF monitorCheckpoint[p].head # head[p] \/ witnessHead[p] # head[p] \/ freeze[p] # "OPEN"
        THEN FreezeReject(op, "FRESHNESS_PROOF_UNAVAILABLE",
             IF freeze[p] = "OPEN" THEN "FROZEN_FRESHNESS_UNAVAILABLE" ELSE freeze[p])
-  ELSE IF OperationKind[op] = "RECOVERY" /\ CandidateVersionFor[op] < head[p].version
-       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
-  ELSE IF CandidateVersionFor[op] < head[p].version
-       THEN Reject(op, "VERSION_ROLLBACK")
   ELSE IF CandidateVersionFor[op] = head[p].version /\ CandidateDigestFor[op] = head[p].payloadDigest
        THEN Reject(op, "IDEMPOTENT")
   ELSE IF CandidateVersionFor[op] = head[p].version /\ CandidateDigestFor[op] # head[p].payloadDigest
        THEN FreezeReject(op, "VERSION_EQUIVOCATION", "FROZEN_EQUIVOCATION")
+  ELSE IF OperationKind[op] = "RECOVERY" /\ CandidateVersionFor[op] # head[p].version
+       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
+  ELSE IF CandidateVersionFor[op] < head[p].version
+       THEN Reject(op, "VERSION_ROLLBACK")
   ELSE IF CandidateVersionFor[op] > head[p].version /\ OperationKind[op] = "ADVANCE"
        THEN LocalCommit(op)
   ELSE Reject(op, "RECOVERY_DECREMENT_REJECTED")
@@ -535,6 +535,19 @@ RecoveryNonDecrement == \A op \in OperationIds :
  outcome[op] = "RECOVERY_DECREMENT_REJECTED" =>
  /\ mutationCount[op] = 0
  /\ freeze[OperationPartition[op]] = "FROZEN_RECOVERY_INTEGRITY"
+RecoveryVersionChangeFrozen == \A op \in OperationIds :
+ (OperationKind[op] = "RECOVERY" /\
+  CandidateVersionFor[op] # ExpectedHeadFor[op].version /\
+  outcome[op] \in {"VERSION_ROLLBACK", "RECOVERY_DECREMENT_REJECTED"}) =>
+ /\ mutationCount[op] = 0
+ /\ freeze[OperationPartition[op]] = "FROZEN_RECOVERY_INTEGRITY"
+RecoveryExactReplaySafety == \A op \in OperationIds :
+ (OperationKind[op] = "RECOVERY" /\
+  CandidateVersionFor[op] = head[OperationPartition[op]].version /\
+  CandidateDigestFor[op] = head[OperationPartition[op]].payloadDigest) =>
+ /\ outcome[op] \in {"NOT_SUBMITTED", "PENDING", "IDEMPOTENT", "DIVERGENCE"}
+ /\ mutationCount[op] = 0
+ /\ freeze[OperationPartition[op]] # "FROZEN_RECOVERY_INTEGRITY"
 \* S-16 RevokedKeyNoMutation
 RevokedKeyNoMutation == \A op \in OperationIds :
  (CandidateKeyIdFor[op] \in RevokedKeys \/ CandidateKeyStatusFor[op] = "REVOKED")

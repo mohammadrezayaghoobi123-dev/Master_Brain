@@ -12,6 +12,7 @@ SAFETY_CFGS = [
     MBREG1 / "tbfw-state-machine-equivalence.v1.cfg",
     MBREG1 / "tbfw-state-machine-rotation.v1.cfg",
     MBREG1 / "tbfw-state-machine-recovery.v1.cfg",
+    MBREG1 / "tbfw-state-machine-recovery-idempotency.v1.cfg",
 ]
 LIVENESS_CFG = MBREG1 / "tbfw-state-machine-liveness.v1.cfg"
 TOOLCHAIN = MBREG1 / "tla-toolchain.v1.json"
@@ -53,6 +54,27 @@ class TbfwTlaArtifactTests(unittest.TestCase):
             self.assertIn(f"S-{number:02d}", text)
         for invariant in INVARIANTS:
             self.assertIn(f"{invariant} ==", text)
+
+    def test_recovery_rejection_always_enters_integrity_freeze(self):
+        lines = SPEC.read_text(encoding="utf-8").splitlines()
+        guard = '  ELSE IF OperationKind[op] = "RECOVERY" /\\ CandidateVersionFor[op] # head[p].version'
+        self.assertIn(guard, lines)
+        guard_index = lines.index(guard)
+        self.assertEqual(
+            '       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")',
+            lines[guard_index + 1],
+        )
+        self.assertIn('recoveryIncrease', "\\n".join(lines))
+        recovery_cfg = (MBREG1 / "tbfw-state-machine-recovery.v1.cfg").read_text(encoding="utf-8")
+        self.assertIn('OperationIds = {"recoveryIncrease", "recoveryDecrement"}', recovery_cfg)
+        self.assertIn("INVARIANT RecoveryVersionChangeFrozen", recovery_cfg)
+
+    def test_recovery_exact_replay_has_dedicated_safety_model(self):
+        model = SPEC.read_text(encoding="utf-8")
+        config = (MBREG1 / "tbfw-state-machine-recovery-idempotency.v1.cfg").read_text(encoding="utf-8")
+        self.assertIn("RecoveryExactReplaySafety ==", model)
+        self.assertIn("INVARIANT RecoveryExactReplaySafety", config)
+        self.assertIn('OperationIds = {"recoveryIdempotent"}', config)
 
     def test_safety_config_checks_every_declared_invariant(self):
         for config in SAFETY_CFGS:
