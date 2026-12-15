@@ -1,4 +1,4 @@
----------------- MODULE tbfw-state-machine ----------------
+---- MODULE TBFWStateMachine ----
 EXTENDS Naturals, FiniteSets, Sequences, TLC
 
 CONSTANTS

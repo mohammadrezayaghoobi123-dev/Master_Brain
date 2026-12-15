@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MBREG1 = ROOT / "docs" / "security" / "mbreg1"
-SPEC = MBREG1 / "tbfw-state-machine.v1.tla"
+SPEC = MBREG1 / "TBFWStateMachine.tla"
 SAFETY_CFG = MBREG1 / "tbfw-state-machine.v1.cfg"
 LIVENESS_CFG = MBREG1 / "tbfw-state-machine-liveness.v1.cfg"
 TOOLCHAIN = MBREG1 / "tla-toolchain.v1.json"
@@ -42,7 +42,7 @@ INVARIANTS = [
 class TbfwTlaArtifactTests(unittest.TestCase):
     def test_model_declares_all_22_requirement_mappings_and_invariants(self):
         text = SPEC.read_text(encoding="utf-8")
-        self.assertIn("MODULE tbfw-state-machine", text)
+        self.assertIn("MODULE TBFWStateMachine", text)
         for number in range(1, 23):
             self.assertIn(f"S-{number:02d}", text)
         for invariant in INVARIANTS:

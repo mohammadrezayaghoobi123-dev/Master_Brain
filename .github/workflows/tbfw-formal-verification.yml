@@ -2,7 +2,7 @@ name: MBREG1 TBFW Formal Verification
 on:
   pull_request:
     paths:
-      - "docs/security/mbreg1/tbfw-state-machine.v1.tla"
+      - "docs/security/mbreg1/TBFWStateMachine.tla"
       - "docs/security/mbreg1/tbfw-state-machine*.cfg"
       - "docs/security/mbreg1/tla-toolchain.v1.json"
       - "scripts/ci/run_tbfw_tlc.sh"
@@ -11,7 +11,7 @@ on:
     branches:
       - "security/mbreg1-tla-model-v1-20261215"
     paths:
-      - "docs/security/mbreg1/tbfw-state-machine.v1.tla"
+      - "docs/security/mbreg1/TBFWStateMachine.tla"
       - "docs/security/mbreg1/tbfw-state-machine*.cfg"
       - "docs/security/mbreg1/tla-toolchain.v1.json"
       - "scripts/ci/run_tbfw_tlc.sh"
@@ -50,12 +50,12 @@ jobs:
           TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
         run: |
           scripts/ci/run_tbfw_tlc.sh \
-            docs/security/mbreg1/tbfw-state-machine.v1.tla \
+            docs/security/mbreg1/TBFWStateMachine.tla \
             docs/security/mbreg1/tbfw-state-machine.v1.cfg
       - name: Run conditional liveness model
         env:
           TLA2TOOLS_JAR: ${{ runner.temp }}/tla/tla2tools.jar
         run: |
           scripts/ci/run_tbfw_tlc.sh \
-            docs/security/mbreg1/tbfw-state-machine.v1.tla \
+            docs/security/mbreg1/TBFWStateMachine.tla \
             docs/security/mbreg1/tbfw-state-machine-liveness.v1.cfg

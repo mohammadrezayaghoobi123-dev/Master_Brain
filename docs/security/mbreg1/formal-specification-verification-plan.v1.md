@@ -563,7 +563,7 @@ The following paths are proposed deliverables on the isolated formal-specificati
 | Path | Single responsibility |
 |---|---|
 | `docs/security/mbreg1/formal-specification-verification-plan.v1.md` | This plan: scope, assumptions, claims, invariants, gates, and execution sequence |
-| `docs/security/mbreg1/tbfw-state-machine.v1.tla` | Executable TLA+ state-transition model |
+| `docs/security/mbreg1/TBFWStateMachine.tla` | Executable TLA+ state-transition model |
 | `docs/security/mbreg1/tbfw-state-machine.v1.cfg` | Finite constants and TLC model-checking configuration |
 | `docs/security/mbreg1/tbfw-invariants.v1.md` | Traceable invariant definitions, rationale, and proof boundary |
 | `docs/security/mbreg1/tbfw-evidence-matrix.v1.json` | Machine-readable mapping from requirements to model/tests/evidence |
@@ -601,7 +601,7 @@ No runtime adapter or provider binding belongs in this first formal-specificatio
 ### Task 2: Define the executable TLA+ model
 
 **Files:**
-- Create: `docs/security/mbreg1/tbfw-state-machine.v1.tla`
+- Create: `docs/security/mbreg1/TBFWStateMachine.tla`
 - Create: `docs/security/mbreg1/tbfw-state-machine.v1.cfg`
 - Test: TLC parse and model-check runs MC-01 through MC-16
 
