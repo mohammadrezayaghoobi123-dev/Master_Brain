@@ -91,3 +91,28 @@ This establishes same-fixture, same-run test conformance for the client status c
 6. The OpenAPI semantic validation gate proves specification integrity, not service implementation conformance.
 
 R4 activation readiness remains UNKNOWN. No merge, deploy, Worker wiring, Main/Production mutation, or Root activation is authorized by this checkpoint.
+
+
+## 7. Strong ETag response-schema hardening
+
+A second contract gap was found during adversarial review: the successful response ETag headers were described as strong ETags, but the schema originally constrained only the value type to string. That did not reject weak ETag values at the contract level.
+
+The validator now requires the exact strong-ETag pattern on:
+- GET 200 response ETag;
+- PUT 200 response ETag;
+- PUT 204 response ETag;
+- PUT If-Match request header.
+
+The pattern is:
+`^"[\x21\x23-\x7e\x80-\xff]+"$`
+
+The regression suite now contains six tests, including negative cases for:
+- weak GET 200 ETag;
+- missing/weak PUT 200 and 204 ETag schema patterns;
+- missing PUT If-Match precondition.
+
+The OpenAPI file was restored as one canonical document with exactly one top-level `components` mapping and eight `pattern` constraints. Its current Git Blob SHA is `9f890ec627b38e934a4cedf768980ca787b38aef`.
+
+The validator's strong ETag implementation is in `scripts/ci/mbreg1_openapi_validator.py`; it checks both header requiredness and exact schema pattern, not merely string type.
+
+A full semantic OpenAPI 3.1 CI run `49639427405` passed on predecessor candidate `7a898f5d9fda1ecbecbe125e5fb2c9b0148380da`. A new run on the latest canonical spec commit and this checkpoint is required before claiming exact-final-head green evidence.
