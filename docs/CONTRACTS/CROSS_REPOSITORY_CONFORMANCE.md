@@ -6,18 +6,22 @@ This CI control verifies that selected protocol and contract artifacts are taken
 
 ## Current conformance scope
 
-The initial manifest, `contracts/cross_repository_sources.json`, pins:
+The manifest, `contracts/cross_repository_sources.json`, currently pins:
 
 | Source | Immutable commit | Artifact |
 |---|---|---|
 | `mohammadrezayaghoobi123-dev/Chat-gpt` | `b7975b56af475b9aa015b4f0b754729e61039e06` | Cloud Engineering Connector MBREG1 vector |
 | `mohammadrezayaghoobi123-dev/master-brain-security-engine` | `8096f02cea7cff13052065cdfd16fdf48610cf99` | Security Engine MBREG1 fixture |
+| `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub` | `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | Hub API contract v1.2.0 |
+| `mohammadrezayaghoobi123-dev/Master_Brain` | `aac2aae8d038de47a43cef3777ad91d86b05c53f` | Backend API contract v1.2.0 |
+| `mohammadrezayaghoobi123-dev/Master_Brain` | `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Backend runtime and canonical BrainEntry migration |
 
 Both source files currently have Git blob object ID `4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f`. The gate independently verifies:
 1. The checkout HEAD equals the full commit SHA in the manifest.
 2. Every declared file exists within its checkout and its Git blob object ID matches the manifest.
 3. Members of each equivalence group are byte-identical.
-4. The MBREG1 fixture parses as UTF-8 JSON without duplicate object members and declares the expected protocol identifier.
+4. Required contract markers are present in both Hub and Backend API contracts: version 1.2.0, `/api/brain/stats` nullability, explicit HTTP 501 semantic-search unavailability, and Idempotency-Key 409 conflict behavior.
+5. The MBREG1 fixture parses as UTF-8 JSON without duplicate object members and declares the expected protocol identifier.
 
 The verifier reads files only. It never imports or executes code from external repositories.
 
@@ -39,7 +43,7 @@ When an upstream protocol artifact intentionally changes:
 5. Keep all source references on full 40-character commit IDs; never use branch names or tags.
 6. Run the full workflow and review the exact-head evidence before accepting the change.
 
-A changed vector must be reviewed as a protocol change, not normalized or reformatted by this gate.
+A changed vector or contract marker must be reviewed as a protocol/API change, not normalized or reformatted by this gate.
 
 ## Security and verification limits
 
