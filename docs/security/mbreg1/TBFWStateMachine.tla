@@ -543,15 +543,12 @@ RequestIdempotency == \A op \in OperationIds :
  outcome[op] \in {"IDEMPOTENT", "IDEMPOTENT_RETRY", "COMMITTED_SUPERSEDED"}
  => mutationCount[op] = 0
 SupersededReceiptStable == \A op \in OperationIds :
-  outcome[op] = "COMMITTED_SUPERSEDED" =>
-  LET p == OperationPartition[op]
-      receipt == requestLedger[RequestIdFor[op]]
-  IN
-   /\ mutationCount[op] = 0
-   /\ receipt # NoReceipt
-   /\ ExternalHeadsAgree(p)
-   /\ receipt.sequence < Last(monitorHistory[p])
-   /\ receipt.sequence < Last(witnessHistory[p])
+  outcome[op] # "COMMITTED_SUPERSEDED" \/
+  /\ mutationCount[op] = 0
+  /\ requestLedger[RequestIdFor[op]] # NoReceipt
+  /\ ExternalHeadsAgree(OperationPartition[op])
+  /\ requestLedger[RequestIdFor[op]].sequence < Last(monitorHistory[OperationPartition[op]])
+  /\ requestLedger[RequestIdFor[op]].sequence < Last(witnessHistory[OperationPartition[op]])
 \* S-08 RequestCollisionSafety
 RequestCollisionSafety == \A op \in OperationIds :
  outcome[op] = "REQUEST_ID_COLLISION" => mutationCount[op] = 0
@@ -608,7 +605,7 @@ RotationBindingExact == \A p \in Partitions :
  /\ rotationAllowed[p]
 \* S-19 RootActivationRequiresExplicitAuthorization
 RootActivationRequiresExplicitAuthorization == \A p \in Partitions : rootActivated[p] =>
- /\ ActivationAuthorizedPartitions[p]
+ /\ p \in ActivationAuthorizedPartitions
  /\ rootActivationEvidence[p] # NoRotationAdmission
  /\ rootActivationEvidence[p].bundleVersion > 0
  /\ rootActivationEvidence[p].bundleDigest \in PayloadDigests
