@@ -20,6 +20,8 @@ CommitAuditType == [expectedHead : HeadType, expectedProof : ProofDigests,
  previousHead : HeadType, previousProof : ProofDigests, resultingHead : HeadType]
 RotationAdmissionType == [bundleVersion : Nat, bundleDigest : PayloadDigests,
  checkpointProofDigest : ProofDigests]
+NoReceipt == [requestDigest |-> "rd-none", eventDigest |-> "e-none", bundleVersion |-> 0, sequence |-> 0]
+NoRotationAdmission == [bundleVersion |-> 0, bundleDigest |-> "d0", checkpointProofDigest |-> "proof0"]
 
 FreezeModes == {"OPEN", "FROZEN_UNWITNESSED", "FROZEN_EQUIVOCATION",
  "FROZEN_DIVERGENT", "FROZEN_ROLLBACK", "FROZEN_FLOOR_UNAVAILABLE",
