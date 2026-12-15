@@ -1,0 +1,101 @@
+# Master Brain Cross-Repository Acceptance Matrix
+
+**Status:** Draft evidence ledger; non-authorizing. **Snapshot:** 2026-12-15.  
+Every result below is limited to its exact repository, PR, commit and environment. Green isolated CI does not prove a combined parent/child runtime. This document authorizes no merge, migration, key provisioning, staging mutation, production operation or deployment.
+
+## 1. End-to-end acceptance boundary
+
+`Task Admission → Artifact → Ledger → Scheduler → Executor → Dashboard`
+
+Cross-cutting trust dependencies:
+- `TenantDirectory / TenantRegistry → tenant, project, environment and operation authorization`
+- `Security Engine / independent Witness → signed evidence → immutable Ledger receipt → Registry terminal receipt → exact Directory ACK`
+
+Acceptance requires a single authoritative owner per mutable state and immutable receipt; versioned canonical contracts; continuous binding of tenant/task/operation/attempt/generation/idempotency identity; deterministic replay; explicit `IN_DOUBT` / `UNKNOWN` on ambiguity; independent evidence for terminal outcomes; exact combined-head negative/concurrency/crash/restart/migration tests; and separately authorized operational evidence. Unit tests do not establish deployment or production behavior.
+
+## 2. Source-pinned candidate inventory
+
+| Domain | Repository / PR | Exact observed candidate | Evidence boundary |
+|---|---|---|---|
+| Backend runtime baseline | Master_Brain / Main | `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Main API contract is v1.0.0; data contract still has template placeholders. |
+| Backend API contract | Master_Brain / candidate | `aac2aae8d038de47a43cef3777ad91d86b05c53f` | API contract v1.2.0 candidate; not active Main/Production evidence. |
+| MCP Hub | Master-Brain-MCP-Hub / PR #76 candidate | `85b61175b039247b52a3cf76baa1a7f05b8a7fd6` | API contract v1.2.0; revalidate exact-head CI before integration decisions. |
+| Scheduler / Task Admission | Chat-gpt / PR #599 | `8ae771ea27e8d91bc8c9cbe392f1e3895fb293cd` | Draft; 67 files, 367 commits. Current test/Gitleaks/Gitar passed; SonarCloud failed; staging smoke skipped. PR body contains historical verification SHAs. |
+| Executor / bounded admission | Chat-gpt / PR #603 | `8e1776aac0cf2fc9649f43b51614e304b355bfe2` | Draft; 53 files, 242 commits. `VERIFYING` correctly fails closed until signed manifest verification and independent durable read-back. Backend authorization and Artifact Registry are not operationally proven. |
+| Dashboard | Chat-gpt / PR #561 | `ff5645e6a5c313e4c3fa16fb50c2d9270a4aceab` | Draft; base is historical #603 SHA `a74f12f7103406afead5cb3bde10dbcc791efc61`, four commits behind current #603. Browser/accessibility/staging acceptance remains unproven. |
+| TenantDirectory | Chat-gpt / PR #611 | `c953b6ba5b47048927cd7dc8eb5112607bca5fcb` | Draft; separate control-plane candidate based on PR #605; does not establish Registry v15 terminal lifecycle. |
+| TenantRegistry | Chat-gpt / PR #618 | `d6997b6c728af3c21d1c2b41928575d64ecc8122` | Draft; v14 implementation candidate plus v15 reconciliation design. No v15 migration implementation or terminal ACK. |
+| Registry-bound Scheduler | Chat-gpt / PR #683 | `573b320cc683d7ff046c639c51730d485307a6e1` | Draft; claim linkage and immutable admission digest candidate; terminal receipt/Directory ACK/Scope Lock completion absent. |
+| Registry terminalization | Chat-gpt / PR #693 | `f90c0fa40232661b72e906bf4351c272bad3c0d9` | Draft; design/planning only, no runtime terminal receipt or Directory ACK. |
+| Security / Witness protocol | master-brain-security-engine / PR #29 | `a477c028e364f97bc368669cc36620c6af23f3d2` | Draft; historical tests 323 per Python version. Live independent provider, operator separation, key custody and recovery are unproven. |
+
+## 3. Ownership and interface acceptance
+
+| Capability | Authoritative owner required | Required proof | Current status |
+|---|---|---|---|
+| Tenant/project/environment policy | Backend policy boundary, informed by TenantDirectory | Versioned policy decision, scoped identity, policy digest, deny-by-default tests | **BLOCKED** — integrated runtime policy capability not proven. |
+| Registry claim/generation | TenantRegistry / Directory claim authority | Canonical v15 schema; request digest, JTI, principal, generation, lease and append-only events | **BLOCKED** — both v14 shapes need tested v15 migration. |
+| Task and Lease | OrchestratorLedger | Atomic Task + Admission Receipt + Claim Candidate + Outbox; fencing and replay invariants | **CANDIDATE** — combined exact-head acceptance absent. |
+| Artifact metadata/ownership | Ledger admission receipt + Backend Artifact Registry policy | Immutable manifest, canonical digest, tenant/task binding, signed verification, durable read-back | **BLOCKED** — fail-closed `VERIFYING`; full verifier/storage proof absent. |
+| Artifact bytes | Independent durable storage | Digest read-back, retention, tenant isolation, corruption/outage tests | **BLOCKED** — contract is not operational proof. |
+| Scheduler intent | Platform Scheduler | Event-bound assertion, distinct Directory Policy Receipt, exact proof replay; fetch cannot mint authority | **CANDIDATE** — #599 must reconcile with #683. |
+| Executor effect | Executor Gateway + independent effect source | Worker assertion, lease fencing, idempotency, independently observable effect evidence | **BLOCKED** — independent external-effect witness absent. |
+| Terminal outcome | Independent Evidence Verifier / policy quorum | Signed immutable Terminal Receipt, source independence, freshness, anti-replay, conflict handling | **BLOCKED** — #693 is design; library tests do not prove live witnesses. |
+| Registry terminalization | TenantRegistry after verified evidence | Exact receipt binding; atomic resolution receipt/event + exact lock deletion | **BLOCKED** — runtime Directory ACK and Registry terminal receipt absent. |
+| Dashboard projection | Read-only Dashboard | Projection version, allowlist, evidence freshness, authorization, stale/unknown display | **CANDIDATE** — parent synchronization and browser/accessibility tests pending. |
+
+## 4. Contract reconciliation
+
+### Backend API
+- Main `489d086d...`: v1.0.0.
+- Backend candidate `aac2aae8...`: v1.2.0.
+- MCP Hub candidate `85b61175...`: v1.2.0.
+
+Before integration: select canonical version and exact commit; map every endpoint/request/response/nullability/error/idempotency behavior; add consumer-provider tests on both sides; do not describe Main or Production as v1.2.0 until that exact contract is integrated and operationally verified.
+
+### TenantRegistry
+- Preserve both known v14 shapes and historical evidence.
+- Implement a new restart-safe, idempotent v15 migration.
+- Quarantine ambiguous active leases; expiry alone never authorizes a new generation.
+- Retry only after authoritative reconciliation proves the prior generation cannot still deliver.
+- Reject unknown/partial migration states.
+- No ACK, terminalization or Scope Lock release before exact terminal receipt and Directory ACK semantics are implemented.
+
+## 5. Exact-combined-head acceptance gates
+
+- [ ] Immutable full commit pins, unique source IDs/paths, safe checkout paths, exact origin and HEAD.
+- [ ] Git blob integrity and byte-identical protocol vectors.
+- [ ] Provider/consumer schema, type and contract tests.
+- [ ] Tenant isolation, confused-deputy, revoked principal and stale policy-version tests.
+- [ ] Admission atomicity under crash between claim/receipt/outbox writes, lost RPC response, duplicate event and concurrent claim.
+- [ ] Idempotency: same key/same digest replay; same key/different digest conflict; replay after restart.
+- [ ] Lease fencing: stale generation/assertion and concurrent renew/release.
+- [ ] Artifact signed manifest, digest verification, independent durable read-back, corruption and storage outage.
+- [ ] Terminal evidence source independence, signature, freshness, anti-fork, equivocation and conflict resolution.
+- [ ] Registry resolution: exact terminal receipt, atomic event/receipt + exact lock deletion, rollback on every failed write/postcondition.
+- [ ] Dashboard exact parent SHA, browser, keyboard, screen reader, responsive and stale/unknown evidence behavior.
+- [ ] Secret scan, dependency audit, static analysis, allowlist integrity and necessity review.
+- [ ] Separately authorized staging validation and rollback evidence; Production remains out of scope without explicit authorization.
+
+## 6. Cross-repository Gate #52
+
+Exact HEAD `d7cab0d8d5ffa3a900698c0d1d6c0470be90e0d7`:
+- Focused conformance unit suite: 10/10 passed.
+- Nine direct action references are full commit SHAs; transitive dependencies are not thereby proven.
+- Runtime build, PostgreSQL, dependency audit, Compose and smoke CI passed on this head.
+- End-to-end source checkout is **BLOCKED**: `CROSS_REPO_READ_TOKEN` is absent/unavailable. Private Security Engine checkout and downstream source comparisons did not run.
+- PR #52 remains Draft/open/unmerged.
+
+Required credential: fine-grained PAT or GitHub App installation token scoped only to `master-brain-security-engine`, `Contents: Read-only`, stored as Actions secret `CROSS_REPO_READ_TOKEN`. Never place credentials in source, PR text, logs or chat.
+
+## 7. Merge-train policy
+
+- Keep candidates Draft/open until dependency ancestry is synchronized and the relevant suite passes on one exact combined head.
+- Never merge a child solely because isolated CI is green.
+- Do not move Dashboard onto an Executor parent before its contract is frozen.
+- Do not activate v15 until both v14 migrations and crash/replay tests pass.
+- Do not release Registry Scope Lock without independently verified terminal evidence and exact Directory ACK.
+- No Main, Production, key, secret, live migration or deployment changes are authorized here.
+- `UNKNOWN` is neither pass nor fail; it remains unknown until evidence exists.
+
+**Overall disposition: BLOCKED / NOT END-TO-END ACCEPTED.** This matrix is a control artifact, not proof that the listed gaps have been closed.
