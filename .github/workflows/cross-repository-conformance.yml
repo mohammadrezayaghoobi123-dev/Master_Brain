@@ -35,7 +35,7 @@ jobs:
         with:
           path: master-brain
 
-      - name: Verify read access to private Security Engine repository
+      - name: Verify read access to pinned Security Engine fixture
         env:
           CROSS_REPO_READ_TOKEN: ${{ secrets.CROSS_REPO_READ_TOKEN }}
         run: |
@@ -48,10 +48,10 @@ jobs:
             --header "Accept: application/vnd.github+json" \
             --header "Authorization: Bearer ${CROSS_REPO_READ_TOKEN}" \
             --header "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/mohammadrezayaghoobi123-dev/master-brain-security-engine)"
+            https://api.github.com/repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/contents/tests/fixtures/mbreg1-witness-protocol-v1.json?ref=8096f02cea7cff13052065cdfd16fdf48610cf99)"
           case "$status" in
             200)
-              echo "Private Security Engine repository is readable with the configured credential."
+              echo "Pinned Security Engine fixture is readable with the configured credential."
               ;;
             401)
               echo "::error::CROSS_REPO_READ_TOKEN was rejected by GitHub (HTTP 401)."
@@ -62,7 +62,7 @@ jobs:
               exit 1
               ;;
             404)
-              echo "::error::Private Security Engine repository is not visible to this credential (HTTP 404). Check repository access and spelling."
+              echo "::error::Pinned Security Engine fixture is not visible to this credential (HTTP 404). Check the repository pin and Contents: Read access."
               exit 1
               ;;
             *)
