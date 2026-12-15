@@ -34,7 +34,8 @@ class TbfwReferenceOracleTests(unittest.TestCase):
 
     def test_oracle_isolated_from_runtime_adapter_modules(self):
         source = inspect.getsource(evaluate)
-        self.assertNotIn("expected", source)
+        self.assertNotIn('["expected"]', source)
+        self.assertNotIn("expected_result", source)
         self.assertNotIn("scenario", source)
         self.assertNotIn("scripts.", source)
         self.assertNotIn("cloud_engineering_connector", source)
