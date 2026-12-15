@@ -4,7 +4,7 @@
     {
       "id": "chat_gpt",
       "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
-      "commit": "b7975b56af475b9aa015b4f0b754729e61039e06",
+      "commit": "a7e11826759712d753f36623eeb2dbd3c2fd7aa0",
       "checkout_dir": ".cross-repo/chat-gpt",
       "files": [
         {
@@ -19,50 +19,62 @@
     {
       "id": "security_engine",
       "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
-      "commit": "8096f02cea7cff13052065cdfd16fdf48610cf99",
+      "commit": "4ac79080344fff75d078b3205f5a05599f29bbda",
       "checkout_dir": ".cross-repo/security-engine",
       "files": [
         {
           "path": "tests/fixtures/mbreg1-witness-protocol-v1.json",
-          "git_blob_sha": "4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f"
+          "git_blob_sha": "4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f",
+          "required_text": [
+            "MBREG1-WITNESS-CHECKPOINT-V1"
+          ]
         }
       ]
     },
     {
       "id": "mcp_hub",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "25287152d7a0bbf7091705880fa655287593dd0a",
+      "commit": "3bfbaff21089b09aa425736c17c3e37ad5b5610d",
       "checkout_dir": ".cross-repo/mcp-hub",
       "files": [
         {
           "path": "CONTRACTS/api_contract.md",
-          "git_blob_sha": "fc3ef923f4287dc2abed6f056f96e236d4dda3bd",
+          "git_blob_sha": "24e36f85139f888220a1d1bb349084a16a7fb576",
           "required_text": [
             "**Version:** 1.2.0",
             "### GET /api/brain/stats",
-            "lastUpdated` is an ISO-8601 string when the BrainEntry store is non-empty and `null` when it is empty",
-            "HTTP 501",
+            "For a non-empty store, `lastUpdated` is an ISO-8601 string.",
+            "This matches Backend API contract v1.2.0.",
+            "501 | Capability not implemented / unavailable",
             "Idempotency-Key",
             "HTTP 409"
           ]
+        },
+        {
+          "path": "src/brain/client.ts",
+          "git_blob_sha": "8b7b68ac41be9e5da72a3a1228f81547b52b2dab"
+        },
+        {
+          "path": "src/types/index.ts",
+          "git_blob_sha": "874db20161067bb2442df040bd9a4c034ead6d72"
         }
       ]
     },
     {
       "id": "backend_contract",
       "repository": "mohammadrezayaghoobi123-dev/Master_Brain",
-      "commit": "2a577c94b1b2e54463c7dcb685eb0f6bf2c01c99",
+      "commit": "1e693fca2824b90e64d470b5190321a45710c058",
       "checkout_dir": ".cross-repo/backend-contract",
       "files": [
         {
           "path": "CONTRACTS/api_contract.md",
-          "git_blob_sha": "94621d2c0ae7bd7d3bdb1e768dfdfb7d517b1e3e",
+          "git_blob_sha": "4d2c820c9ca441390d5b9deb6375d66c2bdfe0fe",
           "required_text": [
             "**Contract version:** 1.2.0",
-            "**Consumer baseline:** Master Brain MCP Hub PR #76 candidate `src/brain/client.ts` and `src/types/index.ts` at `25287152d7a0bbf7091705880fa655287593dd0a`",
+            "**Consumer baseline:** Master Brain MCP Hub PR #76 candidate `src/brain/client.ts` and `src/types/index.ts` at `3bfbaff21089b09aa425736c17c3e37ad5b5610d`",
+            "The response `version` is the service/package version (`process.env.npm_package_version`, with source fallback `1.0.0`), not this document's API contract version `1.2.0`.",
             "### GET /api/brain/stats",
             "`lastUpdated`: ISO-8601 string or `null` when empty.",
-            "501",
             "Idempotency-Key",
             "409"
           ]
@@ -84,11 +96,87 @@
           "git_blob_sha": "dc71907fbc5ceb18b025489339eb225f25b37032"
         }
       ]
+    },
+    {
+      "id": "master_brain_tbfw",
+      "repository": "mohammadrezayaghoobi123-dev/Master_Brain",
+      "commit": "eae5594fabd3e9b0eb7a4a7849a3945ec0cb0349",
+      "checkout_dir": ".cross-repo/master-brain-tbfw",
+      "files": [
+        {
+          "path": "docs/security/mbreg1/tbfw-conformance-v1.json",
+          "git_blob_sha": "5ce1396b8aa62973e82401319a97c00b020fb636",
+          "required_text": [
+            "SPECIFIED_NOT_EXECUTED",
+            "\"vectorCount\": 24"
+          ]
+        },
+        {
+          "path": "docs/security/mbreg1/tbfw-conformance-v1.schema.json",
+          "git_blob_sha": "5030075e188a89639510715489769134c020df69"
+        }
+      ]
+    },
+    {
+      "id": "chat_gpt_tbfw",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "6f5d08af511326c8764a3441056a8a2afdd119f6",
+      "checkout_dir": ".cross-repo/chat-gpt-tbfw",
+      "files": [
+        {
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.json",
+          "git_blob_sha": "5ce1396b8aa62973e82401319a97c00b020fb636",
+          "required_text": [
+            "SPECIFIED_NOT_EXECUTED",
+            "\"vectorCount\": 24"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.schema.json",
+          "git_blob_sha": "5030075e188a89639510715489769134c020df69"
+        },
+        {
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.source.json",
+          "git_blob_sha": "17a515b1b3025b8f02c0f89ecf6133b22b7253af",
+          "required_text": [
+            "eae5594fabd3e9b0eb7a4a7849a3945ec0cb0349",
+            "5ce1396b8aa62973e82401319a97c00b020fb636"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "security_engine_tbfw",
+      "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
+      "commit": "6502b4f9357b65ea8bca5a3be519f99908a118d9",
+      "checkout_dir": ".cross-repo/security-engine-tbfw",
+      "files": [
+        {
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.json",
+          "git_blob_sha": "5ce1396b8aa62973e82401319a97c00b020fb636",
+          "required_text": [
+            "SPECIFIED_NOT_EXECUTED",
+            "\"vectorCount\": 24"
+          ]
+        },
+        {
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.schema.json",
+          "git_blob_sha": "5030075e188a89639510715489769134c020df69"
+        },
+        {
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.source.json",
+          "git_blob_sha": "17a515b1b3025b8f02c0f89ecf6133b22b7253af",
+          "required_text": [
+            "eae5594fabd3e9b0eb7a4a7849a3945ec0cb0349",
+            "5ce1396b8aa62973e82401319a97c00b020fb636"
+          ]
+        }
+      ]
     }
   ],
   "equivalence_groups": [
     {
-      "id": "mbreg1-witness-protocol-v1",
+      "id": "mbreg1-witness-checkpoint-v1-fixture",
       "protocol": "MBREG1-WITNESS-CHECKPOINT-V1",
       "members": [
         {
@@ -98,6 +186,56 @@
         {
           "source_id": "security_engine",
           "path": "tests/fixtures/mbreg1-witness-protocol-v1.json"
+        }
+      ]
+    },
+    {
+      "id": "mbreg1-tbfw-conformance-v1-fixture",
+      "protocol": "MBREG1-TBFW-CONFORMANCE-V1",
+      "members": [
+        {
+          "source_id": "master_brain_tbfw",
+          "path": "docs/security/mbreg1/tbfw-conformance-v1.json"
+        },
+        {
+          "source_id": "chat_gpt_tbfw",
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.json"
+        },
+        {
+          "source_id": "security_engine_tbfw",
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.json"
+        }
+      ]
+    },
+    {
+      "id": "mbreg1-tbfw-conformance-v1-schema",
+      "protocol": "MBREG1-TBFW-CONFORMANCE-V1-SCHEMA",
+      "members": [
+        {
+          "source_id": "master_brain_tbfw",
+          "path": "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
+        },
+        {
+          "source_id": "chat_gpt_tbfw",
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.schema.json"
+        },
+        {
+          "source_id": "security_engine_tbfw",
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.schema.json"
+        }
+      ]
+    },
+    {
+      "id": "mbreg1-tbfw-conformance-v1-source-manifest",
+      "protocol": "MBREG1-TBFW-CONFORMANCE-V1-SOURCE-MANIFEST",
+      "members": [
+        {
+          "source_id": "chat_gpt_tbfw",
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.source.json"
+        },
+        {
+          "source_id": "security_engine_tbfw",
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.source.json"
         }
       ]
     }
