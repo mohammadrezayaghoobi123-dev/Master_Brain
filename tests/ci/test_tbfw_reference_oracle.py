@@ -82,6 +82,38 @@ class TbfwReferenceOracleTests(unittest.TestCase):
                 actual = self.evaluate(case["input"], case["stimulus"])
                 self.assertEqual("ACCEPTED", actual["outcome"])
 
+    def test_exact_retry_requires_matching_receipt_and_all_three_heads(self):
+        exact = copy.deepcopy(self.vectors["ISO-007"])
+        self.assertEqual("IDEMPOTENT_RETRY", self.evaluate(exact["input"], exact["stimulus"])["outcome"])
+
+        missing_receipt = copy.deepcopy(exact)
+        missing_receipt["input"].pop("priorRequest")
+        self.assertEqual(
+            "FRESHNESS_PROOF_UNAVAILABLE",
+            self.evaluate(missing_receipt["input"], missing_receipt["stimulus"])["outcome"],
+        )
+
+        changed_digest = copy.deepcopy(exact)
+        changed_digest["input"]["retry"]["requestDigest"] = "9999999999999999999999999999999999999999999999999999999999999999"
+        self.assertEqual(
+            "REQUEST_ID_COLLISION",
+            self.evaluate(changed_digest["input"], changed_digest["stimulus"])["outcome"],
+        )
+
+        wrong_receipt_event = copy.deepcopy(exact)
+        wrong_receipt_event["input"]["priorRequest"]["eventDigest"] = "9999999999999999999999999999999999999999999999999999999999999999"
+        self.assertEqual(
+            "FRESHNESS_PROOF_UNAVAILABLE",
+            self.evaluate(wrong_receipt_event["input"], wrong_receipt_event["stimulus"])["outcome"],
+        )
+
+        divergent_witness = copy.deepcopy(exact)
+        divergent_witness["stimulus"]["environment"]["registryWitnessHead"]["eventDigest"] = "9999999999999999999999999999999999999999999999999999999999999999"
+        self.assertEqual(
+            "DIVERGENCE",
+            self.evaluate(divergent_witness["input"], divergent_witness["stimulus"])["outcome"],
+        )
+
     def test_restore_scenarios_recover_only_when_all_stores_match_checkpoint(self):
         for vector_id, store_names in (
             ("ISO-008", ("registryWitnessHead",)),
