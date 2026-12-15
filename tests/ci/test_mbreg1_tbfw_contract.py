@@ -145,6 +145,57 @@ class TbfwContractConformanceTests(unittest.TestCase):
             prior["eventDigest"],
         )
 
+    def test_every_vector_has_explicit_executable_stimulus(self):
+        missing = [
+            vector["id"] for vector in self.fixture["vectors"]
+            if "stimulus" not in vector
+        ]
+        self.assertEqual([], missing, "scenario labels are not executable input stimuli")
+
+        required_environment = {
+            "authorityPinned",
+            "signatureValid",
+            "tbfwAvailable",
+            "monitorQuorumAvailable",
+            "monitorQuorumIndependent",
+            "monitorPublicationAvailable",
+            "adminBoundaryIds",
+            "credentialBoundaryIds",
+            "tbfwHead",
+            "registryWitnessHead",
+            "independentCheckpointHead",
+        }
+        for vector in self.fixture["vectors"]:
+            with self.subTest(vector=vector["id"]):
+                stimulus = vector["stimulus"]
+                self.assertEqual(vector["scenario"], stimulus["kind"])
+                self.assertEqual(required_environment, set(stimulus["environment"]))
+
+    def test_high_risk_scenarios_encode_distinct_stimulus_values(self):
+        vectors = {v["id"]: v for v in self.fixture["vectors"]}
+        self.assertNotEqual(
+            vectors["ISO-002"]["input"]["partition"]["authorityId"],
+            vectors["ISO-002"]["input"]["candidate"]["authorityId"],
+        )
+        self.assertEqual("SYMBOLIC_INVALID_SIGNATURE", vectors["ISO-003"]["input"]["tbaSignature"])
+        self.assertFalse(vectors["ISO-003"]["stimulus"]["environment"]["signatureValid"])
+        self.assertEqual(
+            vectors["ISO-010"]["stimulus"]["environment"]["adminBoundaryIds"]["tbfw"],
+            vectors["ISO-010"]["stimulus"]["environment"]["adminBoundaryIds"]["monitor"],
+        )
+        self.assertEqual(
+            vectors["ISO-011"]["stimulus"]["environment"]["credentialBoundaryIds"]["tbfw"],
+            vectors["ISO-011"]["stimulus"]["environment"]["credentialBoundaryIds"]["monitor"],
+        )
+        self.assertNotEqual(
+            vectors["ISO-014"]["input"]["partition"]["policyId"],
+            vectors["ISO-014"]["input"]["candidate"]["policyId"],
+        )
+        self.assertNotEqual(
+            vectors["ISO-015"]["stimulus"]["environment"]["tbfwHead"],
+            vectors["ISO-015"]["stimulus"]["environment"]["registryWitnessHead"],
+        )
+
     def test_existing_fixture_outcomes_use_canonical_names(self):
         aliases = {
             "CAS_CONFLICT_ONE_WINNER": "CAS_CONFLICT",
