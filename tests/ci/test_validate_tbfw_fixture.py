@@ -81,5 +81,11 @@ class TbfwFixtureValidatorTests(unittest.TestCase):
         self.assertIn("exactly 24 vectors", errors)
 
 
+    def test_non_object_json_fixture_returns_schema_error(self):
+        result, _, errors = self.run_with_fixture([])
+        self.assertEqual(1, result)
+        self.assertIn("SCHEMA ERROR at <root>", errors)
+
+
 if __name__ == "__main__":
     unittest.main()
