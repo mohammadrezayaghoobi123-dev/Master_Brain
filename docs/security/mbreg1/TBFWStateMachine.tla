@@ -300,8 +300,6 @@ ApplyAdvance(op) ==
   ELSE IF monitorCheckpoint[p].head # head[p] \/ witnessHead[p] # head[p] \/ freeze[p] # "OPEN"
        THEN FreezeReject(op, "FRESHNESS_PROOF_UNAVAILABLE",
             IF freeze[p] = "OPEN" THEN "FROZEN_FRESHNESS_UNAVAILABLE" ELSE freeze[p])
-  ELSE IF OperationKind[op] = "RECOVERY" /\ CandidateVersionFor[op] < head[p].version
-       THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
   ELSE IF OperationKind[op] = "RECOVERY"
        THEN FreezeReject(op, "RECOVERY_DECREMENT_REJECTED", "FROZEN_RECOVERY_INTEGRITY")
   ELSE IF CandidateVersionFor[op] < head[p].version
