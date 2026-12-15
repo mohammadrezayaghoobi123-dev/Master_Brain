@@ -236,5 +236,31 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             verify_manifest(self.manifest_path, self.root)
 
 
+    def test_rejects_symlink_even_when_target_stays_inside_checkout(self) -> None:
+        target = self.chat_dir / "vectors/protocol.json"
+        link = self.chat_dir / "vectors/protocol-alias.json"
+        link.symlink_to(target.name)
+        subprocess.run(
+            ["git", "-C", str(self.chat_dir), "add", "vectors/protocol-alias.json"],
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(self.chat_dir), "commit", "-qm", "add internal symlink"],
+            check=True,
+        )
+        self.manifest["sources"][0]["commit"] = subprocess.check_output(
+            ["git", "-C", str(self.chat_dir), "rev-parse", "HEAD"], text=True
+        ).strip()
+        self.manifest["sources"][0]["files"].append(
+            {
+                "path": "vectors/protocol-alias.json",
+                "git_blob_sha": git_blob_sha(target.read_bytes()),
+            }
+        )
+        self.write_manifest()
+        with self.assertRaisesRegex(ConformanceError, "symlink"):
+            verify_manifest(self.manifest_path, self.root)
+
+
 if __name__ == "__main__":
     unittest.main()
