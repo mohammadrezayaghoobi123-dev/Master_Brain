@@ -1,0 +1,182 @@
+openapi: 3.1.0
+info:
+  title: MBREG1 Independent Anchor CAS API
+  version: 1.0.0
+  description: >
+    Vendor-neutral API contract for a separately administered, durable,
+    compare-and-swap anti-rollback Anchor. This specification does not itself
+    prove operator or failure-domain independence.
+servers:
+  - url: https://{anchor-host}
+    variables:
+      anchor-host:
+        default: anchor.example
+security:
+  - bearerAuth: []
+paths:
+  /v1/anchors/{scopeKey}:
+    parameters:
+      - name: scopeKey
+        in: path
+        required: true
+        description: >
+          Unpadded Base64URL of the UTF-8 JSON array
+          [protocol, registryId, trustDomain, witnessId, logId], in that order.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          pattern: '^[A-Za-z0-9_-]+$'
+    get:
+      operationId: readAnchor
+      summary: Read the current Anchor record
+      description: >
+        Must be strongly consistent. Responses must not be served from a stale
+        cache. A missing record is not implicitly initialized; Genesis must be
+        provisioned out of band.
+      responses:
+        '200':
+          description: Current Anchor record
+          headers:
+            ETag:
+              required: true
+              description: Strong entity tag for this exact persisted record.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnchorRecord'
+        '404':
+          description: No Anchor has been independently provisioned for this scope.
+        '401':
+          description: Missing or invalid Anchor bearer credential.
+        '403':
+          description: Credential is not authorized for this scope.
+        '429':
+          description: Rate limited; caller must fail closed.
+        '500':
+          description: Anchor service failure; persisted state is unknown to caller.
+        '503':
+          description: Anchor service unavailable.
+    put:
+      operationId: compareAndSwapAnchor
+      summary: Atomically replace the Anchor record
+      description: >
+        The server MUST atomically compare the supplied If-Match value with
+        the current strong ETag and commit the complete replacement in one
+        transaction. It MUST NOT accept unconditional writes, wildcard If-Match,
+        weak ETags, client-supplied ETag values, or automatic Genesis creation.
+        On success the server MUST issue a new strong ETag. A timeout after
+        commit is an ambiguous outcome; clients must perform a fresh GET and
+        compare the complete persisted record before treating the operation as
+        committed.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: Strong ETag returned by the immediately preceding GET.
+          schema:
+            type: string
+            pattern: '^"[!#-~]+"$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnchorRecord'
+      responses:
+        '200':
+          description: CAS committed; the response body may be empty.
+          headers:
+            ETag:
+              required: true
+              description: New strong ETag for the committed record.
+              schema:
+                type: string
+        '204':
+          description: CAS committed with no response body.
+          headers:
+            ETag:
+              required: true
+              description: New strong ETag for the committed record.
+              schema:
+                type: string
+        '400':
+          description: Malformed or out-of-scope record.
+        '401':
+          description: Missing or invalid Anchor bearer credential.
+        '403':
+          description: Credential is not authorized for this scope.
+        '409':
+          description: Concurrent update conflict; no write occurred.
+        '412':
+          description: If-Match did not equal the current ETag; no write occurred.
+        '428':
+          description: Conditional request precondition is mandatory.
+        '429':
+          description: Rate limited; caller must fail closed.
+        '500':
+          description: Anchor service failure; commit outcome may be unknown.
+        '503':
+          description: Anchor service unavailable; commit outcome may be unknown.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  schemas:
+    AnchorRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - protocol
+        - registryId
+        - trustDomain
+        - witnessId
+        - logId
+        - treeSize
+        - treeRootHash
+        - sequence
+        - revision
+        - checkpointDigest
+        - issuedAt
+      properties:
+        protocol:
+          type: string
+          const: MBREG1
+        registryId:
+          type: string
+          minLength: 1
+        trustDomain:
+          type: string
+          minLength: 1
+        witnessId:
+          type: string
+          minLength: 1
+        logId:
+          type: string
+          minLength: 1
+        treeSize:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        treeRootHash:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        sequence:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        revision:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        checkpointDigest:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        issuedAt:
+          type: string
+          format: date-time
+          pattern: 'Z$'
