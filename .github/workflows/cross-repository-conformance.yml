@@ -1,0 +1,75 @@
+name: Cross-Repository Conformance Gate
+
+on:
+  push:
+    branches:
+      - "feat/cross-repository-conformance-gate-*"
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: cross-repository-conformance-unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Master Brain
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run verifier unit tests
+        run: python -m unittest discover -s tests/ci -p "test_cross_repository_conformance.py" -v
+
+  conformance:
+    name: cross-repository-conformance
+    needs: [unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Master Brain
+        uses: actions/checkout@v4
+        with:
+          path: master-brain
+
+      - name: Require read-only cross-repository credential
+        env:
+          CROSS_REPO_READ_TOKEN: ${{ secrets.CROSS_REPO_READ_TOKEN }}
+        run: |
+          if [ -z "$CROSS_REPO_READ_TOKEN" ]; then
+            echo "::error::CROSS_REPO_READ_TOKEN is required to read the private Security Engine repository."
+            exit 1
+          fi
+
+      - name: Checkout pinned Chat-gpt source
+        uses: actions/checkout@v4
+        with:
+          repository: mohammadrezayaghoobi123-dev/Chat-gpt
+          ref: b7975b56af475b9aa015b4f0b754729e61039e06
+          path: master-brain/.cross-repo/chat-gpt
+          persist-credentials: false
+
+      - name: Checkout pinned Security Engine source
+        uses: actions/checkout@v4
+        with:
+          repository: mohammadrezayaghoobi123-dev/master-brain-security-engine
+          ref: 8096f02cea7cff13052065cdfd16fdf48610cf99
+          token: ${{ secrets.CROSS_REPO_READ_TOKEN }}
+          path: master-brain/.cross-repo/security-engine
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify pinned repositories and protocol vectors
+        working-directory: master-brain
+        run: |
+          python scripts/ci/check_cross_repository_conformance.py \
+            --manifest contracts/cross_repository_sources.json \
+            --workspace .
