@@ -476,3 +476,41 @@ This checkpoint records the final test-only parity hardening and exact-head CI e
 - Operational R4 activation readiness: **UNKNOWN**.
 
 No merge, deployment, Main/Production mutation, Worker wiring, or Root activation is authorized by this checkpoint.
+
+
+## 20. SonarQube reliability remediation checkpoint
+
+### 20.1 Root-cause evidence
+
+The earlier SonarQube Cloud New Code Quality Gate failure on Chat-gpt PR #701 was not left as an unexplained dashboard rating. The issue API was queried for the exact PR and New Code scope. It returned eight OPEN/CONFIRMED findings:
+- Seven Critical `javascript:S2871` issues across `security-gate-http-cas-anchor.js`, `security-gate-root-rotation-transaction.js`, and `security-gate-witness-protocol.js`. They were emitted as Reliability/High-impact BUG findings because canonical object-key and exact-key comparisons used `Array.prototype.sort()` without an explicit comparator.
+- One Major `javascript:S8786` issue in the Base64URL scope-key padding removal expression.
+
+The prior Sonar gate failure is retained as historical evidence; it is not represented as a passing result.
+
+### 20.2 Atomic implementation correction
+
+Chat-gpt PR #701 was updated only on its isolated feature branch. Exact final JavaScript candidate HEAD:
+`a225724a70b23a97237e3532c34533600b578df4`.
+
+Changes:
+- Added `security-gate-jcs-key-order.js` with an explicit RFC 8785 property-name comparator using lexicographic UTF-16 code-unit order.
+- Replaced implicit default sorts in the affected production canonicalization and exact-key validation paths with that comparator.
+- Did not use `String.localeCompare`: locale collation is not the JCS ordering contract and would make canonical bytes dependent on runtime locale.
+- Removed the Base64URL trailing-padding regex and replaced it with a bounded character-code loop. A regression assertion compares the emitted scope key with Node's Base64URL encoding of the exact JSON scope.
+- Added Unicode ordering coverage including a supplementary-plane character versus a BMP private-use character.
+- No Worker request-path wiring, endpoint provisioning, credentials, deployment, or production configuration was added.
+
+### 20.3 Exact verification
+
+- SonarQube Cloud Quality Gate comment `7747463257`: PASS. It reports 0 New Issues, 0 Accepted Issues, 0 New Dependency Risks, and 0 Security Hotspots.
+- A fresh Sonar issue API query for PR #701 OPEN/CONFIRMED issues returned total 0.
+- Chat-gpt Cloud Engineering Connector CI run `49629972489` on exact HEAD `a225724a70b23a97237e3532c34533600b578df4`: PASS. Dependency audit, Node tests, syntax, and Wrangler configuration checks completed successfully. Post-deploy staging smoke was skipped and is not claimed.
+- Security Engine parity PR #30 was advanced to head `4b9fb7b7625393b89bac9e64d5a18ec368869412` and now pins exact JS HEAD `a225724a70b23a97237e3532c34533600b578df4`.
+- Cross-language parity workflow run `49630210291`: PASS on Python 3.11.18 and 3.13.17; both languages verified the shared byte-identical fixture, all six Merkle vectors, and byte-identical canonical outputs.
+- Security Engine CI run `49630210374`: Python 3.11.18 and 3.13.17 unit-test jobs PASS.
+- Chat-gpt Full History Secret Scan run `49629972584` was still running its fetched-ref/reachable-commit scan at checkpoint time. No final scan PASS is claimed until the run completes.
+
+### 20.4 Evidence boundary unchanged
+
+These results close the Sonar New Code reliability findings and re-establish tested Python/JavaScript parity for the pinned candidate. They do not prove a live independent Witness service, external CAS linearizability/durability, operational restart/PITR continuity, Worker caller wiring, or R4 activation readiness. Cloudflare inventory still shows no independently administered Witness/anchor service available. PRs #29, #30, and #701 remain Draft/Open/unmerged. No Merge, Deploy, Main/Production mutation, Worker wiring, or Root activation occurred.
