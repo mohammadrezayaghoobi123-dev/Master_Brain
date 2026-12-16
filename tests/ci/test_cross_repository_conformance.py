@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -314,6 +315,36 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ConformanceError, "must span distinct repositories"):
             verify_manifest(self.manifest_path, self.root)
 
+
+
+    def test_workflow_checkouts_exactly_match_manifest_repository_commit_and_directory_pins(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        manifest_path = repository_root / "contracts" / "cross_repository_sources.json"
+        workflow_path = repository_root / ".github" / "workflows" / "cross-repository-conformance.yml"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        workflow = workflow_path.read_text(encoding="utf-8")
+
+        expected = {
+            (source["repository"], source["commit"], source["checkout_dir"])
+            for source in manifest["sources"]
+        }
+        actual = set()
+        blocks = re.findall(
+            r"(?ms)^      - name: Checkout pinned .*?(?=^      - name:|\\Z)",
+            workflow,
+        )
+        for block in blocks:
+            repository = re.search(r"(?m)^          repository: (\\S+)\\s*$", block)
+            commit = re.search(r"(?m)^          ref: ([0-9a-f]{40})\\s*$", block)
+            checkout_dir = re.search(r"(?m)^          path: (\\S+)\\s*$", block)
+            if repository and commit and checkout_dir:
+                actual.add((repository.group(1), commit.group(1), checkout_dir.group(1)))
+
+        self.assertEqual(
+            actual,
+            expected,
+            "every manifest source must have exactly one checkout at its immutable commit and declared directory",
+        )
 
 if __name__ == "__main__":
     unittest.main()
