@@ -333,9 +333,9 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         for block in blocks:
             if not block.startswith("Checkout pinned "):
                 continue
-            repository = re.search(r"(?m)^          repository: (\\S+)\\s*$", block)
-            commit = re.search(r"(?m)^          ref: ([0-9a-f]{40})\\s*$", block)
-            checkout_dir = re.search(r"(?m)^          path: (\\S+)\\s*$", block)
+            repository = re.search(r"(?m)^          repository: (\S+)\s*$", block)
+            commit = re.search(r"(?m)^          ref: ([0-9a-f]{40})\s*$", block)
+            checkout_dir = re.search(r"(?m)^          path: (\S+)\s*$", block)
             if repository and commit and checkout_dir:
                 directory = checkout_dir.group(1)
                 if directory.startswith("master-brain/"):
