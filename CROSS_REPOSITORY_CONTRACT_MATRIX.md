@@ -1,0 +1,34 @@
+# Phase 01 — Cross-Repository Contract Matrix
+
+Audit baseline: immutable commits recorded in `REPOSITORY_INVENTORY.md`.
+
+| Contract | Authority / source | Producer → consumer | Version / key fields | Compatibility | Evidence and gaps |
+|---|---|---|---|---|---|
+| Brain API | Backend `CONTRACTS/api_contract.md` at `1e693fca2824b90e64d470b5190321a45710c058`; runtime `infra/src/index.js` at Main `489d086d38f46165084c7c6b5bf918be83f9fa0a` | Backend → Hub BrainClient | API contract `1.2.0`; protected routes require bearer token; BrainEntry fields, `Idempotency-Key`, HTTP 200 replay / 201 create / 409 conflicting reuse; `lastUpdated` null for empty store | Conditionally compatible; see notes | Hub PR #76 exact-head integration run `49664210273` passed against immutable Backend Main snapshot, including process restart recovery. Deployment identity remains UNKNOWN. |
+| Hub Brain API client | Hub `src/brain/client.ts`, `src/types/index.ts`, contract at `3bfbaff21089b09aa425736c17c3e37ad5b5610d` | Hub → Backend | `BrainStats.lastUpdated: string | null`; `semantic` mode is declared but Backend returns 501; Hub does not fallback | Compatible with Backend contract candidate | Hub exact-head CI passed; Node 24 integration and P1 release gate passed. |
+| Service/package version | Backend `infra/package.json` Main; Hub `package.json` at PR #76 | Each service → health/read-model consumers | Backend package `1.0.0`; Hub package `1.1.0`; API contract is separately `1.2.0` | Not a contract conflict | Backend health endpoint returns package version with `1.0.0` fallback. Contract docs explicitly distinguish service version from API contract version. |
+| Task Admission | Chat-gpt `orchestrator-ledger.js`, `platform-admission-scheduler/worker.js`, `orchestrator-admission.js` at PR #706 head `d2475e6d2bc2573cf324f2d2c43f273bd490ea07` | Scheduler + Directory Signer + Platform Admission Signer → Ledger | Signed grant claims bind principal, tenant, project, task, task digest, action, resource digest, idempotency digest, admission ID, proof digests, keyset version, expiry, optional Registry linkage digest | Source-level conditional compatibility | Ledger verifies grant and proof digests. Task, immutable Admission Receipt, claim candidate, and Outbox are persisted in one local transaction. Full deployed end-to-end execution not proven. |
+| Registry claim ordering | Chat-gpt `platform-admission-scheduler/worker.js` and `orchestrator-ledger.js` at PR #706 head | Scheduler → Ledger claim intent → TenantDirectory claim/reservation → Platform Admission → Ledger Task Admission | Claim request ID, tenant/project/task, operation/outbox/attempt, request digest, claim generation, claim JTI, lease expiry, Registry linkage digest | Static order verified; full runtime chain conditional | Scheduler calls `prepareRegistryClaimForAdmission` before `createTask`. Claim intent is persisted before Directory RPC and marked CLAIMED only after Directory evidence checks. Negative/recovery coverage must be assessed separately. |
+| Registry historical reservation proof | TenantDirectory `identity/tenant-directory.js`, assertion verifier, adapter at PR #706 head | Directory → intended TenantRegistry consumer | Admission/tenant/project/task/operation/outbox/attempt; operation/acceptance/linkage digests; claim generation/JTI/lease; reservation assertion JTI/key ID/time | Incomplete integration | Directory method verifies stored append-only reservation and historical assertion. Adapter exposes tenant-scoped read. TenantRegistry currently does not call this method. |
+| Registry terminalization | Chat-gpt `tenant-registry.js`, `orchestrator-ledger.js`, TenantDirectory | Ledger + Directory → TenantRegistry | Intended Ledger Terminal Receipt digest + Directory terminal ACK + event revision + exact Scope Lock identity | Incompatible / not implemented end-to-end | Ledger receipt is reconstructed from Task/Admission/Completion Review; Directory operation receipt returns `terminal:false` and `sourceLedgerReceiptDigest:null`; resolver requires terminal true and ACK. Scope Lock release remains fail-closed. |
+| Artifact verification | Chat-gpt `orchestrator-ledger.js` `transitionTask` | Executor → independent verifier → Ledger (intended) | Task/tenant/project binding, artifact ref, content digest, immutable storage identity, verifier result/receipt | UNKNOWN / unavailable | No authoritative verifier API or Ledger receipt store found. Ledger rejects `VERIFYING` with `ARTIFACT_VERIFICATION_UNAVAILABLE`. This is protective fail-closed behavior, not a passing verification contract. |
+| MBREG1 witness protocol fixture | Master_Brain conformance manifest; Chat-gpt and Security Engine fixture files | Shared test vectors → Python and JavaScript verifiers | `MBREG1-WITNESS-CHECKPOINT-V1`; exact byte-identical fixture blob `4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f` | Fixture equivalence verified | Security Engine PR #30 parity passed against its pinned Chat-gpt snapshot, not current PR #701 head. |
+| TBFW fixture | Master_Brain, Chat-gpt, Security Engine manifest pins | Declarative test fixture → test harnesses | `MBREG1-TBFW-CONFORMANCE-V1`; fixture status `SPECIFIED_NOT_EXECUTED`; 24 vectors | Byte-identical fixture copies; execution not proven | Manifest pins all three copies. Fixture explicitly states it is specified, not executed. |
+| Dashboard read model | Dashboard/runtime source not conclusively identified in this audit | Dashboard → Backend/Ledger (unknown) | Runtime identity, source SHA, freshness/lag and stale-state semantics not established | UNKNOWN | No evidence sufficient to name an authoritative Dashboard runtime or assert freshness. |
+
+## Version discrepancy: 1.0.0 versus 1.2.0
+
+The inspected source distinguishes three namespaces:
+
+- Backend service/package version: `1.0.0` (package fallback used by health endpoint).
+- Hub package version: `1.1.0`.
+- Hub↔Backend API contract version: `1.2.0` in both contract documents.
+
+The apparent 1.0.0/1.2.0 mismatch is therefore not a demonstrated API incompatibility. The API contract is 1.2.0; the health response's 1.0.0 is a service version. The Hub PR #76 candidate explicitly documents the distinction and tests the nullable empty-store stats behavior. Do not silently rewrite package versions to 1.2.0.
+
+## API behavior details established from source
+
+- Empty BrainStats store: `lastUpdated: null`; non-empty store: ISO-8601 string.
+- Backend semantic search is unavailable and returns HTTP 501. Hub contract says no automatic fallback to keyword/hybrid.
+- Backend `Idempotency-Key` is optional for compatibility; same key/same request replays 200; same key/different request returns 409.
+- No end-to-end exactly-once guarantee is claimed.
