@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "MBREG1-TBFW-R1-CRYPTO-CORPUS-V1",
+  "classification": "TEST_ONLY_NON_PRODUCTION",
+  "warning": "The deterministic private seed is intentionally public test material. It MUST NEVER be used for production, staging, deployment, or real authority operations.",
+  "canonicalization": "ASCII-only JSON; lexicographically sorted object member names; UTF-8; no insignificant whitespace; integer-only numbers. This corpus is deliberately restricted to this unambiguous JCS-compatible subset.",
+  "testAuthority": {
+    "authorityId": "fixture-tba-authority",
+    "algorithm": "Ed25519",
+    "privateSeedBase64Url_TEST_ONLY": "Z3LmhK3HkWY6MtkpGL96qAePBJbM0NmtKTdMeKb3V60",
+    "publicKeyBase64Url": "SHVJL6d7D24adNaiG26Yq9pzmYp0qC9wcPVvasll1Cw",
+    "publicKeyFingerprintSha256": "5e58053042c01574df0da44890c6292011c82310c642cd70fd6a42f1834c9334"
+  },
+  "partition": {
+    "authorityId": "fixture-tba-authority",
+    "protocol": "MBREG1",
+    "registryId": "fixture-registry",
+    "trustDomain": "fixture-trust-domain",
+    "policyId": "fixture-policy-v1"
+  },
+  "candidate": {
+    "bundleId": "fixture-bundle-r1",
+    "version": 8,
+    "payloadDigest": "1bf7a2fa708e07bdef65ee8421a71114e10beba5340368947e236118861a0d56"
+  },
+  "candidateEnvelopeUtf8": "{\"payload\":{\"authorityId\":\"fixture-tba-authority\",\"bundleId\":\"fixture-bundle-r1\",\"expiresAt\":1829001600,\"issuedAt\":1797465600,\"keys\":[{\"algorithm\":\"Ed25519\",\"fingerprint\":\"5e58053042c01574df0da44890c6292011c82310c642cd70fd6a42f1834c9334\",\"keyId\":\"fixture-root-8\",\"notAfter\":1829001600,\"notBefore\":1797465600,\"publicKey\":\"SHVJL6d7D24adNaiG26Yq9pzmYp0qC9wcPVvasll1Cw\",\"role\":\"MBREG1_ROOT\",\"scopes\":[{\"registryId\":\"fixture-registry\",\"trustDomain\":\"fixture-trust-domain\"}],\"status\":\"PREAUTHORIZED\"}],\"policyId\":\"fixture-policy-v1\",\"schemaVersion\":1,\"scope\":{\"protocol\":\"MBREG1\",\"registryId\":\"fixture-registry\",\"trustDomain\":\"fixture-trust-domain\"},\"version\":8},\"signature\":\"n71SWC8l1NgKrnyq4qmHnhcJGjGGNdlT3FWOu77344KlMApnwExM-HU4oY13I_uOQyR3MBMtGyxHwjq3qSWbBg\"}",
+  "candidateEnvelopeSha256": "918177e1de02a580b1dde47876b5ed6b3d48c6d12969ff8b80927830dcdbd428",
+  "payloadCanonicalUtf8": "{\"authorityId\":\"fixture-tba-authority\",\"bundleId\":\"fixture-bundle-r1\",\"expiresAt\":1829001600,\"issuedAt\":1797465600,\"keys\":[{\"algorithm\":\"Ed25519\",\"fingerprint\":\"5e58053042c01574df0da44890c6292011c82310c642cd70fd6a42f1834c9334\",\"keyId\":\"fixture-root-8\",\"notAfter\":1829001600,\"notBefore\":1797465600,\"publicKey\":\"SHVJL6d7D24adNaiG26Yq9pzmYp0qC9wcPVvasll1Cw\",\"role\":\"MBREG1_ROOT\",\"scopes\":[{\"registryId\":\"fixture-registry\",\"trustDomain\":\"fixture-trust-domain\"}],\"status\":\"PREAUTHORIZED\"}],\"policyId\":\"fixture-policy-v1\",\"schemaVersion\":1,\"scope\":{\"protocol\":\"MBREG1\",\"registryId\":\"fixture-registry\",\"trustDomain\":\"fixture-trust-domain\"},\"version\":8}",
+  "payloadDigestSha256": "1bf7a2fa708e07bdef65ee8421a71114e10beba5340368947e236118861a0d56",
+  "expectedHead": {
+    "authorityId": "fixture-tba-authority",
+    "protocol": "MBREG1",
+    "registryId": "fixture-registry",
+    "trustDomain": "fixture-trust-domain",
+    "policyId": "fixture-policy-v1",
+    "version": 7,
+    "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sequence": 12,
+    "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "expectedCheckpointProofStatement": {
+    "schemaVersion": 1,
+    "monitorPolicyVersion": "fixture-monitor-policy-v1",
+    "source": "INDEPENDENT_MONITOR_QUORUM",
+    "partition": {
+      "authorityId": "fixture-tba-authority",
+      "protocol": "MBREG1",
+      "registryId": "fixture-registry",
+      "trustDomain": "fixture-trust-domain",
+      "policyId": "fixture-policy-v1"
+    },
+    "sequence": 12,
+    "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "expectedCheckpointProofDigest": "838f6c43e03c19f90cdded2b6d9bb302ca944db36b9fcb6fabaf7a5a3972a494",
+  "requestId": "fixture-request-r1-valid-001",
+  "requestDigestPreimage": {
+    "partition": {
+      "authorityId": "fixture-tba-authority",
+      "protocol": "MBREG1",
+      "registryId": "fixture-registry",
+      "trustDomain": "fixture-trust-domain",
+      "policyId": "fixture-policy-v1"
+    },
+    "candidateEnvelope": "{\"payload\":{\"authorityId\":\"fixture-tba-authority\",\"bundleId\":\"fixture-bundle-r1\",\"expiresAt\":1829001600,\"issuedAt\":1797465600,\"keys\":[{\"algorithm\":\"Ed25519\",\"fingerprint\":\"5e58053042c01574df0da44890c6292011c82310c642cd70fd6a42f1834c9334\",\"keyId\":\"fixture-root-8\",\"notAfter\":1829001600,\"notBefore\":1797465600,\"publicKey\":\"SHVJL6d7D24adNaiG26Yq9pzmYp0qC9wcPVvasll1Cw\",\"role\":\"MBREG1_ROOT\",\"scopes\":[{\"registryId\":\"fixture-registry\",\"trustDomain\":\"fixture-trust-domain\"}],\"status\":\"PREAUTHORIZED\"}],\"policyId\":\"fixture-policy-v1\",\"schemaVersion\":1,\"scope\":{\"protocol\":\"MBREG1\",\"registryId\":\"fixture-registry\",\"trustDomain\":\"fixture-trust-domain\"},\"version\":8},\"signature\":\"n71SWC8l1NgKrnyq4qmHnhcJGjGGNdlT3FWOu77344KlMApnwExM-HU4oY13I_uOQyR3MBMtGyxHwjq3qSWbBg\"}",
+    "requestId": "fixture-request-r1-valid-001",
+    "expectedHead": {
+      "authorityId": "fixture-tba-authority",
+      "protocol": "MBREG1",
+      "registryId": "fixture-registry",
+      "trustDomain": "fixture-trust-domain",
+      "policyId": "fixture-policy-v1",
+      "version": 7,
+      "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sequence": 12,
+      "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "expectedCheckpointProofDigest": "838f6c43e03c19f90cdded2b6d9bb302ca944db36b9fcb6fabaf7a5a3972a494"
+  },
+  "requestDigestSha256": "3b2dbc8cec0fd198161fa0ceb530c89ecd45f086d7f95899107890681f7c6dc5",
+  "assertions": {
+    "envelopeSignatureValid": true,
+    "payloadDigestMatches": true,
+    "publicKeyFingerprintMatches": true,
+    "checkpointProofDigestMatches": true,
+    "requestDigestMatches": true,
+    "productionAuthority": false
+  }
+}
