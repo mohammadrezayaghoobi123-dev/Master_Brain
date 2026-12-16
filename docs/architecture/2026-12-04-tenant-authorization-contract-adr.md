@@ -1,8 +1,8 @@
 # Tenant Authorization Contract — Architecture Decision Record
 
-**Status:** PROPOSED — owner decision required  
+**Status:** PROPOSED — TenantDirectory reference accepted; identity and implementation decisions remain  
 **Date:** 2026-12-04  
-**Scope:** Backend, MCP Hub, Dashboard, Ledger, and future OpenClaw executor boundary  
+**Scope:** Master Brain Backend, MCP Hub, Dashboard, Ledger, and future generic executor boundary  
 **Change class:** Documentation only; no runtime, schema, credential, or deployment changes
 
 ## 1. Context and source-pinned findings
@@ -15,7 +15,7 @@ Consequently, multi-tenant authorization is **NOT ESTABLISHED**. This is a relea
 
 ## 2. Security invariants
 
-The following are proposed non-negotiable invariants:
+The following are proposed non-negotiable invariants. Design constraint accepted by the user on 2026-12-13: TenantDirectory is the canonical reference for tenant membership and policy authorization. This acceptance does not make TenantDirectory production truth, an independent identity authority, or an implemented runtime control.
 
 1. **Authenticated principal provenance:** A principal is created only by a trusted authentication boundary. Client-supplied user IDs, tenant IDs, project IDs, headers, metadata, or tool arguments are untrusted selectors, never proof of authority.
 2. **Explicit tenant membership:** Every operation resolves the authenticated principal's active membership and requested project scope from an authoritative server-side directory.
@@ -42,7 +42,7 @@ End User / Client
   -> Result returned only within the authorized scope
 ```
 
-The Backend remains the final authorization enforcement point. The Hub is a workload client and policy-preserving router, not the source of truth for tenant membership. Any later OpenClaw executor must be separately admitted, scoped, leased, and fenced; it must not receive a general-purpose Backend or signer credential.
+The Backend remains the final authorization enforcement point. The Hub is a workload client and policy-preserving router, not the source of truth for tenant membership. TenantDirectory is the canonical membership/policy reference, while Backend must independently validate a signed, audience-limited authorization assertion and enforce the resulting tenant/project scope. Any future executor must be separately admitted, scoped, leased, and fenced; it must not receive a general-purpose Backend or signer credential.
 
 ## 4. Decisions that require owner approval
 
@@ -51,7 +51,7 @@ These are intentionally unresolved; this ADR does not silently choose an identit
 | Decision | Options to evaluate | Required evidence |
 |---|---|---|
 | Principal issuer | Existing trusted IdP; dedicated identity service; signed internal assertion from an approved gateway | Issuer ownership, key rotation, audience, expiry, revocation, replay controls |
-| Tenant directory | Backend-owned membership tables; external authoritative directory | Provisioning, suspension, membership history, recovery |
+| Tenant directory | TenantDirectory is the accepted canonical reference for membership/policy authorization; operational authority and Backend enforcement remain unqualified | Provisioning, suspension, membership history, recovery, signed decision provenance, consistency and revocation semantics |
 | Project authorization | Role-based; capability-based; hybrid | Permission matrix and least-privilege tests |
 | Database isolation | RLS with transaction-local principal context; explicit tenant predicates plus defense-in-depth RLS | Connection-pool safety, bypass analysis, negative tests |
 | Service-to-service auth | Short-lived workload identity; signed audience-bound assertion | Key custody, rotation, audience binding, replay protection |
@@ -137,13 +137,13 @@ No step in this document authorizes a live migration, credential issuance, Worke
 - `NOT ESTABLISHED`: end-user principal provenance and tenant membership enforcement.
 - `NOT ESTABLISHED`: tenant isolation across reads, writes, idempotency receipts, tasks, leases, and results.
 - `BLOCKED`: multi-tenant release until the invariants and hostile tests above are implemented and independently reproducible.
-- `UNKNOWN`: exact identity provider and tenant-directory authority pending owner decision.
+- `UNKNOWN`: exact human/workload identity issuer, production trust configuration, TenantDirectory operational authority, and revocation/key lifecycle remain unqualified. TenantDirectory as the canonical membership/policy reference is accepted at design level only.
 
 Unknown evidence is neither a pass nor a failure. No claim of production readiness follows from successful transport, replay, or unit tests outside the stated scope.
 
 ## 10. Exit criteria
 
-The cross-object revocation protocol above is a proposed consistency contract, not implemented behavior. It can move to runtime implementation only after the owner selects the identity issuer, tenant-directory authority, project permission model, database isolation strategy, and transition-signing key custody/rotation owner. Before any live use, implement and independently reproduce the fault-injection matrix. The first implementation slice must be isolated and fail closed; no membership may be reported fully revoked until the Ledger fence receipt exists.
+The cross-object revocation protocol above is a proposed consistency contract, not implemented behavior. It can move to runtime implementation only after the owner selects the identity issuer, project permission model, database isolation strategy, and transition-signing key custody/rotation owner. TenantDirectory remains the accepted canonical membership/policy reference, but its production authority, trust configuration, and independent identity role are not established. Before any live use, implement and independently reproduce the fault-injection matrix. The first implementation slice must be isolated and fail closed; no membership may be reported fully revoked until the Ledger fence receipt exists.
 
 ---
 **Safety boundary:** This is a documentation-only proposal. It intentionally does not modify runtime behavior or Production state.
