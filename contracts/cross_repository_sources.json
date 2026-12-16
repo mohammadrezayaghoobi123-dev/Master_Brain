@@ -47,7 +47,10 @@
             "This matches Backend API contract v1.2.0.",
             "501 | Capability not implemented / unavailable",
             "Idempotency-Key",
-            "HTTP 409"
+            "HTTP 409",
+            "The response example above represents an empty BrainEntry store: `totalEntries` is zero, so `lastUpdated` is `null`.",
+            "HTTP 501",
+            "`semantic` is declared but currently returns HTTP 501 until Backend retrieval is implemented; no fallback is performed."
           ]
         },
         {
@@ -76,7 +79,9 @@
             "### GET /api/brain/stats",
             "`lastUpdated`: ISO-8601 string or `null` when empty.",
             "Idempotency-Key",
-            "409"
+            "409",
+            "`semantic`: unavailable; returns `501` with `{ \"error\": \"SEMANTIC_SEARCH_UNAVAILABLE\" }`.",
+            "Same key + different request returns `409`."
           ]
         }
       ]

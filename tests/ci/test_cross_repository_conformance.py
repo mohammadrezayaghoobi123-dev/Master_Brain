@@ -317,6 +317,31 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
 
 
 
+    def test_manifest_preserves_backend_contract_invariants(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        manifest_path = repository_root / "contracts" / "cross_repository_sources.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        sources = {source["id"]: source for source in manifest["sources"]}
+
+        def required_markers(source_id: str, relative_path: str) -> set[str]:
+            source = sources[source_id]
+            file_entry = next(item for item in source["files"] if item["path"] == relative_path)
+            return set(file_entry.get("required_text", []))
+
+        hub_markers = required_markers("mcp_hub", "CONTRACTS/api_contract.md")
+        self.assertTrue({
+            "The response example above represents an empty BrainEntry store: `totalEntries` is zero, so `lastUpdated` is `null`.",
+            "HTTP 501",
+            "`semantic` is declared but currently returns HTTP 501 until Backend retrieval is implemented; no fallback is performed.",
+        }.issubset(hub_markers))
+
+        backend_markers = required_markers("backend_contract", "CONTRACTS/api_contract.md")
+        self.assertTrue({
+            "`lastUpdated`: ISO-8601 string or `null` when empty.",
+            "`semantic`: unavailable; returns `501` with `{ \"error\": \"SEMANTIC_SEARCH_UNAVAILABLE\" }`.",
+            "Same key + different request returns `409`.",
+        }.issubset(backend_markers))
+
     def test_workflow_checkouts_exactly_match_manifest_repository_commit_and_directory_pins(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         manifest_path = repository_root / "contracts" / "cross_repository_sources.json"
@@ -346,6 +371,18 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             actual,
             expected,
             "every manifest source must have exactly one checkout at its immutable commit and declared directory",
+        )
+
+        security_source = next(source for source in manifest["sources"] if source["id"] == "security_engine")
+        preflight = re.search(
+            r"contents/tests/fixtures/mbreg1-witness-protocol-v1\.json\?ref=([0-9a-f]{40})",
+            workflow,
+        )
+        self.assertIsNotNone(preflight, "private-source preflight must pin the Security Engine fixture")
+        self.assertEqual(
+            preflight.group(1),
+            security_source["commit"],
+            "private-source preflight must use the exact Security Engine manifest commit",
         )
 
 if __name__ == "__main__":
