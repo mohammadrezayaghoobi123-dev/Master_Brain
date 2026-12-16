@@ -488,6 +488,9 @@
             },
             "priorRequest": {
               "$ref": "#/$defs/priorRequest"
+            },
+            "observedCurrentCheckpointProof": {
+              "$ref": "#/$defs/checkpointProof"
             }
           }
         },

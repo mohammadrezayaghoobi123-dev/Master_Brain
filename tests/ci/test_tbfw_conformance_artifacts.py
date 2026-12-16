@@ -54,8 +54,31 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
         required_head_fields = set(self.schema["$defs"]["head"]["required"])
         for vector in self.fixture["vectors"]:
             self.assertEqual(required_head_fields, set(vector["input"]["expectedHead"]))
-            self.assertEqual(vector["input"]["currentHead"], vector["input"]["expectedHead"])
             head = vector["input"]["expectedHead"]
+            if vector["id"] == "ISO-024":
+                # A superseded retry is bound to the original request precondition,
+                # while currentHead and its proof describe the separately observed newer head.
+                original = self.vectors["ISO-007"]["input"]
+                self.assertEqual(original["expectedHead"], head)
+                self.assertEqual(original["expectedCheckpointProofDigest"],
+                                 vector["input"]["expectedCheckpointProofDigest"])
+                self.assertEqual(vector["input"]["requestDigest"],
+                                 vector["input"]["priorRequest"]["requestDigest"])
+                current = vector["input"]["currentHead"]
+                observed = vector["input"]["observedCurrentCheckpointProof"]
+                self.assertGreater(current["version"],
+                                   vector["input"]["priorRequest"]["receipt"]["head"]["version"])
+                self.assertEqual(current["sequence"], observed["sequence"])
+                self.assertEqual(current["eventDigest"], observed["eventDigest"])
+                self.assertEqual(observed["proofDigest"],
+                                 hashlib.sha256(json.dumps(
+                                     {key: value for key, value in observed.items()
+                                      if key != "proofDigest"},
+                                     ensure_ascii=False, sort_keys=True,
+                                     separators=(",", ":"), allow_nan=False
+                                 ).encode("utf-8")).hexdigest())
+            else:
+                self.assertEqual(vector["input"]["currentHead"], head)
             self.assertRegex(vector["input"]["expectedCheckpointProofDigest"], r"^[0-9a-f]{64}$")
             proof = vector["input"]["expectedCheckpointProof"]
             self.assertEqual(head["authorityId"], proof["partition"]["authorityId"])
