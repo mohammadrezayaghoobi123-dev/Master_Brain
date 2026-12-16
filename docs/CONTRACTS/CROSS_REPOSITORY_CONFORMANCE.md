@@ -10,14 +10,19 @@ The manifest, `contracts/cross_repository_sources.json`, currently pins:
 
 | Source | Immutable commit | Artifact |
 |---|---|---|
-| `mohammadrezayaghoobi123-dev/Chat-gpt` | `b7975b56af475b9aa015b4f0b754729e61039e06` | Cloud Engineering Connector MBREG1 vector |
-| `mohammadrezayaghoobi123-dev/master-brain-security-engine` | `8096f02cea7cff13052065cdfd16fdf48610cf99` | Security Engine MBREG1 fixture |
-| `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub` | `25287152d7a0bbf7091705880fa655287593dd0a` | Hub API contract v1.2.0 |
-| `mohammadrezayaghoobi123-dev/Master_Brain` | `2a577c94b1b2e54463c7dcb685eb0f6bf2c01c99` | Backend API contract v1.2.0 |
+| `mohammadrezayaghoobi123-dev/Chat-gpt` | `a7e11826759712d753f36623eeb2dbd3c2fd7aa0` | Cloud Engineering Connector MBREG1 Witness checkpoint vector |
+| `mohammadrezayaghoobi123-dev/master-brain-security-engine` | `4ac79080344fff75d078b3205f5a05599f29bbda` | Security Engine MBREG1 Witness checkpoint fixture |
+| `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub` | `3bfbaff21089b09aa425736c17c3e37ad5b5610d` | API contract v1.2.0, `src/brain/client.ts`, and `src/types/index.ts` |
+| `mohammadrezayaghoobi123-dev/Master_Brain` | `1e693fca2824b90e64d470b5190321a45710c058` | Backend API contract v1.2.0 |
 | `mohammadrezayaghoobi123-dev/Master_Brain` | `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Backend runtime and canonical BrainEntry migration |
+| `mohammadrezayaghoobi123-dev/Master_Brain` | `eae5594fabd3e9b0eb7a4a7849a3945ec0cb0349` | TBFW conformance vector and schema |
+| `mohammadrezayaghoobi123-dev/Chat-gpt` | `6f5d08af511326c8764a3441056a8a2afdd119f6` | TBFW conformance vector, schema, and source manifest |
+| `mohammadrezayaghoobi123-dev/master-brain-security-engine` | `6502b4f9357b65ea8bca5a3be519f99908a118d9` | TBFW conformance vector, schema, and source manifest |
 
 The two MBREG1 vector files currently have the same Git blob object ID `4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f`. The gate independently verifies:
-1. The checkout HEAD equals the full commit SHA in the manifest.
+
+
+The TBFW vector group is currently marked `SPECIFIED_NOT_EXECUTED` with 24 declared vectors. This gate verifies immutable pins, schema artifacts, and byte equality only; it does not execute those vectors or establish formal proof.1. The checkout HEAD equals the full commit SHA in the manifest.
 2. Every declared file exists within its checkout and its Git blob object ID matches the manifest.
 3. Checkout directories are canonical relative paths and may not overlap or nest; file paths reject traversal, noncanonical separators, and symlink escapes.
 4. Members of each equivalence group are byte-identical.

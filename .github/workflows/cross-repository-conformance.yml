@@ -45,7 +45,7 @@ jobs:
             exit 1
           fi
           if gh api --silent --method GET \
-            "repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/contents/tests/fixtures/mbreg1-witness-protocol-v1.json?ref=8096f02cea7cff13052065cdfd16fdf48610cf99"; then
+            "repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/contents/tests/fixtures/mbreg1-witness-protocol-v1.json?ref=4ac79080344fff75d078b3205f5a05599f29bbda"; then
             echo "Pinned Security Engine fixture is readable with the configured credential."
           else
             echo "::error::GitHub denied or could not resolve the pinned Security Engine fixture. Check token validity, repository access, Contents: Read permission, and the immutable file pin."
