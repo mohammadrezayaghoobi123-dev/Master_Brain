@@ -7,6 +7,7 @@ on:
       - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
       - "tests/ci/test_tbfw_conformance_artifacts.py"
       - "tests/ci/test_tbfw_sqlite_store.py"
+      - "tests/ci/test_tbfw_adapter_parity.py"
       - "tests/ci/tbfw_sqlite_store.test.js"
       - "tbfw/**"
       - ".github/workflows/tbfw-conformance.yml"
@@ -59,3 +60,5 @@ jobs:
         run: python -m unittest tests.ci.test_tbfw_conformance_artifacts -v
       - name: Run Python SQLite CAS adapter tests
         run: python -m unittest tests.ci.test_tbfw_sqlite_store -v
+      - name: Run Python/JavaScript differential adapter test
+        run: python -m unittest tests.ci.test_tbfw_adapter_parity -v
