@@ -97,6 +97,67 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
         }
         self.assertFalse(validator.is_valid(executed_without_envelopes))
 
+    def test_executed_schema_constraints_have_positive_and_negative_coverage(self):
+        validator = Draft202012Validator(self.schema)
+        candidate = copy.deepcopy(self.fixture)
+        candidate["status"] = "EXECUTED"
+        candidate["executionEvidence"] = {
+            "adapterCommit": "a" * 40,
+            "pythonResultDigest": "b" * 64,
+            "javascriptResultDigest": "c" * 64,
+            "differentialResultDigest": "d" * 64,
+            "executedVectorCount": 24,
+            "referenceOracleCommit": "e" * 40,
+            "referenceOracleResultDigest": "f" * 64,
+            "oracleExecutedVectorCount": 24,
+        }
+        for vector in candidate["vectors"]:
+            request = vector["input"]
+            request["candidateEnvelope"] = "{}"
+            request["requestDigest"] = "1" * 64
+            request["tbaSignature"] = "A" * 86
+            request["expectedHeadProof"] = "TEST_ONLY_HEAD_PROOF"
+            request["independentCheckpoint"] = "TEST_ONLY_CHECKPOINT"
+            if vector["id"] == "ISO-006":
+                request["competingCandidateEnvelope"] = "{}"
+                request["competingCandidateRequestId"] = "iso-006-competing"
+                request["competingCandidateRequestDigest"] = "2" * 64
+            if vector["id"] == "ISO-007":
+                request["retry"]["requestDigest"] = "3" * 64
+            if vector["id"] in {"ISO-023", "ISO-024"}:
+                request["priorRequest"]["requestDigest"] = "4" * 64
+
+        self.assertTrue(validator.is_valid(candidate), list(validator.iter_errors(candidate)))
+
+        mutations = []
+        bad = copy.deepcopy(candidate)
+        bad["vectors"][0]["input"]["expectedHeadProof"] = "SYMBOLIC_HEAD_PROOF"
+        mutations.append(("symbolic expected head proof", bad))
+        bad = copy.deepcopy(candidate)
+        bad["vectors"][0]["input"]["independentCheckpoint"] = "SYMBOLIC_CHECKPOINT"
+        mutations.append(("symbolic independent checkpoint", bad))
+        bad = copy.deepcopy(candidate)
+        bad["vectors"][5]["input"].pop("competingCandidateEnvelope")
+        mutations.append(("missing ISO-006 competing envelope", bad))
+        bad = copy.deepcopy(candidate)
+        bad["vectors"][6]["input"].pop("retry")
+        mutations.append(("missing ISO-007 retry", bad))
+        bad = copy.deepcopy(candidate)
+        bad["vectors"][22]["input"].pop("priorRequest")
+        mutations.append(("missing ISO-023 prior request", bad))
+        bad = copy.deepcopy(candidate)
+        bad["vectors"][23]["input"].pop("priorRequest")
+        mutations.append(("missing ISO-024 prior request", bad))
+        bad = copy.deepcopy(candidate)
+        bad["vectors"][6]["input"]["retry"]["requestDigest"] = "SYMBOLIC_RETRY_DIGEST"
+        mutations.append(("symbolic retry digest", bad))
+        bad = copy.deepcopy(candidate)
+        bad["vectors"][22]["input"]["priorRequest"]["requestDigest"] = "SYMBOLIC_PRIOR_DIGEST"
+        mutations.append(("symbolic prior request digest", bad))
+        for label, mutated in mutations:
+            with self.subTest(label=label):
+                self.assertFalse(validator.is_valid(mutated), label)
+
     def test_execution_evidence_contract_requires_independent_reference_oracle(self):
         self.assertIn("## 10. Execution evidence qualification", self.contract)
         section = self.contract.split("## 10. Execution evidence qualification", 1)[1]
