@@ -1,4 +1,5 @@
 import test from "node:test";
+import { Worker } from "node:worker_threads";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -182,18 +183,48 @@ test("invalid predecessor and non-exact partition are rejected", t => {
     e => e.code === "INVALID_PARTITION");
 });
 
-test("concurrent writers have exactly one reservation winner", async t => {
+test("concurrent writers have exactly one reservation winner across worker threads", async t => {
   const { path } = fixture(t);
-  const stores = [new SQLiteTBFWStore(path), new SQLiteTBFWStore(path)];
-  try {
-    const outcomes = await Promise.all(stores.map((store, i) => Promise.resolve().then(() => {
-      try {
-        return store.commitPending(
-          PARTITION, GENESIS, PROOF, "race-" + i, digest("race-" + i), event(1, GENESIS.eventDigest, digest("event-" + i))
-        ).status;
-      } catch (error) { return error.code; }
-    })));
-    assert.equal(outcomes.filter(x => x === "COMMITTED_UNWITNESSED").length, 1);
-    assert.equal(outcomes.filter(x => x === "FLOOR_UNAVAILABLE" || x === "CAS_CONFLICT").length, 1);
-  } finally { stores.forEach(s => s.close()); }
+  const gate = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
+  const sharedGate = new Int32Array(gate);
+  const workers = [0, 1].map(index => new Worker(
+    new URL("./tbfw_sqlite_writer.worker.mjs", import.meta.url),
+    {
+      workerData: {
+        database: path,
+        partition: PARTITION,
+        expectedHead: GENESIS,
+        expectedCheckpointProofDigest: PROOF,
+        requestId: "worker-" + index,
+        requestDigest: digest("worker-" + index),
+        event: event(1, GENESIS.eventDigest, digest("worker-event-" + index)),
+        gate
+      }
+    }
+  ));
+  t.after(() => Promise.all(workers.map(worker => worker.terminate())));
+  const outcomes = await new Promise((resolve, reject) => {
+    let ready = 0;
+    const results = [];
+    for (const worker of workers) {
+      worker.on("message", message => {
+        if (message.type === "ready") {
+          ready += 1;
+          if (ready === workers.length) {
+            Atomics.store(sharedGate, 0, 1);
+            Atomics.notify(sharedGate, 0, workers.length);
+          }
+        } else if (message.type === "result") {
+          results.push(message.value);
+          if (results.length === workers.length) resolve(results);
+        }
+      });
+      worker.on("error", reject);
+      worker.on("exit", code => {
+        if (code !== 0) reject(new Error("SQLite writer worker exited with code " + code));
+      });
+    }
+  });
+  assert.equal(outcomes.filter(x => x === "COMMITTED_UNWITNESSED").length, 1);
+  assert.equal(outcomes.filter(x => x === "FLOOR_UNAVAILABLE" || x === "CAS_CONFLICT").length, 1);
 });
