@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 
 const DIGEST = /^[0-9a-f]{64}$/;
 const PARTITION_FIELDS = ["authorityId", "protocol", "registryId", "trustDomain", "policyId"];
+const HEAD_FIELDS = ["version", "sequence", "payloadDigest", "predecessorEventDigest", "eventDigest"];
 
 export class TBFWStoreError extends Error {
   constructor(code) { super(code); this.name = "TBFWStoreError"; this.code = code; }
@@ -31,6 +32,26 @@ function partitionKey(partition) {
   return canonical(partition);
 }
 function safeInteger(value) { return Number.isSafeInteger(value) && !Object.is(value, -0); }
+function validateFullHead(partition, head) {
+  requireObject(head);
+  const expected = [...PARTITION_FIELDS, ...HEAD_FIELDS].sort();
+  if (Object.keys(head).sort().join("|") !== expected.join("|")) throw new TBFWStoreError("INVALID_HEAD_SHAPE");
+  if (PARTITION_FIELDS.some(key => head[key] !== partition[key])) throw new TBFWStoreError("HEAD_PARTITION_MISMATCH");
+  if (!safeInteger(head.sequence) || head.sequence < 0) throw new TBFWStoreError("INVALID_HEAD_SEQUENCE");
+  if (!safeInteger(head.version) || head.version < 1) throw new TBFWStoreError("INVALID_HEAD_VERSION");
+  requireDigest(head.payloadDigest, "payload_digest");
+  requireDigest(head.predecessorEventDigest, "predecessor_event_digest");
+  requireDigest(head.eventDigest, "event_digest");
+}
+function validateEvent(event) {
+  requireObject(event);
+  if (Object.keys(event).sort().join("|") !== [...HEAD_FIELDS].sort().join("|")) throw new TBFWStoreError("INVALID_EVENT_SHAPE");
+  if (!safeInteger(event.sequence) || event.sequence < 0) throw new TBFWStoreError("INVALID_NEXT_SEQUENCE");
+  if (!safeInteger(event.version) || event.version < 1) throw new TBFWStoreError("INVALID_NEXT_VERSION");
+  requireDigest(event.payloadDigest, "payload_digest");
+  requireDigest(event.predecessorEventDigest, "predecessor_event_digest");
+  requireDigest(event.eventDigest, "event_digest");
+}
 
 export class SQLiteTBFWStore {
   constructor(database) {
@@ -61,13 +82,8 @@ export class SQLiteTBFWStore {
 
   installVerifiedGenesis(partition, head, checkpointProofDigest) {
     const key = partitionKey(partition);
-    requireObject(head);
+    validateFullHead(partition, head);
     requireDigest(checkpointProofDigest, "checkpoint_proof_digest");
-    if (!safeInteger(head.sequence) || head.sequence < 0 ||
-        !safeInteger(head.version) || head.version < 1 ||
-        typeof head.eventDigest !== "string" || !DIGEST.test(head.eventDigest)) {
-      throw new TBFWStoreError("INVALID_GENESIS_HEAD");
-    }
     try {
       this.db.prepare("INSERT INTO tbfw_heads VALUES (?, ?, 'WITNESSED', ?)").run(
         key, canonical(head), checkpointProofDigest
@@ -120,9 +136,11 @@ export class SQLiteTBFWStore {
     if (typeof requestId !== "string" || requestId.length === 0) throw new TBFWStoreError("INVALID_REQUEST_ID");
     requireDigest(requestDigest, "request_digest");
     requireDigest(expectedCheckpointProofDigest, "checkpoint_proof_digest");
-    requireDigest(event.eventDigest, "event_digest");
+    validateFullHead(partition, expectedHead);
+    validateEvent(event);
     const expected = canonical(expectedHead);
-    const eventJson = canonical(event);
+    const fullHead = { ...partition, ...event };
+    const eventJson = canonical(fullHead);
     this.db.exec("BEGIN IMMEDIATE");
     try {
       const prior = this.db.prepare(

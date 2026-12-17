@@ -35,6 +35,18 @@ capabilities:
       - unit:check_capabilities
       - integration:full_ci_pipeline
 
+  - name: tbfw_sqlite_cas_test_adapter
+    description: "Local SQLite test adapter for TBFW exact-partition CAS, idempotency, and witnessed-state recovery; not a production authority"
+    mode: N/A
+    side_effect: false
+    criticality: BRAIN
+    consumer:
+      - CI
+    tests:
+      - unit:tbfw_python_sqlite_store
+      - unit:tbfw_javascript_sqlite_store
+      - integration:tbfw_cross_language_state_parity
+
   - name: template_provision
     description: "Provides templates for new repositories"
     mode: N/A

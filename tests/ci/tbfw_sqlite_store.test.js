@@ -17,7 +17,7 @@ const GENESIS = {
 const PROOF = "3".repeat(64);
 const digest = value => createHash("sha256").update(value).digest("hex");
 function event(sequence = 1, predecessor = GENESIS.eventDigest, eventDigest = digest("event-" + sequence)) {
-  return { sequence, version: sequence + 1, predecessorEventDigest: predecessor, eventDigest };
+  return { sequence, version: sequence + 1, payloadDigest: digest("payload-" + sequence), predecessorEventDigest: predecessor, eventDigest };
 }
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "tbfw-js-"));
@@ -50,7 +50,7 @@ test("checkpoint promotes only the exact pending event", t => {
   const { store } = fixture(t), ev = event();
   reserve(store, "request-1", ev);
   assert.equal(store.attachVerifiedCheckpoint(PARTITION, ev.eventDigest, digest("proof")).status, "WITNESSED");
-  assert.deepEqual(store.readHead(PARTITION).head, ev);
+  assert.deepEqual(store.readHead(PARTITION).head, { ...PARTITION, ...ev });
 });
 
 test("pending state survives close/reopen and remains non-authoritative until witness", t => {
@@ -62,7 +62,7 @@ test("pending state survives close/reopen and remains non-authoritative until wi
     assert.equal(reopened.readHead(PARTITION).status, "UNKNOWN");
     assert.equal(reopened.readPending(PARTITION).requestId, "recovery");
     reopened.attachVerifiedCheckpoint(PARTITION, ev.eventDigest, digest("recovered-proof"));
-    assert.deepEqual(reopened.readHead(PARTITION).head, ev);
+    assert.deepEqual(reopened.readHead(PARTITION).head, { ...PARTITION, ...ev });
   } finally { reopened.close(); }
 });
 
@@ -74,7 +74,7 @@ test("witnessed state survives close/reopen", t => {
   const reopened = new SQLiteTBFWStore(path);
   try {
     assert.equal(reopened.readHead(PARTITION).checkpointProofDigest, proof);
-    assert.deepEqual(reopened.readHead(PARTITION).head, ev);
+    assert.deepEqual(reopened.readHead(PARTITION).head, { ...PARTITION, ...ev });
   } finally { reopened.close(); }
 });
 
@@ -84,7 +84,7 @@ test("exact retry after witness returns immutable receipt without head rewind", 
   store.attachVerifiedCheckpoint(PARTITION, ev.eventDigest, digest("proof"));
   const retry = reserve(store, "request-1", ev);
   assert.deepEqual(retry, first);
-  assert.deepEqual(store.readHead(PARTITION).head, ev);
+  assert.deepEqual(store.readHead(PARTITION).head, { ...PARTITION, ...ev });
 });
 
 test("same request ID with changed digest is rejected without mutation", t => {

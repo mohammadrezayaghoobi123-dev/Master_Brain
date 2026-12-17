@@ -55,7 +55,7 @@ const genesis = {
 const proof = "3".repeat(64);
 const event = {
   sequence: 1, version: 2, predecessorEventDigest: genesis.eventDigest,
-  eventDigest: digest("event-1")
+  payloadDigest: digest("payload-1"), eventDigest: digest("event-1")
 };
 try {
   store.installVerifiedGenesis(partition, genesis, proof);
@@ -105,6 +105,7 @@ class TBFWAdapterParityTests(unittest.TestCase):
                 event = {
                     "sequence": 1, "version": 2,
                     "predecessorEventDigest": GENESIS["eventDigest"],
+                    "payloadDigest": digest("payload-1"),
                     "eventDigest": digest("event-1"),
                 }
                 request_digest = digest("parity-request")
