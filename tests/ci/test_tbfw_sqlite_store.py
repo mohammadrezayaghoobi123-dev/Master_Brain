@@ -68,6 +68,74 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
         self.assertEqual("WITNESSED", result["status"])
         self.assertEqual(event, self.store.read_head(PARTITION)["head"])
 
+
+    def test_pending_event_survives_close_and_reopen_for_safe_recovery(self):
+        event = self.event()
+        self.store.commit_pending(
+            PARTITION, GENESIS, PROOF, "request-recovery", digest("recovery"), event
+        )
+        self.store.close()
+        reopened = SQLiteTBFWStore(self.path)
+        try:
+            self.assertEqual("UNKNOWN", reopened.read_head(PARTITION)["status"])
+            pending = reopened.read_pending(PARTITION)
+            self.assertEqual("PENDING_UNWITNESSED", pending["status"])
+            self.assertEqual("request-recovery", pending["requestId"])
+            self.assertEqual(event, pending["head"])
+            result = reopened.attach_verified_checkpoint(
+                PARTITION, event["eventDigest"], digest("recovered-monitor-proof")
+            )
+            self.assertEqual("WITNESSED", result["status"])
+            self.assertEqual(event, reopened.read_head(PARTITION)["head"])
+        finally:
+            reopened.close()
+
+    def test_witnessed_head_survives_close_and_reopen(self):
+        event = self.event()
+        self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", digest("r1"), event)
+        proof = digest("monitor-proof")
+        self.store.attach_verified_checkpoint(PARTITION, event["eventDigest"], proof)
+        self.store.close()
+        reopened = SQLiteTBFWStore(self.path)
+        try:
+            head = reopened.read_head(PARTITION)
+            self.assertEqual("VERIFIED_HEAD", head["status"])
+            self.assertEqual(event, head["head"])
+            self.assertEqual(proof, head["checkpointProofDigest"])
+        finally:
+            reopened.close()
+
+    def test_retry_after_witness_returns_original_receipt_without_rewinding_head(self):
+        event = self.event()
+        request_digest = digest("r1")
+        first = self.store.commit_pending(
+            PARTITION, GENESIS, PROOF, "request-1", request_digest, event
+        )
+        self.store.attach_verified_checkpoint(
+            PARTITION, event["eventDigest"], digest("monitor-proof")
+        )
+        retry = self.store.commit_pending(
+            PARTITION, GENESIS, PROOF, "request-1", request_digest, event
+        )
+        self.assertEqual(first, retry)
+        self.assertEqual(event, self.store.read_head(PARTITION)["head"])
+
+    def test_boolean_sequence_and_version_are_not_accepted_as_integers(self):
+        candidate = self.event()
+        candidate["sequence"] = True
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(
+                PARTITION, GENESIS, PROOF, "request-1", digest("r1"), candidate
+            )
+        self.assertEqual("INVALID_NEXT_SEQUENCE", caught.exception.code)
+        candidate = self.event()
+        candidate["version"] = True
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(
+                PARTITION, GENESIS, PROOF, "request-2", digest("r2"), candidate
+            )
+        self.assertEqual("INVALID_NEXT_VERSION", caught.exception.code)
+
     def test_request_retry_returns_same_receipt_without_second_mutation(self):
         event = self.event()
         first = self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", digest("r1"), event)

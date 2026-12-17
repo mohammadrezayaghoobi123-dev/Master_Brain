@@ -76,8 +76,14 @@ class SQLiteTBFWStore:
         """Install only after caller independently verifies the pinned genesis proof."""
         _digest(checkpoint_proof_digest, "checkpoint_proof_digest")
         key, encoded = _canonical(partition), _canonical(head)
-        if not isinstance(head.get("sequence"), int) or head["sequence"] < 0:
-            raise StoreError("INVALID_GENESIS_SEQUENCE")
+        if (not isinstance(head, dict) or
+                not isinstance(head.get("sequence"), int) or isinstance(head.get("sequence"), bool) or
+                head["sequence"] < 0 or
+                not isinstance(head.get("version"), int) or isinstance(head.get("version"), bool) or
+                head["version"] < 1 or
+                not isinstance(head.get("eventDigest"), str) or
+                not _DIGEST.fullmatch(head["eventDigest"])):
+            raise StoreError("INVALID_GENESIS_HEAD")
         with self._connection:
             try:
                 self._connection.execute(
@@ -100,12 +106,39 @@ class SQLiteTBFWStore:
             "checkpointProofDigest": row["checkpoint_proof_digest"],
         }
 
+
+    def read_pending(self, partition: dict[str, Any]) -> dict[str, Any]:
+        """Return crash-recovery material, explicitly not a trusted/verified head."""
+        key = _canonical(partition)
+        row = self._connection.execute(
+            "SELECT head_json,state FROM tbfw_heads WHERE partition_key=?", (key,)
+        ).fetchone()
+        if row is None or row["state"] != "COMMITTED_UNWITNESSED":
+            return {"status": "NO_PENDING_EVENT"}
+        head = json.loads(row["head_json"])
+        requests = self._connection.execute(
+            "SELECT request_id,request_digest,receipt_json FROM tbfw_requests "
+            "WHERE partition_key=?", (key,)
+        ).fetchall()
+        for request in requests:
+            receipt = json.loads(request["receipt_json"])
+            if receipt.get("event", {}).get("eventDigest") == head.get("eventDigest"):
+                return {
+                    "status": "PENDING_UNWITNESSED",
+                    "head": head,
+                    "requestId": request["request_id"],
+                    "requestDigest": request["request_digest"],
+                }
+        raise StoreError("PENDING_REQUEST_RECORD_MISSING")
+
     def commit_pending(
         self, partition: dict[str, Any], expected_head: dict[str, Any],
         expected_checkpoint_proof_digest: str,
         request_id: str, request_digest: str, event: dict[str, Any],
     ) -> dict[str, Any]:
         """Atomically reserve one event; it remains non-authoritative until witnessed."""
+        if not isinstance(partition, dict) or not isinstance(expected_head, dict) or not isinstance(event, dict):
+            raise StoreError("INVALID_OBJECT_INPUT")
         if not isinstance(request_id, str) or not request_id:
             raise StoreError("INVALID_REQUEST_ID")
         _digest(request_digest, "request_digest")
@@ -139,9 +172,10 @@ class SQLiteTBFWStore:
                 raise StoreError("CAS_CONFLICT")
 
             current_head = json.loads(current["head_json"])
-            if event.get("sequence") != current_head.get("sequence", -1) + 1:
+            if (not isinstance(event.get("sequence"), int) or isinstance(event.get("sequence"), bool) or
+                    event.get("sequence") != current_head.get("sequence", -1) + 1):
                 raise StoreError("INVALID_NEXT_SEQUENCE")
-            if (not isinstance(event.get("version"), int) or
+            if (not isinstance(event.get("version"), int) or isinstance(event.get("version"), bool) or
                     event["version"] <= current_head.get("version", 0)):
                 raise StoreError("INVALID_NEXT_VERSION")
             if event.get("predecessorEventDigest") != current_head.get("eventDigest"):
