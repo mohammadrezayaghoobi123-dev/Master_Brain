@@ -68,6 +68,38 @@
         "type": "string",
         "minLength": 10
       }
+    },
+    "executionEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adapterCommit",
+        "pythonResultDigest",
+        "javascriptResultDigest",
+        "differentialResultDigest",
+        "executedVectorCount"
+      ],
+      "properties": {
+        "adapterCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "pythonResultDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "javascriptResultDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "differentialResultDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "executedVectorCount": {
+          "const": 24
+        }
+      }
     }
   },
   "$defs": {
@@ -660,5 +692,24 @@
         "UNKNOWN"
       ]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "EXECUTED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "executionEvidence"
+        ]
+      }
+    }
+  ]
 }

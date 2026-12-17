@@ -96,6 +96,36 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(canonical_proof).hexdigest(), proof["proofDigest"])
             self.assertTrue(vector["input"]["requestDigest"])
 
+    def test_observed_current_checkpoint_proof_binds_exact_newer_head(self):
+        vector = self.vectors["ISO-024"]
+        head = vector["input"]["currentHead"]
+        proof = vector["input"]["observedCurrentCheckpointProof"]
+        self.assertEqual(
+            {key: head[key] for key in (
+                "authorityId", "protocol", "registryId", "trustDomain", "policyId"
+            )},
+            proof["partition"],
+        )
+        self.assertEqual(head["sequence"], proof["sequence"])
+        self.assertEqual(head["eventDigest"], proof["eventDigest"])
+        proof_material = {key: value for key, value in proof.items() if key != "proofDigest"}
+        canonical = json.dumps(
+            proof_material, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
+        self.assertEqual(hashlib.sha256(canonical).hexdigest(), proof["proofDigest"])
+
+    def test_executed_status_requires_complete_independent_adapter_evidence(self):
+        if self.fixture["status"] == "EXECUTED":
+            evidence = self.fixture["executionEvidence"]
+            self.assertRegex(evidence["adapterCommit"], r"^[0-9a-f]{40}$")
+            for key in ("pythonResultDigest", "javascriptResultDigest",
+                        "differentialResultDigest"):
+                self.assertRegex(evidence[key], r"^[0-9a-f]{64}$")
+            self.assertEqual(24, evidence["executedVectorCount"])
+        else:
+            self.assertNotIn("executionEvidence", self.fixture)
+
     def test_exact_retry_reuses_same_request_id_and_digest(self):
         vector = self.vectors["ISO-007"]
         self.assertEqual(vector["input"]["requestId"], vector["input"]["retry"]["requestId"])
