@@ -154,7 +154,7 @@ class SQLiteTBFWStore:
         _digest(request_digest, "request_digest")
         _digest(expected_checkpoint_proof_digest, "checkpoint_proof_digest")
         _digest(event.get("eventDigest"), "event_digest")
-        key = _canonical(partition)
+        key = _partition_key(partition)
         expected = _canonical(expected_head)
         event_json = _canonical(event)
         db = self._connection
@@ -220,7 +220,7 @@ class SQLiteTBFWStore:
         """Finalize only after caller independently verifies the exact monitor proof."""
         _digest(event_digest, "event_digest")
         _digest(checkpoint_proof_digest, "checkpoint_proof_digest")
-        key = _canonical(partition)
+        key = _partition_key(partition)
         db = self._connection
         db.execute("BEGIN IMMEDIATE")
         try:
