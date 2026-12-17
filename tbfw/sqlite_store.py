@@ -23,6 +23,16 @@ def _canonical(value: Any) -> str:
     )
 
 
+_PARTITION_FIELDS = {"authorityId", "protocol", "registryId", "trustDomain", "policyId"}
+
+
+def _partition_key(partition: dict[str, Any]) -> str:
+    if (not isinstance(partition, dict) or set(partition) != _PARTITION_FIELDS or
+            any(not isinstance(partition[key], str) or not partition[key] for key in _PARTITION_FIELDS)):
+        raise StoreError("INVALID_PARTITION")
+    return _canonical(partition)
+
+
 def _digest(value: str, field: str) -> None:
     if not isinstance(value, str) or not _DIGEST.fullmatch(value):
         raise StoreError("INVALID_" + field.upper())
@@ -75,7 +85,7 @@ class SQLiteTBFWStore:
     ) -> None:
         """Install only after caller independently verifies the pinned genesis proof."""
         _digest(checkpoint_proof_digest, "checkpoint_proof_digest")
-        key, encoded = _canonical(partition), _canonical(head)
+        key, encoded = _partition_key(partition), _canonical(head)
         if (not isinstance(head, dict) or
                 not isinstance(head.get("sequence"), int) or isinstance(head.get("sequence"), bool) or
                 head["sequence"] < 0 or
@@ -96,7 +106,7 @@ class SQLiteTBFWStore:
     def read_head(self, partition: dict[str, Any]) -> dict[str, Any]:
         row = self._connection.execute(
             "SELECT head_json,state,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?",
-            (_canonical(partition),),
+            (_partition_key(partition),),
         ).fetchone()
         if row is None or row["state"] != "WITNESSED":
             return {"status": "UNKNOWN", "head": None}
@@ -109,7 +119,7 @@ class SQLiteTBFWStore:
 
     def read_pending(self, partition: dict[str, Any]) -> dict[str, Any]:
         """Return crash-recovery material, explicitly not a trusted/verified head."""
-        key = _canonical(partition)
+        key = _partition_key(partition)
         row = self._connection.execute(
             "SELECT head_json,state FROM tbfw_heads WHERE partition_key=?", (key,)
         ).fetchone()

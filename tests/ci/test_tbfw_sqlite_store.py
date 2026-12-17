@@ -44,6 +44,12 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             "eventDigest": event_digest or digest("event-" + str(sequence)),
         }
 
+    def test_partition_must_be_exact_and_cannot_include_root_key_id(self):
+        invalid = dict(PARTITION, rootKeyId="must-not-scope")
+        with self.assertRaises(StoreError) as caught:
+            self.store.read_head(invalid)
+        self.assertEqual("INVALID_PARTITION", caught.exception.code)
+
     def test_genesis_is_visible_only_after_explicit_verified_install(self):
         self.assertEqual("VERIFIED_HEAD", self.store.read_head(PARTITION)["status"])
         missing = SQLiteTBFWStore(":memory:")
