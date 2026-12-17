@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 
 const DIGEST = /^[0-9a-f]{64}$/;
+const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const PARTITION_FIELDS = ["authorityId", "protocol", "registryId", "trustDomain", "policyId"];
 const HEAD_FIELDS = ["version", "sequence", "payloadDigest", "predecessorEventDigest", "eventDigest"];
 
@@ -26,7 +27,9 @@ function partitionKey(partition) {
   requireObject(partition);
   const keys = Object.keys(partition).sort();
   if (keys.join("|") !== [...PARTITION_FIELDS].sort().join("|") ||
-      PARTITION_FIELDS.some(k => typeof partition[k] !== "string" || partition[k].length === 0)) {
+      partition.protocol !== "MBREG1" ||
+      PARTITION_FIELDS.some(k => k !== "protocol" &&
+        (typeof partition[k] !== "string" || !IDENTIFIER.test(partition[k])))) {
     throw new TBFWStoreError("INVALID_PARTITION");
   }
   return canonical(partition);

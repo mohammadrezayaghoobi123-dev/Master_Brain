@@ -29,12 +29,15 @@ def _canonical(value: Any) -> str:
 
 
 _PARTITION_FIELDS = {"authorityId", "protocol", "registryId", "trustDomain", "policyId"}
+_IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _HEAD_FIELDS = {"version", "sequence", "payloadDigest", "predecessorEventDigest", "eventDigest"}
 
 
 def _partition_key(partition: dict[str, Any]) -> str:
     if (not isinstance(partition, dict) or set(partition) != _PARTITION_FIELDS or
-            any(not isinstance(partition[key], str) or not partition[key] for key in _PARTITION_FIELDS)):
+            partition.get("protocol") != "MBREG1" or
+            any(not isinstance(partition[key], str) or not _IDENTIFIER.fullmatch(partition[key])
+                for key in _PARTITION_FIELDS - {"protocol"})):
         raise StoreError("INVALID_PARTITION")
     return _canonical(partition)
 

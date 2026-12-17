@@ -52,6 +52,20 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
         self.assertEqual("INVALID_PARTITION", caught.exception.code)
 
 
+    def test_partition_identifiers_and_protocol_match_contract(self):
+        invalid_partitions = [
+            dict(PARTITION, protocol="MBREG2"),
+            dict(PARTITION, authorityId="bad/value"),
+            dict(PARTITION, registryId=" "),
+            dict(PARTITION, trustDomain="x" * 129),
+            dict(PARTITION, policyId=""),
+        ]
+        for partition in invalid_partitions:
+            with self.subTest(partition=partition):
+                with self.assertRaises(StoreError) as caught:
+                    self.store.read_head(partition)
+                self.assertEqual("INVALID_PARTITION", caught.exception.code)
+
     def test_genesis_requires_exact_partition_and_strict_integer_types(self):
         with self.assertRaises(StoreError) as caught:
             self.store.install_verified_genesis(

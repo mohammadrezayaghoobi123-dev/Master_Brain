@@ -105,6 +105,8 @@ class TBFWAdapterParityTests(unittest.TestCase):
             "eventDigest": digest("validation-event"),
         }
         bad_partition = {**PARTITION, "unexpected": "field"}
+        bad_protocol = {**PARTITION, "protocol": "MBREG2"}
+        bad_identifier = {**PARTITION, "registryId": "registry/alpha"}
 
         def python_error(operation):
             with tempfile.TemporaryDirectory() as directory:
@@ -124,6 +126,10 @@ class TBFWAdapterParityTests(unittest.TestCase):
                         store.commit_pending(
                             PARTITION, GENESIS, PROOF, "", "bad", event
                         )
+                    elif operation == "invalid_protocol":
+                        store.read_head(bad_protocol)
+                    elif operation == "invalid_identifier":
+                        store.read_head(bad_identifier)
                     return None
                 except StoreError as error:
                     return error.code
@@ -135,6 +141,8 @@ class TBFWAdapterParityTests(unittest.TestCase):
             "request_digest_before_partition": "INVALID_REQUEST_DIGEST",
             "non_object_partition": "INVALID_OBJECT_INPUT",
             "request_id_before_digest": "INVALID_REQUEST_ID",
+            "invalid_protocol": "INVALID_PARTITION",
+            "invalid_identifier": "INVALID_PARTITION",
         }
         python_results = {name: python_error(name) for name in expected}
 
@@ -147,6 +155,8 @@ const partition = {
   registryId: "test-registry", trustDomain: "test-domain", policyId: "test-policy"
 };
 const badPartition = { ...partition, unexpected: "field" };
+const badProtocol = { ...partition, protocol: "MBREG2" };
+const badIdentifier = { ...partition, registryId: "registry/alpha" };
 const genesis = {
   ...partition, version: 1, sequence: 0, payloadDigest: "1".repeat(64),
   predecessorEventDigest: "0".repeat(64), eventDigest: "2".repeat(64)
@@ -163,7 +173,9 @@ try {
     genesis_digest_before_partition: capture(() => store.installVerifiedGenesis(badPartition, genesis, "bad")),
     request_digest_before_partition: capture(() => store.commitPending(badPartition, genesis, proof, "valid-request", "bad", event)),
     non_object_partition: capture(() => store.commitPending(null, genesis, proof, "valid-request", hash("request"), event)),
-    request_id_before_digest: capture(() => store.commitPending(partition, genesis, proof, "", "bad", event))
+    request_id_before_digest: capture(() => store.commitPending(partition, genesis, proof, "", "bad", event)),
+    invalid_protocol: capture(() => store.readHead(badProtocol)),
+    invalid_identifier: capture(() => store.readHead(badIdentifier))
   }));
 } finally { store.close(); }
 """
