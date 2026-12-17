@@ -95,7 +95,7 @@ class ReferenceTransitionModelTests(unittest.TestCase):
         self.assertEqual("COMMITTED_UNWITNESSED", result["outcome"])
         self.assertEqual(1, result["logical_mutation_count"])
         self.assertTrue(result["state"]["write_frozen"])
-        self.assertIsNone(result["state"]["verified_head"] if result["state"]["verified_head"] is None else None)
+        self.assertEqual(HEAD, result["state"]["verified_head"])
         self.assertFalse(result["verified_current_head"])
 
     def test_pending_exact_retry_reconciles_only_matching_monitor_event(self):
