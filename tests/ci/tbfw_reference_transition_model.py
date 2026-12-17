@@ -95,6 +95,14 @@ def advance(state: dict, request: dict, evidence: dict) -> dict:
             return _result(next_state, "COMMITTED_UNWITNESSED", fail_closed=True,
                            partition_write_frozen=True)
         if evidence.get("monitor_event_digest") == pending["head"]["eventDigest"]:
+            proof_digest = evidence.get("monitor_proof_digest")
+            if not evidence.get("monitor_proof_valid", False) or not (
+                isinstance(proof_digest, str)
+                and len(proof_digest) == 64
+                and all(char in "0123456789abcdef" for char in proof_digest)
+            ):
+                return _result(next_state, "COMMITTED_UNWITNESSED", fail_closed=True,
+                               partition_write_frozen=True)
             next_state["verified_head"] = deepcopy(pending["head"])
             next_state["checkpoint_proof_digest"] = evidence["monitor_proof_digest"]
             witnessed_receipt = deepcopy(pending["receipt"])
@@ -174,7 +182,11 @@ def advance(state: dict, request: dict, evidence: dict) -> dict:
                        partition_write_frozen=True, verified_current_head=False)
 
     proof_digest = evidence.get("monitor_proof_digest")
-    if not isinstance(proof_digest, str) or len(proof_digest) != 64:
+    if not evidence.get("monitor_proof_valid", False) or not (
+        isinstance(proof_digest, str)
+        and len(proof_digest) == 64
+        and all(char in "0123456789abcdef" for char in proof_digest)
+    ):
         next_state["pending"] = {
             "request_id": request_id,
             "request_digest": request_digest,
