@@ -234,6 +234,29 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
         else:
             self.assertNotIn("executionEvidence", self.fixture)
 
+    def test_fixture_status_cannot_claim_execution_with_symbolic_vector_inputs(self):
+        if self.fixture["status"] == "EXECUTED":
+            self.assertNotIn("executionEvidence", self.fixture)
+            self.fail("EXECUTED fixture must be validated by the complete execution-evidence gate")
+        self.assertEqual("SPECIFIED_NOT_EXECUTED", self.fixture["status"])
+        self.assertNotIn("executionEvidence", self.fixture)
+        self.assertEqual(24, len(self.fixture["vectors"]))
+        missing_envelopes = [
+            vector["id"] for vector in self.fixture["vectors"]
+            if not vector["input"].get("candidateEnvelope")
+        ]
+        symbolic_request_digests = [
+            vector["id"] for vector in self.fixture["vectors"]
+            if not re.fullmatch(r"[0-9a-f]{64}", vector["input"]["requestDigest"])
+        ]
+        symbolic_tba_signatures = [
+            vector["id"] for vector in self.fixture["vectors"]
+            if not re.fullmatch(r"[A-Za-z0-9_-]{86}", vector["input"]["tbaSignature"])
+        ]
+        self.assertEqual(24, len(missing_envelopes))
+        self.assertEqual(24, len(symbolic_request_digests))
+        self.assertEqual(24, len(symbolic_tba_signatures))
+
     def test_executed_vectors_have_materialized_envelopes_and_bound_request_digests(self):
         if self.fixture["status"] != "EXECUTED":
             return

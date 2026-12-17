@@ -744,6 +744,48 @@
           ]
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "EXECUTED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "vectors": {
+            "items": {
+              "properties": {
+                "input": {
+                  "required": [
+                    "candidateEnvelope",
+                    "requestDigest",
+                    "tbaSignature"
+                  ],
+                  "properties": {
+                    "candidateEnvelope": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "requestDigest": {
+                      "$ref": "#/$defs/digest"
+                    },
+                    "tbaSignature": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{86}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }
