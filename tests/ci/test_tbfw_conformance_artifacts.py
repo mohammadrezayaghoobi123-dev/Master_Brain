@@ -276,6 +276,17 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
                 self.assertIsInstance(envelope, str)
                 self.assertTrue(envelope)
                 self.assertRegex(request["requestDigest"], r"^[0-9a-f]{64}$")
+                self.assertFalse(request["expectedHeadProof"].startswith("SYMBOLIC_"))
+                self.assertFalse(request["independentCheckpoint"].startswith("SYMBOLIC_"))
+                envelope_object = json.loads(envelope)
+                self.assertEqual(envelope_object["signature"], request["tbaSignature"])
+                if "retry" in request:
+                    self.assertRegex(request["retry"]["requestDigest"], r"^[0-9a-f]{64}$")
+                if "priorRequest" in request:
+                    self.assertRegex(request["priorRequest"]["requestDigest"], r"^[0-9a-f]{64}$")
+                if vector["id"] == "ISO-006":
+                    self.assertTrue(request["competingCandidateEnvelope"])
+                    self.assertRegex(request["competingCandidateRequestDigest"], r"^[0-9a-f]{64}$")
                 preimage = {
                     "partition": request["partition"],
                     "candidateEnvelope": envelope,

@@ -388,11 +388,13 @@
             },
             "expectedHeadProof": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "pattern": "^(?!SYMBOLIC_).+$"
             },
             "independentCheckpoint": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "pattern": "^(?!SYMBOLIC_).+$"
             },
             "operation": {
               "const": "ADVANCE_OR_VERIFY"
@@ -435,8 +437,7 @@
                   "$ref": "#/$defs/identifier"
                 },
                 "requestDigest": {
-                  "type": "string",
-                  "minLength": 1
+                  "$ref": "#/$defs/digest"
                 }
               }
             },
@@ -527,6 +528,16 @@
             "candidateEnvelope": {
               "type": "string",
               "minLength": 1
+            },
+            "competingCandidateEnvelope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "competingCandidateRequestId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "competingCandidateRequestDigest": {
+              "$ref": "#/$defs/digest"
             }
           }
         },
@@ -625,7 +636,32 @@
           "type": "string",
           "minLength": 10
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "ISO-006"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "required": [
+                  "competingCandidateEnvelope",
+                  "competingCandidateRequestId",
+                  "competingCandidateRequestDigest"
+                ]
+              }
+            }
+          }
+        }
+      ]
     },
     "priorRequest": {
       "type": "object",
@@ -640,8 +676,7 @@
           "$ref": "#/$defs/identifier"
         },
         "requestDigest": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/digest"
         },
         "receipt": {
           "type": "object",
@@ -778,6 +813,44 @@
                     "tbaSignature": {
                       "type": "string",
                       "pattern": "^[A-Za-z0-9_-]{86}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "EXECUTED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "vectors": {
+            "items": {
+              "properties": {
+                "input": {
+                  "required": [
+                    "expectedHeadProof",
+                    "independentCheckpoint"
+                  ],
+                  "properties": {
+                    "expectedHeadProof": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
+                    },
+                    "independentCheckpoint": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
                     }
                   }
                 }
