@@ -126,6 +126,32 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
         else:
             self.assertNotIn("executionEvidence", self.fixture)
 
+    def test_executed_vectors_have_materialized_envelopes_and_bound_request_digests(self):
+        if self.fixture["status"] != "EXECUTED":
+            return
+
+        domain = b"MBREG1-TBFW-REQUEST-V1\\x00"
+        for vector in self.fixture["vectors"]:
+            with self.subTest(vector=vector["id"]):
+                request = vector["input"]
+                envelope = request["candidateEnvelope"]
+                self.assertIsInstance(envelope, str)
+                self.assertTrue(envelope)
+                self.assertRegex(request["requestDigest"], r"^[0-9a-f]{64}$")
+                preimage = {
+                    "partition": request["partition"],
+                    "candidateEnvelope": envelope,
+                    "requestId": request["requestId"],
+                    "expectedHead": request["expectedHead"],
+                    "expectedCheckpointProofDigest": request["expectedCheckpointProofDigest"],
+                }
+                canonical = json.dumps(
+                    preimage, ensure_ascii=False, sort_keys=True,
+                    separators=(",", ":"), allow_nan=False
+                ).encode("utf-8")
+                actual = hashlib.sha256(domain + canonical).hexdigest()
+                self.assertEqual(actual, request["requestDigest"])
+
     def test_exact_retry_reuses_same_request_id_and_digest(self):
         vector = self.vectors["ISO-007"]
         self.assertEqual(vector["input"]["requestId"], vector["input"]["retry"]["requestId"])
