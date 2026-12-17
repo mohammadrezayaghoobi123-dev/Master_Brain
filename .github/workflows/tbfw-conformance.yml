@@ -6,31 +6,24 @@ on:
       - "docs/security/mbreg1/tbfw-conformance-v1.json"
       - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
       - "tests/ci/test_tbfw_conformance_artifacts.py"
-      - "tests/ci/test_tbfw_sqlite_store.py"
-      - "tests/ci/test_tbfw_adapter_parity.py"
-      - "tests/ci/tbfw_sqlite_store.test.js"
-      - "tests/ci/tbfw_sqlite_writer.worker.mjs"
-      - "tbfw/**"
+      - "tests/ci/tbfw_reference_transition_model.py"
+      - "tests/ci/test_tbfw_reference_oracle.py"
       - ".github/workflows/tbfw-conformance.yml"
   push:
     branches:
       - "fix/mbreg1-tbfw-conformance-v1-20261215"
+      - "tbfw/r1-deterministic-crypto-corpus-20261217"
     paths:
       - "docs/security/mbreg1/tbfw-provider-neutral-contract.v1.md"
       - "docs/security/mbreg1/tbfw-conformance-v1.json"
       - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
       - "tests/ci/test_tbfw_conformance_artifacts.py"
-      - "tests/ci/test_tbfw_sqlite_store.py"
-      - "tests/ci/test_tbfw_adapter_parity.py"
-      - "tests/ci/tbfw_sqlite_store.test.js"
-      - "tests/ci/tbfw_sqlite_writer.worker.mjs"
-      - "tbfw/**"
       - ".github/workflows/tbfw-conformance.yml"
 permissions:
   contents: read
 jobs:
   validate:
-    name: Validate closed TBFW schema, fixture and Python store
+    name: Validate closed TBFW schema and fixture
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -54,15 +47,7 @@ jobs:
           Draft202012Validator(schema).validate(fixture)
           print("TBFW schema and 24-vector fixture are valid.")
           PY
-      - name: Set up Node.js 26 for JavaScript adapter
-        uses: actions/setup-node@v4
-        with:
-          node-version: "26"
-      - name: Run JavaScript SQLite CAS adapter tests
-        run: node --test tests/ci/tbfw_sqlite_store.test.js
       - name: Run semantic artifact tests
         run: python -m unittest tests.ci.test_tbfw_conformance_artifacts -v
-      - name: Run Python SQLite CAS adapter tests
-        run: python -m unittest tests.ci.test_tbfw_sqlite_store -v
-      - name: Run Python/JavaScript differential adapter test
-        run: python -m unittest tests.ci.test_tbfw_adapter_parity -v
+      - name: Run independent reference transition model tests
+        run: python -m unittest tests.ci.test_tbfw_reference_oracle -v
