@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 
-const DIGEST = /^[0-9a-f]{64}(?![\\s\\S])/;
-const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])/;
+const DIGEST = /^[0-9a-f]{64}(?![\s\S])/;
+const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\s\S])/;
 const PARTITION_FIELDS = ["authorityId", "protocol", "registryId", "trustDomain", "policyId"];
 const HEAD_FIELDS = ["version", "sequence", "payloadDigest", "predecessorEventDigest", "eventDigest"];
 

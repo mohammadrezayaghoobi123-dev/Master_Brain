@@ -107,7 +107,7 @@ class TBFWAdapterParityTests(unittest.TestCase):
         bad_partition = {**PARTITION, "unexpected": "field"}
         bad_protocol = {**PARTITION, "protocol": "MBREG2"}
         bad_identifier = {**PARTITION, "registryId": "registry/alpha"}
-        trailing_newline_identifier = {**PARTITION, "registryId": "registry-alpha\\n"}
+        trailing_newline_identifier = {**PARTITION, "registryId": "registry-alpha\n"}
 
         def python_error(operation):
             with tempfile.TemporaryDirectory() as directory:
@@ -135,7 +135,7 @@ class TBFWAdapterParityTests(unittest.TestCase):
                         store.read_head(trailing_newline_identifier)
                     elif operation == "trailing_newline_digest":
                         store.commit_pending(
-                            PARTITION, GENESIS, PROOF, "valid-request", digest("request") + "\\n", event
+                            PARTITION, GENESIS, PROOF, "valid-request", digest("request") + "\n", event
                         )
                     return None
                 except StoreError as error:
@@ -166,7 +166,7 @@ const partition = {
 const badPartition = { ...partition, unexpected: "field" };
 const badProtocol = { ...partition, protocol: "MBREG2" };
 const badIdentifier = { ...partition, registryId: "registry/alpha" };
-const trailingNewlineIdentifier = { ...partition, registryId: "registry-alpha\\n" };
+const trailingNewlineIdentifier = { ...partition, registryId: "registry-alpha\n" };
 const genesis = {
   ...partition, version: 1, sequence: 0, payloadDigest: "1".repeat(64),
   predecessorEventDigest: "0".repeat(64), eventDigest: "2".repeat(64)
@@ -187,7 +187,7 @@ try {
     invalid_protocol: capture(() => store.readHead(badProtocol)),
     invalid_identifier: capture(() => store.readHead(badIdentifier)),
     trailing_newline_identifier: capture(() => store.readHead(trailingNewlineIdentifier)),
-    trailing_newline_digest: capture(() => store.commitPending(partition, genesis, proof, "valid-request", hash("request") + "\\n", event))
+    trailing_newline_digest: capture(() => store.commitPending(partition, genesis, proof, "valid-request", hash("request") + "\n", event))
   }));
 } finally { store.close(); }
 """
