@@ -72,6 +72,12 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
             "SYNTHETIC_TEST_ONLY_NOT_CHAIN_DERIVED",
             corpus["expectedHeadEvidence"]["classification"],
         )
+        synthetic_head = corpus["expectedHead"]
+        self.assertEqual("a" * 64, synthetic_head["payloadDigest"])
+        self.assertEqual("d" * 64, synthetic_head["predecessorEventDigest"])
+        self.assertEqual("c" * 64, synthetic_head["eventDigest"])
+        self.assertEqual(synthetic_head["eventDigest"],
+                         corpus["expectedCheckpointProofStatement"]["eventDigest"])
 
         def decode_b64url(value):
             return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
