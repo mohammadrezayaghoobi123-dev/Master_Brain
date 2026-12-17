@@ -37,7 +37,7 @@ def evidence(**overrides):
         "independence_ok": True, "authority_pinned": True,
         "signature_valid": True, "scope_policy_match": True,
         "floor_available": True, "freshness_proven": True,
-        "monitor_available": True, "monitor_proof_digest": NEW_PROOF,
+        "monitor_available": True, "monitor_proof_valid": True, "monitor_proof_digest": NEW_PROOF,
     }
     result.update(overrides)
     return result
@@ -110,6 +110,18 @@ class ReferenceTransitionModelTests(unittest.TestCase):
         self.assertTrue(reconciled["reconciled"])
         self.assertEqual(pending_head, reconciled["state"]["verified_head"])
         self.assertFalse(reconciled["state"]["write_frozen"])
+
+    def test_matching_event_without_valid_monitor_attestation_stays_unwitnessed(self):
+        pending = advance(self.state, request(), evidence(monitor_available=False))
+        pending_head = pending["state"]["pending"]["head"]
+        unverified = advance(
+            pending["state"], request(),
+            evidence(monitor_event_digest=pending_head["eventDigest"],
+                     monitor_proof_valid=False, monitor_proof_digest=NEW_PROOF),
+        )
+        self.assertEqual("COMMITTED_UNWITNESSED", unverified["outcome"])
+        self.assertTrue(unverified["state"]["write_frozen"])
+        self.assertEqual(HEAD, unverified["state"]["verified_head"])
 
     def test_pending_retry_with_unrelated_monitor_state_freezes_as_divergence(self):
         pending = advance(self.state, request(), evidence(monitor_available=False))
