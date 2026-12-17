@@ -7,6 +7,7 @@ on:
       - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
       - "tests/ci/test_tbfw_conformance_artifacts.py"
       - "tests/ci/test_tbfw_sqlite_store.py"
+      - "tests/ci/tbfw_sqlite_store.test.js"
       - "tbfw/**"
       - ".github/workflows/tbfw-conformance.yml"
   push:
@@ -48,6 +49,12 @@ jobs:
           Draft202012Validator(schema).validate(fixture)
           print("TBFW schema and 24-vector fixture are valid.")
           PY
+      - name: Set up Node.js 26 for JavaScript adapter
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Run JavaScript SQLite CAS adapter tests
+        run: node --test tests/ci/tbfw_sqlite_store.test.js
       - name: Run semantic artifact tests
         run: python -m unittest tests.ci.test_tbfw_conformance_artifacts -v
       - name: Run Python SQLite CAS adapter tests
