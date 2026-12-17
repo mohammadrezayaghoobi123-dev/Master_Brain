@@ -46,3 +46,5 @@ jobs:
           PY
       - name: Run semantic artifact tests
         run: python -m unittest tests.ci.test_tbfw_conformance_artifacts -v
+      - name: Run independent reference transition model tests
+        run: python -m unittest tests.ci.test_tbfw_reference_oracle -v
