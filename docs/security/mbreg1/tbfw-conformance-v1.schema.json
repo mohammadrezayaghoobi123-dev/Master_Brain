@@ -388,13 +388,11 @@
             },
             "expectedHeadProof": {
               "type": "string",
-              "minLength": 1,
-              "pattern": "^(?!SYMBOLIC_).+$"
+              "minLength": 1
             },
             "independentCheckpoint": {
               "type": "string",
-              "minLength": 1,
-              "pattern": "^(?!SYMBOLIC_).+$"
+              "minLength": 1
             },
             "operation": {
               "const": "ADVANCE_OR_VERIFY"
@@ -437,7 +435,8 @@
                   "$ref": "#/$defs/identifier"
                 },
                 "requestDigest": {
-                  "$ref": "#/$defs/digest"
+                  "type": "string",
+                  "minLength": 1
                 }
               }
             },
@@ -637,31 +636,7 @@
           "minLength": 10
         }
       },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "id": {
-                "const": "ISO-006"
-              }
-            },
-            "required": [
-              "id"
-            ]
-          },
-          "then": {
-            "properties": {
-              "input": {
-                "required": [
-                  "competingCandidateEnvelope",
-                  "competingCandidateRequestId",
-                  "competingCandidateRequestDigest"
-                ]
-              }
-            }
-          }
-        }
-      ]
+      "allOf": []
     },
     "priorRequest": {
       "type": "object",
@@ -676,7 +651,8 @@
           "$ref": "#/$defs/identifier"
         },
         "requestDigest": {
-          "$ref": "#/$defs/digest"
+          "type": "string",
+          "minLength": 1
         },
         "receipt": {
           "type": "object",
@@ -761,10 +737,59 @@
                     "requestDigest": {
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "expectedHeadProof": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
+                    },
+                    "independentCheckpoint": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
+                    },
+                    "retry": {
+                      "type": "object",
+                      "properties": {
+                        "requestDigest": {
+                          "$ref": "#/$defs/digest"
+                        }
+                      }
+                    },
+                    "priorRequest": {
+                      "type": "object",
+                      "properties": {
+                        "requestDigest": {
+                          "$ref": "#/$defs/digest"
+                        }
+                      }
                     }
                   }
                 }
-              }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "id": {
+                        "const": "ISO-006"
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "input": {
+                        "required": [
+                          "competingCandidateEnvelope",
+                          "competingCandidateRequestId",
+                          "competingCandidateRequestDigest"
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
             }
           }
         },
