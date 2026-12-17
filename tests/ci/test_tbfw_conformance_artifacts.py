@@ -37,6 +37,14 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
         validator = Draft202012Validator(self.schema)
         self.assertEqual([], list(validator.iter_errors(self.fixture)))
 
+        trailing_identifier = copy.deepcopy(self.fixture)
+        trailing_identifier["vectors"][0]["input"]["partition"]["registryId"] = "registry-alpha\\n"
+        self.assertFalse(validator.is_valid(trailing_identifier))
+
+        trailing_digest = copy.deepcopy(self.fixture)
+        trailing_digest["vectors"][0]["input"]["expectedCheckpointProofDigest"] = "f" * 64 + "\\n"
+        self.assertFalse(validator.is_valid(trailing_digest))
+
         for status in ("SPECIFIED_NOT_EXECUTED", "PARTIALLY_EXECUTED"):
             candidate = copy.deepcopy(self.fixture)
             candidate["status"] = status
