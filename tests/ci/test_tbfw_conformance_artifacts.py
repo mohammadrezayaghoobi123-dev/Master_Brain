@@ -2,6 +2,11 @@ import hashlib
 import json
 import re
 import unittest
+import base64
+import copy
+
+from jsonschema import Draft202012Validator
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pathlib import Path
 
 
@@ -10,6 +15,7 @@ MBREG1 = ROOT / "docs" / "security" / "mbreg1"
 FIXTURE_PATH = MBREG1 / "tbfw-conformance-v1.json"
 SCHEMA_PATH = MBREG1 / "tbfw-conformance-v1.schema.json"
 CONTRACT_PATH = MBREG1 / "tbfw-provider-neutral-contract.v1.md"
+R1_CORPUS_PATH = MBREG1 / "tbfw-r1-crypto-corpus.v1.json"
 
 
 def load_artifacts():
@@ -25,6 +31,102 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
     def setUpClass(cls):
         cls.fixture, cls.schema, cls.contract = load_artifacts()
         cls.vectors = {vector["id"]: vector for vector in cls.fixture["vectors"]}
+
+    def test_fixture_validates_and_execution_evidence_is_status_bound(self):
+        Draft202012Validator.check_schema(self.schema)
+        validator = Draft202012Validator(self.schema)
+        self.assertEqual([], list(validator.iter_errors(self.fixture)))
+
+        for status in ("SPECIFIED_NOT_EXECUTED", "PARTIALLY_EXECUTED"):
+            candidate = copy.deepcopy(self.fixture)
+            candidate["status"] = status
+            candidate["executionEvidence"] = {
+                "adapterCommit": "a" * 40,
+                "pythonResultDigest": "b" * 64,
+                "javascriptResultDigest": "c" * 64,
+                "differentialResultDigest": "d" * 64,
+                "executedVectorCount": 24,
+            }
+            self.assertFalse(validator.is_valid(candidate), status)
+
+        executed_without_evidence = copy.deepcopy(self.fixture)
+        executed_without_evidence["status"] = "EXECUTED"
+        self.assertFalse(validator.is_valid(executed_without_evidence))
+
+        executed_without_envelopes = copy.deepcopy(self.fixture)
+        executed_without_envelopes["status"] = "EXECUTED"
+        executed_without_envelopes["executionEvidence"] = {
+            "adapterCommit": "a" * 40,
+            "pythonResultDigest": "b" * 64,
+            "javascriptResultDigest": "c" * 64,
+            "differentialResultDigest": "d" * 64,
+            "executedVectorCount": 24,
+        }
+        self.assertFalse(validator.is_valid(executed_without_envelopes))
+
+    def test_r1_crypto_corpus_recomputes_all_claimed_assertions(self):
+        corpus = json.loads(R1_CORPUS_PATH.read_text(encoding="utf-8"))
+        self.assertEqual("TEST_ONLY_NON_PRODUCTION", corpus["classification"])
+        self.assertNotIn("privateSeedBase64Url_TEST_ONLY", corpus["testAuthority"])
+        self.assertEqual(
+            "SYNTHETIC_TEST_ONLY_NOT_CHAIN_DERIVED",
+            corpus["expectedHeadEvidence"]["classification"],
+        )
+
+        def decode_b64url(value):
+            return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+        envelope_bytes = corpus["candidateEnvelopeUtf8"].encode("utf-8")
+        payload_bytes = corpus["payloadCanonicalUtf8"].encode("utf-8")
+        envelope = json.loads(envelope_bytes)
+        payload = json.loads(payload_bytes)
+        self.assertEqual(payload, envelope["payload"])
+        envelope_digest = hashlib.sha256(envelope_bytes).hexdigest()
+        payload_digest = hashlib.sha256(payload_bytes).hexdigest()
+        public_key_bytes = decode_b64url(corpus["testAuthority"]["publicKeyBase64Url"])
+        fingerprint = hashlib.sha256(public_key_bytes).hexdigest()
+
+        signature_preimage = corpus["signaturePreimage"]
+        self.assertEqual("MBREG1-TRUST-BUNDLE-AUTH-V1", signature_preimage["domain"])
+        self.assertEqual("00", signature_preimage["separatorByte"])
+        self.assertEqual(corpus["payloadCanonicalUtf8"], signature_preimage["payloadCanonicalUtf8"])
+        signed_message = signature_preimage["domain"].encode("ascii") + b"\\x00" + payload_bytes
+        signature_valid = True
+        Ed25519PublicKey.from_public_bytes(public_key_bytes).verify(
+            decode_b64url(envelope["signature"]), signed_message
+        )
+
+        checkpoint = corpus["expectedCheckpointProofStatement"]
+        checkpoint_bytes = json.dumps(
+            checkpoint, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
+        checkpoint_digest = hashlib.sha256(checkpoint_bytes).hexdigest()
+
+        request_preimage = corpus["requestDigestPreimage"]
+        self.assertEqual("MBREG1-TBFW-REQUEST-V1", corpus["requestDigestDomain"])
+        self.assertEqual("00", corpus["requestDigestSeparatorByte"])
+        request_bytes = json.dumps(
+            request_preimage, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
+        request_digest = hashlib.sha256(
+            corpus["requestDigestDomain"].encode("ascii") + b"\\x00" + request_bytes
+        ).hexdigest()
+
+        computed = {
+            "envelopeSignatureValid": signature_valid,
+            "payloadDigestMatches": payload_digest == corpus["payloadDigestSha256"],
+            "publicKeyFingerprintMatches": fingerprint == corpus["testAuthority"]["publicKeyFingerprintSha256"],
+            "checkpointProofDigestMatches": checkpoint_digest == corpus["expectedCheckpointProofDigest"],
+            "requestDigestMatches": request_digest == corpus["requestDigestSha256"],
+            "productionAuthority": False,
+        }
+        self.assertEqual(envelope_digest, corpus["candidateEnvelopeSha256"])
+        self.assertEqual(payload_digest, corpus["candidate"]["payloadDigest"])
+        self.assertEqual(checkpoint_digest, corpus["expectedCheckpointProofDigest"])
+        self.assertEqual(request_digest, corpus["requestDigestSha256"])
+        self.assertEqual(computed, corpus["assertions"])
 
     def test_fixture_has_24_unique_ordered_vectors(self):
         self.assertEqual(24, self.fixture["vectorCount"])

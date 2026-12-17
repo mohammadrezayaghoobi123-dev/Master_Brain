@@ -732,6 +732,16 @@
               }
             }
           }
+        },
+        "required": [
+          "executionEvidence"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "executionEvidence"
+          ]
         }
       }
     }
