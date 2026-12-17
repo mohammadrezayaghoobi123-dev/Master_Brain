@@ -130,7 +130,7 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
         if self.fixture["status"] != "EXECUTED":
             return
 
-        domain = b"MBREG1-TBFW-REQUEST-V1\\x00"
+        domain = b"MBREG1-TBFW-REQUEST-V1\x00"
         for vector in self.fixture["vectors"]:
             with self.subTest(vector=vector["id"]):
                 request = vector["input"]
