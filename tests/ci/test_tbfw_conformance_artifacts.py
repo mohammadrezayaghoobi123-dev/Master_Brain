@@ -90,7 +90,7 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
         self.assertEqual("MBREG1-TRUST-BUNDLE-AUTH-V1", signature_preimage["domain"])
         self.assertEqual("00", signature_preimage["separatorByte"])
         self.assertEqual(corpus["payloadCanonicalUtf8"], signature_preimage["payloadCanonicalUtf8"])
-        signed_message = signature_preimage["domain"].encode("ascii") + b"\\x00" + payload_bytes
+        signed_message = signature_preimage["domain"].encode("ascii") + b"\x00" + payload_bytes
         signature_valid = True
         Ed25519PublicKey.from_public_bytes(public_key_bytes).verify(
             decode_b64url(envelope["signature"]), signed_message
@@ -111,7 +111,7 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
             separators=(",", ":"), allow_nan=False
         ).encode("utf-8")
         request_digest = hashlib.sha256(
-            corpus["requestDigestDomain"].encode("ascii") + b"\\x00" + request_bytes
+            corpus["requestDigestDomain"].encode("ascii") + b"\x00" + request_bytes
         ).hexdigest()
 
         computed = {
