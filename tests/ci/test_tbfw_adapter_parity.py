@@ -97,6 +97,85 @@ try {
 
 class TBFWAdapterParityTests(unittest.TestCase):
     @unittest.skipUnless(node_26_available(), "Node.js 26 is required for SQLite parity")
+    def test_python_and_javascript_return_identical_error_codes_for_multi_invalid_inputs(self):
+        event = {
+            "sequence": 1, "version": 2,
+            "payloadDigest": digest("validation-payload"),
+            "predecessorEventDigest": GENESIS["eventDigest"],
+            "eventDigest": digest("validation-event"),
+        }
+        bad_partition = {**PARTITION, "unexpected": "field"}
+
+        def python_error(operation):
+            with tempfile.TemporaryDirectory() as directory:
+                store = SQLiteTBFWStore(Path(directory) / "validation.sqlite")
+                try:
+                    if operation == "genesis_digest_before_partition":
+                        store.install_verified_genesis(bad_partition, GENESIS, "bad")
+                    elif operation == "request_digest_before_partition":
+                        store.commit_pending(
+                            bad_partition, GENESIS, PROOF, "valid-request", "bad", event
+                        )
+                    elif operation == "non_object_partition":
+                        store.commit_pending(
+                            None, GENESIS, PROOF, "valid-request", digest("request"), event
+                        )
+                    elif operation == "request_id_before_digest":
+                        store.commit_pending(
+                            PARTITION, GENESIS, PROOF, "", "bad", event
+                        )
+                    return None
+                except StoreError as error:
+                    return error.code
+                finally:
+                    store.close()
+
+        expected = {
+            "genesis_digest_before_partition": "INVALID_CHECKPOINT_PROOF_DIGEST",
+            "request_digest_before_partition": "INVALID_REQUEST_DIGEST",
+            "non_object_partition": "INVALID_OBJECT_INPUT",
+            "request_id_before_digest": "INVALID_REQUEST_ID",
+        }
+        python_results = {name: python_error(name) for name in expected}
+
+        node_script = r"""
+import { SQLiteTBFWStore } from "./tbfw/sqlite_store.mjs";
+import { createHash } from "node:crypto";
+const hash = value => createHash("sha256").update(value).digest("hex");
+const partition = {
+  authorityId: "test-authority", protocol: "MBREG1",
+  registryId: "test-registry", trustDomain: "test-domain", policyId: "test-policy"
+};
+const badPartition = { ...partition, unexpected: "field" };
+const genesis = {
+  ...partition, version: 1, sequence: 0, payloadDigest: "1".repeat(64),
+  predecessorEventDigest: "0".repeat(64), eventDigest: "2".repeat(64)
+};
+const proof = "3".repeat(64);
+const event = {
+  sequence: 1, version: 2, payloadDigest: hash("validation-payload"),
+  predecessorEventDigest: genesis.eventDigest, eventDigest: hash("validation-event")
+};
+const store = new SQLiteTBFWStore(":memory:");
+const capture = fn => { try { fn(); return null; } catch (error) { return error.code; } };
+try {
+  process.stdout.write(JSON.stringify({
+    genesis_digest_before_partition: capture(() => store.installVerifiedGenesis(badPartition, genesis, "bad")),
+    request_digest_before_partition: capture(() => store.commitPending(badPartition, genesis, proof, "valid-request", "bad", event)),
+    non_object_partition: capture(() => store.commitPending(null, genesis, proof, "valid-request", hash("request"), event)),
+    request_id_before_digest: capture(() => store.commitPending(partition, genesis, proof, "", "bad", event))
+  }));
+} finally { store.close(); }
+"""
+        result = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script],
+            cwd=ROOT, check=True, text=True, capture_output=True, timeout=30
+        )
+        javascript_results = json.loads(result.stdout)
+        self.assertEqual(expected, python_results)
+        self.assertEqual(python_results, javascript_results)
+
+    @unittest.skipUnless(node_26_available(), "Node.js 26 is required for SQLite parity")
     def test_python_and_javascript_enforce_identical_safe_integer_bounds(self):
         max_safe = 2**53 - 1
         beyond_safe = 2**53

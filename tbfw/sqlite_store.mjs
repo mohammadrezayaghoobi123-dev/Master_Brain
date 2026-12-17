@@ -81,9 +81,9 @@ export class SQLiteTBFWStore {
   close() { this.db.close(); }
 
   installVerifiedGenesis(partition, head, checkpointProofDigest) {
+    requireDigest(checkpointProofDigest, "checkpoint_proof_digest");
     const key = partitionKey(partition);
     validateFullHead(partition, head);
-    requireDigest(checkpointProofDigest, "checkpoint_proof_digest");
     try {
       this.db.prepare("INSERT INTO tbfw_heads VALUES (?, ?, 'WITNESSED', ?)").run(
         key, canonical(head), checkpointProofDigest
@@ -131,11 +131,11 @@ export class SQLiteTBFWStore {
   }
 
   commitPending(partition, expectedHead, expectedCheckpointProofDigest, requestId, requestDigest, event) {
-    requireObject(expectedHead); requireObject(event);
-    const key = partitionKey(partition);
+    requireObject(partition); requireObject(expectedHead); requireObject(event);
     if (typeof requestId !== "string" || requestId.length === 0) throw new TBFWStoreError("INVALID_REQUEST_ID");
     requireDigest(requestDigest, "request_digest");
     requireDigest(expectedCheckpointProofDigest, "checkpoint_proof_digest");
+    const key = partitionKey(partition);
     validateFullHead(partition, expectedHead);
     validateEvent(event);
     const expected = canonical(expectedHead);
