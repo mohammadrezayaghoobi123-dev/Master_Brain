@@ -78,13 +78,13 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
             "referenceOracleResultDigest": "f" * 64,
             "oracleExecutedVectorCount": 24,
         }
+        evidence_validator = Draft202012Validator(evidence_schema)
+        self.assertTrue(evidence_validator.is_valid(complete_evidence))
         for field in ("referenceOracleCommit", "referenceOracleResultDigest",
                       "oracleExecutedVectorCount"):
-            candidate = copy.deepcopy(self.fixture)
-            candidate["status"] = "PARTIALLY_EXECUTED"
-            candidate["executionEvidence"] = copy.deepcopy(complete_evidence)
-            del candidate["executionEvidence"][field]
-            self.assertFalse(validator.is_valid(candidate), field)
+            incomplete_evidence = copy.deepcopy(complete_evidence)
+            del incomplete_evidence[field]
+            self.assertFalse(evidence_validator.is_valid(incomplete_evidence), field)
 
         executed_without_envelopes = copy.deepcopy(self.fixture)
         executed_without_envelopes["status"] = "EXECUTED"
