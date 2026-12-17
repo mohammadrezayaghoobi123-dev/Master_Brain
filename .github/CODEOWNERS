@@ -1,0 +1,22 @@
+# CODEOWNERS for Master_Brain
+# See: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owner for everything
+* @dsactivi-2
+
+# TODO: Add team when created in Activi-AI org
+# * @Activi-AI/release-approvers
+
+# Policies require review
+/policies/ @dsactivi-2
+/ops/ @dsactivi-2
+
+# Schemas require review
+/schemas/ @dsactivi-2
+
+# Agent flows require review
+/agents/ @dsactivi-2
+
+# Scripts/CI require review
+/scripts/ @dsactivi-2
+/.github/ @dsactivi-2
