@@ -523,6 +523,10 @@
             },
             "observedCurrentCheckpointProof": {
               "$ref": "#/$defs/checkpointProof"
+            },
+            "candidateEnvelope": {
+              "type": "string",
+              "minLength": 1
             }
           }
         },
@@ -706,9 +710,39 @@
         ]
       },
       "then": {
+        "properties": {
+          "vectors": {
+            "items": {
+              "properties": {
+                "input": {
+                  "required": [
+                    "candidateEnvelope"
+                  ],
+                  "properties": {
+                    "candidateEnvelope": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "requestDigest": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "required": [
           "executionEvidence"
         ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "executionEvidence"
+          ]
+        }
       }
     }
   ]

@@ -2,12 +2,11 @@
   "schemaVersion": 1,
   "fixtureId": "MBREG1-TBFW-R1-CRYPTO-CORPUS-V1",
   "classification": "TEST_ONLY_NON_PRODUCTION",
-  "warning": "The deterministic private seed is intentionally public test material. It MUST NEVER be used for production, staging, deployment, or real authority operations.",
+  "warning": "No private signing seed or production credential is included. The published public key and detached signature are sufficient to verify this test-only envelope.",
   "canonicalization": "ASCII-only JSON; lexicographically sorted object member names; UTF-8; no insignificant whitespace; integer-only numbers. This corpus is deliberately restricted to this unambiguous JCS-compatible subset.",
   "testAuthority": {
     "authorityId": "fixture-tba-authority",
     "algorithm": "Ed25519",
-    "privateSeedBase64Url_TEST_ONLY": "Z3LmhK3HkWY6MtkpGL96qAePBJbM0NmtKTdMeKb3V60",
     "publicKeyBase64Url": "SHVJL6d7D24adNaiG26Yq9pzmYp0qC9wcPVvasll1Cw",
     "publicKeyFingerprintSha256": "5e58053042c01574df0da44890c6292011c82310c642cd70fd6a42f1834c9334"
   },
@@ -87,5 +86,16 @@
     "checkpointProofDigestMatches": true,
     "requestDigestMatches": true,
     "productionAuthority": false
-  }
+  },
+  "expectedHeadEvidence": {
+    "classification": "SYNTHETIC_TEST_ONLY_NOT_CHAIN_DERIVED",
+    "reason": "The repeated-character predecessor and event digests are deterministic placeholders for isolated cryptographic request binding. They do not claim a witnessed production history or a real predecessor chain."
+  },
+  "signaturePreimage": {
+    "domain": "MBREG1-TRUST-BUNDLE-AUTH-V1",
+    "separatorByte": "00",
+    "payloadCanonicalUtf8": "{\"authorityId\":\"fixture-tba-authority\",\"bundleId\":\"fixture-bundle-r1\",\"expiresAt\":1829001600,\"issuedAt\":1797465600,\"keys\":[{\"algorithm\":\"Ed25519\",\"fingerprint\":\"5e58053042c01574df0da44890c6292011c82310c642cd70fd6a42f1834c9334\",\"keyId\":\"fixture-root-8\",\"notAfter\":1829001600,\"notBefore\":1797465600,\"publicKey\":\"SHVJL6d7D24adNaiG26Yq9pzmYp0qC9wcPVvasll1Cw\",\"role\":\"MBREG1_ROOT\",\"scopes\":[{\"registryId\":\"fixture-registry\",\"trustDomain\":\"fixture-trust-domain\"}],\"status\":\"PREAUTHORIZED\"}],\"policyId\":\"fixture-policy-v1\",\"schemaVersion\":1,\"scope\":{\"protocol\":\"MBREG1\",\"registryId\":\"fixture-registry\",\"trustDomain\":\"fixture-trust-domain\"},\"version\":8}"
+  },
+  "requestDigestDomain": "MBREG1-TBFW-REQUEST-V1",
+  "requestDigestSeparatorByte": "00"
 }
