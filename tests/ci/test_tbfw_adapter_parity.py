@@ -97,8 +97,6 @@ try {
 
 class TBFWAdapterParityTests(unittest.TestCase):
     @unittest.skipUnless(node_26_available(), "Node.js 26 is required for SQLite parity")
-
-    @unittest.skipUnless(node_26_available(), "Node.js 26 is required for SQLite parity")
     def test_python_and_javascript_enforce_identical_safe_integer_bounds(self):
         max_safe = 2**53 - 1
         beyond_safe = 2**53
@@ -210,6 +208,7 @@ try {
         self.assertEqual("INVALID_NEXT_VERSION", python_results["eventVersionAboveSafe"])
         self.assertIsNone(python_results["headAtSafeBoundary"])
 
+    @unittest.skipUnless(node_26_available(), "Node.js 26 is required for SQLite parity")
     def test_python_and_javascript_adapters_return_identical_receipts_and_state(self):
         with tempfile.TemporaryDirectory() as directory:
             store = SQLiteTBFWStore(Path(directory) / "python.sqlite")
