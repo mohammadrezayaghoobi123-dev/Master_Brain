@@ -897,6 +897,132 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "EXECUTED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "vectors": {
+            "items": {
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "id": {
+                        "const": "ISO-007"
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "input": {
+                        "required": [
+                          "retry"
+                        ],
+                        "properties": {
+                          "retry": {
+                            "required": [
+                              "requestId",
+                              "requestDigest"
+                            ],
+                            "properties": {
+                              "requestDigest": {
+                                "$ref": "#/$defs/digest"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "id": {
+                        "const": "ISO-023"
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "input": {
+                        "required": [
+                          "priorRequest"
+                        ],
+                        "properties": {
+                          "priorRequest": {
+                            "required": [
+                              "requestId",
+                              "requestDigest",
+                              "receipt"
+                            ],
+                            "properties": {
+                              "requestDigest": {
+                                "$ref": "#/$defs/digest"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "id": {
+                        "const": "ISO-024"
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "input": {
+                        "required": [
+                          "priorRequest"
+                        ],
+                        "properties": {
+                          "priorRequest": {
+                            "required": [
+                              "requestId",
+                              "requestDigest",
+                              "receipt"
+                            ],
+                            "properties": {
+                              "requestDigest": {
+                                "$ref": "#/$defs/digest"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
     }
   ]
 }
