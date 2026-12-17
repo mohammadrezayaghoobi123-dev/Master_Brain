@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - "fix/mbreg1-tbfw-conformance-v1-20261215"
+      - "tbfw/r1-deterministic-crypto-corpus-20261217"
     paths:
       - "docs/security/mbreg1/tbfw-provider-neutral-contract.v1.md"
       - "docs/security/mbreg1/tbfw-conformance-v1.json"
