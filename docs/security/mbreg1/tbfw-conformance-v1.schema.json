@@ -82,7 +82,7 @@
       "properties": {
         "adapterCommit": {
           "type": "string",
-          "pattern": "^[0-9a-f]{40}$"
+          "pattern": "^[0-9a-f]{40}(?![\s\S])"
         },
         "pythonResultDigest": {
           "type": "string",
@@ -90,11 +90,11 @@
         },
         "javascriptResultDigest": {
           "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
+          "pattern": "^[0-9a-f]{64}(?![\s\S])"
         },
         "differentialResultDigest": {
           "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
+          "pattern": "^[0-9a-f]{64}(?![\s\S])"
         },
         "executedVectorCount": {
           "const": 24
@@ -149,7 +149,7 @@
     },
     "digest": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "pattern": "^[0-9a-f]{64}(?![\s\S])"
     },
     "partition": {
       "type": "object",
@@ -735,7 +735,7 @@
                     },
                     "requestDigest": {
                       "type": "string",
-                      "pattern": "^[0-9a-f]{64}$"
+                      "pattern": "^[0-9a-f]{64}(?![\s\S])"
                     },
                     "expectedHeadProof": {
                       "type": "string",
@@ -836,7 +836,7 @@
                     },
                     "tbaSignature": {
                       "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{86}$"
+                      "pattern": "^[A-Za-z0-9_-]{86}(?![\s\S])"
                     }
                   }
                 }
