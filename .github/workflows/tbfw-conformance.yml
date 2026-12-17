@@ -10,8 +10,6 @@ on:
       - "tests/ci/test_tbfw_adapter_parity.py"
       - "tests/ci/tbfw_sqlite_store.test.js"
       - "tests/ci/tbfw_sqlite_writer.worker.mjs"
-      - "tests/ci/tbfw_sqlite_store.test.js"
-      - "tests/ci/tbfw_sqlite_writer.worker.mjs"
       - "tbfw/**"
       - ".github/workflows/tbfw-conformance.yml"
   push:
@@ -23,6 +21,9 @@ on:
       - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
       - "tests/ci/test_tbfw_conformance_artifacts.py"
       - "tests/ci/test_tbfw_sqlite_store.py"
+      - "tests/ci/test_tbfw_adapter_parity.py"
+      - "tests/ci/tbfw_sqlite_store.test.js"
+      - "tests/ci/tbfw_sqlite_writer.worker.mjs"
       - "tbfw/**"
       - ".github/workflows/tbfw-conformance.yml"
 permissions:
