@@ -6,6 +6,8 @@ on:
       - "docs/security/mbreg1/tbfw-conformance-v1.json"
       - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
       - "tests/ci/test_tbfw_conformance_artifacts.py"
+      - "tests/ci/test_tbfw_sqlite_store.py"
+      - "tbfw/**"
       - ".github/workflows/tbfw-conformance.yml"
   push:
     branches:
@@ -15,12 +17,14 @@ on:
       - "docs/security/mbreg1/tbfw-conformance-v1.json"
       - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
       - "tests/ci/test_tbfw_conformance_artifacts.py"
+      - "tests/ci/test_tbfw_sqlite_store.py"
+      - "tbfw/**"
       - ".github/workflows/tbfw-conformance.yml"
 permissions:
   contents: read
 jobs:
   validate:
-    name: Validate closed TBFW schema and fixture
+    name: Validate closed TBFW schema, fixture and Python store
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -46,3 +50,5 @@ jobs:
           PY
       - name: Run semantic artifact tests
         run: python -m unittest tests.ci.test_tbfw_conformance_artifacts -v
+      - name: Run Python SQLite CAS adapter tests
+        run: python -m unittest tests.ci.test_tbfw_sqlite_store -v

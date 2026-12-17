@@ -1,0 +1,197 @@
+"""SQLite transaction primitive for the MBREG1 TBFW Python test adapter.
+
+This module enforces local atomicity only. It does NOT verify TBA signatures,
+TBFW event signatures, monitor-quorum attestations, or provider restore safety.
+Callers must verify those trust-boundary inputs before invoking this store.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+
+_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(
+        value, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    )
+
+
+def _digest(value: str, field: str) -> None:
+    if not isinstance(value, str) or not _DIGEST.fullmatch(value):
+        raise StoreError("INVALID_" + field.upper())
+
+
+class StoreError(Exception):
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+class SQLiteTBFWStore:
+    """Linearizable per-database CAS using SQLite BEGIN IMMEDIATE."""
+
+    def __init__(self, database: str | Path):
+        self.database = str(database)
+        self._connection = sqlite3.connect(
+            self.database, timeout=10, isolation_level=None,
+            check_same_thread=False,
+        )
+        self._connection.row_factory = sqlite3.Row
+        self._connection.execute("PRAGMA busy_timeout = 10000")
+        if self.database != ":memory:":
+            self._connection.execute("PRAGMA journal_mode = WAL")
+            self._connection.execute("PRAGMA synchronous = FULL")
+        self._connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS tbfw_heads (
+                partition_key TEXT PRIMARY KEY,
+                head_json TEXT NOT NULL,
+                state TEXT NOT NULL CHECK(state IN ('WITNESSED','COMMITTED_UNWITNESSED')),
+                checkpoint_proof_digest TEXT
+            );
+            CREATE TABLE IF NOT EXISTS tbfw_requests (
+                partition_key TEXT NOT NULL,
+                request_id TEXT NOT NULL,
+                request_digest TEXT NOT NULL,
+                receipt_json TEXT NOT NULL,
+                PRIMARY KEY(partition_key, request_id)
+            );
+            """
+        )
+
+    def close(self) -> None:
+        self._connection.close()
+
+    def install_verified_genesis(
+        self, partition: dict[str, Any], head: dict[str, Any],
+        checkpoint_proof_digest: str,
+    ) -> None:
+        """Install only after caller independently verifies the pinned genesis proof."""
+        _digest(checkpoint_proof_digest, "checkpoint_proof_digest")
+        key, encoded = _canonical(partition), _canonical(head)
+        if not isinstance(head.get("sequence"), int) or head["sequence"] < 0:
+            raise StoreError("INVALID_GENESIS_SEQUENCE")
+        with self._connection:
+            try:
+                self._connection.execute(
+                    "INSERT INTO tbfw_heads VALUES (?, ?, 'WITNESSED', ?)",
+                    (key, encoded, checkpoint_proof_digest),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise StoreError("GENESIS_ALREADY_INSTALLED") from exc
+
+    def read_head(self, partition: dict[str, Any]) -> dict[str, Any]:
+        row = self._connection.execute(
+            "SELECT head_json,state,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?",
+            (_canonical(partition),),
+        ).fetchone()
+        if row is None or row["state"] != "WITNESSED":
+            return {"status": "UNKNOWN", "head": None}
+        return {
+            "status": "VERIFIED_HEAD",
+            "head": json.loads(row["head_json"]),
+            "checkpointProofDigest": row["checkpoint_proof_digest"],
+        }
+
+    def commit_pending(
+        self, partition: dict[str, Any], expected_head: dict[str, Any],
+        request_id: str, request_digest: str, event: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Atomically reserve one event; it remains non-authoritative until witnessed."""
+        if not isinstance(request_id, str) or not request_id:
+            raise StoreError("INVALID_REQUEST_ID")
+        _digest(request_digest, "request_digest")
+        _digest(event.get("eventDigest"), "event_digest")
+        key = _canonical(partition)
+        expected = _canonical(expected_head)
+        event_json = _canonical(event)
+        db = self._connection
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            prior = db.execute(
+                "SELECT request_digest,receipt_json FROM tbfw_requests "
+                "WHERE partition_key=? AND request_id=?",
+                (key, request_id),
+            ).fetchone()
+            if prior is not None:
+                if prior["request_digest"] != request_digest:
+                    raise StoreError("REQUEST_ID_COLLISION")
+                db.execute("COMMIT")
+                return json.loads(prior["receipt_json"])
+
+            current = db.execute(
+                "SELECT head_json,state FROM tbfw_heads WHERE partition_key=?",
+                (key,),
+            ).fetchone()
+            if current is None or current["state"] != "WITNESSED":
+                raise StoreError("FLOOR_UNAVAILABLE")
+            if current["head_json"] != expected:
+                raise StoreError("CAS_CONFLICT")
+
+            current_head = json.loads(current["head_json"])
+            if event.get("sequence") != current_head.get("sequence", -1) + 1:
+                raise StoreError("INVALID_NEXT_SEQUENCE")
+            if event.get("predecessorEventDigest") != current_head.get("eventDigest"):
+                raise StoreError("INVALID_PREDECESSOR")
+
+            receipt = {
+                "status": "COMMITTED_UNWITNESSED",
+                "requestId": request_id,
+                "requestDigest": request_digest,
+                "event": event,
+            }
+            db.execute(
+                "UPDATE tbfw_heads SET head_json=?,state='COMMITTED_UNWITNESSED',"
+                "checkpoint_proof_digest=NULL WHERE partition_key=?",
+                (event_json, key),
+            )
+            db.execute(
+                "INSERT INTO tbfw_requests VALUES (?, ?, ?, ?)",
+                (key, request_id, request_digest, _canonical(receipt)),
+            )
+            db.execute("COMMIT")
+            return receipt
+        except Exception:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+
+    def attach_verified_checkpoint(
+        self, partition: dict[str, Any], event_digest: str,
+        checkpoint_proof_digest: str,
+    ) -> dict[str, Any]:
+        """Finalize only after caller independently verifies the exact monitor proof."""
+        _digest(event_digest, "event_digest")
+        _digest(checkpoint_proof_digest, "checkpoint_proof_digest")
+        key = _canonical(partition)
+        db = self._connection
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            row = db.execute(
+                "SELECT head_json,state FROM tbfw_heads WHERE partition_key=?",
+                (key,),
+            ).fetchone()
+            if row is None or row["state"] != "COMMITTED_UNWITNESSED":
+                raise StoreError("NO_PENDING_EVENT")
+            head = json.loads(row["head_json"])
+            if head.get("eventDigest") != event_digest:
+                raise StoreError("PENDING_EVENT_MISMATCH")
+            db.execute(
+                "UPDATE tbfw_heads SET state='WITNESSED',checkpoint_proof_digest=? "
+                "WHERE partition_key=?",
+                (checkpoint_proof_digest, key),
+            )
+            db.execute("COMMIT")
+            return {"status": "WITNESSED", "head": head}
+        except Exception:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise

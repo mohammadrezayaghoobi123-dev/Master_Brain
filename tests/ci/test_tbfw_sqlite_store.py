@@ -1,0 +1,137 @@
+import hashlib
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+from tbfw.sqlite_store import SQLiteTBFWStore, StoreError
+
+
+PARTITION = {
+    "authorityId": "test-authority", "protocol": "MBREG1",
+    "registryId": "test-registry", "trustDomain": "test-domain",
+    "policyId": "test-policy",
+}
+GENESIS = {
+    "authorityId": "test-authority", "protocol": "MBREG1",
+    "registryId": "test-registry", "trustDomain": "test-domain",
+    "policyId": "test-policy", "version": 1, "sequence": 0,
+    "payloadDigest": "1" * 64, "predecessorEventDigest": "0" * 64,
+    "eventDigest": "2" * 64,
+}
+PROOF = "3" * 64
+
+
+def digest(label):
+    return hashlib.sha256(label.encode()).hexdigest()
+
+
+class SQLiteTBFWStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = Path(self.temp.name) / "tbfw.sqlite"
+        self.store = SQLiteTBFWStore(self.path)
+        self.store.install_verified_genesis(PARTITION, GENESIS, PROOF)
+
+    def tearDown(self):
+        self.store.close()
+        self.temp.cleanup()
+
+    def event(self, sequence=1, predecessor=None, event_digest=None):
+        return {
+            "sequence": sequence,
+            "predecessorEventDigest": predecessor or GENESIS["eventDigest"],
+            "eventDigest": event_digest or digest("event-" + str(sequence)),
+        }
+
+    def test_genesis_is_visible_only_after_explicit_verified_install(self):
+        self.assertEqual("VERIFIED_HEAD", self.store.read_head(PARTITION)["status"])
+        missing = SQLiteTBFWStore(":memory:")
+        try:
+            self.assertEqual("UNKNOWN", missing.read_head(PARTITION)["status"])
+        finally:
+            missing.close()
+
+    def test_pending_event_is_never_returned_as_verified_head(self):
+        receipt = self.store.commit_pending(
+            PARTITION, GENESIS, "request-1", digest("request-1"), self.event()
+        )
+        self.assertEqual("COMMITTED_UNWITNESSED", receipt["status"])
+        self.assertEqual("UNKNOWN", self.store.read_head(PARTITION)["status"])
+
+    def test_verified_checkpoint_promotes_exact_pending_event(self):
+        event = self.event()
+        self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"), event)
+        result = self.store.attach_verified_checkpoint(
+            PARTITION, event["eventDigest"], digest("monitor-proof")
+        )
+        self.assertEqual("WITNESSED", result["status"])
+        self.assertEqual(event, self.store.read_head(PARTITION)["head"])
+
+    def test_request_retry_returns_same_receipt_without_second_mutation(self):
+        event = self.event()
+        first = self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"), event)
+        retry = self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"), event)
+        self.assertEqual(first, retry)
+
+    def test_request_id_collision_is_rejected(self):
+        self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"), self.event())
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("different"), self.event())
+        self.assertEqual("REQUEST_ID_COLLISION", caught.exception.code)
+
+    def test_pending_event_freezes_partition(self):
+        self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"), self.event())
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(PARTITION, self.event(), "request-2", digest("r2"),
+                                      self.event(2, self.event()["eventDigest"]))
+        self.assertEqual("FLOOR_UNAVAILABLE", caught.exception.code)
+
+    def test_complete_head_tuple_is_compared_for_cas(self):
+        changed = dict(GENESIS, payloadDigest="4" * 64)
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(PARTITION, changed, "request-1", digest("r1"), self.event())
+        self.assertEqual("CAS_CONFLICT", caught.exception.code)
+
+    def test_sequence_and_predecessor_are_enforced(self):
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"),
+                                      self.event(sequence=3))
+        self.assertEqual("INVALID_NEXT_SEQUENCE", caught.exception.code)
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(PARTITION, GENESIS, "request-2", digest("r2"),
+                                      self.event(predecessor="f" * 64))
+        self.assertEqual("INVALID_PREDECESSOR", caught.exception.code)
+
+    def test_concurrent_competing_requests_have_exactly_one_winner(self):
+        barrier = threading.Barrier(2)
+        results = []
+        lock = threading.Lock()
+
+        def attempt(index):
+            local = SQLiteTBFWStore(self.path)
+            barrier.wait()
+            try:
+                result = local.commit_pending(
+                    PARTITION, GENESIS, f"request-{index}", digest(f"request-{index}"),
+                    self.event(event_digest=digest(f"event-{index}")),
+                )
+                value = result["status"]
+            except StoreError as exc:
+                value = exc.code
+            finally:
+                local.close()
+            with lock:
+                results.append(value)
+
+        threads = [threading.Thread(target=attempt, args=(i,)) for i in (1, 2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+        self.assertEqual(1, results.count("COMMITTED_UNWITNESSED"))
+        self.assertEqual(1, results.count("FLOOR_UNAVAILABLE") + results.count("CAS_CONFLICT"))
+
+
+if __name__ == "__main__":
+    unittest.main()
