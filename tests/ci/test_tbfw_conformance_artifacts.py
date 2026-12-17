@@ -61,6 +61,31 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
         executed_without_evidence["status"] = "EXECUTED"
         self.assertFalse(validator.is_valid(executed_without_evidence))
 
+        evidence_schema = self.schema["properties"]["executionEvidence"]
+        self.assertTrue({
+            "referenceOracleCommit",
+            "referenceOracleResultDigest",
+            "oracleExecutedVectorCount",
+        }.issubset(set(evidence_schema["required"])))
+
+        complete_evidence = {
+            "adapterCommit": "a" * 40,
+            "pythonResultDigest": "b" * 64,
+            "javascriptResultDigest": "c" * 64,
+            "differentialResultDigest": "d" * 64,
+            "executedVectorCount": 24,
+            "referenceOracleCommit": "e" * 40,
+            "referenceOracleResultDigest": "f" * 64,
+            "oracleExecutedVectorCount": 24,
+        }
+        for field in ("referenceOracleCommit", "referenceOracleResultDigest",
+                      "oracleExecutedVectorCount"):
+            candidate = copy.deepcopy(self.fixture)
+            candidate["status"] = "PARTIALLY_EXECUTED"
+            candidate["executionEvidence"] = copy.deepcopy(complete_evidence)
+            del candidate["executionEvidence"][field]
+            self.assertFalse(validator.is_valid(candidate), field)
+
         executed_without_envelopes = copy.deepcopy(self.fixture)
         executed_without_envelopes["status"] = "EXECUTED"
         executed_without_envelopes["executionEvidence"] = {
