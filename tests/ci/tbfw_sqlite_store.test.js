@@ -203,15 +203,22 @@ test("concurrent writers contend on one SQLite write lock across worker threads"
     }
   ));
   t.after(() => Promise.all(workers.map(worker => worker.terminate())));
-  let resolveReady, resolveAttempting, resolveResults, rejectWorkers;
+  let resolveReady, resolveAttempting, resolveResults, rejectFailure;
   const readyPromise = new Promise(resolve => { resolveReady = resolve; });
   const attemptingPromise = new Promise(resolve => { resolveAttempting = resolve; });
-  const resultsPromise = new Promise((resolve, reject) => {
-    resolveResults = resolve;
-    rejectWorkers = reject;
-  });
+  const resultsPromise = new Promise(resolve => { resolveResults = resolve; });
+  const failurePromise = new Promise((resolve, reject) => { rejectFailure = reject; });
+  // Attach a handler immediately; each phase races this shared failure channel.
+  failurePromise.catch(() => {});
+  const waitFor = promise => Promise.race([promise, failurePromise]);
   let ready = 0, attempting = 0;
   const outcomes = [];
+  let failed = false;
+  const fail = error => {
+    if (failed) return;
+    failed = true;
+    rejectFailure(error);
+  };
   for (const worker of workers) {
     worker.on("message", message => {
       if (message.type === "ready" && ++ready === workers.length) resolveReady();
@@ -221,23 +228,24 @@ test("concurrent writers contend on one SQLite write lock across worker threads"
         if (outcomes.length === workers.length) resolveResults(outcomes);
       }
     });
-    worker.on("error", rejectWorkers);
+    worker.on("error", fail);
     worker.on("exit", code => {
-      if (code !== 0) rejectWorkers(new Error("SQLite writer worker exited with code " + code));
+      if (code !== 0) fail(new Error("SQLite writer worker exited with code " + code));
+      else if (outcomes.length < workers.length) fail(new Error("SQLite writer worker exited before publishing its result"));
     });
   }
   let transactionOpen = false;
   try {
-    await readyPromise;
+    await waitFor(readyPromise);
     store.db.exec("BEGIN IMMEDIATE");
     transactionOpen = true;
     Atomics.store(sharedGate, 0, 1);
     Atomics.notify(sharedGate, 0, workers.length);
-    await attemptingPromise;
+    await waitFor(attemptingPromise);
     await new Promise(resolve => setTimeout(resolve, 50));
     store.db.exec("COMMIT");
     transactionOpen = false;
-    const results = await resultsPromise;
+    const results = await waitFor(resultsPromise);
     assert.equal(results.filter(x => x === "COMMITTED_UNWITNESSED").length, 1);
     assert.equal(results.filter(x => x === "FLOOR_UNAVAILABLE" || x === "CAS_CONFLICT").length, 1);
   } finally {
