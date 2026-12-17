@@ -97,8 +97,10 @@ def advance(state: dict, request: dict, evidence: dict) -> dict:
         if evidence.get("monitor_event_digest") == pending["head"]["eventDigest"]:
             next_state["verified_head"] = deepcopy(pending["head"])
             next_state["checkpoint_proof_digest"] = evidence["monitor_proof_digest"]
+            witnessed_receipt = deepcopy(pending["receipt"])
+            witnessed_receipt["status"] = "WITNESSED"
             next_state["requests"][request_id] = {
-                "request_digest": request_digest, "receipt": deepcopy(pending["receipt"])
+                "request_digest": request_digest, "receipt": witnessed_receipt
             }
             next_state["pending"] = None
             next_state["write_frozen"] = False
