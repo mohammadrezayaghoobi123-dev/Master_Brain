@@ -31,6 +31,56 @@ function reserve(store, requestId = "request-1", ev = event()) {
   return store.commitPending(PARTITION, GENESIS, PROOF, requestId, digest(requestId), ev);
 }
 
+
+test("genesis binds exact partition and rejects invalid integer types", t => {
+  const { store } = fixture(t);
+  assert.throws(() => store.installVerifiedGenesis(
+    PARTITION, { ...GENESIS, authorityId: "other-authority" }, digest("proof")
+  ), e => e.code === "HEAD_PARTITION_MISMATCH");
+  assert.throws(() => store.installVerifiedGenesis(
+    PARTITION, { ...GENESIS, sequence: true }, digest("proof")
+  ), e => e.code === "INVALID_HEAD_SEQUENCE");
+  assert.throws(() => store.installVerifiedGenesis(
+    PARTITION, { ...GENESIS, version: 0 }, digest("proof")
+  ), e => e.code === "INVALID_HEAD_VERSION");
+});
+
+test("duplicate genesis is rejected", t => {
+  const { store } = fixture(t);
+  assert.throws(() => store.installVerifiedGenesis(PARTITION, GENESIS, PROOF),
+    e => e.code === "GENESIS_ALREADY_INSTALLED");
+});
+
+test("checkpoint rejects missing and mismatched pending events", t => {
+  const { store } = fixture(t);
+  assert.throws(() => store.attachVerifiedCheckpoint(PARTITION, GENESIS.eventDigest, PROOF),
+    e => e.code === "NO_PENDING_EVENT");
+  const ev = event();
+  reserve(store, "request-1", ev);
+  assert.throws(() => store.attachVerifiedCheckpoint(PARTITION, digest("wrong"), PROOF),
+    e => e.code === "PENDING_EVENT_MISMATCH");
+  assert.equal(store.readPending(PARTITION).status, "PENDING_UNWITNESSED");
+});
+
+test("invalid request identifiers and digests cause zero mutation", t => {
+  const { store } = fixture(t), ev = event();
+  assert.throws(() => store.commitPending(PARTITION, GENESIS, PROOF, "", digest("r"), ev),
+    e => e.code === "INVALID_REQUEST_ID");
+  assert.throws(() => store.commitPending(PARTITION, GENESIS, PROOF, "request-1", "bad", ev),
+    e => e.code === "INVALID_REQUEST_DIGEST");
+  assert.throws(() => store.commitPending(PARTITION, GENESIS, "bad", "request-1", digest("r"), ev),
+    e => e.code === "INVALID_CHECKPOINT_PROOF_DIGEST");
+  assert.equal(store.readHead(PARTITION).status, "VERIFIED_HEAD");
+  assert.equal(store.readPending(PARTITION).status, "NO_PENDING_EVENT");
+});
+
+test("failed event validation rolls back head and request ledger", t => {
+  const { store } = fixture(t), ev = event(1, "f".repeat(64));
+  assert.throws(() => reserve(store, "request-fail", ev), e => e.code === "INVALID_PREDECESSOR");
+  assert.deepEqual(store.readHead(PARTITION).head, GENESIS);
+  assert.equal(store.readPending(PARTITION).status, "NO_PENDING_EVENT");
+});
+
 test("installs pinned genesis and reports absent floor as UNKNOWN", t => {
   const { store } = fixture(t);
   assert.equal(store.readHead(PARTITION).status, "VERIFIED_HEAD");

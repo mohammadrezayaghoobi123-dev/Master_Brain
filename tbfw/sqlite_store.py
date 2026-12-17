@@ -24,6 +24,7 @@ def _canonical(value: Any) -> str:
 
 
 _PARTITION_FIELDS = {"authorityId", "protocol", "registryId", "trustDomain", "policyId"}
+_HEAD_FIELDS = {"version", "sequence", "payloadDigest", "predecessorEventDigest", "eventDigest"}
 
 
 def _partition_key(partition: dict[str, Any]) -> str:
@@ -31,6 +32,32 @@ def _partition_key(partition: dict[str, Any]) -> str:
             any(not isinstance(partition[key], str) or not partition[key] for key in _PARTITION_FIELDS)):
         raise StoreError("INVALID_PARTITION")
     return _canonical(partition)
+
+
+def _validate_full_head(partition: dict[str, Any], head: dict[str, Any]) -> None:
+    if not isinstance(head, dict) or set(head) != (_PARTITION_FIELDS | _HEAD_FIELDS):
+        raise StoreError("INVALID_HEAD_SHAPE")
+    if any(head.get(key) != partition[key] for key in _PARTITION_FIELDS):
+        raise StoreError("HEAD_PARTITION_MISMATCH")
+    if type(head.get("sequence")) is not int or head["sequence"] < 0:
+        raise StoreError("INVALID_HEAD_SEQUENCE")
+    if type(head.get("version")) is not int or head["version"] < 1:
+        raise StoreError("INVALID_HEAD_VERSION")
+    _digest(head.get("payloadDigest"), "payload_digest")
+    _digest(head.get("predecessorEventDigest"), "predecessor_event_digest")
+    _digest(head.get("eventDigest"), "event_digest")
+
+
+def _validate_event(event: dict[str, Any]) -> None:
+    if not isinstance(event, dict) or set(event) != _HEAD_FIELDS:
+        raise StoreError("INVALID_EVENT_SHAPE")
+    if type(event.get("sequence")) is not int or event["sequence"] < 0:
+        raise StoreError("INVALID_NEXT_SEQUENCE")
+    if type(event.get("version")) is not int or event["version"] < 1:
+        raise StoreError("INVALID_NEXT_VERSION")
+    _digest(event.get("payloadDigest"), "payload_digest")
+    _digest(event.get("predecessorEventDigest"), "predecessor_event_digest")
+    _digest(event.get("eventDigest"), "event_digest")
 
 
 def _digest(value: str, field: str) -> None:
@@ -85,15 +112,9 @@ class SQLiteTBFWStore:
     ) -> None:
         """Install only after caller independently verifies the pinned genesis proof."""
         _digest(checkpoint_proof_digest, "checkpoint_proof_digest")
-        key, encoded = _partition_key(partition), _canonical(head)
-        if (not isinstance(head, dict) or
-                not isinstance(head.get("sequence"), int) or isinstance(head.get("sequence"), bool) or
-                head["sequence"] < 0 or
-                not isinstance(head.get("version"), int) or isinstance(head.get("version"), bool) or
-                head["version"] < 1 or
-                not isinstance(head.get("eventDigest"), str) or
-                not _DIGEST.fullmatch(head["eventDigest"])):
-            raise StoreError("INVALID_GENESIS_HEAD")
+        key = _partition_key(partition)
+        _validate_full_head(partition, head)
+        encoded = _canonical(head)
         with self._connection:
             try:
                 self._connection.execute(
@@ -153,10 +174,12 @@ class SQLiteTBFWStore:
             raise StoreError("INVALID_REQUEST_ID")
         _digest(request_digest, "request_digest")
         _digest(expected_checkpoint_proof_digest, "checkpoint_proof_digest")
-        _digest(event.get("eventDigest"), "event_digest")
         key = _partition_key(partition)
+        _validate_full_head(partition, expected_head)
+        _validate_event(event)
         expected = _canonical(expected_head)
-        event_json = _canonical(event)
+        full_head = {**partition, **event}
+        event_json = _canonical(full_head)
         db = self._connection
         db.execute("BEGIN IMMEDIATE")
         try:
@@ -182,10 +205,10 @@ class SQLiteTBFWStore:
                 raise StoreError("CAS_CONFLICT")
 
             current_head = json.loads(current["head_json"])
-            if (not isinstance(event.get("sequence"), int) or isinstance(event.get("sequence"), bool) or
+            if (type(event.get("sequence")) is not int or
                     event.get("sequence") != current_head.get("sequence", -1) + 1):
                 raise StoreError("INVALID_NEXT_SEQUENCE")
-            if (not isinstance(event.get("version"), int) or isinstance(event.get("version"), bool) or
+            if (type(event.get("version")) is not int or
                     event["version"] <= current_head.get("version", 0)):
                 raise StoreError("INVALID_NEXT_VERSION")
             if event.get("predecessorEventDigest") != current_head.get("eventDigest"):

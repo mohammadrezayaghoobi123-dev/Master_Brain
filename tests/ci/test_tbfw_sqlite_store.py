@@ -40,6 +40,7 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
     def event(self, sequence=1, predecessor=None, event_digest=None):
         return {
             "sequence": sequence, "version": sequence + 1,
+            "payloadDigest": digest("payload-" + str(sequence)),
             "predecessorEventDigest": predecessor or GENESIS["eventDigest"],
             "eventDigest": event_digest or digest("event-" + str(sequence)),
         }
@@ -49,6 +50,61 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
         with self.assertRaises(StoreError) as caught:
             self.store.read_head(invalid)
         self.assertEqual("INVALID_PARTITION", caught.exception.code)
+
+
+    def test_genesis_requires_exact_partition_and_strict_integer_types(self):
+        with self.assertRaises(StoreError) as caught:
+            self.store.install_verified_genesis(
+                PARTITION, dict(GENESIS, authorityId="other-authority"), digest("proof")
+            )
+        self.assertEqual("HEAD_PARTITION_MISMATCH", caught.exception.code)
+        with self.assertRaises(StoreError) as caught:
+            self.store.install_verified_genesis(PARTITION, dict(GENESIS, sequence=True), digest("proof"))
+        self.assertEqual("INVALID_HEAD_SEQUENCE", caught.exception.code)
+        with self.assertRaises(StoreError) as caught:
+            self.store.install_verified_genesis(PARTITION, dict(GENESIS, version=1.0), digest("proof"))
+        self.assertEqual("INVALID_HEAD_VERSION", caught.exception.code)
+
+    def test_duplicate_genesis_is_rejected(self):
+        with self.assertRaises(StoreError) as caught:
+            self.store.install_verified_genesis(PARTITION, GENESIS, PROOF)
+        self.assertEqual("GENESIS_ALREADY_INSTALLED", caught.exception.code)
+
+    def test_checkpoint_rejects_missing_or_mismatched_pending_event(self):
+        empty = SQLiteTBFWStore(":memory:")
+        try:
+            with self.assertRaises(StoreError) as caught:
+                empty.attach_verified_checkpoint(PARTITION, GENESIS["eventDigest"], PROOF)
+            self.assertEqual("NO_PENDING_EVENT", caught.exception.code)
+        finally:
+            empty.close()
+        event = self.event()
+        self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", digest("r1"), event)
+        with self.assertRaises(StoreError) as caught:
+            self.store.attach_verified_checkpoint(PARTITION, digest("wrong-event"), PROOF)
+        self.assertEqual("PENDING_EVENT_MISMATCH", caught.exception.code)
+        self.assertEqual("PENDING_UNWITNESSED", self.store.read_pending(PARTITION)["status"])
+
+    def test_invalid_request_and_digest_inputs_are_rejected_without_mutation(self):
+        event = self.event()
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(PARTITION, GENESIS, PROOF, "", digest("r"), event)
+        self.assertEqual("INVALID_REQUEST_ID", caught.exception.code)
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", "bad", event)
+        self.assertEqual("INVALID_REQUEST_DIGEST", caught.exception.code)
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(PARTITION, GENESIS, "bad", "request-1", digest("r"), event)
+        self.assertEqual("INVALID_CHECKPOINT_PROOF_DIGEST", caught.exception.code)
+        self.assertEqual("VERIFIED_HEAD", self.store.read_head(PARTITION)["status"])
+
+    def test_failed_commit_rolls_back_all_mutations(self):
+        event = self.event(predecessor="f" * 64)
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-fail", digest("fail"), event)
+        self.assertEqual("INVALID_PREDECESSOR", caught.exception.code)
+        self.assertEqual(GENESIS, self.store.read_head(PARTITION)["head"])
+        self.assertEqual("NO_PENDING_EVENT", self.store.read_pending(PARTITION)["status"])
 
     def test_genesis_is_visible_only_after_explicit_verified_install(self):
         self.assertEqual("VERIFIED_HEAD", self.store.read_head(PARTITION)["status"])
@@ -72,7 +128,7 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             PARTITION, event["eventDigest"], digest("monitor-proof")
         )
         self.assertEqual("WITNESSED", result["status"])
-        self.assertEqual(event, self.store.read_head(PARTITION)["head"])
+        self.assertEqual({**PARTITION, **event}, self.store.read_head(PARTITION)["head"])
 
 
     def test_pending_event_survives_close_and_reopen_for_safe_recovery(self):
@@ -87,12 +143,12 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             pending = reopened.read_pending(PARTITION)
             self.assertEqual("PENDING_UNWITNESSED", pending["status"])
             self.assertEqual("request-recovery", pending["requestId"])
-            self.assertEqual(event, pending["head"])
+            self.assertEqual({**PARTITION, **event}, pending["head"])
             result = reopened.attach_verified_checkpoint(
                 PARTITION, event["eventDigest"], digest("recovered-monitor-proof")
             )
             self.assertEqual("WITNESSED", result["status"])
-            self.assertEqual(event, reopened.read_head(PARTITION)["head"])
+            self.assertEqual({**PARTITION, **event}, reopened.read_head(PARTITION)["head"])
         finally:
             reopened.close()
 
@@ -106,7 +162,7 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
         try:
             head = reopened.read_head(PARTITION)
             self.assertEqual("VERIFIED_HEAD", head["status"])
-            self.assertEqual(event, head["head"])
+            self.assertEqual({**PARTITION, **event}, head["head"])
             self.assertEqual(proof, head["checkpointProofDigest"])
         finally:
             reopened.close()
@@ -124,7 +180,7 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             PARTITION, GENESIS, PROOF, "request-1", request_digest, event
         )
         self.assertEqual(first, retry)
-        self.assertEqual(event, self.store.read_head(PARTITION)["head"])
+        self.assertEqual({**PARTITION, **event}, self.store.read_head(PARTITION)["head"])
 
     def test_boolean_sequence_and_version_are_not_accepted_as_integers(self):
         candidate = self.event()
@@ -157,7 +213,7 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
     def test_pending_event_freezes_partition(self):
         self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", digest("r1"), self.event())
         with self.assertRaises(StoreError) as caught:
-            self.store.commit_pending(PARTITION, self.event(), PROOF, "request-2", digest("r2"),
+            self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-2", digest("r2"),
                                       self.event(2, self.event()["eventDigest"]))
         self.assertEqual("FLOOR_UNAVAILABLE", caught.exception.code)
 
@@ -210,6 +266,8 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
                 value = result["status"]
             except StoreError as exc:
                 value = exc.code
+            except BaseException as exc:
+                value = exc
             finally:
                 local.close()
             with lock:
@@ -220,6 +278,10 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             thread.start()
         for thread in threads:
             thread.join(timeout=10)
+        self.assertFalse(any(thread.is_alive() for thread in threads), "writer thread timed out")
+        unexpected = [value for value in results if isinstance(value, BaseException)]
+        if unexpected:
+            raise unexpected[0]
         self.assertEqual(1, results.count("COMMITTED_UNWITNESSED"))
         self.assertEqual(1, results.count("FLOOR_UNAVAILABLE") + results.count("CAS_CONFLICT"))
 
