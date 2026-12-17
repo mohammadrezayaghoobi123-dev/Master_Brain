@@ -130,7 +130,7 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             barrier.wait()
             try:
                 result = local.commit_pending(
-                    PARTITION, GENESIS, f"request-{index}", digest(f"request-{index}"),
+                    PARTITION, GENESIS, PROOF, f"request-{index}", digest(f"request-{index}"),
                     self.event(event_digest=digest(f"event-{index}")),
                 )
                 value = result["status"]
