@@ -183,8 +183,8 @@ test("invalid predecessor and non-exact partition are rejected", t => {
     e => e.code === "INVALID_PARTITION");
 });
 
-test("concurrent writers have exactly one reservation winner across worker threads", async t => {
-  const { path } = fixture(t);
+test("concurrent writers contend on one SQLite write lock across worker threads", async t => {
+  const { store, path } = fixture(t);
   const gate = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
   const sharedGate = new Int32Array(gate);
   const workers = [0, 1].map(index => new Worker(
@@ -203,28 +203,44 @@ test("concurrent writers have exactly one reservation winner across worker threa
     }
   ));
   t.after(() => Promise.all(workers.map(worker => worker.terminate())));
-  const outcomes = await new Promise((resolve, reject) => {
-    let ready = 0;
-    const results = [];
-    for (const worker of workers) {
-      worker.on("message", message => {
-        if (message.type === "ready") {
-          ready += 1;
-          if (ready === workers.length) {
-            Atomics.store(sharedGate, 0, 1);
-            Atomics.notify(sharedGate, 0, workers.length);
-          }
-        } else if (message.type === "result") {
-          results.push(message.value);
-          if (results.length === workers.length) resolve(results);
-        }
-      });
-      worker.on("error", reject);
-      worker.on("exit", code => {
-        if (code !== 0) reject(new Error("SQLite writer worker exited with code " + code));
-      });
-    }
+  let resolveReady, resolveAttempting, resolveResults, rejectWorkers;
+  const readyPromise = new Promise(resolve => { resolveReady = resolve; });
+  const attemptingPromise = new Promise(resolve => { resolveAttempting = resolve; });
+  const resultsPromise = new Promise((resolve, reject) => {
+    resolveResults = resolve;
+    rejectWorkers = reject;
   });
-  assert.equal(outcomes.filter(x => x === "COMMITTED_UNWITNESSED").length, 1);
-  assert.equal(outcomes.filter(x => x === "FLOOR_UNAVAILABLE" || x === "CAS_CONFLICT").length, 1);
+  let ready = 0, attempting = 0;
+  const outcomes = [];
+  for (const worker of workers) {
+    worker.on("message", message => {
+      if (message.type === "ready" && ++ready === workers.length) resolveReady();
+      else if (message.type === "attempting" && ++attempting === workers.length) resolveAttempting();
+      else if (message.type === "result") {
+        outcomes.push(message.value);
+        if (outcomes.length === workers.length) resolveResults(outcomes);
+      }
+    });
+    worker.on("error", rejectWorkers);
+    worker.on("exit", code => {
+      if (code !== 0) rejectWorkers(new Error("SQLite writer worker exited with code " + code));
+    });
+  }
+  let transactionOpen = false;
+  try {
+    await readyPromise;
+    store.db.exec("BEGIN IMMEDIATE");
+    transactionOpen = true;
+    Atomics.store(sharedGate, 0, 1);
+    Atomics.notify(sharedGate, 0, workers.length);
+    await attemptingPromise;
+    await new Promise(resolve => setTimeout(resolve, 50));
+    store.db.exec("COMMIT");
+    transactionOpen = false;
+    const results = await resultsPromise;
+    assert.equal(results.filter(x => x === "COMMITTED_UNWITNESSED").length, 1);
+    assert.equal(results.filter(x => x === "FLOOR_UNAVAILABLE" || x === "CAS_CONFLICT").length, 1);
+  } finally {
+    if (transactionOpen) store.db.exec("ROLLBACK");
+  }
 });
