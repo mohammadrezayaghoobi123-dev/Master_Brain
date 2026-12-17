@@ -14,6 +14,11 @@ from typing import Any
 
 
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
+_MAX_SAFE_INT = 2**53 - 1
+
+
+def _is_safe_int(value: Any) -> bool:
+    return type(value) is int and 0 <= value <= _MAX_SAFE_INT
 
 
 def _canonical(value: Any) -> str:
@@ -39,9 +44,9 @@ def _validate_full_head(partition: dict[str, Any], head: dict[str, Any]) -> None
         raise StoreError("INVALID_HEAD_SHAPE")
     if any(head.get(key) != partition[key] for key in _PARTITION_FIELDS):
         raise StoreError("HEAD_PARTITION_MISMATCH")
-    if type(head.get("sequence")) is not int or head["sequence"] < 0:
+    if not _is_safe_int(head.get("sequence")):
         raise StoreError("INVALID_HEAD_SEQUENCE")
-    if type(head.get("version")) is not int or head["version"] < 1:
+    if not _is_safe_int(head.get("version")) or head["version"] < 1:
         raise StoreError("INVALID_HEAD_VERSION")
     _digest(head.get("payloadDigest"), "payload_digest")
     _digest(head.get("predecessorEventDigest"), "predecessor_event_digest")
@@ -51,9 +56,9 @@ def _validate_full_head(partition: dict[str, Any], head: dict[str, Any]) -> None
 def _validate_event(event: dict[str, Any]) -> None:
     if not isinstance(event, dict) or set(event) != _HEAD_FIELDS:
         raise StoreError("INVALID_EVENT_SHAPE")
-    if type(event.get("sequence")) is not int or event["sequence"] < 0:
+    if not _is_safe_int(event.get("sequence")):
         raise StoreError("INVALID_NEXT_SEQUENCE")
-    if type(event.get("version")) is not int or event["version"] < 1:
+    if not _is_safe_int(event.get("version")) or event["version"] < 1:
         raise StoreError("INVALID_NEXT_VERSION")
     _digest(event.get("payloadDigest"), "payload_digest")
     _digest(event.get("predecessorEventDigest"), "predecessor_event_digest")
@@ -205,10 +210,10 @@ class SQLiteTBFWStore:
                 raise StoreError("CAS_CONFLICT")
 
             current_head = json.loads(current["head_json"])
-            if (type(event.get("sequence")) is not int or
+            if (not _is_safe_int(event.get("sequence")) or
                     event.get("sequence") != current_head.get("sequence", -1) + 1):
                 raise StoreError("INVALID_NEXT_SEQUENCE")
-            if (type(event.get("version")) is not int or
+            if (not _is_safe_int(event.get("version")) or
                     event["version"] <= current_head.get("version", 0)):
                 raise StoreError("INVALID_NEXT_VERSION")
             if event.get("predecessorEventDigest") != current_head.get("eventDigest"):

@@ -97,6 +97,119 @@ try {
 
 class TBFWAdapterParityTests(unittest.TestCase):
     @unittest.skipUnless(node_26_available(), "Node.js 26 is required for SQLite parity")
+
+    @unittest.skipUnless(node_26_available(), "Node.js 26 is required for SQLite parity")
+    def test_python_and_javascript_enforce_identical_safe_integer_bounds(self):
+        max_safe = 2**53 - 1
+        beyond_safe = 2**53
+
+        def python_head_error(field, value):
+            with tempfile.TemporaryDirectory() as directory:
+                store = SQLiteTBFWStore(Path(directory) / "range.sqlite")
+                candidate = dict(GENESIS, **{field: value})
+                try:
+                    store.install_verified_genesis(PARTITION, candidate, PROOF)
+                    return None
+                except StoreError as error:
+                    return error.code
+                finally:
+                    store.close()
+
+        def python_event_error(field, value):
+            with tempfile.TemporaryDirectory() as directory:
+                store = SQLiteTBFWStore(Path(directory) / "range.sqlite")
+                try:
+                    store.install_verified_genesis(PARTITION, GENESIS, PROOF)
+                    event = {
+                        "sequence": 1, "version": 2,
+                        "payloadDigest": digest("range-payload"),
+                        "predecessorEventDigest": GENESIS["eventDigest"],
+                        "eventDigest": digest("range-event"),
+                    }
+                    event[field] = value
+                    try:
+                        store.commit_pending(
+                            PARTITION, GENESIS, PROOF, "range-request",
+                            digest("range-request"), event
+                        )
+                        return None
+                    except StoreError as error:
+                        return error.code
+                finally:
+                    store.close()
+
+        python_results = {
+            "headSequenceAboveSafe": python_head_error("sequence", beyond_safe),
+            "headVersionAboveSafe": python_head_error("version", beyond_safe),
+            "eventSequenceAboveSafe": python_event_error("sequence", beyond_safe),
+            "eventVersionAboveSafe": python_event_error("version", beyond_safe),
+            "headAtSafeBoundary": python_head_error("sequence", max_safe),
+        }
+
+        node_script = r"""
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { SQLiteTBFWStore } from "./tbfw/sqlite_store.mjs";
+const dir = mkdtempSync(join(tmpdir(), "tbfw-range-"));
+const hash = value => createHash("sha256").update(value).digest("hex");
+const partition = {
+  authorityId: "test-authority", protocol: "MBREG1",
+  registryId: "test-registry", trustDomain: "test-domain", policyId: "test-policy"
+};
+const genesis = {
+  ...partition, version: 1, sequence: 0, payloadDigest: "1".repeat(64),
+  predecessorEventDigest: "0".repeat(64), eventDigest: "2".repeat(64)
+};
+const proof = "3".repeat(64);
+const maxSafe = Number.MAX_SAFE_INTEGER;
+const beyondSafe = maxSafe + 1;
+const headError = (field, value) => {
+  const store = new SQLiteTBFWStore(join(dir, field + "-head-" + value + ".sqlite"));
+  try {
+    store.installVerifiedGenesis(partition, { ...genesis, [field]: value }, proof);
+    return null;
+  } catch (error) { return error.code; }
+  finally { store.close(); }
+};
+const eventError = (field, value) => {
+  const store = new SQLiteTBFWStore(join(dir, field + "-event-" + value + ".sqlite"));
+  try {
+    store.installVerifiedGenesis(partition, genesis, proof);
+    const event = {
+      sequence: 1, version: 2, payloadDigest: hash("range-payload"),
+      predecessorEventDigest: genesis.eventDigest, eventDigest: hash("range-event")
+    };
+    event[field] = value;
+    try {
+      store.commitPending(partition, genesis, proof, "range-request", hash("range-request"), event);
+      return null;
+    } catch (error) { return error.code; }
+  } finally { store.close(); }
+};
+try {
+  process.stdout.write(JSON.stringify({
+    headSequenceAboveSafe: headError("sequence", beyondSafe),
+    headVersionAboveSafe: headError("version", beyondSafe),
+    eventSequenceAboveSafe: eventError("sequence", beyondSafe),
+    eventVersionAboveSafe: eventError("version", beyondSafe),
+    headAtSafeBoundary: headError("sequence", maxSafe)
+  }));
+} finally { rmSync(dir, { recursive: true, force: true }); }
+"""
+        result = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script],
+            cwd=ROOT, check=True, text=True, capture_output=True, timeout=30
+        )
+        javascript_results = json.loads(result.stdout)
+        self.assertEqual(python_results, javascript_results)
+        self.assertEqual("INVALID_HEAD_SEQUENCE", python_results["headSequenceAboveSafe"])
+        self.assertEqual("INVALID_HEAD_VERSION", python_results["headVersionAboveSafe"])
+        self.assertEqual("INVALID_NEXT_SEQUENCE", python_results["eventSequenceAboveSafe"])
+        self.assertEqual("INVALID_NEXT_VERSION", python_results["eventVersionAboveSafe"])
+        self.assertIsNone(python_results["headAtSafeBoundary"])
+
     def test_python_and_javascript_adapters_return_identical_receipts_and_state(self):
         with tempfile.TemporaryDirectory() as directory:
             store = SQLiteTBFWStore(Path(directory) / "python.sqlite")
