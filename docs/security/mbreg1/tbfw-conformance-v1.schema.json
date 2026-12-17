@@ -527,6 +527,16 @@
             "candidateEnvelope": {
               "type": "string",
               "minLength": 1
+            },
+            "competingCandidateEnvelope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "competingCandidateRequestId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "competingCandidateRequestDigest": {
+              "$ref": "#/$defs/digest"
             }
           }
         },
@@ -726,10 +736,59 @@
                     "requestDigest": {
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "expectedHeadProof": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
+                    },
+                    "independentCheckpoint": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
+                    },
+                    "retry": {
+                      "type": "object",
+                      "properties": {
+                        "requestDigest": {
+                          "$ref": "#/$defs/digest"
+                        }
+                      }
+                    },
+                    "priorRequest": {
+                      "type": "object",
+                      "properties": {
+                        "requestDigest": {
+                          "$ref": "#/$defs/digest"
+                        }
+                      }
                     }
                   }
                 }
-              }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "id": {
+                        "const": "ISO-006"
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "input": {
+                        "required": [
+                          "competingCandidateEnvelope",
+                          "competingCandidateRequestId",
+                          "competingCandidateRequestDigest"
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
             }
           }
         },
@@ -778,6 +837,44 @@
                     "tbaSignature": {
                       "type": "string",
                       "pattern": "^[A-Za-z0-9_-]{86}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "EXECUTED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "vectors": {
+            "items": {
+              "properties": {
+                "input": {
+                  "required": [
+                    "expectedHeadProof",
+                    "independentCheckpoint"
+                  ],
+                  "properties": {
+                    "expectedHeadProof": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
+                    },
+                    "independentCheckpoint": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
                     }
                   }
                 }

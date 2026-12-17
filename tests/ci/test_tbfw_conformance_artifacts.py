@@ -246,23 +246,22 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
                     self.assertRegex(vector["input"]["tbaSignature"], r"^[A-Za-z0-9_-]{86}$")
             return
 
-        self.assertEqual("SPECIFIED_NOT_EXECUTED", self.fixture["status"])
+        self.assertIn(self.fixture["status"], {"SPECIFIED_NOT_EXECUTED", "PARTIALLY_EXECUTED"})
         self.assertNotIn("executionEvidence", self.fixture)
-        missing_envelopes = [
-            vector["id"] for vector in self.fixture["vectors"]
-            if not vector["input"].get("candidateEnvelope")
-        ]
-        symbolic_request_digests = [
-            vector["id"] for vector in self.fixture["vectors"]
-            if not re.fullmatch(r"[0-9a-f]{64}", vector["input"]["requestDigest"])
-        ]
-        symbolic_tba_signatures = [
-            vector["id"] for vector in self.fixture["vectors"]
-            if not re.fullmatch(r"[A-Za-z0-9_-]{86}", vector["input"]["tbaSignature"])
-        ]
-        self.assertEqual(24, len(missing_envelopes))
-        self.assertEqual(24, len(symbolic_request_digests))
-        self.assertEqual(24, len(symbolic_tba_signatures))
+        validator = Draft202012Validator(self.schema)
+        for status in ("SPECIFIED_NOT_EXECUTED", "PARTIALLY_EXECUTED"):
+            candidate = copy.deepcopy(self.fixture)
+            candidate["status"] = status
+            candidate["vectors"][0]["input"]["candidateEnvelope"] = "{}"
+            self.assertTrue(validator.is_valid(candidate), status)
+            candidate["executionEvidence"] = {
+                "adapterCommit": "a" * 40,
+                "pythonResultDigest": "b" * 64,
+                "javascriptResultDigest": "c" * 64,
+                "differentialResultDigest": "d" * 64,
+                "executedVectorCount": 24,
+            }
+            self.assertFalse(validator.is_valid(candidate), status)
 
     def test_executed_vectors_have_materialized_envelopes_and_bound_request_digests(self):
         if self.fixture["status"] != "EXECUTED":
@@ -276,6 +275,17 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
                 self.assertIsInstance(envelope, str)
                 self.assertTrue(envelope)
                 self.assertRegex(request["requestDigest"], r"^[0-9a-f]{64}$")
+                self.assertFalse(request["expectedHeadProof"].startswith("SYMBOLIC_"))
+                self.assertFalse(request["independentCheckpoint"].startswith("SYMBOLIC_"))
+                envelope_object = json.loads(envelope)
+                self.assertEqual(envelope_object["signature"], request["tbaSignature"])
+                if "retry" in request:
+                    self.assertRegex(request["retry"]["requestDigest"], r"^[0-9a-f]{64}$")
+                if "priorRequest" in request:
+                    self.assertRegex(request["priorRequest"]["requestDigest"], r"^[0-9a-f]{64}$")
+                if vector["id"] == "ISO-006":
+                    self.assertTrue(request["competingCandidateEnvelope"])
+                    self.assertRegex(request["competingCandidateRequestDigest"], r"^[0-9a-f]{64}$")
                 preimage = {
                     "partition": request["partition"],
                     "candidateEnvelope": envelope,
