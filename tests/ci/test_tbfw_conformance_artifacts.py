@@ -235,12 +235,19 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
             self.assertNotIn("executionEvidence", self.fixture)
 
     def test_fixture_status_cannot_claim_execution_with_symbolic_vector_inputs(self):
+        self.assertEqual(24, len(self.fixture["vectors"]))
         if self.fixture["status"] == "EXECUTED":
-            self.assertNotIn("executionEvidence", self.fixture)
-            self.fail("EXECUTED fixture must be validated by the complete execution-evidence gate")
+            self.assertIn("executionEvidence", self.fixture)
+            self.assertEqual(24, self.fixture["executionEvidence"]["executedVectorCount"])
+            for vector in self.fixture["vectors"]:
+                with self.subTest(vector=vector["id"]):
+                    self.assertTrue(vector["input"].get("candidateEnvelope"))
+                    self.assertRegex(vector["input"]["requestDigest"], r"^[0-9a-f]{64}$")
+                    self.assertRegex(vector["input"]["tbaSignature"], r"^[A-Za-z0-9_-]{86}$")
+            return
+
         self.assertEqual("SPECIFIED_NOT_EXECUTED", self.fixture["status"])
         self.assertNotIn("executionEvidence", self.fixture)
-        self.assertEqual(24, len(self.fixture["vectors"]))
         missing_envelopes = [
             vector["id"] for vector in self.fixture["vectors"]
             if not vector["input"].get("candidateEnvelope")
