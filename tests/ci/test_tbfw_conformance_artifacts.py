@@ -97,6 +97,21 @@ class TbfwConformanceArtifactTests(unittest.TestCase):
         }
         self.assertFalse(validator.is_valid(executed_without_envelopes))
 
+    def test_execution_evidence_contract_requires_independent_reference_oracle(self):
+        self.assertIn("## 10. Execution evidence qualification", self.contract)
+        section = self.contract.split("## 10. Execution evidence qualification", 1)[1]
+        for required_term in (
+            "referenceOracleCommit",
+            "referenceOracleResultDigest",
+            "oracleExecutedVectorCount=24",
+            "Python adapter",
+            "JavaScript adapter",
+            "MUST NOT import",
+            "zero mismatches",
+        ):
+            with self.subTest(required_term=required_term):
+                self.assertIn(required_term, section)
+
     def test_r1_crypto_corpus_recomputes_all_claimed_assertions(self):
         corpus = json.loads(R1_CORPUS_PATH.read_text(encoding="utf-8"))
         self.assertEqual("TEST_ONLY_NON_PRODUCTION", corpus["classification"])
