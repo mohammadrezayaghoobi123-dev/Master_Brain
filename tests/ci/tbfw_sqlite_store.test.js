@@ -220,10 +220,12 @@ test("concurrent writers contend on one SQLite write lock across worker threads"
     rejectFailure(error);
   };
   for (const worker of workers) {
+    let resultPublished = false;
     worker.on("message", message => {
       if (message.type === "ready" && ++ready === workers.length) resolveReady();
       else if (message.type === "attempting" && ++attempting === workers.length) resolveAttempting();
       else if (message.type === "result") {
+        resultPublished = true;
         outcomes.push(message.value);
         if (outcomes.length === workers.length) resolveResults(outcomes);
       }
@@ -231,7 +233,7 @@ test("concurrent writers contend on one SQLite write lock across worker threads"
     worker.on("error", fail);
     worker.on("exit", code => {
       if (code !== 0) fail(new Error("SQLite writer worker exited with code " + code));
-      else if (outcomes.length < workers.length) fail(new Error("SQLite writer worker exited before publishing its result"));
+      else if (!resultPublished) fail(new Error("SQLite writer worker exited before publishing its result"));
     });
   }
   let transactionOpen = false;
