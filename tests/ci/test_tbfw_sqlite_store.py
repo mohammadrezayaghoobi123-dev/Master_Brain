@@ -39,7 +39,7 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
 
     def event(self, sequence=1, predecessor=None, event_digest=None):
         return {
-            "sequence": sequence,
+            "sequence": sequence, "version": sequence + 1,
             "predecessorEventDigest": predecessor or GENESIS["eventDigest"],
             "eventDigest": event_digest or digest("event-" + str(sequence)),
         }
@@ -54,14 +54,14 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
 
     def test_pending_event_is_never_returned_as_verified_head(self):
         receipt = self.store.commit_pending(
-            PARTITION, GENESIS, "request-1", digest("request-1"), self.event()
+            PARTITION, GENESIS, PROOF, "request-1", digest("request-1"), self.event()
         )
         self.assertEqual("COMMITTED_UNWITNESSED", receipt["status"])
         self.assertEqual("UNKNOWN", self.store.read_head(PARTITION)["status"])
 
     def test_verified_checkpoint_promotes_exact_pending_event(self):
         event = self.event()
-        self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"), event)
+        self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", digest("r1"), event)
         result = self.store.attach_verified_checkpoint(
             PARTITION, event["eventDigest"], digest("monitor-proof")
         )
@@ -70,36 +70,53 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
 
     def test_request_retry_returns_same_receipt_without_second_mutation(self):
         event = self.event()
-        first = self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"), event)
-        retry = self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"), event)
+        first = self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", digest("r1"), event)
+        retry = self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", digest("r1"), event)
         self.assertEqual(first, retry)
 
     def test_request_id_collision_is_rejected(self):
-        self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"), self.event())
+        self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", digest("r1"), self.event())
         with self.assertRaises(StoreError) as caught:
-            self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("different"), self.event())
+            self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", digest("different"), self.event())
         self.assertEqual("REQUEST_ID_COLLISION", caught.exception.code)
 
     def test_pending_event_freezes_partition(self):
-        self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"), self.event())
+        self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", digest("r1"), self.event())
         with self.assertRaises(StoreError) as caught:
-            self.store.commit_pending(PARTITION, self.event(), "request-2", digest("r2"),
+            self.store.commit_pending(PARTITION, self.event(), PROOF, "request-2", digest("r2"),
                                       self.event(2, self.event()["eventDigest"]))
         self.assertEqual("FLOOR_UNAVAILABLE", caught.exception.code)
 
     def test_complete_head_tuple_is_compared_for_cas(self):
         changed = dict(GENESIS, payloadDigest="4" * 64)
         with self.assertRaises(StoreError) as caught:
-            self.store.commit_pending(PARTITION, changed, "request-1", digest("r1"), self.event())
+            self.store.commit_pending(PARTITION, changed, PROOF, "request-1", digest("r1"), self.event())
         self.assertEqual("CAS_CONFLICT", caught.exception.code)
+
+
+    def test_checkpoint_proof_digest_is_part_of_cas_precondition(self):
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(
+                PARTITION, GENESIS, "0" * 64, "request-1", digest("r1"), self.event()
+            )
+        self.assertEqual("CAS_CONFLICT", caught.exception.code)
+
+    def test_candidate_version_must_strictly_increase(self):
+        candidate = self.event()
+        candidate["version"] = GENESIS["version"]
+        with self.assertRaises(StoreError) as caught:
+            self.store.commit_pending(
+                PARTITION, GENESIS, PROOF, "request-1", digest("r1"), candidate
+            )
+        self.assertEqual("INVALID_NEXT_VERSION", caught.exception.code)
 
     def test_sequence_and_predecessor_are_enforced(self):
         with self.assertRaises(StoreError) as caught:
-            self.store.commit_pending(PARTITION, GENESIS, "request-1", digest("r1"),
+            self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-1", digest("r1"),
                                       self.event(sequence=3))
         self.assertEqual("INVALID_NEXT_SEQUENCE", caught.exception.code)
         with self.assertRaises(StoreError) as caught:
-            self.store.commit_pending(PARTITION, GENESIS, "request-2", digest("r2"),
+            self.store.commit_pending(PARTITION, GENESIS, PROOF, "request-2", digest("r2"),
                                       self.event(predecessor="f" * 64))
         self.assertEqual("INVALID_PREDECESSOR", caught.exception.code)
 

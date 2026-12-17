@@ -6,7 +6,6 @@ Callers must verify those trust-boundary inputs before invoking this store.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import sqlite3
@@ -103,12 +102,14 @@ class SQLiteTBFWStore:
 
     def commit_pending(
         self, partition: dict[str, Any], expected_head: dict[str, Any],
+        expected_checkpoint_proof_digest: str,
         request_id: str, request_digest: str, event: dict[str, Any],
     ) -> dict[str, Any]:
         """Atomically reserve one event; it remains non-authoritative until witnessed."""
         if not isinstance(request_id, str) or not request_id:
             raise StoreError("INVALID_REQUEST_ID")
         _digest(request_digest, "request_digest")
+        _digest(expected_checkpoint_proof_digest, "checkpoint_proof_digest")
         _digest(event.get("eventDigest"), "event_digest")
         key = _canonical(partition)
         expected = _canonical(expected_head)
@@ -128,17 +129,21 @@ class SQLiteTBFWStore:
                 return json.loads(prior["receipt_json"])
 
             current = db.execute(
-                "SELECT head_json,state FROM tbfw_heads WHERE partition_key=?",
+                "SELECT head_json,state,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?",
                 (key,),
             ).fetchone()
             if current is None or current["state"] != "WITNESSED":
                 raise StoreError("FLOOR_UNAVAILABLE")
-            if current["head_json"] != expected:
+            if (current["head_json"] != expected or
+                    current["checkpoint_proof_digest"] != expected_checkpoint_proof_digest):
                 raise StoreError("CAS_CONFLICT")
 
             current_head = json.loads(current["head_json"])
             if event.get("sequence") != current_head.get("sequence", -1) + 1:
                 raise StoreError("INVALID_NEXT_SEQUENCE")
+            if (not isinstance(event.get("version"), int) or
+                    event["version"] <= current_head.get("version", 0)):
+                raise StoreError("INVALID_NEXT_VERSION")
             if event.get("predecessorEventDigest") != current_head.get("eventDigest"):
                 raise StoreError("INVALID_PREDECESSOR")
 
