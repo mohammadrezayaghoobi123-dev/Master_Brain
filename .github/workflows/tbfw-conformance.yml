@@ -12,6 +12,8 @@ on:
       - "tbfw/sqlite_store.mjs"
       - "tests/ci/test_tbfw_sqlite_store.py"
       - "tests/ci/test_tbfw_adapter_parity.py"
+      - "tests/ci/tbfw_sqlite_store.test.js"
+      - "tests/ci/tbfw_sqlite_writer.worker.mjs"
       - ".github/workflows/tbfw-conformance.yml"
   push:
     branches:
@@ -27,6 +29,8 @@ on:
       - "tbfw/sqlite_store.mjs"
       - "tests/ci/test_tbfw_sqlite_store.py"
       - "tests/ci/test_tbfw_adapter_parity.py"
+      - "tests/ci/tbfw_sqlite_store.test.js"
+      - "tests/ci/tbfw_sqlite_writer.worker.mjs"
       - ".github/workflows/tbfw-conformance.yml"
 permissions:
   contents: read
@@ -67,3 +71,5 @@ jobs:
         run: python -m unittest tests.ci.test_tbfw_sqlite_store -v
       - name: Run Python and JavaScript SQLite adapter parity tests
         run: python -m unittest tests.ci.test_tbfw_adapter_parity -v
+      - name: Run JavaScript SQLite adapter tests
+        run: node --test tests/ci/tbfw_sqlite_store.test.js
