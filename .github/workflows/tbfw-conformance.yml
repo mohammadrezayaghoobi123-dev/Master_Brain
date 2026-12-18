@@ -18,6 +18,8 @@ on:
       - "docs/security/mbreg1/tbfw-conformance-v1.json"
       - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
       - "tests/ci/test_tbfw_conformance_artifacts.py"
+      - "tests/ci/tbfw_reference_transition_model.py"
+      - "tests/ci/test_tbfw_reference_oracle.py"
       - ".github/workflows/tbfw-conformance.yml"
 permissions:
   contents: read
