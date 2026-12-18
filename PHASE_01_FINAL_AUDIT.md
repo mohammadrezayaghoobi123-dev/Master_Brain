@@ -185,3 +185,36 @@ Runtime source recheck remains consistent with the open finding: Hub `brain_save
 ### Candidate chain disposition
 
 Backend PR #2 and Hub PR #79 exact-head CI runs remain SUCCESS at their previously recorded immutable SHAs. Hub PR #81 also has successful checks for its own SHA, but a fresh compare still reports divergence from PR #79: 12 commits exist only on PR #79 and 8 only on PR #81. The branches must be reconciled and exact-head checks rerun before any merge consideration. No rebase, cherry-pick, merge, runtime code change, migration, or deployment was performed by this addendum.
+
+
+## 2026-12-19 addendum — test-first Backend tombstone replay regression candidate
+
+### PR #55 exact-head CI closure
+
+At PR #55 exact head `9289d2f2eb4e1f570dc4293be89ece87755418fc`, all four pull_request workflows are now completed successfully:
+
+- Runtime Build and Contract CI — run `50407214882` — SUCCESS.
+- Quality Gate — run `50407215063` — SUCCESS.
+- PR Quality Checks — run `50407214866` — SUCCESS.
+- org-policy-enforce — run `50407214880` — SUCCESS.
+
+This is documentation/audit branch verification only. It does not close runtime findings in Backend, Hub, Ledger, Registry, or Artifact verification.
+
+### Backend RED-phase candidate
+
+- Repository: `mohammadrezayaghoobi123-dev/The-Brain`.
+- Draft PR #6: `https://github.com/mohammadrezayaghoobi123-dev/The-Brain/pull/6`.
+- Branch: `feature/brain-tombstone-replay-red-20261219`.
+- Base: Backend PR #2 branch at exact SHA `21f3797dcd5f780c85cbcdd96fac5d67ac5f5828`.
+- Current candidate SHA: `e49851d474f78e5e9f9464101c9efc66b59ee131`.
+- Only changed file: `src/http-app.test.ts`; no runtime source, schema, migration, Main, Production or secrets changed.
+- New HTTP regression sequence: create with an Idempotency-Key → soft-delete the created entry → retry the same request/key. Required invariant: replay must not be returned as a successful save; tombstone remains intact and active recent remains empty. The test intentionally does not prescribe an HTTP status/code, leaving the precise typed error contract open.
+- Exact-head push CI run `50407463796` is currently in progress on Node 22 and Node 24. RED failure has not yet been observed; do not label the test RED until the run completes and the failure is confirmed to be the new assertion rather than setup/build noise.
+
+### Next TDD gate
+
+1. Confirm the exact-head run fails at the tombstone replay assertion on both Node versions (or classify any environment failure separately).
+2. Only after confirmed RED, implement the smallest Backend transactional replay check on this isolated branch: resolve the stored response's entry ID within the same org/project scope, inspect `deletedAt`, and return a stable typed non-success outcome when tombstoned. Do not restore the row, mutate the immutable idempotency receipt, or delete history.
+3. Add assertions for typed outcome and preservation of tombstone/audit state after the API error contract is explicitly selected.
+4. Rerun Node 22/24 full CI; then add the Hub-side operation ID propagation in a separate compatible candidate and run exact-pair integration against the exact Backend SHA.
+5. Keep PR #6 and parent PR #2 Draft/unmerged; no deploy or production migration.
