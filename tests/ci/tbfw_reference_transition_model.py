@@ -72,21 +72,36 @@ def advance(state: dict, request: dict, evidence: dict) -> dict:
         next_state["write_frozen"] = True
         return _result(next_state, "ROLLBACK_DETECTED", fail_closed=True)
 
+    recovery_target = request.get("recoveryTarget")
+    if recovery_target is not None and (
+        recovery_target["version"] < head["version"]
+        or recovery_target["sequence"] < head["sequence"]
+    ):
+        return _result(next_state, "RECOVERY_DECREMENT_REJECTED", fail_closed=True)
+
     request_id = request["requestId"]
     request_digest = request["requestDigest"]
     prior = next_state["requests"].get(request_id)
     if prior is not None:
         if prior["request_digest"] != request_digest:
-            return _result(next_state, "REQUEST_ID_COLLISION", fail_closed=True)
+            return _result(
+                next_state, "REQUEST_ID_COLLISION", same_receipt=False,
+                verified_current_head=True, fail_closed=True,
+            )
         if head["sequence"] > prior["receipt"]["head"]["sequence"]:
             return _result(
                 next_state, "COMMITTED_SUPERSEDED",
                 same_receipt=True, original_receipt=deepcopy(prior["receipt"]),
-                current_head=deepcopy(head), fail_closed=False,
+                current_head=deepcopy(head),
+                after_commit_status=prior["receipt"].get("status"),
+                original_receipt_preserved=True, verified_current_head=True,
+                fail_closed=False,
             )
         return _result(
             next_state, "IDEMPOTENT_RETRY", same_receipt=True,
-            original_receipt=deepcopy(prior["receipt"]), fail_closed=False,
+            original_receipt=deepcopy(prior["receipt"]),
+            after_commit_status=prior["receipt"].get("status"),
+            verified_current_head=True, fail_closed=False,
         )
 
     pending = next_state["pending"]
@@ -113,7 +128,8 @@ def advance(state: dict, request: dict, evidence: dict) -> dict:
             next_state["pending"] = None
             next_state["write_frozen"] = False
             return _result(next_state, "IDEMPOTENT_RETRY", same_receipt=True,
-                           reconciled=True, fail_closed=False)
+                           reconciled=True, after_commit_status="WITNESSED",
+                           verified_current_head=True, fail_closed=False)
         if evidence.get("monitor_event_digest") == pending["predecessor_event_digest"]:
             return _result(next_state, "COMMITTED_UNWITNESSED", fail_closed=True,
                            partition_write_frozen=True)
@@ -131,6 +147,13 @@ def advance(state: dict, request: dict, evidence: dict) -> dict:
     if request["expectedHead"] != head or request["expectedCheckpointProofDigest"] != next_state["checkpoint_proof_digest"]:
         return _result(next_state, "CAS_CONFLICT", fail_closed=True)
 
+    rotation_reference = request.get("rotationReference")
+    if rotation_reference is not None and (
+        rotation_reference["bundleVersion"] != head["version"]
+        or rotation_reference["bundleDigest"] != head["payloadDigest"]
+    ):
+        return _result(next_state, "EXACT_HEAD_BINDING_REQUIRED", fail_closed=True)
+
     if evidence.get("revoked_key", False):
         return _result(next_state, "REVOKED_KEY_REJECTED", fail_closed=True)
 
@@ -140,6 +163,12 @@ def advance(state: dict, request: dict, evidence: dict) -> dict:
         if candidate["payloadDigest"] == head["payloadDigest"]:
             # The request ID is new and has no committed receipt. Do not
             # misrepresent an unchanged head as a replay of a prior request.
+            if evidence.get("head_witnessed", False):
+                return _result(
+                    next_state, "IDEMPOTENT", same_receipt=True,
+                    after_commit_status="WITNESSED", verified_current_head=True,
+                    fail_closed=False,
+                )
             return _result(
                 next_state, "IDEMPOTENT_NO_RECEIPT",
                 same_receipt=False, fail_closed=False,
