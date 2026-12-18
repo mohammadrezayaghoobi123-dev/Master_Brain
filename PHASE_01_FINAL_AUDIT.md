@@ -286,3 +286,25 @@ At Hub PR #83 current head `34823acd510783309789c292f60d30360197fc43`, the Hub C
 The exact-pair integration at the immediately preceding Hub head `1af0fa84765b066c2ced0622b9f422b596dc827f` completed SUCCESS in run `50408328481` (one real integration test passed, not skipped). The latest head `34823acd510783309789c292f60d30360197fc43` has a new integration run `50408666854` still in progress at the Hub checkout step; therefore latest-head exact-pair integration is **PENDING**, not yet re-certified. The integration test body and Backend pin are unchanged from the preceding passing head; only schema validation parity/handler tests were added afterward.
 
 PR #83 remains Draft/open/unmerged. Do not mark its exact-pair gate fully closed until run `50408666854` completes successfully on the current SHA.
+
+## 2026-12-19 verification refresh — Hub operation ID exact-pair green; Registry consumer gap
+
+### Hub PR #83 latest exact-head result
+
+At Hub PR #83 head 34823acd510783309789c292f60d30360197fc43:
+- Hub CI run 50408666840 completed SUCCESS: Node 22.14.0, Node 24, Node 26, type checks, native SQLite smoke tests, unit tests, builds, and npm-audit-moderate-plus.
+- Real Hub↔Backend integration run 50408666854 completed SUCCESS. The immutable Backend candidate 2b61bf9175fad2bb43a9e2be680affc3e33bd2bc was checked out and verified, built, and exercised through the real HTTP integration including response-loss/restart. Log confirms 1 test passed, not skipped.
+- The integration checkout had a transient SSL timeout on its first fetch; the configured retry succeeded and all remaining steps passed.
+- PR #83 remains Draft/open/unmerged. This closes the previously pending exact-pair CI gate for this candidate SHA only; caller inventory and stress/failure-injection gates remain.
+
+### Registry historical reservation proof — consumer remains disconnected
+
+At Chat-gpt PR #706 head 1a5cd53eb6c68e8861ae6a81287f9becdd8e427d:
+- TenantDirectory now exposes `getRegistryAdmissionReservation`; the adapter exposes `registryAdmissionStore.getHistoricalReservationProof` and tenant-scopes the call.
+- The exact-head `tenant-registry.js` consumer still invokes `directory.getRegistryOperationReceipt` only. It does not call `getRegistryAdmissionReservation` or `getHistoricalReservationProof`.
+- The Directory reservation proof is useful immutable reservation/linkage evidence, but it is not a signed terminal ACK and does not replace the missing signed Ledger Terminal Receipt or independent external-effect attestation.
+- A consumer regression test was added to the PR #706 branch at commit 89b32848a93564d0618b9b42e8929568716e0bc4. It requires terminal resolution to remain held when the historical reservation proof is unavailable. No workflow runs or combined status were returned for that exact test commit; status is NOT RUN/UNKNOWN, not RED and not PASS.
+
+Next safe action: obtain exact-head CI execution for the test-only commit, confirm the expected RED result, then implement the narrow consumer read/validation and add valid, missing, malformed, cross-tenant, and linkage-substitution tests. Even after that repair, Registry terminalization remains blocked until the independently signed Ledger Terminal Receipt, Directory terminal ACK, and valid evidence-policy outcome are implemented. Never treat a historical reservation proof alone as terminal evidence.
+
+No merge, deployment, Main/Production mutation, migration, secret operation, or live data change was performed.
