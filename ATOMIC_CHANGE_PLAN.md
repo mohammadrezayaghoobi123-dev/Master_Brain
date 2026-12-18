@@ -107,3 +107,26 @@ No merge, deploy, publish, migration, force-push, history rewrite, secret mutati
 - Roll back by reverting the isolated candidate commit; do not delete receipts or restore tombstoned rows to simulate rollback.
 - Keep the currently verified PR #79 / Backend PR #2 snapshots immutable as evidence; the replacement Hub and Backend candidate pair must be tested together before superseding them.
 - No production migration, deployment, Main update, or live data mutation is part of this plan.
+
+
+### Brain API tombstone replay guard — candidate implementation completed
+
+**Candidate-only status: implemented and exact-pair verified; not merged or deployed.**
+
+- Backend PR #6 head: `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`, stacked on Backend PR #2 SHA `21f3797dcd5f780c85cbcdd96fac5d67ac5f5828`.
+- Hub PR #82 head: `197afd74f36d1236b74bf555375f8ab8629cae7c`, based on Hub PR #79 SHA `40b1bf692c1a5a08a417a620e4ac0e1693530988` and pinned to the exact Backend PR #6 SHA.
+- RED: Backend run `50407463796` failed on Node 22 and Node 24 at the new tombstone replay assertion, confirming the defect before the fix.
+- GREEN: Backend run `50407641968` passed Node 22 and Node 24, including 34/34 tests on Node 22 and zero npm audit vulnerabilities on both runtimes.
+- Exact-pair GREEN: Hub integration run `50407862533` passed with 1 real HTTP integration test executed; Hub CI run `50407862542` passed Node 22.14, Node 24, Node 26 and npm-audit-moderate-plus.
+- Runtime guard is inside the immediate SQLite transaction and rejects replay of a tombstoned stored result with HTTP 409 `IDEMPOTENCY_RESULT_TOMBSTONED`; a missing referenced row returns `IDEMPOTENCY_RESULT_UNAVAILABLE`. No tombstone restoration or receipt deletion.
+
+#### Still required — operation identity
+
+- Add caller-supplied stable `operationId` as distinct from the canonical request fingerprint.
+- Expose and validate it in the MCP Zod schema and published JSON schema; pass unchanged through handler and BrainClient.
+- Backend must scope the operation receipt, reject same ID/different fingerprint, replay same ID/same fingerprint, and permit a new ID for intentional identical content.
+- Preserve compatibility for existing clients explicitly; no silent semantic flip from content dedup to request-scoped idempotency.
+- Add RED-first tests for schema parity, propagation, retries after response loss and process restart, duplicate identical content with distinct IDs, same-ID conflict, and concurrent requests.
+- Pin the exact Backend candidate in Hub integration and require Node 22/24 plus real HTTP exact-pair CI before acceptance.
+
+The tombstone replay issue is closed only for these candidate SHAs. The operation-identity/product-semantics gap remains OPEN.
