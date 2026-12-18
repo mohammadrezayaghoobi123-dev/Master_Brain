@@ -136,12 +136,12 @@ The tombstone replay issue is closed only for these candidate SHAs. The operatio
 
 **Candidate-only status: exact-pair CI verified; not merged/deployed.**
 
-- Hub PR #83 head `1af0fa84765b066c2ced0622b9f422b596dc827f` builds on the tombstone guard and pins Backend PR #6 SHA `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`.
+- Hub PR #83 current head `34823acd510783309789c292f60d30360197fc43` builds on the tombstone guard and pins Backend PR #6 SHA `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`.
 - Optional `operationId` is validated and passed unchanged from MCP `brain_save` schema → handler → `BrainClient.save` → Backend `Idempotency-Key`.
 - Existing callers omitting the field retain the content-derived legacy key; no silent global semantic change.
 - Same operation ID + same request replays; distinct IDs + identical payload create distinct entries; same ID + different request is rejected by existing Backend conflict handling.
 - The integration test verifies stable ID reuse across simulated response loss and Backend restart.
-- Exact-head Hub integration run `50408328481` SUCCESS (1 real test executed); Hub CI run `50408328465` SUCCESS on Node 22.14, 24, 26 and dependency audit.
+- Exact-head Hub CI run `50408666840` SUCCESS on Node 22.14, 24, 26, type checks, SQLite smoke, unit tests, builds and dependency audit; exact-pair integration run `50408666854` SUCCESS with one real HTTP integration test executed (not skipped), including Backend restart. A transient SSL checkout timeout retried successfully.
 
 #### Remaining acceptance gates
 
@@ -168,3 +168,12 @@ GitHub compare confirms the candidate chains are linear and contain no behind co
 - Hub PR #83 is based on the PR #82 candidate lineage, which itself contains PR #79; Backend PR #6 is stacked directly on PR #2.
 
 This establishes candidate ancestry only. It does not authorize merge. Required merge order remains parent-first: Backend PR #2 → PR #6; Hub PR #79 → PR #82 → PR #83, after each parent is accepted and exact-head downstream checks are rerun.
+#### Registry historical reservation proof consumer — test staged, execution pending
+
+- Chat-gpt PR #706 head `1a5cd53eb6c68e8861ae6a81287f9becdd8e427d` adds the TenantDirectory historical reservation proof API and tenant-scoped adapter.
+- Exact-head consumer audit shows `tenant-registry.js` still calls only `getRegistryOperationReceipt`; the new proof API is not consumed.
+- Test-only commit `89b32848a93564d0618b9b42e8929568716e0bc4` adds a regression requiring Registry to hold its Scope Lock when a terminal Directory receipt is presented but the historical reservation proof is unavailable.
+- No workflow run or combined status is available for that commit. The test is NOT RUN; do not label it RED until the exact assertion fails in CI.
+- After RED, implement only the narrow historical proof lookup and strict binding to the Ledger admission ID, Tenant, Project, Task, Operation, Outbox, Attempt and Registry digest. Do not weaken the separate signed terminal ACK / signed Ledger receipt / evidence quorum requirements.
+
+**Hard architectural boundary:** the reservation proof is historical admission provenance, not evidence that execution effects are terminal. Even after C-05 is closed, C-03, C-04 and C-06 remain blockers; no Registry Scope Lock release can be broadened until signed Ledger Terminal Receipt, independently sourced Terminal Attestation, and Directory Terminal ACK are verified.
