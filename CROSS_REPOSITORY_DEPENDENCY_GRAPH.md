@@ -68,3 +68,27 @@ Security Engine Main README states bootstrap-only status. No independent deploye
 ## Interpretation
 
 This is a dependency graph, not an assertion that all edges are operationally integrated. A source pin or shared fixture proves source identity/content; it does not prove service-to-service execution.
+
+
+## 2026-12-19 addendum — canonical Backend source correction
+
+The previously drawn `Master_Brain → Hub` Brain API edge is historical and must not be interpreted as the selected canonical Backend after the 2026-12-18/19 decision.
+
+Current selected candidate edge:
+
+```text
+Activi-AI/The-Brain (canonical Backend service/source)
+  └── personal fork PR #1 (HTTP service-principal boundary)
+        └── personal fork PR #2 (Brain API v1.2 + durable idempotency)
+              └── Master-Brain-MCP-Hub PR #79 (exact-pair integration)
+```
+
+Exact candidate evidence:
+- Backend PR #2 SHA `21f3797dcd5f780c85cbcdd96fac5d67ac5f5828`, CI run `50372938710` SUCCESS.
+- Hub PR #79 SHA `40b1bf692c1a5a08a417a620e4ac0e1693530988`, integration run `50398135552` SUCCESS against that exact Backend SHA; Hub CI run `50398135594` SUCCESS.
+
+This establishes a real Hub-client-to-Backend candidate integration in isolated CI, including concurrent idempotency and response-loss replay after Backend restart as recorded by the workflow/PR evidence. It does not establish organization-branch merge, production deployment, live credential provisioning, per-user Actor identity, multi-tenant federation, or semantic/hybrid search.
+
+Hub PR #81 is a parallel, stale-base candidate: its base SHA is `53b7b727d0f789f949b6c0f0600f80d2c53ee948`, whereas current Hub PR #79 head is `40b1bf692c1a5a08a417a620e4ac0e1693530988`. The exact compare reports divergence (8 commits unique to PR #81; 12 commits unique to PR #79). Keep the two candidate branches distinct until an explicit rebase/cherry-pick reconciliation is performed and exact-head CI is rerun.
+
+The old `Master_Brain/infra` PostgreSQL runtime is an alternate/historical implementation. It must not be dual-written or treated as a second canonical Brain store.
