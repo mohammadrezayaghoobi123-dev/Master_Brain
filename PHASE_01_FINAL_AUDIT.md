@@ -218,3 +218,40 @@ This is documentation/audit branch verification only. It does not close runtime 
 3. Add assertions for typed outcome and preservation of tombstone/audit state after the API error contract is explicitly selected.
 4. Rerun Node 22/24 full CI; then add the Hub-side operation ID propagation in a separate compatible candidate and run exact-pair integration against the exact Backend SHA.
 5. Keep PR #6 and parent PR #2 Draft/unmerged; no deploy or production migration.
+
+
+## 2026-12-19 addendum — Backend tombstone replay guard implemented and Hub pair verified
+
+### Backend TDD evidence
+
+The test-only Backend candidate at SHA `e49851d474f78e5e9f9464101c9efc66b59ee131` produced the expected RED result on both Node 22 and Node 24 in workflow run `50407463796`. The failure was the new assertion itself: after create → soft-delete → same-key replay, the HTTP response was still successful (`true !== false`). On Node 22, 33 existing tests passed and the new regression was the only failure.
+
+The isolated Backend candidate then added a transactional replay guard at current PR #6 head `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`:
+
+- Resolve the original response's entry ID within the same org/project scope while inside the existing immediate SQLite transaction.
+- Reject a replay when the entry is tombstoned with HTTP 409 `IDEMPOTENCY_RESULT_TOMBSTONED`.
+- Reject a replay when the referenced entry no longer exists with HTTP 409 `IDEMPOTENCY_RESULT_UNAVAILABLE`.
+- Preserve the immutable idempotency receipt and deleted row; do not restore data or erase history.
+
+Exact-head Backend workflow run `50407641968` completed SUCCESS on Node 22 and Node 24. Node 22 log confirms TypeScript build, 34/34 tests, and npm audit with 0 vulnerabilities. Node 24 log confirms the tombstone regression passes and npm audit with 0 vulnerabilities. PR #6 remains Draft/open/unmerged and is stacked on Backend PR #2 exact SHA `21f3797dcd5f780c85cbcdd96fac5d67ac5f5828`.
+
+### Hub exact-pair verification
+
+A new Hub candidate was created as Draft PR #82, head `197afd74f36d1236b74bf555375f8ab8629cae7c`, based on Hub PR #79 head `40b1bf692c1a5a08a417a620e4ac0e1693530988`. Its integration workflow pins Backend PR #6 exact candidate SHA `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`.
+
+Changes in Hub PR #82:
+
+- Exact immutable Backend pin updated in the integration workflow.
+- Real Hub BrainClient integration now creates an entry, deletes it, retries the same payload/key, requires a 409 error, and verifies the tombstoned ID is absent from recent and keyword search.
+- API contract documents the two typed replay errors.
+
+Exact-head Hub runs completed SUCCESS:
+
+- Hub to canonical The-Brain integration — run `50407862533`; real integration test executed (1 test passed, not skipped).
+- Master Brain MCP Hub CI — run `50407862542`; Node 22.14.0, Node 24, Node 26, and npm-audit-moderate-plus all SUCCESS.
+
+PR #82 remains Draft/open/unmerged. No deployment, Main modification, migration, live secret, or production data operation was performed.
+
+### Remaining write-contract gap
+
+The tombstone false-success path is closed in these isolated candidate snapshots, but Hub still derives `Idempotency-Key` from canonical request content. Caller-supplied stable operation IDs and the ability to create two intentional identical-content entries remain unimplemented. That work must separately update the MCP input schema, handler, client, Backend contract and exact-pair integration. Do not claim full write-lifecycle completion until this is addressed.
