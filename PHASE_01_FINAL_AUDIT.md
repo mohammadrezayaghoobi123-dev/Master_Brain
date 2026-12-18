@@ -277,3 +277,12 @@ Exact-head checks:
 Compatibility semantics are explicit: omitted ID preserves old deduplication; supplied ID opts into caller-defined logical operation identity. A new logical save, including identical content, must use a new ID; retries of the same operation must reuse the exact same ID, including after timeout/restart. Operation IDs do not establish user identity or authorization.
 
 PR #83 remains Draft/open/unmerged. No merge, deployment, migration, live secret, Main or Production change was performed.
+
+
+### Verification refresh — Hub operation ID schema/handler parity
+
+At Hub PR #83 current head `34823acd510783309789c292f60d30360197fc43`, the Hub CI run `50408666840` completed SUCCESS across Node 22.14.0, Node 24 and Node 26, plus npm-audit-moderate-plus. The new `tests/save-tool-schema.test.ts` passed all 8 tests, covering optional schema acceptance, blank/control/non-ASCII/overlength rejection, JSON Schema/Zod constraint parity, and unchanged operationId forwarding from `brain_save` handler to BrainClient.
+
+The exact-pair integration at the immediately preceding Hub head `1af0fa84765b066c2ced0622b9f422b596dc827f` completed SUCCESS in run `50408328481` (one real integration test passed, not skipped). The latest head `34823acd510783309789c292f60d30360197fc43` has a new integration run `50408666854` still in progress at the Hub checkout step; therefore latest-head exact-pair integration is **PENDING**, not yet re-certified. The integration test body and Backend pin are unchanged from the preceding passing head; only schema validation parity/handler tests were added afterward.
+
+PR #83 remains Draft/open/unmerged. Do not mark its exact-pair gate fully closed until run `50408666854` completes successfully on the current SHA.
