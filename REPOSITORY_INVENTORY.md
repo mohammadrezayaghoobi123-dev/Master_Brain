@@ -53,3 +53,33 @@ Branch enumeration was paginated for the larger repositories. The active PR head
 ## Scope
 
 All baseline SHAs above are read-only observations. No default branch, Production branch, deployed service, production database, or secret was modified during this audit.
+
+
+## 2026-12-19 addendum — canonical Backend repository and repository identity
+
+This addendum supersedes the earlier four-repository Backend identification where it names `Master_Brain/infra` or `Master_Brain PR #21` as the selected canonical Backend. The 2026-12-16 inventory predates the explicit canonical Backend selection.
+
+### Canonical Backend candidate
+
+| Repository | Relationship / access | Main baseline | Candidate |
+|---|---|---|---|
+| `Activi-AI/The-Brain` | Organization source repository; connected GitHub access is read-only | `a7717602ed448d9e121f271434df0a1c1fa087bb` | Organization PR #2 was not found |
+| `mohammadrezayaghoobi123-dev/The-Brain` | Confirmed fork of `Activi-AI/The-Brain`; connected account has admin/write access | Same main SHA `a7717602ed448d9e121f271434df0a1c1fa087bb` | PR #1 head `e5c230f10ef58f569472ec757a8f5d964c487876`; PR #2 head `21f3797dcd5f780c85cbcdd96fac5d67ac5f5828` |
+
+PR #2 is stacked on PR #1. The organization repository remains the named canonical service/source, while the implementation candidate currently exists in the personal fork. This connection cannot write to the organization repository. Do not describe the fork PR as merged into or deployed from the organization repository.
+
+### Hub repository identity
+
+The active Hub repository used by the current PR chain is `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub`, Main `07c0a5c392a50fbd1b4adde93be033f406e76243`. The same-named `Activi-AI/Master-Brain-MCP-Hub` is a separate organization repository (not marked as a fork), Main `28b24810c8dd2eed8eb3ac4881cc502e5df3160e`; connected access to the organization repository is read-only. These must not be treated as interchangeable repository identities.
+
+Likewise, `mohammadrezayaghoobi123-dev/Master_Brain` is a confirmed fork of `Activi-AI/Master_Brain`; the fork Main is six commits ahead and zero behind the organization Main observed at `e3a238ce0dc56a0556cbbad84f9c25a196c3d8b8`. The organization repository is read-only through this connection. Active candidate work is on the personal fork.
+
+### Exact candidate integration evidence
+
+- Backend PR #2 head `21f3797dcd5f780c85cbcdd96fac5d67ac5f5828`: Backend CI run `50372938710` SUCCESS.
+- Hub PR #79 head `40b1bf692c1a5a08a417a620e4ac0e1693530988`: canonical Backend integration run `50398135552` SUCCESS against exact Backend commit `21f3797dcd5f780c85cbcdd96fac5d67ac5f5828`; Hub CI run `50398135594` SUCCESS.
+- Hub PR #81 head `50f45b34cc60f0b68a14bb3400035d34a85834ae`: its own exact integration run `50372976656` and Hub CI `50372976853` SUCCESS against Backend runtime commit `6b565a24b3c6a4492b1bc7010b78b18c64d51171`.
+
+PR #81 is not based on the current PR #79 head. PR #81 base SHA `53b7b727d0f789f949b6c0f0600f80d2c53ee948`; PR #79 head `40b1bf692c1a5a08a417a620e4ac0e1693530988`. GitHub compare reports these branches diverged: PR #79 contains 12 commits not in PR #81, and PR #81 contains 8 commits not in PR #79. Therefore PR #81's green exact-head CI is valid for its own snapshot but does not establish that it contains the latest PR #79 branch. Rebase/cherry-pick reconciliation is required before treating the stacked Hub candidate as one linear integration chain.
+
+All evidence above is candidate/CI evidence only. No organization Main, merge, live secret, production database, or deployment was changed.
