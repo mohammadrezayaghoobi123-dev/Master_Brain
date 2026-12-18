@@ -110,3 +110,25 @@ Repository discovery, immutable baselines, API contract alignment, the conforman
 ## 12. Recommended next engineering priority
 
 **Complete the Registry terminalization proof chain without releasing the Scope Lock:** persist a signed immutable Ledger Terminal Receipt backed by independent evidence, obtain a Directory terminal ACK receipt/event bound to its digest, and wire TenantRegistry to validate both before its existing atomic resolution/lock-release transaction. This is the highest-impact correctness blocker because current producer evidence cannot satisfy the consumer's terminal predicates; treating reservation evidence or Task state as a substitute would violate the fail-closed contract.
+
+
+## 2026-12-19 addendum — canonical Backend and repository-chain correction
+
+This addendum supersedes the Phase 01 Backend identification that named `Master_Brain/infra` as the selected canonical Backend. The selected canonical service/source is `Activi-AI/The-Brain`; the active implementation candidate is in its confirmed personal fork `mohammadrezayaghoobi123-dev/The-Brain` PR #1 → PR #2. The organization repository is read-only through the current GitHub connection; no organization PR #2 was found. The fork's Main matches the organization Main at `a7717602ed448d9e121f271434df0a1c1fa087bb`.
+
+### New exact-head result
+
+- Backend PR #2 head `21f3797dcd5f780c85cbcdd96fac5d67ac5f5828`: CI run `50372938710` SUCCESS.
+- Hub PR #79 head `40b1bf692c1a5a08a417a620e4ac0e1693530988`: exact-pair integration run `50398135552` SUCCESS against Backend SHA `21f3797dcd5f780c85cbcdd96fac5d67ac5f5828`; Hub CI run `50398135594` SUCCESS.
+
+This is the strongest current candidate-level Hub↔Backend integration evidence in this audit. It is not production deployment evidence and does not close the single-service-principal limitation, dynamic Actor authentication, multi-tenant authorization, or unsupported semantic/hybrid search.
+
+### Remaining branch-topology defect
+
+Hub PR #81 head `50f45b34cc60f0b68a14bb3400035d34a85834ae` is based on `53b7b727d0f789f949b6c0f0600f80d2c53ee948`, not current PR #79 head `40b1bf692c1a5a08a417a620e4ac0e1693530988`. GitHub compare reports divergence: 12 commits on PR #79 are absent from PR #81 and 8 commits are unique to PR #81. Its own CI/integration pass remains valid for its own exact snapshot, but it is not a verified continuation of the latest PR #79 chain. Reconcile the branch ancestry and rerun exact-head CI before merge consideration.
+
+### Updated disposition
+
+The Hub↔canonical Backend candidate edge is now **PROVISIONALLY SUPPORTED** by exact-pair CI. Organization-source promotion, merge, deployment, live credential provisioning, per-user Actor authentication, and production recovery remain **UNKNOWN / NOT VERIFIED**. The former PostgreSQL Backend under `Master_Brain/infra` is not canonical and must not be dual-written.
+
+No merge, deployment, migration, production change, or live secret change was made by this addendum.
