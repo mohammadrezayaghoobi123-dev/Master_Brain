@@ -136,12 +136,12 @@ The tombstone replay issue is closed only for these candidate SHAs. The operatio
 
 **Candidate-only status: exact-pair CI verified; not merged/deployed.**
 
-- Hub PR #83 current head `34823acd510783309789c292f60d30360197fc43` builds on the tombstone guard and pins Backend PR #6 SHA `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`.
+- Hub PR #83 current head `d8408cb250e9f1476484b511534317df989e8ec9` builds on the tombstone guard and pins Backend PR #6 SHA `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`.
 - Optional `operationId` is validated and passed unchanged from MCP `brain_save` schema → handler → `BrainClient.save` → Backend `Idempotency-Key`.
 - Existing callers omitting the field retain the content-derived legacy key; no silent global semantic change.
 - Same operation ID + same request replays; distinct IDs + identical payload create distinct entries; same ID + different request is rejected by existing Backend conflict handling.
 - The integration test verifies stable ID reuse across simulated response loss and Backend restart.
-- Exact-head Hub CI run `50408666840` SUCCESS on Node 22.14, 24, 26, type checks, SQLite smoke, unit tests, builds and dependency audit; exact-pair integration run `50408666854` SUCCESS with one real HTTP integration test executed (not skipped), including Backend restart. A transient SSL checkout timeout retried successfully.
+- Exact-head Hub CI run `50413525309` SUCCESS on Node 22.14, 24, 26, type checks, SQLite smoke, unit tests, builds and dependency audit; exact-pair integration run `50413525322` SUCCESS with one real HTTP integration test executed (not skipped), including Backend restart and same-operation-ID/different-payload HTTP 409 conflict.
 
 #### Remaining acceptance gates
 
