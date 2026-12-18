@@ -337,3 +337,14 @@ No Main/Production change, merge, deployment, migration, secret operation, or li
 ### Hub operation ID conflict regression — latest candidate head
 
 Hub PR #83 advanced to `d8408cb250e9f1476484b511534317df989e8ec9` with an additional real Backend integration assertion: reusing one operation ID with a changed request payload must return HTTP 409. The exact-head Hub CI run `50413525309` passed on Node 22.14.0, Node 24 and Node 26 with type checks, SQLite smoke tests, unit tests, builds and dependency audit. Exact-pair real HTTP integration run `50413525322` also passed; the workflow verified the immutable Backend pin and reports one real integration test passed (not skipped). PR #83 remains Draft/unmerged and still requires caller inventory, bounded concurrency/failure injection, and parent-first lineage review.
+### Registry reservation proof consumer — exact-head runtime GREEN
+
+After the initial candidate exposed an undefined validator constant (`SHA256`), the validator was replaced with explicit anchored digest/identifier regexes. The corrected exact head is `7c20d79a8c7e2a3de3c1a195709bcd2ac6c30e95`.
+
+- Cloud Engineering Connector CI run `50413843075`: SUCCESS; 47 files / 486 tests passed; Platform Admission Signer 10/10; Platform Admission Scheduler 10/10; npm audit found 0 vulnerabilities; JavaScript syntax and Wrangler configuration checks passed.
+- The two new consumer regressions passed: missing historical proof retains the lock; a substituted Registry operation digest is rejected. The existing successful resolution test passed with a valid historical proof.
+- Gitleaks Allowlist Integrity run `50413843144`: SUCCESS.
+- Full History Secret Scan run `50413843015`: still IN PROGRESS at merge-resolution scan when last checked. The candidate is runtime-test GREEN, but final security scan is PENDING.
+- Post-deploy staging smoke: SKIPPED; no deployment.
+
+The candidate remains Draft/unmerged. C-05's disconnected historical reservation proof reader is now consumed and validated in the candidate, subject to final secret-scan completion. This only verifies admission provenance and does not close terminal ACK, independent Terminal Attestation, or signed Ledger Terminal Receipt gaps.
