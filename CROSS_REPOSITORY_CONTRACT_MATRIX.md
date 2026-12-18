@@ -45,3 +45,17 @@ The earlier Brain API row naming `Master_Brain/infra` / Master_Brain PR #21 as t
 | Parallel Hub candidate | PR #81 SHA `50f45b34cc60f0b68a14bb3400035d34a85834ae` | Hub → earlier Backend runtime pin `6b565a24b3c6a4492b1bc7010b78b18c64d51171` | Exact integration `50372976656` and Hub CI `50372976853` SUCCESS | Its base diverges from current PR #79 head; do not treat it as incorporating PR #79's latest 12 commits until reconciled |
 
 No second canonical Brain runtime is permitted. The PostgreSQL runtime under `Master_Brain/infra` remains an alternate/historical implementation and must not become a dual-writer or competing source of truth.
+
+
+## 2026-12-19 addendum — idempotency is currently content-addressed deduplication
+
+A source audit of Hub PR #79 and Backend PR #2 found a semantic distinction that the API contract does not currently state.
+
+- Hub `BrainClient.save()` derives the `Idempotency-Key` as SHA-256 of the canonicalized complete request body.
+- Therefore every separate `save()` call with a canonically equivalent payload receives the same key.
+- Backend stores idempotency records under `(orgId, projectId, operation, idempotencyKey)` with no expiry and replays the original response for the same key + same request.
+- Hub unit and integration tests explicitly assert equivalent/sequential identical saves replay the original entry.
+
+Consequently the current Hub behavior is **permanent content-addressed deduplication**, not only request-scoped retry idempotency. Two intentional logical saves with identical payloads cannot create two separate entries through this Hub client. The Backend endpoint itself permits a new entry when the optional header is omitted; the deduplication behavior is introduced by the Hub client.
+
+Disposition: **SEMANTIC DECISION REQUIRED**. Either document/test permanent content dedup as intentional, or move to caller-supplied stable operation IDs so retries of one logical operation replay while two intentional identical saves can use distinct keys. Do not change the hash algorithm or expire records without compatibility review. The existing CI success proves replay behavior, not that the product-level duplicate semantics are correct.
