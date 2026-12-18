@@ -177,3 +177,12 @@ This establishes candidate ancestry only. It does not authorize merge. Required 
 - After RED, implement only the narrow historical proof lookup and strict binding to the Ledger admission ID, Tenant, Project, Task, Operation, Outbox, Attempt and Registry digest. Do not weaken the separate signed terminal ACK / signed Ledger receipt / evidence quorum requirements.
 
 **Hard architectural boundary:** the reservation proof is historical admission provenance, not evidence that execution effects are terminal. Even after C-05 is closed, C-03, C-04 and C-06 remain blockers; no Registry Scope Lock release can be broadened until signed Ledger Terminal Receipt, independently sourced Terminal Attestation, and Directory Terminal ACK are verified.
+#### Registry historical reservation proof — consumer wired in candidate; CI pending
+
+- Chat-gpt PR #706 test-only SHA `89b32848a93564d0618b9b42e8929568716e0bc4` produced exact RED in Cloud Engineering Connector CI run `50413323266`: 484 tests passed and the new test failed because Registry resolved despite no historical reservation proof.
+- Candidate head `dbbf6b15436fb00171d13cebf8da3c72c51d5561` now consumes `TenantDirectory.getRegistryAdmissionReservation` after the existing Ledger receipt and Directory terminal/ACK checks. It verifies the historical proof is bound to the exact admission, tenant, project, task, environment, operation, outbox, attempt, operation digest, reservation digests, key identifiers and reservation time.
+- Missing proof returns `DIRECTORY_RESERVATION_PROOF_UNAVAILABLE`; invalid/substituted proof returns `DIRECTORY_RESERVATION_PROOF_INVALID`; both retain the active Scope Lock.
+- Tests now include unavailable proof, valid proof on the existing success path, and substituted Registry operation digest.
+- Candidate CI run `50413610503` was still running at `Run tests`; Gitleaks Allowlist Integrity run `50413610540` passed; Full History Secret Scan run `50413610675` was still running. Exact-head candidate repair is NOT YET VERIFIED.
+
+**Boundary:** historical reservation proof is immutable admission provenance, not terminal evidence. It does not close C-03/C-04/C-06 and cannot independently authorize Scope Lock release. The signed Ledger Terminal Receipt, independent Terminal Attestation, and signed Directory terminal ACK remain mandatory.
