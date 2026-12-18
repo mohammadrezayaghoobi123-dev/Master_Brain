@@ -59,3 +59,17 @@ A source audit of Hub PR #79 and Backend PR #2 found a semantic distinction that
 Consequently the current Hub behavior is **permanent content-addressed deduplication**, not only request-scoped retry idempotency. Two intentional logical saves with identical payloads cannot create two separate entries through this Hub client. The Backend endpoint itself permits a new entry when the optional header is omitted; the deduplication behavior is introduced by the Hub client.
 
 Disposition: **SEMANTIC DECISION REQUIRED**. Either document/test permanent content dedup as intentional, or move to caller-supplied stable operation IDs so retries of one logical operation replay while two intentional identical saves can use distinct keys. Do not change the hash algorithm or expire records without compatibility review. The existing CI success proves replay behavior, not that the product-level duplicate semantics are correct.
+
+
+## 2026-12-19 addendum — idempotency replay after soft-delete
+
+A further composition audit found a high-severity interaction not covered by the current isolated tests:
+
+1. Hub derives the idempotency key solely from the canonical request payload.
+2. Backend persists the original response snapshot indefinitely and returns it for the same key/request.
+3. Backend soft-delete changes the memory row and writes an audit event, but leaves the idempotency record and its response snapshot unchanged.
+4. Active search/recent exclude the soft-deleted memory.
+
+Thus saving payload P, deleting the resulting entry, then saving P again through Hub can return the original deleted entry ID as a successful response; the returned entry is absent from active search/recent. This is a false-success path. Existing tests cover replay and soft-delete separately, but no composed replay-after-delete regression was found in the inspected Backend test files.
+
+Required disposition: **HIGH / OPEN**. Add the composed regression test and choose a safe explicit contract: (a) request-scoped operation IDs so a new logical save can use a new key, or (b) if permanent content dedup is intended, return a stable explicit conflict for replay whose stored result is tombstoned. Do not silently restore deleted rows or erase idempotency history.
