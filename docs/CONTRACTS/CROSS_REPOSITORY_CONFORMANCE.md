@@ -84,3 +84,21 @@ The Backend runtime code commit is intentionally distinct from the later README-
 This manifest gate verifies immutable repository origins, commit heads, Git blob object IDs and declared text markers. It does not execute Backend/Hub source or independently reproduce the HTTP integration; the Hub's separate canonical integration workflow is the behavioral consumer/provider test.
 
 The full conformance job still requires CROSS_REPO_READ_TOKEN for the private Security Engine repository. If the credential is absent or cannot read the exact pinned fixture, the workflow fails closed before source checkout. The new public Backend/Hub pins do not bypass or weaken that private-source gate. The unit job remains independently observable; no full cross-repository conformance PASS is claimed until the private-source preflight and all source checks complete.
+
+## Verifier portability and explicit artifact identity — 2026-12-19
+
+The verifier now reads each pinned file's canonical bytes from the Git object database (`git cat-file blob HEAD:path`) rather than hashing the checked-out working-tree bytes. This prevents platform line-ending conversion (for example, LF to CRLF on Windows) from changing a Git blob digest or causing false cross-platform mismatches. The checkout path is still required to exist and symlink path components remain rejected; no source code from the pinned repositories is executed.
+
+Equivalence groups support:
+- `identity_field`: JSON object member used to identify the artifact; defaults to `protocol` for existing groups.
+- `identity_value`: expected value of that member. For backward compatibility, legacy `protocol` is accepted as the expected value when `identity_value` is absent.
+
+This distinction is required because the MBREG1 witness fixture identifies itself with `protocol`, the TBFW conformance fixture and source manifest use `fixtureId`, and the JSON Schema uses `$id`. The manifest now pins those actual identifiers instead of assuming every JSON artifact exposes a `protocol` property.
+
+### Fresh local verification (Windows)
+
+- Regression suite: 26/26 passed, including LF/CRLF portability and explicit fixture identity selection.
+- Full offline verifier: PASS across all 11 source pins and all 4 byte-identical equivalence groups.
+- Verified groups: witness checkpoint fixture (2 repos), TBFW fixture (3 repos), TBFW schema (3 repos), and TBFW source manifest (2 repos).
+- `git diff --check`: PASS.
+- This local result does not override the separate GitHub Actions private-source preflight failure. CI still requires a `CROSS_REPO_READ_TOKEN` authorized for the private Security Engine repository; the configured Actions credential currently receives HTTP 404 even though the exact repository/file/commit was independently verified as present.

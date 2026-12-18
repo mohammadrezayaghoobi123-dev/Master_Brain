@@ -140,6 +140,24 @@ def _git_head(checkout: Path) -> str:
     return result.stdout.strip().lower()
 
 
+def _git_blob_content(checkout: Path, relative: PurePosixPath) -> bytes:
+    """Read canonical bytes from the pinned Git object, not platform-normalized worktree bytes."""
+    import subprocess
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(checkout), "cat-file", "blob", f"HEAD:{relative.as_posix()}"],
+            check=True,
+            capture_output=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ConformanceError(
+            f"cannot read pinned Git blob {relative} from {checkout}: {exc}"
+        ) from exc
+    return result.stdout
+
+
 def _git_blob_sha(content: bytes) -> str:
     header = b"blob " + str(len(content)).encode("ascii") + b"\0"
     return hashlib.sha1(header + content).hexdigest()
@@ -230,7 +248,7 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
             target = _inside(checkout, relative, f"{source_id} file path")
             if not target.is_file():
                 raise ConformanceError(f"pinned file missing: {source_id}:{relative_text}")
-            content = target.read_bytes()
+            content = _git_blob_content(checkout, relative)
             actual_blob = _git_blob_sha(content)
             if actual_blob != expected_blob:
                 raise ConformanceError(
@@ -311,19 +329,31 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
                     f"content differs in equivalence group {group_id} at member source {source_id}"
                 )
 
-        protocol = group.get("protocol")
-        if not isinstance(protocol, str) or not protocol.strip():
+        identity_field = group.get("identity_field", "protocol")
+        if not isinstance(identity_field, str) or not identity_field.strip():
+            raise ConformanceError(
+                f"equivalence group {group_id} requires a non-empty identity field"
+            )
+        identity_value = group.get("identity_value", group.get("protocol"))
+        if not isinstance(identity_value, str) or not identity_value.strip():
             raise ConformanceError(
                 f"equivalence group {group_id} requires a non-empty protocol identifier"
+                if "identity_value" not in group
+                else f"equivalence group {group_id} requires a non-empty identity value"
             )
         try:
             parsed = json.loads(reference.decode("utf-8"), object_pairs_hook=_unique_object)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ConformanceError(f"group {group_id} is not valid UTF-8 JSON: {exc}") from exc
-        if not isinstance(parsed, dict) or parsed.get("protocol") != protocol:
-            raise ConformanceError(
-                f"protocol mismatch in {group_id}: expected {protocol!r}"
-            )
+        if not isinstance(parsed, dict) or parsed.get(identity_field) != identity_value:
+            if identity_field == "protocol":
+                message = f"protocol mismatch in {group_id}: expected {identity_value!r}"
+            else:
+                message = (
+                    f"identity mismatch in {group_id}: expected "
+                    f"{identity_field}={identity_value!r}"
+                )
+            raise ConformanceError(message)
 
         digest = hashlib.sha256(reference).hexdigest()
         output.append(f"CONFORMANCE PASS {group_id} sha256={digest} members={len(resolved_members)}")

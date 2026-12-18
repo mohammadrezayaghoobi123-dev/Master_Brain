@@ -357,7 +357,6 @@
     },
     {
       "id": "mbreg1-tbfw-conformance-v1-fixture",
-      "protocol": "MBREG1-TBFW-CONFORMANCE-V1",
       "members": [
         {
           "source_id": "master_brain_tbfw",
@@ -371,11 +370,12 @@
           "source_id": "security_engine_tbfw",
           "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.json"
         }
-      ]
+      ],
+      "identity_field": "fixtureId",
+      "identity_value": "MBREG1-TBFW-CONFORMANCE-V1"
     },
     {
       "id": "mbreg1-tbfw-conformance-v1-schema",
-      "protocol": "MBREG1-TBFW-CONFORMANCE-V1-SCHEMA",
       "members": [
         {
           "source_id": "master_brain_tbfw",
@@ -389,11 +389,12 @@
           "source_id": "security_engine_tbfw",
           "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.schema.json"
         }
-      ]
+      ],
+      "identity_field": "$id",
+      "identity_value": "urn:master-brain:mbreg1:tbfw-conformance:v1"
     },
     {
       "id": "mbreg1-tbfw-conformance-v1-source-manifest",
-      "protocol": "MBREG1-TBFW-CONFORMANCE-V1-SOURCE-MANIFEST",
       "members": [
         {
           "source_id": "chat_gpt_tbfw",
@@ -403,7 +404,9 @@
           "source_id": "security_engine_tbfw",
           "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.source.json"
         }
-      ]
+      ],
+      "identity_field": "fixtureId",
+      "identity_value": "MBREG1-TBFW-CONFORMANCE-V1"
     }
   ]
 }

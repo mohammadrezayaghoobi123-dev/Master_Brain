@@ -37,7 +37,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        self.protocol = b'{"protocol":"MBREG1-WITNESS-CHECKPOINT-V1","domainSeparatorHex":"00"}\n'
+        self.protocol = b'{"protocol":"MBREG1-WITNESS-CHECKPOINT-V1","fixtureId":"MBREG1-TBFW-CONFORMANCE-V1","domainSeparatorHex":"00"}\n'
         self.chat_dir, self.chat_commit = make_repo(
             self.root, "chat", "vectors/protocol.json", self.protocol, "example/Chat-gpt"
         )
@@ -402,6 +402,22 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             security_source["commit"],
             "private-source preflight must use the exact Security Engine manifest commit",
         )
+
+    def test_accepts_crlf_worktree_for_pinned_lf_git_blob(self) -> None:
+        target = self.chat_dir / "vectors/protocol.json"
+        target.write_bytes(self.protocol.replace(b"\\n", b"\\r\\n"))
+        result = verify_manifest(self.manifest_path, self.root)
+        self.assertTrue(any("mbreg1-witness-v1" in line for line in result))
+
+    def test_accepts_explicit_fixture_identity_field(self) -> None:
+        group = self.manifest["equivalence_groups"][0]
+        del group["protocol"]
+        group["identity_field"] = "fixtureId"
+        group["identity_value"] = "MBREG1-TBFW-CONFORMANCE-V1"
+        self.write_manifest()
+        result = verify_manifest(self.manifest_path, self.root)
+        self.assertTrue(any("mbreg1-witness-v1" in line for line in result))
+
 
 if __name__ == "__main__":
     unittest.main()

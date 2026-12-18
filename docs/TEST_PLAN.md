@@ -36,7 +36,7 @@
 
 ### cross_repository_conformance
 
-**Beschreibung:** Verifies pinned repository commits, Git blob object IDs, byte-identical protocol vectors, and required contract markers for both the historical PostgreSQL Backend baseline and the selected canonical The-Brain v1.2 / MCP Hub candidate pair without executing external repository code.
+**Beschreibung:** Verifies immutable Git object pins and byte-identical protocol/fixture artifacts using canonical Git object bytes (line-ending independent), explicit JSON identity fields, and required contract markers for historical PostgreSQL and canonical The-Brain v1.2 / MCP Hub sources without executing external repository code.
 
 **Mode:** N/A (CI-Governance-Control)
 
