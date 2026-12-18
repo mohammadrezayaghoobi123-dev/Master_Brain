@@ -68,6 +68,52 @@
         "type": "string",
         "minLength": 10
       }
+    },
+    "executionEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adapterCommit",
+        "pythonResultDigest",
+        "javascriptResultDigest",
+        "differentialResultDigest",
+        "executedVectorCount",
+        "referenceOracleCommit",
+        "referenceOracleResultDigest",
+        "oracleExecutedVectorCount"
+      ],
+      "properties": {
+        "adapterCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?![\\s\\S])"
+        },
+        "pythonResultDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "javascriptResultDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "differentialResultDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "executedVectorCount": {
+          "const": 24
+        },
+        "referenceOracleCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?![\\s\\S])"
+        },
+        "referenceOracleResultDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "oracleExecutedVectorCount": {
+          "const": 24
+        }
+      }
     }
   },
   "$defs": {
@@ -113,11 +159,11 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])"
     },
     "digest": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
     },
     "partition": {
       "type": "object",
@@ -488,6 +534,23 @@
             },
             "priorRequest": {
               "$ref": "#/$defs/priorRequest"
+            },
+            "observedCurrentCheckpointProof": {
+              "$ref": "#/$defs/checkpointProof"
+            },
+            "candidateEnvelope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "competingCandidateEnvelope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "competingCandidateRequestId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "competingCandidateRequestDigest": {
+              "$ref": "#/$defs/digest"
             }
           }
         },
@@ -657,5 +720,309 @@
         "UNKNOWN"
       ]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "EXECUTED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "vectors": {
+            "items": {
+              "properties": {
+                "input": {
+                  "required": [
+                    "candidateEnvelope"
+                  ],
+                  "properties": {
+                    "candidateEnvelope": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "requestDigest": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                    },
+                    "expectedHeadProof": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
+                    },
+                    "independentCheckpoint": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
+                    },
+                    "retry": {
+                      "type": "object",
+                      "properties": {
+                        "requestDigest": {
+                          "$ref": "#/$defs/digest"
+                        }
+                      }
+                    },
+                    "priorRequest": {
+                      "type": "object",
+                      "properties": {
+                        "requestDigest": {
+                          "$ref": "#/$defs/digest"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "id": {
+                        "const": "ISO-006"
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "input": {
+                        "required": [
+                          "competingCandidateEnvelope",
+                          "competingCandidateRequestId",
+                          "competingCandidateRequestDigest"
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "executionEvidence"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "executionEvidence"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "EXECUTED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "vectors": {
+            "items": {
+              "properties": {
+                "input": {
+                  "required": [
+                    "candidateEnvelope",
+                    "requestDigest",
+                    "tbaSignature"
+                  ],
+                  "properties": {
+                    "candidateEnvelope": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "requestDigest": {
+                      "$ref": "#/$defs/digest"
+                    },
+                    "tbaSignature": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{86}(?![\\s\\S])"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "EXECUTED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "vectors": {
+            "items": {
+              "properties": {
+                "input": {
+                  "required": [
+                    "expectedHeadProof",
+                    "independentCheckpoint"
+                  ],
+                  "properties": {
+                    "expectedHeadProof": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
+                    },
+                    "independentCheckpoint": {
+                      "type": "string",
+                      "pattern": "^(?!SYMBOLIC_).+$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "EXECUTED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "vectors": {
+            "items": {
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "id": {
+                        "const": "ISO-007"
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "input": {
+                        "required": [
+                          "retry"
+                        ],
+                        "properties": {
+                          "retry": {
+                            "required": [
+                              "requestId",
+                              "requestDigest"
+                            ],
+                            "properties": {
+                              "requestDigest": {
+                                "$ref": "#/$defs/digest"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "id": {
+                        "const": "ISO-023"
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "input": {
+                        "required": [
+                          "priorRequest"
+                        ],
+                        "properties": {
+                          "priorRequest": {
+                            "required": [
+                              "requestId",
+                              "requestDigest",
+                              "receipt"
+                            ],
+                            "properties": {
+                              "requestDigest": {
+                                "$ref": "#/$defs/digest"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "id": {
+                        "const": "ISO-024"
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "input": {
+                        "required": [
+                          "priorRequest"
+                        ],
+                        "properties": {
+                          "priorRequest": {
+                            "required": [
+                              "requestId",
+                              "requestDigest",
+                              "receipt"
+                            ],
+                            "properties": {
+                              "requestDigest": {
+                                "$ref": "#/$defs/digest"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
 }
