@@ -132,3 +132,12 @@ Hub PR #81 head `50f45b34cc60f0b68a14bb3400035d34a85834ae` is based on `53b7b727
 The Hub↔canonical Backend candidate edge is now **PROVISIONALLY SUPPORTED** by exact-pair CI. Organization-source promotion, merge, deployment, live credential provisioning, per-user Actor authentication, and production recovery remain **UNKNOWN / NOT VERIFIED**. The former PostgreSQL Backend under `Master_Brain/infra` is not canonical and must not be dual-written.
 
 No merge, deployment, migration, production change, or live secret change was made by this addendum.
+
+
+## 2026-12-19 addendum — write idempotency semantic gap
+
+The canonical Backend + Hub candidate path now has exact-pair CI evidence, but a further source audit found that Hub idempotency keys are derived solely from the canonical request payload. This makes the Hub's behavior permanent content-addressed deduplication: any two independent save calls with equivalent payloads always replay the same stored entry because Backend idempotency records have no expiry.
+
+The current tests prove this behavior; they do not establish that it is the intended product semantic. The API contract currently describes retry safety but does not disclose that intentional duplicate entries are impossible through this client. The Backend API without an Idempotency-Key can create distinct entries, so the Hub's behavior is stricter than the Backend's.
+
+Disposition: **SEMANTIC DECISION REQUIRED / NOT CLOSED**. Decide between (a) intentional permanent content deduplication, documented and tested as a product invariant, or (b) request-scoped idempotency using a caller-supplied stable operation key, allowing distinct intentional saves of identical payloads. Do not silently change the key derivation or retention semantics. Comments recording this finding were added to Hub PR #79 and Backend PR #2.
