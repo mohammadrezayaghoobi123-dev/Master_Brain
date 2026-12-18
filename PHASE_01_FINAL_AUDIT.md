@@ -255,3 +255,25 @@ PR #82 remains Draft/open/unmerged. No deployment, Main modification, migration,
 ### Remaining write-contract gap
 
 The tombstone false-success path is closed in these isolated candidate snapshots, but Hub still derives `Idempotency-Key` from canonical request content. Caller-supplied stable operation IDs and the ability to create two intentional identical-content entries remain unimplemented. That work must separately update the MCP input schema, handler, client, Backend contract and exact-pair integration. Do not claim full write-lifecycle completion until this is addressed.
+
+
+## 2026-12-19 addendum — caller-stable operation ID candidate verified end to end
+
+A backward-compatible Hub candidate adds optional caller-supplied operation identity without changing behavior for existing callers that omit it.
+
+- Hub Draft PR #83: `https://github.com/mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub/pull/83`.
+- Exact head: `1af0fa84765b066c2ced0622b9f422b596dc827f`.
+- Base source: Hub PR #82 candidate; Backend pin remains The-Brain PR #6 exact SHA `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`.
+- `BrainClient.save(entry, operationId?)` validates 1–255 printable ASCII and forwards a supplied ID unchanged as `Idempotency-Key`; if omitted, the legacy canonical-content-derived key remains.
+- MCP `brain_save` exposes the optional ID in both Zod and JSON schemas and passes it through the handler.
+- Unit tests cover retry reuse and reject blank, control-character, non-ASCII and overlength IDs before network dispatch.
+- Real Hub↔Backend integration covers same payload with two distinct IDs producing two entries, same-ID replay returning the original, response-loss + Backend restart retry reusing the same ID, and tombstoned replay returning a conflict.
+
+Exact-head checks:
+
+- Hub integration run `50408328481`: SUCCESS; one real HTTP integration test executed and passed (not skipped).
+- Hub CI run `50408328465`: SUCCESS on Node 22.14.0, Node 24, Node 26 and npm-audit-moderate-plus.
+
+Compatibility semantics are explicit: omitted ID preserves old deduplication; supplied ID opts into caller-defined logical operation identity. A new logical save, including identical content, must use a new ID; retries of the same operation must reuse the exact same ID, including after timeout/restart. Operation IDs do not establish user identity or authorization.
+
+PR #83 remains Draft/open/unmerged. No merge, deployment, migration, live secret, Main or Production change was performed.
