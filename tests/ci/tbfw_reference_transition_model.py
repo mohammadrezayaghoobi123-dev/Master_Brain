@@ -138,7 +138,12 @@ def advance(state: dict, request: dict, evidence: dict) -> dict:
         return _result(next_state, "VERSION_ROLLBACK", fail_closed=True)
     if candidate["version"] == head["version"]:
         if candidate["payloadDigest"] == head["payloadDigest"]:
-            return _result(next_state, "IDEMPOTENT", same_receipt=True, fail_closed=False)
+            # The request ID is new and has no committed receipt. Do not
+            # misrepresent an unchanged head as a replay of a prior request.
+            return _result(
+                next_state, "IDEMPOTENT_NO_RECEIPT",
+                same_receipt=False, fail_closed=False,
+            )
         next_state["write_frozen"] = True
         return _result(next_state, "VERSION_EQUIVOCATION", fail_closed=True)
 
