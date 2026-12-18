@@ -130,3 +130,24 @@ No merge, deploy, publish, migration, force-push, history rewrite, secret mutati
 - Pin the exact Backend candidate in Hub integration and require Node 22/24 plus real HTTP exact-pair CI before acceptance.
 
 The tombstone replay issue is closed only for these candidate SHAs. The operation-identity/product-semantics gap remains OPEN.
+
+
+#### Caller-supplied operation identity — additive candidate implemented
+
+**Candidate-only status: exact-pair CI verified; not merged/deployed.**
+
+- Hub PR #83 head `1af0fa84765b066c2ced0622b9f422b596dc827f` builds on the tombstone guard and pins Backend PR #6 SHA `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`.
+- Optional `operationId` is validated and passed unchanged from MCP `brain_save` schema → handler → `BrainClient.save` → Backend `Idempotency-Key`.
+- Existing callers omitting the field retain the content-derived legacy key; no silent global semantic change.
+- Same operation ID + same request replays; distinct IDs + identical payload create distinct entries; same ID + different request is rejected by existing Backend conflict handling.
+- The integration test verifies stable ID reuse across simulated response loss and Backend restart.
+- Exact-head Hub integration run `50408328481` SUCCESS (1 real test executed); Hub CI run `50408328465` SUCCESS on Node 22.14, 24, 26 and dependency audit.
+
+#### Remaining acceptance gates
+
+1. Review and reconcile the stacked candidate lineage PR #2 → PR #6 in Backend and PR #79 → PR #82 → PR #83 in Hub; do not merge a downstream candidate before its parent chain is deliberately reconciled.
+2. Audit every known MCP caller for operation ID generation and durable reuse. Callers that omit the ID still have legacy content deduplication; callers that pass it must persist it across retry and restart.
+3. Add an end-to-end negative test for same operation ID + different payload through MCP schema/handler and exact Backend integration, not only raw Backend idempotency tests.
+4. Add bounded concurrent stress/failure injection for simultaneous delete/replay and duplicate operation ID submissions; verify transaction linearization and no partial entry/receipt state.
+5. Keep the Hub/Backend candidate pair immutable and rerun exact-head CI if either SHA changes.
+6. Keep all PRs Draft until the lineage, caller inventory, failure matrix, and cross-repository evidence are reviewed. No production rollout is authorized by these candidate checks.
