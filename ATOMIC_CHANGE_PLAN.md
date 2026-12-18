@@ -58,3 +58,52 @@ Configure `CROSS_REPO_READ_TOKEN` as a fine-grained, read-only GitHub Actions se
 ## Explicit non-actions
 
 No merge, deploy, publish, migration, force-push, history rewrite, secret mutation, production database action, or Main modification is authorized by this plan.
+
+
+### Brain API write-lifecycle atomicity — Hub PR #79 / The-Brain PR #2
+
+**Status: contract and test plan only; runtime implementation is not authorized by this audit record.** Exact source evidence and the open replay-after-soft-delete defect are recorded in `PHASE_01_FINAL_AUDIT.md` and `CROSS_REPOSITORY_CONTRACT_MATRIX.md`.
+
+#### Required semantic separation
+
+- A logical operation has a caller-stable `operationId`; the identifier is generated once for that logical save and reused for every retry, including after client/process restart.
+- The request fingerprint is a canonical digest of the complete validated request and its immutable scope. It is not itself the operation identity.
+- Same scope + same `operationId` + same fingerprint returns the exact persisted operation result.
+- Same scope + same `operationId` + different fingerprint returns a stable conflict; it must never silently overwrite or create a second result.
+- A distinct intentional save, even with byte-for-byte identical content, uses a new `operationId` and creates a new entry.
+- A deleted entry remains deleted. An old operation replay must not restore it or report it as an active successful save. The operation receipt should remain immutable; replay of a tombstoned result must return a stable typed outcome (recommended: `IDEMPOTENCY_RESULT_TOMBSTONED`) with the original entry reference, not a success-shaped active BrainEntry. A new logical save uses a new operation ID.
+- Operation receipt retention/expiry is a separate product and storage policy. No implicit expiry, pruning, or deletion of idempotency history is allowed as part of this fix.
+
+#### Cross-repository implementation sequence (one compatible candidate pair)
+
+1. **Freeze contracts:** record exact Backend and Hub base/head SHAs; define header/schema name, allowed ID syntax/length, operation scope, canonical fingerprint version, typed replay/tombstone errors, and retention policy. Reject ambiguous or missing operation identity for durable retry semantics.
+2. **Backend first:** validate operation identity; atomically persist entry + immutable operation receipt; on replay verify scope and fingerprint; detect whether the referenced entry is tombstoned; return typed tombstone outcome without restoring it. Keep legacy optional-header behavior only if an explicit compatibility matrix and migration window justify it.
+3. **Backend RED tests:** same ID/same payload replay; same ID/different payload conflict; different IDs/same payload create distinct entries; replay after soft-delete returns tombstone outcome; transaction rollback leaves neither orphan entry nor receipt; concurrent same-ID requests create exactly one entry; process restart preserves the outcome.
+4. **Hub client:** accept and forward the stable operation ID without deriving it from content. Never mint a fresh ID for an automatic retry. If the caller omits it, fail validation unless a durable caller-side operation journal can guarantee reuse across restart.
+5. **MCP surface:** expose the operation ID in both Zod schema and published JSON schema; validate before any network call; pass it unchanged through handler/client. Document that the caller must reuse it for retries and generate a new one for a new intentional save.
+6. **Hub RED tests:** schema parity (Zod and JSON schema); unchanged propagation; retry preserves ID; same content with different IDs creates distinct entries; timeout/response-loss retry reuses ID; typed tombstone outcome is not rendered as success.
+7. **Exact-pair integration:** pin the Hub candidate to the exact Backend candidate SHA; run the complete matrix on both Node 22 and 24; verify concurrent writes, restart, auth scope, soft-delete, tombstone replay, duplicate logical content, conflict, response loss and DB rollback.
+8. **Compatibility/release gate:** inspect all known MCP callers for ability to persist and reuse operation IDs; version the contract if needed; no merge/deploy/migration until all callers and exact-pair checks are proven. Keep old candidate branches immutable until the replacement pair is verified.
+
+#### Mandatory failure-injection matrix
+
+| Scenario | Required result | Forbidden result |
+|---|---|---|
+| First operation ID + payload | One entry + one immutable receipt | Receipt without entry or entry without receipt |
+| Same ID + same payload, sequential/concurrent | One entry; exact replay result | Second entry or duplicate side effect |
+| Same ID + different payload/scope | Stable conflict | Overwrite, cross-scope replay or silent acceptance |
+| Different IDs + identical payload | Two intentional entries | Content-derived accidental deduplication |
+| Response lost after commit; retry same ID | Original result | New entry |
+| Client restart; retry same ID | Original result | New ID silently minted |
+| Delete entry; replay old ID | Stable tombstone outcome; entry remains deleted | Success-shaped return of inactive entry or implicit restore |
+| Delete entry; new ID + same payload | New active entry | Reuse of old receipt |
+| Failure between entry and receipt writes | Full transaction rollback | Partial durable state |
+| Concurrent delete/replay | Serializable, deterministic outcome | Active-success response for tombstoned entry |
+
+#### Rollback and non-regression
+
+- Implement only on isolated feature branches; no force-push or history rewrite of PR #79/#2.
+- Preserve old operation receipts and deleted-row audit history.
+- Roll back by reverting the isolated candidate commit; do not delete receipts or restore tombstoned rows to simulate rollback.
+- Keep the currently verified PR #79 / Backend PR #2 snapshots immutable as evidence; the replacement Hub and Backend candidate pair must be tested together before superseding them.
+- No production migration, deployment, Main update, or live data mutation is part of this plan.
