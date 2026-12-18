@@ -80,6 +80,19 @@ class ReferenceTransitionModelTests(unittest.TestCase):
         self.assertEqual("CAS_CONFLICT", result["outcome"])
         self.assertEqual(0, result["logical_mutation_count"])
 
+    def test_same_version_same_payload_with_new_request_has_no_receipt(self):
+        result = advance(
+            self.state,
+            request(request_id="never-committed", version=7, payload=HEAD["payloadDigest"]),
+            evidence(),
+        )
+        self.assertEqual("IDEMPOTENT_NO_RECEIPT", result["outcome"])
+        self.assertFalse(result["same_receipt"])
+        self.assertNotIn("original_receipt", result)
+        self.assertEqual(0, result["logical_mutation_count"])
+        self.assertEqual(HEAD, result["state"]["verified_head"])
+        self.assertEqual({}, result["state"]["requests"])
+
     def test_exact_retry_is_idempotent_and_changed_digest_collides(self):
         first = advance(self.state, request(), evidence())
         retry = advance(first["state"], request(), evidence())
