@@ -73,3 +73,8 @@ A further composition audit found a high-severity interaction not covered by the
 Thus saving payload P, deleting the resulting entry, then saving P again through Hub can return the original deleted entry ID as a successful response; the returned entry is absent from active search/recent. This is a false-success path. Existing tests cover replay and soft-delete separately, but no composed replay-after-delete regression was found in the inspected Backend test files.
 
 Required disposition: **HIGH / OPEN**. Add the composed regression test and choose a safe explicit contract: (a) request-scoped operation IDs so a new logical save can use a new key, or (b) if permanent content dedup is intended, return a stable explicit conflict for replay whose stored result is tombstoned. Do not silently restore deleted rows or erase idempotency history.
+
+
+### Hub tool-level operation identity limitation
+
+At the exact Hub PR #79 head, `src/tools/save.ts` exposes no caller-supplied `operationId` or `idempotencyKey`; the MCP `brain_save` schema accepts only content/type/tags/summary/project. The handler passes only the payload to `BrainClient.save()`, which always derives the idempotency key from that payload. Thus no current MCP caller can intentionally distinguish a new identical save from a retry or request a new key after a soft-delete. Any request-scoped fix must update the MCP schema/definition, handler, client, Backend contract and integration tests together.
