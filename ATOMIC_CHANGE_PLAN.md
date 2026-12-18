@@ -160,3 +160,11 @@ The Hub source audit identified two additional direct BrainClient.save call path
 - saveDirectly also calls brain.save without an explicit operation ID. It therefore retains legacy content-derived deduplication. If this direct helper must support distinct identical-content saves, add an optional operation ID parameter and tests rather than changing its default behavior.
 
 The MCP brain_save path is the first caller surface with explicit optional operation identity. Do not claim every Hub caller has migrated. The caller inventory must include agent hooks, external MCP clients, and any direct helper users before making operation IDs mandatory.
+#### Candidate ancestry check — 2026-12-19
+
+GitHub compare confirms the candidate chains are linear and contain no behind commits at the recorded snapshots:
+- Hub PR #83 head 34823acd510783309789c292f60d30360197fc43 is 15 commits ahead and 0 behind Hub PR #79 head 40b1bf692c1a5a08a417a620e4ac0e1693530988.
+- Backend PR #6 head 2b61bf9175fad2bb43a9e2be680affc3e33bd2bc is 4 commits ahead and 0 behind Backend PR #2 head 21f3797dcd5f780c85cbcdd96fac5d67ac5f5828.
+- Hub PR #83 is based on the PR #82 candidate lineage, which itself contains PR #79; Backend PR #6 is stacked directly on PR #2.
+
+This establishes candidate ancestry only. It does not authorize merge. Required merge order remains parent-first: Backend PR #2 → PR #6; Hub PR #79 → PR #82 → PR #83, after each parent is accepted and exact-head downstream checks are rerun.
