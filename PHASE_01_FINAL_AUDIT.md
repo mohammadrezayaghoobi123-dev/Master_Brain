@@ -141,3 +141,12 @@ The canonical Backend + Hub candidate path now has exact-pair CI evidence, but a
 The current tests prove this behavior; they do not establish that it is the intended product semantic. The API contract currently describes retry safety but does not disclose that intentional duplicate entries are impossible through this client. The Backend API without an Idempotency-Key can create distinct entries, so the Hub's behavior is stricter than the Backend's.
 
 Disposition: **SEMANTIC DECISION REQUIRED / NOT CLOSED**. Decide between (a) intentional permanent content deduplication, documented and tested as a product invariant, or (b) request-scoped idempotency using a caller-supplied stable operation key, allowing distinct intentional saves of identical payloads. Do not silently change the key derivation or retention semantics. Comments recording this finding were added to Hub PR #79 and Backend PR #2.
+
+
+## 2026-12-19 addendum — replay-after-delete false-success path
+
+The idempotency audit found a higher-severity cross-operation defect. Hub computes the idempotency key from the complete payload. Backend permanently stores the original response snapshot. Backend soft-delete updates only the memory tombstone and append-only audit; it does not retire or bind the idempotency receipt to the tombstone. Active search/recent omit deleted rows.
+
+A later Hub save of the identical payload therefore replays the old deleted entry response rather than creating an active entry. The caller receives a successful BrainEntry response, but the returned ID is not visible in active search/recent. This is a false-success/data-recovery defect.
+
+The existing Backend tests separately verify idempotent replay, soft delete, and persistence across restart; the inspected test suite does not compose replay-after-delete. Finding recorded in Backend PR #2 and Hub PR #79 comments. Status: **HIGH / OPEN**. A regression test and an explicit operation-key/tombstone policy are required before claiming the write lifecycle is fully correct. No runtime code or database was changed by this audit.
