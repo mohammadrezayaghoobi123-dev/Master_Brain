@@ -155,3 +155,33 @@ The existing Backend tests separately verify idempotent replay, soft delete, and
 ### Hub tool-level operation identity limitation
 
 At the exact Hub PR #79 head, `src/tools/save.ts` exposes no caller-supplied `operationId` or `idempotencyKey`; the MCP `brain_save` schema accepts only content/type/tags/summary/project. The handler passes only the payload to `BrainClient.save()`, which always derives the idempotency key from that payload. Thus no current MCP caller can intentionally distinguish a new identical save from a retry or request a new key after a soft-delete. Any request-scoped fix must update the MCP schema/definition, handler, client, Backend contract and integration tests together.
+
+
+## 2026-12-19 addendum — exact-head CI closure and regression-test recheck
+
+This addendum records a fresh read-only verification. It does not change the runtime contract or close the open write-lifecycle defect.
+
+### PR #55 exact-head CI
+
+At PR #55 head `29e668fde4eaa8e5a529993a607d8d4deefae8e0`, GitHub Actions now reports all four pull_request workflow runs completed successfully:
+
+- Runtime Build and Contract CI — run `50406325662` — SUCCESS.
+- Quality Gate — run `50406325647` — SUCCESS.
+- PR Quality Checks — run `50406325644` — SUCCESS.
+- org-policy-enforce — run `50406325612` — SUCCESS.
+
+This supersedes the earlier queued/in-progress snapshot for this exact SHA. It proves those four checks for this documentation/audit branch snapshot only; it does not establish merge approval, runtime deployment, production readiness, or closure of findings in other repositories.
+
+### Backend/Hub lifecycle test recheck
+
+The following exact candidate snapshots were re-read:
+
+- Backend PR #2 `src/http-app.test.ts`, blob `198ae33a093940e4ec85b374bbb124565bf24cea`: tests idempotent HTTP replay/key conflict and separately tests soft delete/search visibility; no composed replay-after-soft-delete regression case was found in this file.
+- Hub PR #79 `tests/brain-client.test.ts`, blob `353489f448bec760a390fd6687389b36f42eaa9e`: asserts equivalent canonical payloads produce the same idempotency key.
+- Hub PR #79 `tests/brain-backend.integration.test.ts`, blob `166b94584473c88a89c5fd92b2544b992a6a174b`: covers concurrent/sequential replay, response loss, restart durability and deletion visibility, but does not assert that saving the same payload after deletion creates a new active entry or returns a stable tombstone-specific conflict.
+
+Runtime source recheck remains consistent with the open finding: Hub `brain_save` exposes no caller-supplied operation identity; Backend replays the stored response before creating a new entry; soft delete does not retire or tombstone-bind the idempotency record. Status remains **HIGH / OPEN**.
+
+### Candidate chain disposition
+
+Backend PR #2 and Hub PR #79 exact-head CI runs remain SUCCESS at their previously recorded immutable SHAs. Hub PR #81 also has successful checks for its own SHA, but a fresh compare still reports divergence from PR #79: 12 commits exist only on PR #79 and 8 only on PR #81. The branches must be reconciled and exact-head checks rerun before any merge consideration. No rebase, cherry-pick, merge, runtime code change, migration, or deployment was performed by this addendum.
