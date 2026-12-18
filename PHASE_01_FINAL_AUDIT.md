@@ -150,3 +150,8 @@ The idempotency audit found a higher-severity cross-operation defect. Hub comput
 A later Hub save of the identical payload therefore replays the old deleted entry response rather than creating an active entry. The caller receives a successful BrainEntry response, but the returned ID is not visible in active search/recent. This is a false-success/data-recovery defect.
 
 The existing Backend tests separately verify idempotent replay, soft delete, and persistence across restart; the inspected test suite does not compose replay-after-delete. Finding recorded in Backend PR #2 and Hub PR #79 comments. Status: **HIGH / OPEN**. A regression test and an explicit operation-key/tombstone policy are required before claiming the write lifecycle is fully correct. No runtime code or database was changed by this audit.
+
+
+### Hub tool-level operation identity limitation
+
+At the exact Hub PR #79 head, `src/tools/save.ts` exposes no caller-supplied `operationId` or `idempotencyKey`; the MCP `brain_save` schema accepts only content/type/tags/summary/project. The handler passes only the payload to `BrainClient.save()`, which always derives the idempotency key from that payload. Thus no current MCP caller can intentionally distinguish a new identical save from a retry or request a new key after a soft-delete. Any request-scoped fix must update the MCP schema/definition, handler, client, Backend contract and integration tests together.
