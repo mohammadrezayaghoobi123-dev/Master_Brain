@@ -17,6 +17,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Run cross-repository conformance unit tests
+        run: python3 -m unittest discover -s tests/ci -p "test_cross_repository_conformance.py" -v
+
       - name: Run Quality Gate
         run: |
           echo "============================================================"
