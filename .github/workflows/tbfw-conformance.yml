@@ -8,6 +8,8 @@ on:
       - "tests/ci/test_tbfw_conformance_artifacts.py"
       - "tests/ci/tbfw_reference_transition_model.py"
       - "tests/ci/test_tbfw_reference_oracle.py"
+      - "tests/ci/test_tbfw_fixture_reference_oracle.py"
+      - "docs/security/mbreg1/tbfw-reference-model-evidence.v1.json"
       - ".github/workflows/tbfw-conformance.yml"
   push:
     branches:
@@ -53,3 +55,5 @@ jobs:
         run: python -m unittest tests.ci.test_tbfw_conformance_artifacts -v
       - name: Run independent reference transition model tests
         run: python -m unittest tests.ci.test_tbfw_reference_oracle -v
+      - name: Execute 24-vector abstract reference model (not adapter conformance)
+        run: python -m unittest tests.ci.test_tbfw_fixture_reference_oracle -v
