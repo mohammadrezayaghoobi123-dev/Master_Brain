@@ -36,7 +36,7 @@
 
 ### cross_repository_conformance
 
-**Beschreibung:** Verifies pinned repository commits, Git blob object IDs, and byte-identical protocol vectors without executing external repository code.
+**Beschreibung:** Verifies pinned repository commits, Git blob object IDs, byte-identical protocol vectors, and required contract markers for both the historical PostgreSQL Backend baseline and the selected canonical The-Brain v1.2 / MCP Hub candidate pair without executing external repository code.
 
 **Mode:** N/A (CI-Governance-Control)
 
@@ -49,7 +49,7 @@
 | Test ID | Kategorie | Beschreibung | Command |
 |---------|-----------|--------------|---------|
 | unit:cross_repository_conformance | unit | Validates exact commit pins, blob IDs, path containment, duplicate IDs and byte equivalence | `python -m unittest discover -s tests/ci -p "test_cross_repository_conformance.py" -v` |
-| integration:pinned_repository_vector_conformance | integration | Verifies immutable Chat-gpt, Security Engine, MCP Hub and Backend source pins; MBREG1 byte equality; API contract markers; and Backend runtime/migration blob identities | `python scripts/ci/check_cross_repository_conformance.py --manifest contracts/cross_repository_sources.json --workspace .` |
+| integration:pinned_repository_vector_conformance | integration | Verifies immutable Chat-gpt, Security Engine, historical Master_Brain PostgreSQL, canonical The-Brain v1.2 and MCP Hub candidate source pins; MBREG1 byte equality; API contract markers; and exact runtime/schema blob identities | `python scripts/ci/check_cross_repository_conformance.py --manifest contracts/cross_repository_sources.json --workspace .` |
 
 ---
 

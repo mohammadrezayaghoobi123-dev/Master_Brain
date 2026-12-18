@@ -32,7 +32,7 @@
       ]
     },
     {
-      "id": "mcp_hub",
+      "id": "mcp_hub_pr76_baseline",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
       "commit": "3bfbaff21089b09aa425736c17c3e37ad5b5610d",
       "checkout_dir": ".cross-repo/mcp-hub",
@@ -64,7 +64,7 @@
       ]
     },
     {
-      "id": "backend_contract",
+      "id": "legacy_master_brain_backend_contract",
       "repository": "mohammadrezayaghoobi123-dev/Master_Brain",
       "commit": "1e693fca2824b90e64d470b5190321a45710c058",
       "checkout_dir": ".cross-repo/backend-contract",
@@ -87,7 +87,7 @@
       ]
     },
     {
-      "id": "backend_runtime",
+      "id": "legacy_master_brain_postgres_runtime",
       "repository": "mohammadrezayaghoobi123-dev/Master_Brain",
       "commit": "489d086d38f46165084c7b6c5bf918be83f9fa0a",
       "checkout_dir": ".cross-repo/backend-runtime",
@@ -99,6 +99,167 @@
         {
           "path": "infra/migrations/002_brain_entries_contract.sql",
           "git_blob_sha": "dc71907fbc5ceb18b025489339eb225f25b37032"
+        }
+      ]
+    },
+    {
+      "id": "canonical_backend_contract",
+      "repository": "mohammadrezayaghoobi123-dev/The-Brain",
+      "commit": "21f3797dcd5f780c85cbcdd96fac5d67ac5f5828",
+      "checkout_dir": ".cross-repo/canonical-backend-contract",
+      "files": [
+        {
+          "path": "README.md",
+          "git_blob_sha": "9e64651e66633d37d7db0374c58d84eacc760a54",
+          "required_text": [
+            "Master Brain MCP Hub Contract v1.2",
+            "API_TOKEN",
+            "BRAIN_API_KEY",
+            "UNSUPPORTED_SEARCH_MODE"
+          ]
+        },
+        {
+          "path": "docs/architecture/2026-12-18-hub-contract-v1.2.md",
+          "git_blob_sha": "9db69ee2b9cff9356364d61aa9d0c61c7f1ef8b6",
+          "required_text": [
+            "service principal",
+            "main SQLite file"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "canonical_backend_runtime",
+      "repository": "mohammadrezayaghoobi123-dev/The-Brain",
+      "commit": "6b565a24b3c6a4492b1bc7010b78b18c64d51171",
+      "checkout_dir": ".cross-repo/canonical-backend-runtime",
+      "files": [
+        {
+          "path": "src/http-app.ts",
+          "git_blob_sha": "b4f35ca048659ae677d877df2613388aa720a13d",
+          "required_text": [
+            "app.post(\"/api/brain/entries\"",
+            "app.get(\"/api/brain/search\"",
+            "Query parameters must be provided once",
+            "UNSUPPORTED_SEARCH_MODE"
+          ]
+        },
+        {
+          "path": "src/db.ts",
+          "git_blob_sha": "d6825e0679286668a083d1be5a4176227af6e364",
+          "required_text": [
+            "idempotency_records",
+            "foreign_key_check",
+            "deletedAt"
+          ]
+        },
+        {
+          "path": "src/tools.ts",
+          "git_blob_sha": "08f4d6a74efad680cf1bc2c1c3b8b262cbe1f664",
+          "required_text": [
+            "brain_entry_create",
+            "brain_entry_search",
+            "UNSUPPORTED_SEARCH_MODE",
+            "memory.deleted"
+          ]
+        },
+        {
+          "path": "src/context.ts",
+          "git_blob_sha": "97e78d74914c290d970ab0539d4f82e73a48039f",
+          "required_text": [
+            "API_TOKEN",
+            "BRAIN_API_ORG_ID",
+            "role: \"service\""
+          ]
+        }
+      ]
+    },
+    {
+      "id": "canonical_hub_contract",
+      "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+      "commit": "50f45b34cc60f0b68a14bb3400035d34a85834ae",
+      "checkout_dir": ".cross-repo/canonical-hub-contract",
+      "files": [
+        {
+          "path": "README.md",
+          "git_blob_sha": "1b857001326fdb24b1bb6eb69437611ff35d3389",
+          "required_text": [
+            "canonical Activi-AI/The-Brain Backend",
+            "BRAIN_API_KEY",
+            "API_TOKEN"
+          ]
+        },
+        {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "4c92d63103242960c2d7f8ee1009c5d27b3e670d",
+          "required_text": [
+            "1.2.0",
+            "POST /api/brain/entries",
+            "GET /api/brain/search",
+            "Idempotency-Key",
+            "UNSUPPORTED_SEARCH_MODE",
+            "HTTP 501"
+          ]
+        },
+        {
+          "path": "CONTRACTS/data_contract.md",
+          "git_blob_sha": "6b4bc5efc2ec6dacfd74f6a9f455eab0696ce93a",
+          "required_text": [
+            "summary",
+            "sourceJson",
+            "metadataJson",
+            "legacyProvenanceUnknown"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "canonical_hub_runtime",
+      "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+      "commit": "b030b5d70e6d849719c6ff49d752f20d9299a494",
+      "checkout_dir": ".cross-repo/canonical-hub-runtime",
+      "files": [
+        {
+          "path": "src/brain/client.ts",
+          "git_blob_sha": "d94078cf87965c56c1878ea0f584a6ce30c8bc01",
+          "required_text": [
+            "BRAIN_HTTP_ERROR",
+            "backendCode"
+          ]
+        },
+        {
+          "path": "src/types/index.ts",
+          "git_blob_sha": "5b9ef502bf283472986470183d2427bd6ce0a83e",
+          "required_text": [
+            "lastUpdated: string | null"
+          ]
+        },
+        {
+          "path": "tests/brain-client.test.ts",
+          "git_blob_sha": "74d659e38ebd3d00d31155f6aa662e66a74f33b4",
+          "required_text": [
+            "semantic",
+            "hybrid",
+            "backendCode",
+            "lastUpdated"
+          ]
+        },
+        {
+          "path": "scripts/verify-canonical-backend.mjs",
+          "git_blob_sha": "20ed2eb83e001aabcd3078cdcba927a06166b0eb",
+          "required_text": [
+            "API_TOKEN",
+            "THE_BRAIN_PATH",
+            "UNSUPPORTED_SEARCH_MODE"
+          ]
+        },
+        {
+          "path": ".github/workflows/canonical-backend-v1.2-integration.yml",
+          "git_blob_sha": "1ed32f2e0b7a8856fa5dfbef7c28bd75346f518b",
+          "required_text": [
+            "BACKEND_COMMIT: 6b565a24b3c6a4492b1bc7010b78b18c64d51171",
+            "The-Brain"
+          ]
         }
       ]
     },

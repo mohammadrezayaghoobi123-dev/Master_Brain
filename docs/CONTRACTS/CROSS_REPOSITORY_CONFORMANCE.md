@@ -57,3 +57,30 @@ A changed vector or contract marker must be reviewed as a protocol/API change, n
 - Commit pinning plus blob pinning protects against accidental drift and mutable-branch substitution. It is not a claim that SHA-1 is collision-resistant against a determined cryptographic attacker.
 - Byte equality proves shared test-vector content only. It does not prove equivalent implementation behavior, independent deployment, key custody, provider durability, rollback resistance, or operational Witness trust-domain separation.
 - This workflow is not yet a required branch-protection check. Required-check enforcement remains UNKNOWN until repository protection settings are independently verified.
+
+
+## Canonical Brain Backend v1.2 and MCP Hub candidate pins — 2026-12-18
+
+The manifest now distinguishes the historical PostgreSQL runtime inside Master_Brain from the selected canonical Backend repository Activi-AI/The-Brain. Historical source snapshots remain pinned under explicitly legacy IDs; they are not the canonical Brain store.
+
+| Source ID | Repository | Immutable commit | Verified artifact boundary |
+|---|---|---|---|
+| canonical_backend_contract | mohammadrezayaghoobi123-dev/The-Brain | 21f3797dcd5f780c85cbcdd96fac5d67ac5f5828 | Backend README credential mapping and v1.2 architecture record |
+| canonical_backend_runtime | mohammadrezayaghoobi123-dev/The-Brain | 6b565a24b3c6a4492b1bc7010b78b18c64d51171 | HTTP routes, SQLite migration/idempotency, scoped domain operations and service auth |
+| canonical_hub_contract | mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub | 50f45b34cc60f0b68a14bb3400035d34a85834ae | Hub README, API contract v1.2.0 and data contract |
+| canonical_hub_runtime | mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub | b030b5d70e6d849719c6ff49d752f20d9299a494 | BrainClient, types, consumer tests, canonical integration script and immutable Backend pin |
+
+The Backend runtime code commit is intentionally distinct from the later README-only Backend head. The Hub runtime/test commit is intentionally distinct from the later README-only Hub head. The separate Hub integration workflow pins Backend runtime commit 6b565a24b3c6a4492b1bc7010b78b18c64d51171.
+
+### Candidate evidence (separate from this static gate)
+
+- Backend CI run 50372932786: SUCCESS on Node 22/24, including build, 33 tests and dependency audit.
+- Hub CI run 50372976853: SUCCESS on Node 22.14/24/26, including typecheck, unit tests, native SQLite smoke, build and moderate-plus dependency audit.
+- Exact Hub-to-Backend integration run 50372976656: SUCCESS against the immutable Backend runtime commit; real compiled Hub BrainClient, exact type/tag filtering, recent-by-type, full summary/metadata and explicit semantic/hybrid 501 behavior.
+- These runs verify the candidate pair in isolated CI. They do not prove live deployment, production secret provisioning, dynamic Actor identity, TenantDirectory authorization or full multi-tenant runtime.
+
+### Gate semantics and current blocker
+
+This manifest gate verifies immutable repository origins, commit heads, Git blob object IDs and declared text markers. It does not execute Backend/Hub source or independently reproduce the HTTP integration; the Hub's separate canonical integration workflow is the behavioral consumer/provider test.
+
+The full conformance job still requires CROSS_REPO_READ_TOKEN for the private Security Engine repository. If the credential is absent or cannot read the exact pinned fixture, the workflow fails closed before source checkout. The new public Backend/Hub pins do not bypass or weaken that private-source gate. The unit job remains independently observable; no full cross-repository conformance PASS is claimed until the private-source preflight and all source checks complete.

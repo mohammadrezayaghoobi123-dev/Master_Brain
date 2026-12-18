@@ -60,7 +60,7 @@ jobs:
           path: master-brain/.cross-repo/chat-gpt
           persist-credentials: false
 
-      - name: Checkout pinned MCP Hub source
+      - name: Checkout historical MCP Hub PR #76 baseline
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
@@ -68,7 +68,7 @@ jobs:
           path: master-brain/.cross-repo/mcp-hub
           persist-credentials: false
 
-      - name: Checkout pinned Backend contract source
+      - name: Checkout historical Master_Brain PostgreSQL contract
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master_Brain
@@ -76,12 +76,44 @@ jobs:
           path: master-brain/.cross-repo/backend-contract
           persist-credentials: false
 
-      - name: Checkout pinned Backend runtime source
+      - name: Checkout historical Master_Brain PostgreSQL runtime
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master_Brain
           ref: 489d086d38f46165084c7b6c5bf918be83f9fa0a
           path: master-brain/.cross-repo/backend-runtime
+          persist-credentials: false
+
+      - name: Checkout canonical The-Brain contract
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/The-Brain
+          ref: 21f3797dcd5f780c85cbcdd96fac5d67ac5f5828
+          path: master-brain/.cross-repo/canonical-backend-contract
+          persist-credentials: false
+
+      - name: Checkout canonical The-Brain runtime
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/The-Brain
+          ref: 6b565a24b3c6a4492b1bc7010b78b18c64d51171
+          path: master-brain/.cross-repo/canonical-backend-runtime
+          persist-credentials: false
+
+      - name: Checkout canonical MCP Hub contract
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
+          ref: 50f45b34cc60f0b68a14bb3400035d34a85834ae
+          path: master-brain/.cross-repo/canonical-hub-contract
+          persist-credentials: false
+
+      - name: Checkout canonical MCP Hub runtime
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
+          ref: b030b5d70e6d849719c6ff49d752f20d9299a494
+          path: master-brain/.cross-repo/canonical-hub-runtime
           persist-credentials: false
 
       - name: Checkout pinned Security Engine source

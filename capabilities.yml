@@ -36,7 +36,7 @@ capabilities:
       - integration:full_ci_pipeline
 
   - name: cross_repository_conformance
-    description: "Verifies immutable source pins, byte-identical MBREG1 vectors, and required Hub/Backend API contract markers"
+    description: "Verifies immutable source pins, byte-identical MBREG1 vectors, legacy PostgreSQL snapshots, and canonical The-Brain v1.2 / MCP Hub candidate contract markers"
     mode: N/A
     side_effect: false
     criticality: BRAIN

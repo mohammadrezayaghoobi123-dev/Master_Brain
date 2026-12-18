@@ -328,14 +328,14 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             file_entry = next(item for item in source["files"] if item["path"] == relative_path)
             return set(file_entry.get("required_text", []))
 
-        hub_markers = required_markers("mcp_hub", "CONTRACTS/api_contract.md")
+        hub_markers = required_markers("mcp_hub_pr76_baseline", "CONTRACTS/api_contract.md")
         self.assertTrue({
             "The response example above represents an empty BrainEntry store: `totalEntries` is zero, so `lastUpdated` is `null`.",
             "HTTP 501",
             "`semantic` is declared but currently returns HTTP 501 until Backend retrieval is implemented; no fallback is performed.",
         }.issubset(hub_markers))
 
-        backend_markers = required_markers("backend_contract", "CONTRACTS/api_contract.md")
+        backend_markers = required_markers("legacy_master_brain_backend_contract", "CONTRACTS/api_contract.md")
         self.assertTrue({
             "`lastUpdated`: ISO-8601 string or `null` when empty.",
             "`semantic`: unavailable; returns `501` with `{ \"error\": \"SEMANTIC_SEARCH_UNAVAILABLE\" }`.",
@@ -356,7 +356,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         actual = set()
         blocks = re.split(r"(?m)^      - name: ", workflow)
         for block in blocks:
-            if not block.startswith("Checkout pinned "):
+            if not block.startswith("Checkout "):
                 continue
             repository = re.search(r"(?m)^          repository: (\S+)\s*$", block)
             commit = re.search(r"(?m)^          ref: ([0-9a-f]{40})\s*$", block)
@@ -371,6 +371,24 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             actual,
             expected,
             "every manifest source must have exactly one checkout at its immutable commit and declared directory",
+        )
+
+        source_by_id = {source["id"]: source for source in manifest["sources"]}
+        self.assertEqual(
+            source_by_id["canonical_backend_runtime"]["commit"],
+            "6b565a24b3c6a4492b1bc7010b78b18c64d51171",
+        )
+        self.assertEqual(
+            source_by_id["canonical_hub_runtime"]["commit"],
+            "b030b5d70e6d849719c6ff49d752f20d9299a494",
+        )
+        self.assertEqual(
+            source_by_id["canonical_backend_contract"]["repository"],
+            "mohammadrezayaghoobi123-dev/The-Brain",
+        )
+        self.assertEqual(
+            source_by_id["canonical_hub_contract"]["repository"],
+            "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
         )
 
         security_source = next(source for source in manifest["sources"] if source["id"] == "security_engine")
