@@ -1,0 +1,256 @@
+import test from "node:test";
+import { Worker } from "node:worker_threads";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { SQLiteTBFWStore, TBFWStoreError } from "../../tbfw/sqlite_store.mjs";
+
+const PARTITION = {
+  authorityId: "test-authority", protocol: "MBREG1", registryId: "test-registry",
+  trustDomain: "test-domain", policyId: "test-policy"
+};
+const GENESIS = {
+  ...PARTITION, version: 1, sequence: 0, payloadDigest: "1".repeat(64),
+  predecessorEventDigest: "0".repeat(64), eventDigest: "2".repeat(64)
+};
+const PROOF = "3".repeat(64);
+const digest = value => createHash("sha256").update(value).digest("hex");
+function event(sequence = 1, predecessor = GENESIS.eventDigest, eventDigest = digest("event-" + sequence)) {
+  return { sequence, version: sequence + 1, payloadDigest: digest("payload-" + sequence), predecessorEventDigest: predecessor, eventDigest };
+}
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), "tbfw-js-"));
+  const path = join(dir, "store.sqlite");
+  const store = new SQLiteTBFWStore(path);
+  store.installVerifiedGenesis(PARTITION, GENESIS, PROOF);
+  t.after(() => { try { store.close(); } catch {} rmSync(dir, { recursive: true, force: true }); });
+  return { store, path };
+}
+function reserve(store, requestId = "request-1", ev = event()) {
+  return store.commitPending(PARTITION, GENESIS, PROOF, requestId, digest(requestId), ev);
+}
+
+
+test("genesis binds exact partition and rejects invalid integer types", t => {
+  const { store } = fixture(t);
+  assert.throws(() => store.installVerifiedGenesis(
+    PARTITION, { ...GENESIS, authorityId: "other-authority" }, digest("proof")
+  ), e => e.code === "HEAD_PARTITION_MISMATCH");
+  assert.throws(() => store.installVerifiedGenesis(
+    PARTITION, { ...GENESIS, sequence: true }, digest("proof")
+  ), e => e.code === "INVALID_HEAD_SEQUENCE");
+  assert.throws(() => store.installVerifiedGenesis(
+    PARTITION, { ...GENESIS, version: 0 }, digest("proof")
+  ), e => e.code === "INVALID_HEAD_VERSION");
+});
+
+test("duplicate genesis is rejected", t => {
+  const { store } = fixture(t);
+  assert.throws(() => store.installVerifiedGenesis(PARTITION, GENESIS, PROOF),
+    e => e.code === "GENESIS_ALREADY_INSTALLED");
+});
+
+test("checkpoint rejects missing and mismatched pending events", t => {
+  const { store } = fixture(t);
+  assert.throws(() => store.attachVerifiedCheckpoint(PARTITION, GENESIS.eventDigest, PROOF),
+    e => e.code === "NO_PENDING_EVENT");
+  const ev = event();
+  reserve(store, "request-1", ev);
+  assert.throws(() => store.attachVerifiedCheckpoint(PARTITION, digest("wrong"), PROOF),
+    e => e.code === "PENDING_EVENT_MISMATCH");
+  assert.equal(store.readPending(PARTITION).status, "PENDING_UNWITNESSED");
+});
+
+test("invalid request identifiers and digests cause zero mutation", t => {
+  const { store } = fixture(t), ev = event();
+  assert.throws(() => store.commitPending(PARTITION, GENESIS, PROOF, "", digest("r"), ev),
+    e => e.code === "INVALID_REQUEST_ID");
+  assert.throws(() => store.commitPending(PARTITION, GENESIS, PROOF, "request-1", "bad", ev),
+    e => e.code === "INVALID_REQUEST_DIGEST");
+  assert.throws(() => store.commitPending(PARTITION, GENESIS, "bad", "request-1", digest("r"), ev),
+    e => e.code === "INVALID_CHECKPOINT_PROOF_DIGEST");
+  assert.equal(store.readHead(PARTITION).status, "VERIFIED_HEAD");
+  assert.equal(store.readPending(PARTITION).status, "NO_PENDING_EVENT");
+});
+
+test("failed event validation rolls back head and request ledger", t => {
+  const { store } = fixture(t), ev = event(1, "f".repeat(64));
+  assert.throws(() => reserve(store, "request-fail", ev), e => e.code === "INVALID_PREDECESSOR");
+  assert.deepEqual(store.readHead(PARTITION).head, GENESIS);
+  assert.equal(store.readPending(PARTITION).status, "NO_PENDING_EVENT");
+});
+
+test("installs pinned genesis and reports absent floor as UNKNOWN", t => {
+  const { store } = fixture(t);
+  assert.equal(store.readHead(PARTITION).status, "VERIFIED_HEAD");
+  const empty = new SQLiteTBFWStore(":memory:");
+  try { assert.deepEqual(empty.readHead(PARTITION), { status: "UNKNOWN", head: null }); }
+  finally { empty.close(); }
+});
+
+test("pending event is never exposed as verified head", t => {
+  const { store } = fixture(t);
+  assert.equal(reserve(store).status, "COMMITTED_UNWITNESSED");
+  assert.equal(store.readHead(PARTITION).status, "UNKNOWN");
+  assert.equal(store.readPending(PARTITION).status, "PENDING_UNWITNESSED");
+});
+
+test("checkpoint promotes only the exact pending event", t => {
+  const { store } = fixture(t), ev = event();
+  reserve(store, "request-1", ev);
+  assert.equal(store.attachVerifiedCheckpoint(PARTITION, ev.eventDigest, digest("proof")).status, "WITNESSED");
+  assert.deepEqual(store.readHead(PARTITION).head, { ...PARTITION, ...ev });
+});
+
+test("pending state survives close/reopen and remains non-authoritative until witness", t => {
+  const { store, path } = fixture(t), ev = event();
+  reserve(store, "recovery", ev);
+  store.close();
+  const reopened = new SQLiteTBFWStore(path);
+  try {
+    assert.equal(reopened.readHead(PARTITION).status, "UNKNOWN");
+    assert.equal(reopened.readPending(PARTITION).requestId, "recovery");
+    reopened.attachVerifiedCheckpoint(PARTITION, ev.eventDigest, digest("recovered-proof"));
+    assert.deepEqual(reopened.readHead(PARTITION).head, { ...PARTITION, ...ev });
+  } finally { reopened.close(); }
+});
+
+test("witnessed state survives close/reopen", t => {
+  const { store, path } = fixture(t), ev = event(), proof = digest("proof");
+  reserve(store, "request-1", ev);
+  store.attachVerifiedCheckpoint(PARTITION, ev.eventDigest, proof);
+  store.close();
+  const reopened = new SQLiteTBFWStore(path);
+  try {
+    assert.equal(reopened.readHead(PARTITION).checkpointProofDigest, proof);
+    assert.deepEqual(reopened.readHead(PARTITION).head, { ...PARTITION, ...ev });
+  } finally { reopened.close(); }
+});
+
+test("exact retry after witness returns immutable receipt without head rewind", t => {
+  const { store } = fixture(t), ev = event();
+  const first = reserve(store, "request-1", ev);
+  store.attachVerifiedCheckpoint(PARTITION, ev.eventDigest, digest("proof"));
+  const retry = reserve(store, "request-1", ev);
+  assert.deepEqual(retry, first);
+  assert.deepEqual(store.readHead(PARTITION).head, { ...PARTITION, ...ev });
+});
+
+test("same request ID with changed digest is rejected without mutation", t => {
+  const { store } = fixture(t);
+  reserve(store);
+  assert.throws(() => store.commitPending(
+    PARTITION, GENESIS, PROOF, "request-1", digest("changed"), event()
+  ), e => e instanceof TBFWStoreError && e.code === "REQUEST_ID_COLLISION");
+  assert.equal(store.readPending(PARTITION).requestId, "request-1");
+});
+
+test("checkpoint proof digest is part of complete CAS precondition", t => {
+  const { store } = fixture(t);
+  assert.throws(() => store.commitPending(
+    PARTITION, GENESIS, "0".repeat(64), "request-1", digest("r1"), event()
+  ), e => e.code === "CAS_CONFLICT");
+});
+
+test("version must strictly increase and sequence must increment exactly once", t => {
+  const { store } = fixture(t);
+  assert.throws(() => store.commitPending(
+    PARTITION, GENESIS, PROOF, "request-1", digest("r1"), { ...event(), version: 1 }
+  ), e => e.code === "INVALID_NEXT_VERSION");
+  assert.throws(() => store.commitPending(
+    PARTITION, GENESIS, PROOF, "request-2", digest("r2"), { ...event(), sequence: 2 }
+  ), e => e.code === "INVALID_NEXT_SEQUENCE");
+});
+
+test("boolean values cannot masquerade as integer sequence/version", t => {
+  const { store } = fixture(t);
+  assert.throws(() => store.commitPending(
+    PARTITION, GENESIS, PROOF, "request-1", digest("r1"), { ...event(), sequence: true }
+  ), e => e.code === "INVALID_NEXT_SEQUENCE");
+  assert.throws(() => store.commitPending(
+    PARTITION, GENESIS, PROOF, "request-2", digest("r2"), { ...event(), version: true }
+  ), e => e.code === "INVALID_NEXT_VERSION");
+});
+
+test("invalid predecessor and non-exact partition are rejected", t => {
+  const { store } = fixture(t);
+  assert.throws(() => store.commitPending(
+    PARTITION, GENESIS, PROOF, "request-1", digest("r1"), event(1, "f".repeat(64))
+  ), e => e.code === "INVALID_PREDECESSOR");
+  assert.throws(() => store.readHead({ ...PARTITION, rootKeyId: "must-not-scope" }),
+    e => e.code === "INVALID_PARTITION");
+});
+
+test("concurrent writers contend on one SQLite write lock across worker threads", async t => {
+  const { store, path } = fixture(t);
+  const gate = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
+  const sharedGate = new Int32Array(gate);
+  const workers = [0, 1].map(index => new Worker(
+    new URL("./tbfw_sqlite_writer.worker.mjs", import.meta.url),
+    {
+      workerData: {
+        database: path,
+        partition: PARTITION,
+        expectedHead: GENESIS,
+        expectedCheckpointProofDigest: PROOF,
+        requestId: "worker-" + index,
+        requestDigest: digest("worker-" + index),
+        event: event(1, GENESIS.eventDigest, digest("worker-event-" + index)),
+        gate
+      }
+    }
+  ));
+  t.after(() => Promise.all(workers.map(worker => worker.terminate())));
+  let resolveReady, resolveAttempting, resolveResults, rejectFailure;
+  const readyPromise = new Promise(resolve => { resolveReady = resolve; });
+  const attemptingPromise = new Promise(resolve => { resolveAttempting = resolve; });
+  const resultsPromise = new Promise(resolve => { resolveResults = resolve; });
+  const failurePromise = new Promise((resolve, reject) => { rejectFailure = reject; });
+  // Attach a handler immediately; each phase races this shared failure channel.
+  failurePromise.catch(() => {});
+  const waitFor = promise => Promise.race([promise, failurePromise]);
+  let ready = 0, attempting = 0;
+  const outcomes = [];
+  let failed = false;
+  const fail = error => {
+    if (failed) return;
+    failed = true;
+    rejectFailure(error);
+  };
+  for (const worker of workers) {
+    let resultPublished = false;
+    worker.on("message", message => {
+      if (message.type === "ready" && ++ready === workers.length) resolveReady();
+      else if (message.type === "attempting" && ++attempting === workers.length) resolveAttempting();
+      else if (message.type === "result") {
+        resultPublished = true;
+        outcomes.push(message.value);
+        if (outcomes.length === workers.length) resolveResults(outcomes);
+      }
+    });
+    worker.on("error", fail);
+    worker.on("exit", code => {
+      if (code !== 0) fail(new Error("SQLite writer worker exited with code " + code));
+      else if (!resultPublished) fail(new Error("SQLite writer worker exited before publishing its result"));
+    });
+  }
+  let transactionOpen = false;
+  try {
+    await waitFor(readyPromise);
+    store.db.exec("BEGIN IMMEDIATE");
+    transactionOpen = true;
+    Atomics.store(sharedGate, 0, 1);
+    Atomics.notify(sharedGate, 0, workers.length);
+    await waitFor(attemptingPromise);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    store.db.exec("COMMIT");
+    transactionOpen = false;
+    const results = await waitFor(resultsPromise);
+    assert.equal(results.filter(x => x === "COMMITTED_UNWITNESSED").length, 1);
+    assert.equal(results.filter(x => x === "FLOOR_UNAVAILABLE" || x === "CAS_CONFLICT").length, 1);
+  } finally {
+    if (transactionOpen) store.db.exec("ROLLBACK");
+  }
+});
