@@ -151,3 +151,12 @@ The tombstone replay issue is closed only for these candidate SHAs. The operatio
 4. Add bounded concurrent stress/failure injection for simultaneous delete/replay and duplicate operation ID submissions; verify transaction linearization and no partial entry/receipt state.
 5. Keep the Hub/Backend candidate pair immutable and rerun exact-head CI if either SHA changes.
 6. Keep all PRs Draft until the lineage, caller inventory, failure matrix, and cross-repository evidence are reviewed. No production rollout is authorized by these candidate checks.
+
+#### Operation ID caller inventory — current Hub candidate
+
+The Hub source audit identified two additional direct BrainClient.save call paths in src/middleware/auto-memory.ts:
+
+- processInteraction calls brain.save without an explicit operation ID. It first claims a local contentHash(request + separator + response) in its own dedup store and moves the claim to durable UNKNOWN quarantine before dispatch. This is an intentional content-dedup/quarantine workflow; keep its legacy fallback unless its logical-operation and retry contract is separately redesigned.
+- saveDirectly also calls brain.save without an explicit operation ID. It therefore retains legacy content-derived deduplication. If this direct helper must support distinct identical-content saves, add an optional operation ID parameter and tests rather than changing its default behavior.
+
+The MCP brain_save path is the first caller surface with explicit optional operation identity. Do not claim every Hub caller has migrated. The caller inventory must include agent hooks, external MCP clients, and any direct helper users before making operation IDs mandatory.
