@@ -78,3 +78,21 @@ Required disposition: **HIGH / OPEN**. Add the composed regression test and choo
 ### Hub tool-level operation identity limitation
 
 At the exact Hub PR #79 head, `src/tools/save.ts` exposes no caller-supplied `operationId` or `idempotencyKey`; the MCP `brain_save` schema accepts only content/type/tags/summary/project. The handler passes only the payload to `BrainClient.save()`, which always derives the idempotency key from that payload. Thus no current MCP caller can intentionally distinguish a new identical save from a retry or request a new key after a soft-delete. Any request-scoped fix must update the MCP schema/definition, handler, client, Backend contract and integration tests together.
+
+
+## 2026-12-19 addendum — Brain write operation identity candidate
+
+| Contract | Authority / source | Producer → consumer | Exact evidence | Compatibility / limits |
+|---|---|---|---|---|
+| Tombstoned idempotency replay | The-Brain PR #6 candidate SHA `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc` | Backend receipt lookup → BrainClient | Backend run `50407641968` SUCCESS Node 22/24; RED run `50407463796` failed on both Node 22/24 before fix. Hub PR #82 exact-pair run `50407862533` SUCCESS. | Same-key replay of soft-deleted result returns 409 `IDEMPOTENCY_RESULT_TOMBSTONED`; missing referenced row returns 409 `IDEMPOTENCY_RESULT_UNAVAILABLE`. No restoration or receipt deletion. Candidate only. |
+| Caller-stable operation ID | Hub PR #83 candidate SHA `1af0fa84765b066c2ced0622b9f422b596dc827f`; Backend pin remains PR #6 SHA above | MCP brain_save → handler → BrainClient → Backend Idempotency-Key | Hub CI `50408328465` SUCCESS Node 22.14/24/26 and dependency audit; exact-pair integration `50408328481` SUCCESS (1 test passed, not skipped). | Optional field; supplied IDs are forwarded unchanged and reused for retries. Distinct IDs permit identical-content logical saves. Omitted ID preserves old content-derived deduplication. Candidate only; all callers still need audit for durable ID reuse. |
+
+### Current write semantics
+
+- With no caller `operationId`, Hub keeps the legacy content-derived key; identical canonical payloads deduplicate.
+- With a caller `operationId`, the ID is the logical operation identity. Reuse the same ID for retries, including response loss/restart; use a new ID for a new intentional save.
+- Same key + different request is rejected by Backend's existing 409 conflict behavior.
+- Replay of a tombstoned stored result is rejected with a typed 409 and never restores the deleted entry.
+- An operation ID is not an Actor/user identity, authorization token, or proof of key ownership.
+
+The end-to-end candidates remain Draft and unmerged. Cross-repository caller inventory, concurrency/failure-injection stress, and stacked-branch reconciliation remain acceptance gates.
