@@ -32,3 +32,16 @@ The apparent 1.0.0/1.2.0 mismatch is therefore not a demonstrated API incompatib
 - Backend semantic search is unavailable and returns HTTP 501. Hub contract says no automatic fallback to keyword/hybrid.
 - Backend `Idempotency-Key` is optional for compatibility; same key/same request replays 200; same key/different request returns 409.
 - No end-to-end exactly-once guarantee is claimed.
+
+
+## 2026-12-19 addendum — superseding Brain API authority row
+
+The earlier Brain API row naming `Master_Brain/infra` / Master_Brain PR #21 as the Backend is historical. It is superseded for current canonical selection by `Activi-AI/The-Brain` and its personal-fork candidate PR #1 → PR #2.
+
+| Current contract | Authority / source | Producer → consumer | Exact evidence | Compatibility / limits |
+|---|---|---|---|---|
+| Canonical Brain API v1.2 | `Activi-AI/The-Brain`; implementation candidate in `mohammadrezayaghoobi123-dev/The-Brain` PR #2, SHA `21f3797dcd5f780c85cbcdd96fac5d67ac5f5828` | The-Brain → Hub BrainClient | Backend CI `50372938710` SUCCESS; Hub PR #79 integration `50398135552` SUCCESS against the exact SHA; Hub CI `50398135594` SUCCESS | Candidate-level integration only; no merge/deploy/live secret; fixed service principal only; keyword search only; semantic/hybrid explicitly return 501 |
+| Hub auth + v1.2 consumer | `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub` PR #79 SHA `40b1bf692c1a5a08a417a620e4ac0e1693530988` | Hub workload → Backend service principal | Exact-pair integration covers concurrent idempotent saves, replay/conflict, auth, keyword search, explicit hybrid 501, recent/stats, soft delete, response loss and Backend restart | Shared service credential is workload authentication, not human Actor identity or per-user authorization |
+| Parallel Hub candidate | PR #81 SHA `50f45b34cc60f0b68a14bb3400035d34a85834ae` | Hub → earlier Backend runtime pin `6b565a24b3c6a4492b1bc7010b78b18c64d51171` | Exact integration `50372976656` and Hub CI `50372976853` SUCCESS | Its base diverges from current PR #79 head; do not treat it as incorporating PR #79's latest 12 commits until reconciled |
+
+No second canonical Brain runtime is permitted. The PostgreSQL runtime under `Master_Brain/infra` remains an alternate/historical implementation and must not become a dual-writer or competing source of truth.
