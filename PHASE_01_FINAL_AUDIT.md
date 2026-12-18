@@ -308,3 +308,29 @@ At Chat-gpt PR #706 head 1a5cd53eb6c68e8861ae6a81287f9becdd8e427d:
 Next safe action: obtain exact-head CI execution for the test-only commit, confirm the expected RED result, then implement the narrow consumer read/validation and add valid, missing, malformed, cross-tenant, and linkage-substitution tests. Even after that repair, Registry terminalization remains blocked until the independently signed Ledger Terminal Receipt, Directory terminal ACK, and valid evidence-policy outcome are implemented. Never treat a historical reservation proof alone as terminal evidence.
 
 No merge, deployment, Main/Production mutation, migration, secret operation, or live data change was performed.
+## 2026-12-19 addendum — Registry historical reservation proof consumer TDD
+
+### RED evidence
+
+- Chat-gpt PR #706 test-only commit `89b32848a93564d0618b9b42e8929568716e0bc4` added a test requiring Registry not to release its Scope Lock when a terminal Directory operation receipt is present but the historical reservation proof reader is unavailable.
+- Cloud Engineering Connector CI run `50413323266` failed at exactly that assertion: `resolvePermitAdmission` returned `resolved:true` instead of holding. Test totals: 484 passed, 1 failed across 47 files. Dependency audit/setup completed successfully; this is a real behavioral RED, not setup noise.
+
+### Candidate repair
+
+- Chat-gpt PR #706 head `dbbf6b15436fb00171d13cebf8da3c72c51d5561` now retains the Directory Durable Object stub and calls `getRegistryAdmissionReservation({ admissionId: ledgerReceipt.admissionId, tenantId })` after the existing Ledger receipt and Directory terminal/ACK predicates pass.
+- Missing reader/lookup failure returns fail-closed `DIRECTORY_RESERVATION_PROOF_UNAVAILABLE` with `operatorHold:true`.
+- Returned proof is bound to Ledger admission ID; tenant, project, task, environment, operation, outbox, attempt; Registry operation digest; acceptance/linkage/reservation SHA-256 digests; reservation assertion JTI/key ID; and positive reservation timestamp. Mismatch returns `DIRECTORY_RESERVATION_PROOF_INVALID` and preserves the active Scope Lock.
+- The candidate tests include missing proof, valid proof for the successful resolution path, and a substituted Registry operation digest. No terminal ACK, Ledger signature, or evidence quorum predicate was relaxed.
+
+### Exact-head verification status
+
+- Candidate head `dbbf6b15436fb00171d13cebf8da3c72c51d5561` Cloud Engineering Connector CI run `50413610503`: IN PROGRESS at `Run tests` when last inspected.
+- Gitleaks Allowlist Integrity run `50413610540`: SUCCESS.
+- Full History Secret Scan run `50413610675`: IN PROGRESS.
+- Therefore the consumer repair is **NOT YET VERIFIED**. Do not claim GREEN until full Cloud Engineering Connector CI and secret scan finish on the exact head.
+
+### Scope and remaining hard blockers
+
+The historical reservation proof confirms immutable admission provenance. It is not a terminal ACK, not a signed Ledger Terminal Receipt, and not an independent observation of external effects. Registry terminalization remains fail-closed until C-03, C-04, and C-06 are separately resolved with real signed receipts, independent evidence lineage, and policy-bound outcome disposition. No Scope Lock release is authorized by this candidate alone.
+
+No Main/Production change, merge, deployment, migration, secret operation, or live data mutation was performed.
