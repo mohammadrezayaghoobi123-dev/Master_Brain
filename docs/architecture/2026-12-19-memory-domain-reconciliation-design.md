@@ -152,6 +152,25 @@ Verification boundary at the time of this document update:
 
 **Disposition:** the security repair is a verified fork proposal, not an upstream fix. Do not treat The-Brain as an approved Master Brain integration component until the upstream owner accepts an upstream PR or the canonical repository authority is resolved, and the remaining STDIO/token-issuer gaps are addressed.
 
+### 2.8 STDIO trust-boundary repair — CI correction in progress
+
+The fork security branch now also removes The-Brain's hard-coded default admin identity from its MCP STDIO process:
+
+- STDIO is disabled unless `BRAIN_STDIO_ENABLED=true`.
+- Startup requires explicit `BRAIN_STDIO_USER_ID` and `BRAIN_STDIO_PROJECT_ID`.
+- User role and organization are loaded from SQLite; environment role/org values are ignored.
+- Startup rejects unknown users and projects outside the selected user's organization.
+- The process closes SQLite on startup refusal and normal stdin closure.
+- Four dedicated tests cover opt-in, required identifiers, unknown/cross-organization identities, and database-derived authority.
+
+Evidence:
+- Implementation commits: `26d140d9bb1ac633a5b1ec833197671d78e5c1c0` (resolver), `c041ae70143931ba80bd0ae6be5acaa1b5d3357c` (STDIO wiring), `8aae1132c6b591965f958468fa0a5eca13ad987c` (tests), `71f215a850db6d21f7143997cef6976832bf5caa` (typing correction).
+- CI on intermediate head `b2922f2...` exposed a TypeScript compile error: Node's `ProcessEnv` weak type did not structurally overlap with the explicit STDIO environment interface. The call site was corrected to pass the three named environment fields only.
+- Latest head at this update: `71f215a850db6d21f7143997cef6976832bf5caa`. CI run `50468162123` was queued; prior head's failure is not considered resolved until the latest head passes Node 22 and 24.
+- The paired Windows device became offline, so the latest STDIO patch has not been independently built/tested locally.
+
+This is still a fork-only proposal. Upstream `Activi-AI/The-Brain` remains unchanged and is not authorized for integration. The STDIO process remains a trusted local single-user boundary, not a remote authenticated transport.
+
 ## 3. Non-negotiable invariants
 
 1. **No source deletion:** legacy rows and legacy idempotency receipts remain untouched throughout backfill and verification.
