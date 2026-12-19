@@ -391,6 +391,22 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             "379c35c98e9fbdc887b55a8e539393ad8147a89b",
         )
         self.assertEqual(
+            source_by_id["replay_registry_worker"]["commit"],
+            "576e752ebb132384cdc75c1c7ecfabd707821c07",
+        )
+        self.assertEqual(
+            source_by_id["replay_registry_consumer"]["commit"],
+            "fac3bf72401e91982f4b11b40f72f498830dfcfd",
+        )
+        self.assertEqual(
+            source_by_id["replay_registry_worker"]["repository"],
+            "mohammadrezayaghoobi123-dev/Chat-gpt",
+        )
+        self.assertEqual(
+            source_by_id["replay_registry_consumer"]["repository"],
+            "mohammadrezayaghoobi123-dev/master-brain-security-engine",
+        )
+        self.assertEqual(
             source_by_id["canonical_backend_contract"]["repository"],
             "mohammadrezayaghoobi123-dev/The-Brain",
         )
