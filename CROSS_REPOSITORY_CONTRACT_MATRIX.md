@@ -142,3 +142,16 @@ Master_Brain PR #52's cross-repository gate remains blocked by Actions authoriza
 ### Release boundary
 
 All evidence above is from isolated GitHub CI and immutable source reads. No Main/default branch changes, PR merges, production deployment, live migration, namespace materialization, or production secret changes occurred. These candidate PRs remain Draft and unmerged.
+
+
+## 2026-12-19 Replay Registry worker/consumer pair
+
+| Component | Repository / PR | Exact immutable commit | Verification evidence | State |
+|---|---|---|---|---|
+| Replay Registry Worker producer | Chat-gpt PR #755 | 576e752ebb132384cdc75c1c7ecfabd707821c07 | Cloud Agent CI #578 (57 Node + 44 Workers Runtime tests, npm audit 0, both Wrangler dry-runs); Full History Secret Scan was previously pending at this source snapshot and must be rechecked at the exact pinned commit | Draft candidate; not deployed |
+| Replay Registry consumer | Security Engine PR #38 | fac3bf72401e91982f4b11b40f72f498830dfcfd | Python Unit Tests #50543407902: 99/99 on Python 3.11 and 99/99 on Python 3.13; Pin Validator Unit Tests #50543407954 passed | Draft candidate; no live call |
+| Consumer↔Worker protocol | Worker #755 + Consumer #38 | Exact commits above | Worker expects authenticated POST /internal/replay-registry/consume; consumer pins HTTPS hostname/path, issuer, workflow identity, repository ID, and accepts only HTTP 201 + CONSUMED | Provisionally supported by independent component CI; no live E2E |
+
+The consumer's successful unit tests use controlled HTTP fixtures. They do not prove that the deployed Cloudflare Worker is reachable, that the production secret matches, or that a live Durable Object namespace has been materialized. The Worker has not been deployed; `anti_replay_status` must remain `NOT_IMPLEMENTED`. No signed receipt/recovery, backup/restore, privileged rollback resistance, or tamper-evident audit is claimed.
+
+The current Master_Brain conformance manifest now pins both exact commits and the checkout workflow uses the private Security Engine read token only for the private consumer repository; Chat-gpt is public and requires no additional credential. Full manifest verification remains blocked by the existing `CROSS_REPO_READ_TOKEN` authorization 404 at the private fixture preflight. Do not weaken that preflight.
