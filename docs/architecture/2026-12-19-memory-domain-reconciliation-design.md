@@ -326,3 +326,29 @@ Do not infer that `policy` means `decision`, `code` means `pattern`, or `task` m
 **Current disposition:** `DISPUTED / NOT READY FOR MIGRATION`.
 
 The two stores are demonstrably separate. The proposed canonical direction is plausible but not yet approved. The safe next action is to complete the read-only caller/schema inventory and obtain explicit field-mapping decisions before writing migration code.
+
+
+### 2.11 Latest fork security branch delta — default-admin removal and SQLite integrity enforcement
+
+A subsequent hostile review of the The-Brain fork security branch identified two additional root-level defects in its SQLite initialization:
+
+1. SQLite foreign-key declarations existed in the schema, but SQLite enforcement was not enabled on the application connection. Without PRAGMA foreign_keys=ON, orphan references could be written despite declared constraints.
+2. openDb() automatically seeded a predictable organization, project, and admin user whenever the organizations table was empty. This made database initialization implicitly provision a privileged identity and coupled schema creation to an unsafe bootstrap assumption.
+
+The fork branch now:
+- enables foreign_keys=ON before schema migration on every opened application connection;
+- removes all automatic organization/user/project/admin seeding from openDb();
+- moves required test identities into explicit disposable test fixtures;
+- adds regression coverage proving a fresh database contains zero organizations, users, projects, and administrators;
+- adds regression coverage proving orphan memory and audit inserts fail at SQLite's constraint layer;
+- updates README and MCP setup instructions to state that the schema initializer creates no identities and that STDIO requires already-provisioned user/project records.
+
+Evidence:
+- Implementation commit removing implicit admin provisioning: 5d423396a37c5c6b200ba2a0b7b8aa1883cbd92c.
+- SQLite foreign-key enforcement commit: 2930034dd2a9b1e2be158c605d01a7ba59b9ec72.
+- Explicit fixture / empty-database regression tests: 48dfdf34e2b01c2a207ee70c1bb05fb16048e252, 992bd9255d2e4f550590a2a1563f9f9b35011222, edec84f5033e8dae97353395aff1369f975f8ae6, 712cbcaadc6d2cb2f416d20668c29c7793107fd5.
+- Documentation correction: 60f1f26fe1015348008cfee932a6ddc093e9bb65.
+- Exact fork PR #8 head at this update: 60f1f26fe1015348008cfee932a6ddc093e9bb65; CI run 50506016871 was queued for Node 22 and 24. Do not mark this exact head verified until both jobs pass.
+- This remains fork-only evidence. Upstream Activi-AI/The-Brain is unchanged.
+
+Important boundary: enabling foreign keys enforces that referenced org/user/project rows exist, but the current schema still does not enforce that a memory's orgId equals both its referenced user's and project's orgId at the relational constraint layer. The application context and query filters provide part of that boundary; a composite-key / project-membership design remains a separate unresolved task. No per-project membership model, identity issuer, key custody/rotation, upstream acceptance, or production deployment is claimed.
