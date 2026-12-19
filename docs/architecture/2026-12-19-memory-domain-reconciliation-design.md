@@ -7,7 +7,7 @@
 
 ## 1. Executive finding
 
-The Backend currently exposes two distinct persistence domains:
+The Master_Brain Backend exposes two distinct PostgreSQL persistence domains. In addition, the inspected project repositories contain a third, separate SQLite-backed memory service in `The-Brain`:
 
 - Legacy API: `/memory/*`, table `memory`, idempotency table `memory_idempotency`.
 - Canonical API: `/api/brain/*`, table `brain_entries`, idempotency table `brain_entry_idempotency`.
@@ -84,6 +84,35 @@ The inspected Backend exposes no legacy `DELETE /memory/...` route. The canonica
 - A legacy idempotency key cannot be copied into the canonical receipt table as proof that the canonical write already happened. Existing legacy receipts must remain intact during any migration.
 - Content-based deduplication is unsafe: two intentionally separate memories may have identical content. The migration identity must be the legacy source tuple, not a content hash.
 - Legacy append without an `Idempotency-Key` is non-idempotent. Canonical POST also permits omission of the optional key. A migration worker must always supply a deterministic, namespaced key.
+
+### 2.5 Third memory island discovered: `The-Brain`
+
+A broader repository-tree inspection found that `mohammadrezayaghoobi123-dev/The-Brain` is not merely a README placeholder. Its inspected `main` contains an HTTP server, MCP stdio server, tool implementations, and a SQLite schema.
+
+Evidence from the inspected `The-Brain` snapshot:
+
+| File | Blob SHA |
+|---|---|
+| `src/db.ts` | `ed7d374a235efc9eb7a70c7ad6563badafeb569d` |
+| `src/tools.ts` | `848efc2ca030ec71fb03750c6787e034c53e8fba` |
+| `src/context.ts` | `1e9d693ef2910a4ab34f1547de3a7f97382a1505` |
+| `src/http.ts` | `960d0df83a9493d5242abd66b94fc1db61764647` |
+| `package.json` | `37d166de82cde19ff876d2a1a2eeba29ffef6aa1` |
+
+Observed characteristics:
+
+- Uses `better-sqlite3` and a local SQLite database path (`SQLITE_PATH`, default `./data/brain.sqlite`).
+- Stores memory in `memories` with TEXT UUID, `orgId`, `projectId`, `userId`, `type`, `content`, JSON-encoded tags, and `createdAt`.
+- Exposes `POST /api/memory/store`, `POST /api/memory/search`, `GET /api/memory/recent`, and `GET /api/memory/stats`.
+- Provides separate MCP tools `memory_store`, `memory_search`, `memory_recent`, and `memory_stats`.
+- Its types are open strings and do not match either the legacy Backend enum or canonical BrainEntry enum.
+- The storage is tenant/project/user scoped, unlike the global legacy Postgres `memory` table and the canonical `brain_entries` table inspected above. Any reconciliation must preserve these ownership boundaries; flattening rows into a global table would be a cross-tenant data leak.
+
+**Security blocker (code-level, deployment status unknown):** `src/http.ts` installs no authentication middleware on the memory routes. `src/context.ts` derives `orgId`, `userId`, `role`, and `projectId` directly from caller-controlled headers and defaults missing values to `org-001`, `user-admin-001`, `admin`, and `proj-001`. The current implementation therefore does not establish a trusted tenant/user/role identity at the HTTP boundary. If this service is reachable by untrusted clients, callers may be able to assert another tenant or admin role. This is a source-level finding, not evidence that the service is deployed or internet-exposed. It must be treated as a security blocker before integration or exposure.
+
+The package script `test` currently prints `No tests yet` and exits successfully. A green `npm test` would therefore not constitute behavioral verification for this service.
+
+No evidence was found in the inspected MCP Hub tree that it calls `The-Brain`. Its status as active, deprecated, experimental, or data-bearing in any environment remains UNKNOWN. Do not merge this store into the Postgres migration scope until its runtime usage, data ownership, and security boundary are independently established.
 
 ## 3. Non-negotiable invariants
 
@@ -187,7 +216,7 @@ Do not infer that `policy` means `decision`, `code` means `pattern`, or `task` m
 ## 7. Immediate blockers / unknowns
 
 - The inspected snapshot does not establish which schema migrations are actually applied in each deployed environment; `infra/init.sql` alone is not deployment evidence.
-- The complete caller inventory across all repositories is not yet established.
+- The complete caller inventory across all repositories and environments is not yet established; the separate SQLite-backed `The-Brain` service is a third storage island whose live usage and data ownership remain UNKNOWN.
 - No canonical representation for legacy `refs`, `updated_at`, unsupported types, or oversized content is approved.
 - No source-mapping ledger or resumable backfill worker is evidenced in the inspected files.
 - No production row counts, data-quality profile, backup/restore test, or rollback drill is evidenced here.
