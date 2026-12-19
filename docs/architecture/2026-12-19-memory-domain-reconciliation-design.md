@@ -1,0 +1,183 @@
+# Memory Domain Reconciliation — Evidence-First Design
+
+**Status:** DESIGN ONLY — no migration or runtime change is authorized by this document  
+**Date:** 2026-12-19  
+**Base:** `489d086d38f46165084c7b6c5bf918be83f9fa0a`  
+**Scope:** reconcile the legacy `memory` API/store with canonical `brain_entries` without data loss or an unsafe cutover.
+
+## 1. Executive finding
+
+The Backend currently exposes two distinct persistence domains:
+
+- Legacy API: `/memory/*`, table `memory`, idempotency table `memory_idempotency`.
+- Canonical API: `/api/brain/*`, table `brain_entries`, idempotency table `brain_entry_idempotency`.
+
+They are not one store. The current schema and routes do not implement cross-domain replication, shared identity, deduplication, unified reads, deletion propagation, or reconciliation. The MCP Hub's `BrainClient` uses only the canonical `/api/brain/*` API; it does not bridge legacy rows.
+
+This is a material integration boundary, not a cosmetic naming difference.
+
+## 2. Evidence observed on the inspected default-branch snapshot
+
+Inspected files and immutable blob identifiers:
+
+| File | Blob SHA |
+|---|---|
+| `infra/src/index.js` | `98e2dbcd320a5280904988041971eac77b6a6a5e` |
+| `infra/init.sql` | `8aeb9cc9ff6828e42633b4afbfe73cbe3434be85` |
+| `src/brain/client.ts` (MCP Hub) | `847199aa1f0c623749227e5ecb1c4b2132e5d6f2` |
+| `src/types/index.ts` (MCP Hub) | `dcd83a4526a37f081abe235dacd2ec8076f92338` |
+
+### 2.1 Storage and identity mismatch
+
+- Legacy `memory.id` is `SERIAL` (integer); canonical `brain_entries.id` is UUID.
+- Legacy rows contain `type`, `content`, `tags`, `refs`, `created_at`, `updated_at`.
+- Canonical rows contain `type`, `content`, optional `summary`, `tags`, JSONB `source`, JSONB `metadata`, and `created_at`. There is no canonical `updated_at` field.
+- Canonical responses expose UUID `id` and ISO timestamp; legacy responses expose the integer id and database row fields.
+- Never cast or reuse a legacy integer as a canonical UUID. Preserve the source identity as a typed provenance tuple, e.g. `{system:"legacy-memory", id:"123"}`, in a dedicated mapping record or immutable metadata.
+
+### 2.2 Contract mismatch
+
+- Legacy accepts types: `policy`, `decision`, `learning`, `code`, `error`, `fix`, `note`, `task`.
+- Canonical accepts: `decision`, `fix`, `learning`, `pattern`, `preference`, `config`, `error`, `context`, `conversation`.
+- There is no safe one-to-one mapping for `policy`, `code`, `note`, or `task` in the canonical enum. Any mapping must be explicitly approved and semantically justified; do not silently relabel them.
+- Legacy content allows up to 50,000 characters; canonical content allows at most 10,000. Oversized records must be quarantined or explicitly transformed with a lossless, reviewable strategy. Truncation is forbidden.
+- Legacy tags allow zero through 20 strings, each up to 255 characters; canonical requires 1–10 non-empty tags. Empty or excess tags require explicit deterministic remediation or quarantine.
+- Legacy `refs` is an array of strings. Canonical has no `refs` field; it can only be preserved in metadata or a separate relation without changing meaning.
+- Legacy has no structured `source` object. Canonical requires `source.tool` from a fixed allowlist. Migration provenance must not be misrepresented as original authorship.
+- Legacy `updated_at` has no direct canonical column. It must be preserved separately if it has semantic value.
+
+### 2.3 Idempotency mismatch
+
+- Both APIs have separate receipt tables and separate key namespaces.
+- Legacy request hash is SHA-256 over ordinary `JSON.stringify({type, content, tags, refs})`.
+- Canonical request hash is SHA-256 over a versioned prefix plus canonicalized JSON request content.
+- A legacy idempotency key cannot be copied into the canonical receipt table as proof that the canonical write already happened. Existing legacy receipts must remain intact during any migration.
+- Content-based deduplication is unsafe: two intentionally separate memories may have identical content. The migration identity must be the legacy source tuple, not a content hash.
+- Legacy append without an `Idempotency-Key` is non-idempotent. Canonical POST also permits omission of the optional key. A migration worker must always supply a deterministic, namespaced key.
+
+## 3. Non-negotiable invariants
+
+1. **No source deletion:** legacy rows and legacy idempotency receipts remain untouched throughout backfill and verification.
+2. **No lossy transform:** no truncation, silent enum coercion, dropped refs/tags, invented source attribution, or timestamp substitution.
+3. **Stable provenance:** each migrated canonical record maps to exactly one legacy source identity; retries resolve to the same canonical record.
+4. **No content deduplication:** equality of content is not identity.
+5. **Idempotent replay:** rerunning a batch or restarting after interruption cannot create a second canonical record for the same legacy source row.
+6. **Conflict visibility:** changed source rows, mapping collisions, unsupported types, malformed records, and partial writes are explicit conflict/quarantine states, never silently skipped.
+7. **Read consistency:** no unified-read or cutover claim until completeness and equivalence checks are demonstrated.
+8. **Rollback safety:** rollback means disabling the new reader/writer path while retaining both stores and all migration evidence; never delete canonical copies as a routine rollback.
+9. **No production mutation:** this design authorizes no live migration, schema change, deployment, dual-write, or read cutover.
+
+## 4. Proposed target architecture — pending decision
+
+Preferred direction for evaluation: `brain_entries` as the future canonical write/read contract, with a durable source-mapping ledger for imported legacy rows. This is a proposal, not an approved source-of-truth decision.
+
+A mapping ledger should minimally record:
+
+- source system and source primary key (composite unique key);
+- source row fingerprint/version observed at import;
+- canonical BrainEntry UUID;
+- migration algorithm/version;
+- status: `pending | migrated | quarantined | conflict`;
+- attempt count and timestamps;
+- last safe error code (no secrets or raw credentials).
+
+The mapping ledger must enforce uniqueness on (source system, source id) and canonical target UUID. Do not overload user-facing tags or content to implement identity.
+
+### 4.1 Deterministic import request
+
+Use a namespaced key derived from the immutable source identity, such as:
+
+`legacy-memory-import-v1:<legacy-id>`
+
+The key is only a retry token. A separate mapping ledger remains the authoritative source-to-target identity record. Before replay, compare the source fingerprint; if the source row changed since the prior import, stop and mark conflict rather than silently overwrite or create a second record.
+
+### 4.2 Transform policy — unresolved by design
+
+No automatic mapping is authorized for unsupported types, missing source attribution, tag cardinality violations, oversized content, or legacy `updated_at` semantics. Each requires one of:
+- a formally approved, documented semantic mapping;
+- a reversible representation that preserves the original fields;
+- quarantine pending a policy decision.
+
+Do not infer that `policy` means `decision`, `code` means `pattern`, or `task` means `context`.
+
+## 5. Migration phases and gates
+
+### Phase 0 — inventory (read-only)
+- Obtain authoritative schema and migration history for every deployed environment.
+- Enumerate all legacy and canonical read/write callers across Backend, MCP Hub, and other connected repos.
+- Determine whether legacy rows are updated or deleted by any caller; inspect all triggers, jobs, backups, retention rules, and access controls.
+- Establish record counts, null/invalid distributions, type distributions, maximum content length, tag/ref distributions, timestamp ranges, and duplicate-content statistics without exposing content in logs.
+- Gate: inventory is complete and independently reproducible. Unknown callers or environments block migration.
+
+### Phase 1 — contract and mapping specification
+- Approve canonical ownership and source attribution semantics.
+- Specify every legacy type mapping, tag policy, refs representation, timestamp preservation, oversized-row handling, and conflict policy.
+- Define whether legacy updates/deletes are possible and how they propagate.
+- Gate: every field has a lossless mapping or an explicit quarantine rule.
+
+### Phase 2 — isolated implementation
+- Add mapping ledger and resumable backfill worker only in an isolated branch and disposable PostgreSQL test environment.
+- Do not change production schema or existing API behavior.
+- Process bounded batches with checkpointing and deterministic idempotency keys.
+- Gate: tests below pass against disposable PostgreSQL and exact commit CI.
+
+### Phase 3 — shadow verification
+- Backfill a non-production snapshot.
+- Compare source/target counts, per-record provenance coverage, field-preservation digests, timestamp preservation, and quarantine totals.
+- Exercise interrupted/restarted batches and concurrent source writes.
+- Gate: zero unexplained omissions, duplicates, or digest mismatches.
+
+### Phase 4 — controlled read transition
+- Only after explicit authorization: enable shadow reads, compare results, then consider a reversible read cutover.
+- Keep legacy writes and source data available until a separately approved retirement plan.
+- Gate: operational rollback tested and all clients migrated.
+
+## 6. Required hostile test matrix
+
+| Case | Required result |
+|---|---|
+| Same legacy row imported twice | One canonical row and one mapping |
+| Worker crashes after canonical POST but before mapping commit | Retry resolves to the same canonical row; no duplicate |
+| Two workers import same source row concurrently | Unique mapping / idempotency prevents duplicate |
+| Same content in two different legacy rows | Two distinct canonical records |
+| Same legacy ID from a different source system | No identity collision |
+| Unsupported legacy type | Quarantine; no invented enum |
+| Content length 10,001–50,000 | Quarantine or approved lossless representation; never truncate |
+| Zero tags or more than 10 tags | Explicit policy/quarantine; no silent drop |
+| Legacy refs present | Exact preservation in approved representation |
+| Legacy updated_at differs from created_at | Both timestamps preserved or row quarantined |
+| Source row changes after import | Conflict; no silent overwrite |
+| Malformed/null legacy fields | Quarantine with safe error code |
+| Unicode, combining marks, emoji | Exact content preservation; no implicit normalization |
+| Batch interruption at every write boundary | Safe resume; no duplicates or lost mapping |
+| Database serialization/deadlock retry | Bounded retry and deterministic outcome |
+| Rollback after partial backfill | Existing legacy reads/writes remain intact |
+| Read shadow mismatch | No cutover; discrepancy report identifies source IDs |
+
+## 7. Immediate blockers / unknowns
+
+- The inspected snapshot does not establish which schema migrations are actually applied in each deployed environment; `infra/init.sql` alone is not deployment evidence.
+- The complete caller inventory across all repositories is not yet established.
+- No canonical representation for legacy `refs`, `updated_at`, unsupported types, or oversized content is approved.
+- No source-mapping ledger or resumable backfill worker is evidenced in the inspected files.
+- No production row counts, data-quality profile, backup/restore test, or rollback drill is evidenced here.
+- The canonical `source.tool` field cannot truthfully identify the original producer for historical legacy rows without additional provenance.
+
+## 8. Acceptance criteria before any production proposal
+
+- [ ] All callers and deployed schemas inventoried.
+- [ ] Every legacy field has a lossless mapping or explicit quarantine rule.
+- [ ] Source identity mapping is unique and immutable.
+- [ ] Backfill is resumable and idempotent under concurrency and crash recovery.
+- [ ] No content-based deduplication.
+- [ ] Source/target reconciliation report has zero unexplained differences.
+- [ ] Update/delete semantics and concurrent-write strategy are tested.
+- [ ] Backup restore and rollback are rehearsed.
+- [ ] Security review confirms least privilege, safe logs, and no secret-bearing evidence.
+- [ ] A separate explicit authorization exists for any production migration or cutover.
+
+## 9. Decision record
+
+**Current disposition:** `DISPUTED / NOT READY FOR MIGRATION`.
+
+The two stores are demonstrably separate. The proposed canonical direction is plausible but not yet approved. The safe next action is to complete the read-only caller/schema inventory and obtain explicit field-mapping decisions before writing migration code.
