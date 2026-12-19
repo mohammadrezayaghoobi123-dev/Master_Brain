@@ -114,3 +114,31 @@ The protected Hub `CONTRACTS/api_contract.md` still does not declare `GET /api/b
 ### Latest exact-head update — Hub tenant-boundary candidate
 
 Hub PR #87 latest head is `ccd10ed9db121e517d30d4dfcf21521765961ef2`. Its exact-pair real Backend integration run `50520022898` passed against immutable Backend code commit `d4c20be7fa9410ff08071f09d9e2856301e4bead`. The operator-only Dedup CLI now refuses production access without authenticated identity binding, preventing an offline admin command from bypassing the runtime scope guard. The full Hub CI run `50520022949` remains PENDING; do not treat integration PASS as full CI PASS. The protected API contract approval gate remains unresolved.
+
+
+## 2026-12-19 exact candidate-pair refresh — supersedes prior Backend/Hub pins
+
+The prior addendum's Backend pins (21f379 / 6b565a) and Hub pins (50f45 / b030b5) are historical snapshots and are superseded by the exact candidate pair below. Existing branches were not rebased or rewritten.
+
+| Source | Repository / PR | Exact immutable commit | Evidence | Status |
+|---|---|---|---|---|
+| Backend contract + runtime | The-Brain PR #11, stacked directly on current PR #2 head ca6bc301b60059cc4bd17270b7dcdecff9593925 | b0fc8e1efa85616664beab6b9147fc7b26eff7a0 | The-Brain CI 50542272018 and Backend CI 50542272034 passed on Node 22/24; authenticated identity, receipt resolver, tenant/project scope and tombstone behavior tested | Candidate; Draft / unmerged |
+| Hub contract + runtime | Master-Brain-MCP-Hub PR #87 | 379c35c98e9fbdc887b55a8e539393ad8147a89b | Hub CI 50542489283 passed on Node 22/24/26 (299 passed, 1 skipped); exact-pair integration 50542489315 passed against Backend b0fc8e1 | Candidate; Draft / unmerged |
+| Exact Backend↔Hub pair | Hub PR #87 workflow pinned to Backend PR #11 exact commit | Backend b0fc8e1efa85616664beab6b9147fc7b26eff7a0 + Hub 379c35c98e9fbdc887b55a8e539393ad8147a89b | Concurrent replay/conflict, post-commit response-loss recovery, process restart, auth, reads and delete exercised by real compiled Hub client | CI-only evidence; no live deployment |
+
+### Formal contract gaps remain open
+
+The code-level pair passes its exact-head CI, but this is not yet a complete formal contract match:
+
+1. Hub `CONTRACTS/api_contract.md` is still version 1.2.0 at blob `7611ba7714645f3bdc53c912c69dadd7fb72a022`. It documents the existing `Idempotency-Key` / `brain_save` behavior, but does **not** document `GET /api/brain/identity` or `POST /api/brain/operations/resolve`, which the current Hub runtime calls.
+2. Hub `CONTRACTS/data_contract.md` is still version 1.1.0 at blob `5e7ba695ee2c7d2d17fe294626342569109bdbfc`. It describes only the legacy two-column `content_hashes(hash, expires_at)` table. The current runtime has PENDING/UNKNOWN/COMMITTED state, owner lease, operation_id, source_tool, tenant binding, additive migration, and recovery metadata.
+3. The Hub API contract has a protected approval-phrase rule. The Data Contract explicitly states that type/field changes require the exact phrase `ÄNDERUNG ERLAUBT: ...`. No such approval phrase has been supplied in this work. Neither protected contract file was modified.
+4. Therefore: runtime-level interoperability is **PROVISIONALLY SUPPORTED by exact-pair CI**; formal API/Data Contract conformance remains **DISPUTED / NOT VERIFIED** until the protected contracts are explicitly authorized and updated, then revalidated.
+
+### Cross-repository gate blocker
+
+Master_Brain PR #52's cross-repository gate remains blocked by Actions authorization for the private Security Engine fixture. The exact immutable fixture path at commit `4ac79080344fff75d078b3205f5a05599f29bbda` exists and its blob was independently read as `4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f`. GitHub Actions still returns 404 using the configured `CROSS_REPO_READ_TOKEN`. Replace that secret with a valid, unexpired credential scoped to `mohammadrezayaghoobi123-dev/master-brain-security-engine` and `Contents: Read`, then rerun the gate. Do not remove the private fixture preflight or weaken the conformance gate.
+
+### Release boundary
+
+All evidence above is from isolated GitHub CI and immutable source reads. No Main/default branch changes, PR merges, production deployment, live migration, namespace materialization, or production secret changes occurred. These candidate PRs remain Draft and unmerged.
