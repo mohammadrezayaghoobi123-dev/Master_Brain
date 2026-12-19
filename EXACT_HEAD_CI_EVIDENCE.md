@@ -1,0 +1,54 @@
+# Phase 01 — Exact-Head CI Evidence
+
+Only results tied to the exact SHA shown are listed as evidence. UNKNOWN and SKIPPED are not PASS.
+
+| Repository / PR | Exact candidate SHA | Workflow / run ID | Result | Test / job evidence |
+|---|---|---|---|---|
+| Master_Brain PR #52 | `d8a823a852fd66ba23a1e9203ec1256aab55b44e` | Cross-Repository Conformance Gate `49773842736` | PARTIAL / BLOCKED | Unit job PASS: 23 tests, 0 failures, 0 skipped. Conformance job FAIL at private-read preflight; downstream source checkout and verifier steps SKIPPED. |
+| Master_Brain PR #52 | same | Runtime Build and Contract CI `49773842785` | PASS | Runtime/auth/PostgreSQL contract job passed; production container build and smoke passed. |
+| Master_Brain PR #52 | same | Quality Gate `49773842693` | PASS | Quality gate and secret scan steps passed. |
+| Master_Brain PR #52 | same | PR Quality Checks `49773842959` | PASS | Quality-gates job passed. |
+| Master_Brain PR #52 | same | org-policy-enforce `49773842862` | PASS | brief, structure, capabilities, testplan and gate jobs passed. |
+| Master_Brain PR #52 | same | legacy `.github/workflows/ci.yml` `49773835785` | FAIL / OPAQUE | No job records returned; cause unresolved. |
+| Master_Brain PR #21 | `1e693fca2824b90e64d470b5190321a45710c058` | Runtime Build and Contract CI `49669708438` | PASS | 43 tests, 0 skipped; PostgreSQL integration, dependency audit, container build/smoke passed. |
+| Master_Brain PR #21 | same | Quality Gate `49669708435`; PR Quality Checks `49669708496`; org-policy-enforce `49669708386` | PASS | All exact-head workflows passed. |
+| MCP Hub PR #76 | `3bfbaff21089b09aa425736c17c3e37ad5b5610d` | Master Brain MCP Hub CI `49664210273` | PASS | Eight jobs passed. Typecheck, lint, unit tests, build, Backend integration, process-restart recovery, EAI_AGAIN classification, npm audit and P1 release gate passed. Node 22/26 benchmark steps were SKIPPED; Node 24 benchmark passed. |
+| Chat-gpt PR #706 | `d2475e6d2bc2573cf324f2d2c43f273bd490ea07` | Cloud Engineering Connector CI `49670713213` | PASS | 333 Node tests and 475 Vitest tests passed; two focused suites reported 10/10 each. |
+| Chat-gpt PR #706 | same | Full History Secret Scan `49670713281` | PASS | Exact-head full-history scan passed. |
+| Chat-gpt PR #706 | same | post-deploy-staging-smoke | SKIPPED | No staging deployment or smoke was performed. |
+| Chat-gpt PR #683 | `8440c484f0e7f3ed599561228c6209e50be4477d` | Cloud Connector CI `49663726906`; Full History Secret Scan `49663726819`; Gitleaks Allowlist Integrity `49663726936` | PASS | All three exact-head checks passed on PR #683 SHA only. |
+| Chat-gpt PR #701 | `5435c7ea2fd9f614b8c40a533e6af0488e413917` | Cloud Connector CI `49673587962`; Gitleaks Allowlist Integrity `49673588025`; Full History Secret Scan `49673587940` | FAIL | npm audit failed; allowlist fingerprint assertions failed; full-history scan reported six baseline findings. |
+| Security Engine PR #30 | `890af421d10d6ea9a3e3f466c2e3919caf1a9438` | MBREG1 Cross-Language Parity `49771641957`; Security Engine CI `49771641992` | PASS | Python 3.11.18 and 3.13.17 matrix jobs passed. Parity workflow pins older Chat-gpt SHA `976a7d913fcb6e23c51113f633013203a793c9fe`, not current PR #701. |
+| Security Engine PR #29 | `30ddbd7a1a3a695f09d0f07d11e94796bc59e8ef` | Security Engine CI `49652173873` | PASS | Exact-head Security Engine CI passed. |
+
+## Exact-head invalidation rules
+
+- Any later commit invalidates the previous SHA's checks for that candidate.
+- PR #683 CI is not evidence for PR #706.
+- Security Engine PR #30 parity is not evidence for the current Chat-gpt PR #701 head.
+- A skipped staging smoke, skipped benchmark, or skipped private checkout is not a successful check.
+- Master_Brain PR #52 conformance verifier did not run at the final candidate because credential preflight failed.
+\n\n## 2026-12-19 rolling exact-head revalidation\n\nHistorical rows above remain evidence only for their recorded SHAs. They are not current-head evidence.\n\n| Repository / PR | Exact candidate SHA | Workflow / run ID | Result | Evidence / limitation |\n|---|---|---|---|---|\n| The-Brain PR #6 | `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc` | The-Brain CI `50407643100` | PASS | Node 22 and Node 24 build, tests, and dependency audit passed. Candidate remains Draft/unmerged. |\n| Hub PR #83 | `d8408cb250e9f1476484b511534317df989e8ec9` | Master Brain MCP Hub CI `50413525309` | PASS | Node 22.14.0, Node 24, Node 26, SQLite smoke, unit tests, type checks, builds, and npm audit passed. |\n| Hub PR #83 | same | Hub↔Backend integration `50413525322` | PASS | Real Hub client integration passed against verified immutable Backend PR #6 SHA; includes response-loss/restart and operation-ID conflict assertions. One real integration test passed, not skipped. |\n| Chat-gpt PR #706 | previous head `e65ecf5560aa79889631bde30cc711e2bcab49c1` | Connector CI `50414828179` | PASS | Test and dependency-audit job passed; staging smoke SKIPPED. |\n| Chat-gpt PR #706 | same | Gitleaks Allowlist Integrity `50414828152` | PASS | 49 allowlists and 32 exact historical exceptions validated. |\n| Chat-gpt PR #706 | same | Full History Secret Scan `50414828112` | IN PROGRESS at last check | No clean full-history result established. |\n| Chat-gpt PR #706 | latest head `efec25f4e024fb963d9cefd9fe95d34c42a8f25b` | Gitleaks Allowlist Integrity `50415178968` | PASS | Allowlist integrity passes on the latest head. |\n| Chat-gpt PR #706 | same | Cloud Engineering Connector CI `50415179131` | IN PROGRESS | Test step running; includes new cross-tenant reservation-proof replay regression. |\n| Chat-gpt PR #706 | same | Full History Secret Scan `50415179087` | IN PROGRESS | Merge-resolution and fetched-ref scan still running. |\n| Chat-gpt PR #706 | same | post-deploy-staging-smoke | SKIPPED | No staging deployment or smoke was performed. |\n\nNo row above authorizes merge, deployment, migration, or Production mutation. A later commit invalidates earlier exact-head checks.\n
+
+## 2026-12-19 AutoMemory caller-operation-ID propagation
+
+| Repository / PR | Exact candidate SHA | Workflow / run ID | Result | Evidence / limitation |
+|---|---|---|---|---|
+| Master-Brain-MCP-Hub PR #84 | `4c8bffac365df2bf573b536eb17584bcfb14fd09` | Master Brain MCP Hub CI `50416400957` | PASS | Node 22.14.0, Node 24, Node 26, npm audit; 288 tests passed, 1 skipped; all build/type-check jobs passed. |
+| Master-Brain-MCP-Hub PR #84 | same | Hub to canonical The-Brain integration `50416400876` | PASS | Real Hub client integration against immutable Backend PR #6 SHA `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`; restart and idempotency checks executed. |
+
+PR #84 is stacked on PR #83 and its current PR diff against `main` includes the PR #83 base changes. The incremental comparison against PR #83 head `d8408cb250e9f1476484b511534317df989e8ec9` is 9 commits / 5 files. Keep PR #84 Draft until PR #83 is integrated and the PR #84 base/diff is revalidated. No merge or deployment is authorized by these CI results.
+
+
+## 2026-12-19 Backend identity and scoped AutoMemory Dedup
+
+| Repository / PR | Exact candidate SHA | Workflow / run ID | Result | Evidence / limitation |
+|---|---|---|---|---|
+| Chat-gpt PR #751 | `5bb56cc82f581a03ff978dee0b13dc52a5bb79af` | Cloud Engineering Connector CI `50516949785` | PASS | Test, dependency audit, syntax and Wrangler configuration checks passed. Staging smoke SKIPPED; no deploy. |
+| Chat-gpt PR #751 | same | Full History Secret Scan `50516949805` | PASS | Full history, fetched refs and merge-resolution scan passed on exact head. |
+| The-Brain PR #10 | `4b9aee416cefe3505122ba9d995dc1a6221435d7` | Backend CI `50519567199` | PASS | Node 22 and 24 test suites and npm audit passed. |
+| The-Brain PR #10 | same | The-Brain CI `50519567344` | PASS | Node 22 and 24 build, tests and dependency audit passed. |
+| Master-Brain-MCP-Hub PR #87 | `68703ad4d025f971ab4b8fc972d35490c7653da2` | Hub to canonical The-Brain integration `50519719049` | PASS | Real Backend identity lookup, forged identity-header resistance, identity-bound SQLite Dedup, AutoMemory post-commit response-loss/restart reconciliation, and tombstone behavior executed against immutable Backend code commit `d4c20be7fa9410ff08071f09d9e2856301e4bead`. |
+| Master-Brain-MCP-Hub PR #87 | same | Master Brain MCP Hub CI `50519718980` | PENDING | GitHub reports the workflow pending and has not returned job records. Do not infer full CI success. |
+
+The Hub identity-binding tests deliberately fail closed for a non-empty legacy SQLite Dedup database without a previously persisted identity. Production and the explicit real-Backend integration job require identity binding. Isolated SQLite locking unit tests do not require a live Backend identity. The Hub full CI result on the latest exact head remains outstanding.
