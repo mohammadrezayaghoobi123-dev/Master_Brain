@@ -389,3 +389,13 @@ Exact-head Gitleaks Allowlist Integrity run `50414828152`: SUCCESS, including po
 - None of these candidate PRs is merged or deployed. Staging/Production state remains unchanged and deployment topology remains UNKNOWN.
 
 **Disposition:** improved candidate-level integrity; not Production-ready. Preserve Draft status until the Hub exact-head full CI and protected API-contract approval gate are resolved.
+
+
+### Latest Hub operator-path hardening — 2026-12-19
+
+- Hub PR #87 latest exact head: `ccd10ed9db121e517d30d4dfcf21521765961ef2`.
+- Added a fail-closed production guard to the operator-only Dedup CLI: while the CLI cannot fetch and bind the authenticated Backend identity, it refuses production list/audit/resolve operations. This prevents a local maintenance command from bypassing the new tenant-scope boundary.
+- Regression test added for the production refusal path.
+- Exact-head real Hub↔Backend integration run `50520022898`: PASS against Backend code pin `d4c20be7fa9410ff08071f09d9e2856301e4bead`.
+- Exact-head full Hub CI run `50520022949`: PENDING, no job records returned. The full unit/type/build/audit result remains UNKNOWN.
+- PR #87 remains Draft/open/unmerged. The protected Hub API contract approval phrase has not been supplied; no protected contract file was modified.
