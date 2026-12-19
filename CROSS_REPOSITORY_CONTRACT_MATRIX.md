@@ -148,7 +148,7 @@ All evidence above is from isolated GitHub CI and immutable source reads. No Mai
 
 | Component | Repository / PR | Exact immutable commit | Verification evidence | State |
 |---|---|---|---|---|
-| Replay Registry Worker producer | Chat-gpt PR #755 | 576e752ebb132384cdc75c1c7ecfabd707821c07 | Cloud Agent CI #578 (57 Node + 44 Workers Runtime tests, npm audit 0, both Wrangler dry-runs); Full History Secret Scan was previously pending at this source snapshot and must be rechecked at the exact pinned commit | Draft candidate; not deployed |
+| Replay Registry Worker producer | Chat-gpt PR #755 | 576e752ebb132384cdc75c1c7ecfabd707821c07 | Cloud Agent CI #578 (57 Node + 44 Workers Runtime tests, npm audit 0, both Wrangler dry-runs); Full History Secret Scan #11938: all 12 substantive steps passed, including every two-parent merge-resolution diff and every fetched Git ref/reachable commit | Draft candidate; not deployed |
 | Replay Registry consumer | Security Engine PR #38 | fac3bf72401e91982f4b11b40f72f498830dfcfd | Python Unit Tests #50543407902: 99/99 on Python 3.11 and 99/99 on Python 3.13; Pin Validator Unit Tests #50543407954 passed | Draft candidate; no live call |
 | Consumer↔Worker protocol | Worker #755 + Consumer #38 | Exact commits above | Worker expects authenticated POST /internal/replay-registry/consume; consumer pins HTTPS hostname/path, issuer, workflow identity, repository ID, and accepts only HTTP 201 + CONSUMED | Provisionally supported by independent component CI; no live E2E |
 
