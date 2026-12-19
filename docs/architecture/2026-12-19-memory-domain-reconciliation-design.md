@@ -132,6 +132,26 @@ No tracked deployment manifest was found in the `The-Brain` repository snapshot,
 
 **Disposition:** `The-Brain` is a repository-confirmed local/HTTP/MCP implementation, but its deployed status, actual users, data volume, network exposure, and external consumers remain UNKNOWN. It must not be treated as an active production memory authority, or silently merged into the canonical store, until runtime ownership and data inventory are verified.
 
+### 2.7 Security remediation branch — isolated in fork, upstream still blocked
+
+A focused security repair was implemented in the account-owned fork `mohammadrezayaghoobi123-dev/The-Brain`, branch `security/http-auth-tenant-boundary-20261219`, Draft PR #8:
+
+- PR: https://github.com/mohammadrezayaghoobi123-dev/The-Brain/pull/8
+- Current head inspected: `9186bc2f5cd959042dc4f7f35d91808a635b1659`
+- The HTTP API now requires signed HS256 bearer tokens, validates issuer/audience/expiry/issued-at and a bounded lifetime, resolves user/org/role from SQLite, and enforces same-organization project ownership.
+- HTTP binds to loopback only; non-loopback host configuration fails closed.
+- CORS is restricted to exact allowlisted origins without credentials.
+- The previous no-op test script is replaced with TypeScript build + Node test execution; CI covers Node 22 and 24.
+
+Verification boundary at the time of this document update:
+- Local Windows checkout: TypeScript build and four auth/tenant-boundary tests passed. Dependency install was performed with native install scripts disabled, so the native SQLite binding was not built locally.
+- GitHub Actions for the exact head `9186bc2...`: Node 22 job passed; Node 24 job was still in progress. Do not mark the matrix green until the latter concludes successfully.
+- These tests establish JWT policy and tenant-context behavior, not end-to-end HTTP runtime or production readiness.
+
+**Repository authority issue:** GitHub metadata confirms `mohammadrezayaghoobi123-dev/The-Brain` is a fork of `Activi-AI/The-Brain`; both default branches were at the same base commit `a7717602ed448d9e121f271434df0a1c1fa087bb` when inspected. The upstream organization repository is read-only to the connected GitHub integration (`pull: true`, `push: false`). An attempt to open an upstream PR from the fork was rejected with HTTP 403 `Resource not accessible by integration`. Therefore PR #8 currently targets only the user's fork's `main`; the upstream `Activi-AI/The-Brain` remains unchanged and still has the vulnerable HTTP trust boundary described in §2.5.
+
+**Disposition:** the security repair is a verified fork proposal, not an upstream fix. Do not treat The-Brain as an approved Master Brain integration component until the upstream owner accepts an upstream PR or the canonical repository authority is resolved, and the remaining STDIO/token-issuer gaps are addressed.
+
 ## 3. Non-negotiable invariants
 
 1. **No source deletion:** legacy rows and legacy idempotency receipts remain untouched throughout backfill and verification.
@@ -234,7 +254,7 @@ Do not infer that `policy` means `decision`, `code` means `pattern`, or `task` m
 ## 7. Immediate blockers / unknowns
 
 - The inspected snapshot does not establish which schema migrations are actually applied in each deployed environment; `infra/init.sql` alone is not deployment evidence.
-- The complete caller inventory across all repositories and environments is not yet established; the separate SQLite-backed `The-Brain` service is a third storage island whose live usage and data ownership remain UNKNOWN. The account's private `verbose-funicular` tree could not be inspected, and out-of-band deployments/callers remain outside repository evidence.
+- The complete caller inventory across all repositories and environments is not yet established; the separate SQLite-backed `The-Brain` service is a third storage island whose live usage and data ownership remain UNKNOWN. Its HTTP hardening exists only in fork PR #8; upstream `Activi-AI/The-Brain` remains unmodified because this GitHub connection has read-only upstream permissions. The account's private `verbose-funicular` tree could not be inspected, and out-of-band deployments/callers remain outside repository evidence.
 - No canonical representation for legacy `refs`, `updated_at`, unsupported types, or oversized content is approved.
 - No source-mapping ledger or resumable backfill worker is evidenced in the inspected files.
 - No production row counts, data-quality profile, backup/restore test, or rollback drill is evidenced here.
