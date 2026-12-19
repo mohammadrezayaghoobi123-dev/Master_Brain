@@ -58,7 +58,7 @@ Security Engine Main README states bootstrap-only status. No independent deploye
 
 ## Missing or unproven edges
 
-1. TenantRegistry does not yet consume the new `getHistoricalReservationProof` adapter method added on PR #706. Its resolver still calls `getRegistryOperationReceipt`.
+1. Chat-gpt PR #706 now wires `getRegistryAdmissionReservation({ admissionId, tenantId })` into TenantRegistry resolution after the independent Ledger terminal receipt and Directory terminal-ACK checks. This is admission-provenance corroboration only; it does not replace the signed Ledger Terminal Receipt, Directory terminal ACK, or independent effect attestation. Latest cross-tenant replay regression is on head `efec25f4e024fb963d9cefd9fe95d34c42a8f25b`; exact-head Connector CI and full-history scan are still pending.
 2. Ledger does not yet issue a separately persisted, signed immutable Terminal Receipt bound to independent Terminal Attestation.
 3. TenantDirectory does not yet emit a terminal ACK receipt/event binding the Ledger Terminal Receipt digest.
 4. Artifact verification has no established Ledger-owned verifier API/receipt store.
@@ -92,3 +92,4 @@ This establishes a real Hub-client-to-Backend candidate integration in isolated 
 Hub PR #81 is a parallel, stale-base candidate: its base SHA is `53b7b727d0f789f949b6c0f0600f80d2c53ee948`, whereas current Hub PR #79 head is `40b1bf692c1a5a08a417a620e4ac0e1693530988`. The exact compare reports divergence (8 commits unique to PR #81; 12 commits unique to PR #79). Keep the two candidate branches distinct until an explicit rebase/cherry-pick reconciliation is performed and exact-head CI is rerun.
 
 The old `Master_Brain/infra` PostgreSQL runtime is an alternate/historical implementation. It must not be dual-written or treated as a second canonical Brain store.
+\n\n## 2026-12-19 candidate-chain update\n\n```text\nActivi-AI/The-Brain (canonical Backend)\n  └── personal fork PR #1 → PR #2 → PR #6 (tombstone replay guard)\n        └── Master-Brain-MCP-Hub PR #82 (tombstone integration)\n              └── PR #83 (caller-stable operationId; retains PR #82 ancestry)\n\nChat-gpt PR #706\n  └── TenantRegistry consumes tenant-scoped historical Directory reservation proof\n```\n\nHub PR #83 head `d8408cb250e9f1476484b511534317df989e8ec9` compares to PR #82 head `197afd74f36d1236b74bf555375f8ab8629cae7c` as 13 commits ahead / 0 behind. Its real Hub↔Backend integration run `50413525322` and Hub CI run `50413525309` passed against the immutable Backend PR #6 SHA `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`. Candidate-only; all PRs remain unmerged.\n
