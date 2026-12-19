@@ -166,7 +166,7 @@ The fork security branch now also removes The-Brain's hard-coded default admin i
 Evidence:
 - Implementation commits: `26d140d9bb1ac633a5b1ec833197671d78e5c1c0` (resolver), `c041ae70143931ba80bd0ae6be5acaa1b5d3357c` (STDIO wiring), `8aae1132c6b591965f958468fa0a5eca13ad987c` (tests), `71f215a850db6d21f7143997cef6976832bf5caa` (typing correction).
 - CI on intermediate head `b2922f2...` exposed a TypeScript compile error: Node's `ProcessEnv` weak type did not structurally overlap with the explicit STDIO environment interface. The call site was corrected to pass the three named environment fields only.
-- Latest head at this update: `71f215a850db6d21f7143997cef6976832bf5caa`. CI run `50468162123` was queued; prior head's failure is not considered resolved until the latest head passes Node 22 and 24.
+- Latest head at this update: `99832da9350151de654ac4d32af2c5a5cac827fb`. CI run `50468262850` was queued. The test suite now additionally spawns the actual STDIO process in two scenarios: startup refusal without opt-in (exit 1, no protocol output) and successful MCP initialize handshake with explicit database-backed identity. Do not mark the branch verified until exact-head CI passes Node 22 and 24.
 - The paired Windows device became offline, so the latest STDIO patch has not been independently built/tested locally.
 
 This is still a fork-only proposal. Upstream `Activi-AI/The-Brain` remains unchanged and is not authorized for integration. The STDIO process remains a trusted local single-user boundary, not a remote authenticated transport.
