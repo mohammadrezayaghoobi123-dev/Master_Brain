@@ -1,3 +1,0 @@
-# Tasks
-
-- Bootstrap supervisor structure
