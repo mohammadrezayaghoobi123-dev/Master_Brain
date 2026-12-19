@@ -663,3 +663,29 @@ This is a fail-closed regression test only. The OAuth provider still has no conf
 4. Neither PR establishes the missing operational OIDC issuer, common principal registry, delegated-user authorization, or full composed integration across all project repositories.
 
 Disposition remains **PARTIALLY VERIFIED / NOT END-TO-END INTEGRATED / NOT PRODUCTION-READY**.
+
+
+## 14. Chat-gpt full-history secret scan remediation — 2026-12-19
+
+### 14.1 Exact historical finding adjudication
+
+Chat-gpt PR #758 (`security/gitleaks-exact-baseline-exceptions-20261219`) pins the 17 generic-api-key findings emitted by the full-history scan to exact commit, path, and complete source-line identities. Source inspection classified the values as public Git object/commit metadata, SHA-256 rule fingerprints, schema identifiers, or synthetic test/idempotency fixtures. No credential value is copied into this design record.
+
+One remaining finding at `95910c4e8fce4906359eda2593573464c79f88ea:cloud-engineering-connector/identity/tenant-directory-signer-assertion.js:222` was verified against source context: `claimKeys` is a local array-name selector for strict claim-schema validation, not secret material. It is now covered by one additional exact historical exception.
+
+### 14.2 Exact-head evidence
+
+- PR #758 head: `c47656cc99e6cd99f9b2eaaae1302dae73a49cbf`.
+- Gitleaks Allowlist Integrity run `50526773210`: success.
+- Full History Secret Scan run `50526773204`: success; PR diff and all-ref scans reported no leaks.
+- Merge-resolution scan: 248 merges observed, 247 eligible, 0 unsupported, 0 unscanned.
+- The orchestrator explicitly reports `NECESSITY_NOT_RUN: UNKNOWN`: the independent full-coordinate oracle and reviewed legacy allowlist-necessity matrix are not implemented. Therefore this is a clean scan under exact current policy, not proof that every historical exception is necessary.
+
+### 14.3 Security PR stack
+
+To make downstream CI consume the same reviewed baseline without duplicating or weakening it, the branches were rebased into a dependency chain:
+1. PR #758 — exact historical Gitleaks exceptions; base `main`.
+2. PR #757 — semver 7.8.6 dependency remediation; base PR #758 branch; exact head `66cab0feaf61a7635c79c05ed5f1fc1e36d97b97`. Connector CI run `50527046843` passed; Gitleaks Allowlist Integrity run `50527046836` passed; Full History scan `50527046896` was pending at record time.
+3. PR #756 — OAuth `/authorize` fail-closed regression test; base PR #757 branch; exact head `c74cc81fedbe28d6284a7da4ecc39a27ad7a4d05`. Connector CI `50527087865` and Full History scan `50527087765` were pending at record time.
+
+No PR was merged and no deployment or production mutation occurred.
