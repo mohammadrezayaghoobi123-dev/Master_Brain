@@ -375,3 +375,10 @@ The fork now executes the SQLite schema/index/trigger initialization inside one 
 - Repeat-initialization regression test commit: d52ef6b2fbb694f56eb90b73e910040e4224a811.
 - Current The-Brain PR #8 head: d52ef6b2fbb694f56eb90b73e910040e4224a811; CI run 50506204360 queued/in progress for Node 22 and 24 at this update. No exact-head pass is claimed.
 - This is additive schema initialization on the fork; no production DB was migrated or mutated.
+
+
+### 2.14 Exact-head CI verification completed
+
+The latest The-Brain fork PR #8 head, d52ef6b2fbb694f56eb90b73e910040e4224a811, completed CI run 50506204360 successfully on both Node 22 and Node 24. Both matrix jobs completed dependency installation and the combined TypeScript build + Node test command successfully. This exact head includes the real HTTP app integration suite, no-default-admin initialization, SQLite foreign-key enforcement, cross-tenant memory/audit triggers, explicit test fixtures, and atomic/repeatable schema initialization.
+
+This is fork CI evidence only. It does not prove upstream acceptance, trusted JWT issuer/key custody, per-project membership, deployed runtime health, existing-database anomaly remediation, or production readiness. No merge or deployment occurred.
