@@ -348,3 +348,14 @@ After the initial candidate exposed an undefined validator constant (`SHA256`), 
 - Post-deploy staging smoke: SKIPPED; no deployment.
 
 The candidate remains Draft/unmerged. C-05's disconnected historical reservation proof reader is now consumed and validated in the candidate, subject to final secret-scan completion. This only verifies admission provenance and does not close terminal ACK, independent Terminal Attestation, or signed Ledger Terminal Receipt gaps.
+### Full-history baseline findings — exact historical exceptions added
+
+At Chat-gpt PR #706 predecessor head `7c20d79a8c7e2a3de3c1a195709bcd2ac6c30e95`, Full History Secret Scan run `50413843015` reached complete commit/ref coverage (10,357 commits; 242 two-parent merge resolutions covered, 241 eligible, zero unsupported/unscanned) but failed its baseline scan on four historical `generic-api-key` findings.
+
+Read-only triage of all four exact coordinates established:
+- `docs/security/2026-12-18-worker-access-oidc-integration-execution-ledger.md:155` at commit `1614dc26851bcf39385309d4883f990a44d75fcd` contains a 40-character Git commit identifier. GitHub `fetch_commit` verified it is a real commit titled `feat(identity): route Worker Actor OAuth and preserve service principal`.
+- Three occurrences at line 315 of `security/tests/test_full_history_scan_orchestration.py` in commits `a0eacc025682d4f5dc174a8f1344e3bb67974d23`, `8d00c96d0817be5aa6437be9cf10cc05c7314575`, and `fb79e2eb4ca471356b41a4e605149bc906b7d47f` contain the public Gitleaks `generic-api-key` regex SHA-256 fingerprint `749502...dbf7fa` in a test assertion. This is the same public detector fingerprint independently reproduced in the earlier exact-rule self-match triage; it is not a service credential.
+
+Four allowlists were added in Chat-gpt PR #706 current head `e65ecf5560aa79889631bde30cc711e2bcab49c1`, each constrained to exactly one commit, file path, full-line expression, and `generic-api-key` rule. The validator's expected inventory is now 49 total allowlists / 32 exact historical line exceptions. No global rule disablement, path-wide exception, or commit-range suppression was added.
+
+Exact-head Gitleaks Allowlist Integrity run `50414828152`: SUCCESS, including policy validation. Exact-head Cloud Engineering Connector CI run `50414828179` and Full History Secret Scan run `50414828112` were still running at the last check. Therefore the exact historical exceptions are policy-validated, but a clean full-history scan is not yet established.
