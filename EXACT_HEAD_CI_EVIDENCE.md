@@ -52,3 +52,13 @@ PR #84 is stacked on PR #83 and its current PR diff against `main` includes the 
 | Master-Brain-MCP-Hub PR #87 | same | Master Brain MCP Hub CI `50519718980` | PENDING | GitHub reports the workflow pending and has not returned job records. Do not infer full CI success. |
 
 The Hub identity-binding tests deliberately fail closed for a non-empty legacy SQLite Dedup database without a previously persisted identity. Production and the explicit real-Backend integration job require identity binding. Isolated SQLite locking unit tests do not require a live Backend identity. The Hub full CI result on the latest exact head remains outstanding.
+
+
+## 2026-12-19 latest Hub PR #87 revalidation
+
+| Repository / PR | Exact candidate SHA | Workflow / run ID | Result | Evidence / limitation |
+|---|---|---|---|---|
+| Master-Brain-MCP-Hub PR #87 | `ccd10ed9db121e517d30d4dfcf21521765961ef2` | Hub to canonical The-Brain integration `50520022898` | PASS | Real authenticated Backend identity lookup, forged identity-header resistance, identity-bound SQLite Dedup, AutoMemory response-loss/restart reconciliation, and tombstone behavior passed against immutable Backend code commit `d4c20be7fa9410ff08071f09d9e2856301e4bead`. |
+| Master-Brain-MCP-Hub PR #87 | same | Master Brain MCP Hub CI `50520022949` | PENDING | Workflow has no job records yet; type/unit/build/audit suite is not established on this exact head. |
+
+Latest PR #87 also closes an operator-path bypass: the local Dedup admin CLI refuses production access while it cannot verify and bind the authenticated Backend scope. The previous PR #87 head `68703ad4d025f971ab4b8fc972d35490c7653da2` is superseded for exact-head evidence.
