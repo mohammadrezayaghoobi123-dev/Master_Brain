@@ -124,6 +124,22 @@ jobs:
           token: ${{ secrets.CROSS_REPO_READ_TOKEN }}
           path: master-brain/.cross-repo/security-engine
           persist-credentials: false
+      - name: Checkout pinned Replay Registry Worker
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Chat-gpt
+          ref: 576e752ebb132384cdc75c1c7ecfabd707821c07
+          path: master-brain/.cross-repo/replay-registry-worker
+          persist-credentials: false
+
+      - name: Checkout pinned Replay Registry consumer
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/master-brain-security-engine
+          ref: fac3bf72401e91982f4b11b40f72f498830dfcfd
+          token: ${{ secrets.CROSS_REPO_READ_TOKEN }}
+          path: master-brain/.cross-repo/replay-registry-consumer
+          persist-credentials: false
 
       - name: Checkout pinned Backend TBFW source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
