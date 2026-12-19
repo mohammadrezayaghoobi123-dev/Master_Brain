@@ -402,3 +402,21 @@ Evidence blobs on inspected main snapshots:
 - Master_Brain infra/src/auth.js: c0ebe53e86a45e0479a37bc375878becb7d1d6d9.
 
 **Decision:** do not wire The-Brain JWT validation to MCP_AUTH_TOKEN, do not treat the shared service principal as a human identity, and do not invent a token issuer or copy secrets across services. A trusted OIDC authorization flow, issuer/key lifecycle, principal mapping, and revocation semantics must be implemented and independently verified before cross-service end-user authentication is claimed.
+
+
+### 2.16 Per-project authorization gap confirmed on the The-Brain fork
+
+Exact source snapshot reviewed: The-Brain fork PR #8 head `d52ef6b2fbb694f56eb90b73e910040e4224a811`. Exact-head workflow run `50506206757` completed successfully on Node 22 and Node 24, including dependency installation and the TypeScript build + test step.
+
+The source review of `src/auth.ts`, `src/db.ts`, `src/tools.ts`, and `test/http-app.integration.test.mjs` confirms:
+
+- Authentication checks that the requested project exists and belongs to the authenticated user's organization.
+- No `project_memberships` table or equivalent membership lookup exists.
+- The HTTP integration fixture authenticates a regular user against a same-organization project without a membership record; access succeeds.
+- Project creation inserts the project but does not record creator membership.
+
+**Security interpretation:** organization ownership is enforced, but project-level least privilege is not. A user in an organization can access any project in that organization when a valid token names that project. This is not a cross-organization tenant escape; it is a missing authorization dimension.
+
+**Required next atomic change (not implemented by this design update):** add explicit project membership with fail-closed lookup, trusted provisioning and revocation, project-creation membership semantics, and hostile tests for unassigned same-organization users, revoked users, membership changes, and concurrent revocation. Do not infer membership from JWT claims or automatically enroll all organization users. Existing rows must not receive implicit memberships without an approved backfill policy.
+
+This remains fork-only CI evidence. Upstream acceptance, a trusted JWT issuer/key lifecycle, deployment, and production readiness remain unproven.
