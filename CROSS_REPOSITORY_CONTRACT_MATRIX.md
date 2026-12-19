@@ -109,3 +109,8 @@ The end-to-end candidates remain Draft and unmerged. Cross-repository caller inv
 ### Contract governance gate
 
 The protected Hub `CONTRACTS/api_contract.md` still does not declare `GET /api/brain/identity` or `POST /api/brain/operations/resolve`. Its header requires the exact approval phrase `ÄNDERUNG ERLAUBT: ...` before contract changes. This addendum records implementation evidence only; it does not amend or override the protected API contract. Hub PR #87 remains Draft until that gate is explicitly satisfied and latest exact-head Hub CI passes.
+
+
+### Latest exact-head update — Hub tenant-boundary candidate
+
+Hub PR #87 latest head is `ccd10ed9db121e517d30d4dfcf21521765961ef2`. Its exact-pair real Backend integration run `50520022898` passed against immutable Backend code commit `d4c20be7fa9410ff08071f09d9e2856301e4bead`. The operator-only Dedup CLI now refuses production access without authenticated identity binding, preventing an offline admin command from bypassing the runtime scope guard. The full Hub CI run `50520022949` remains PENDING; do not treat integration PASS as full CI PASS. The protected API contract approval gate remains unresolved.
