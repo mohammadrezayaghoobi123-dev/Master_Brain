@@ -114,6 +114,24 @@ The package script `test` currently prints `No tests yet` and exits successfully
 
 No evidence was found in the inspected MCP Hub tree that it calls `The-Brain`. Its status as active, deprecated, experimental, or data-bearing in any environment remains UNKNOWN. Do not merge this store into the Postgres migration scope until its runtime usage, data ownership, and security boundary are independently established.
 
+### 2.6 Deployment and integration status: UNKNOWN, with repository-level evidence limits
+
+The complete accessible repository inventory for the inspected GitHub account returned eight repositories: `Chat-gpt`, `Master-Brain-MCP-Hub`, `Master_Brain`, `gitleaks-controller-lab`, `master-brain-security-engine`, `The-Brain`, `openclaw`, and `verbose-funicular`. OpenClaw was intentionally excluded from this project audit. The private `verbose-funicular` repository's listed default branch could not be resolved to a Git tree in this inspection; its contents remain uninspected.
+
+Repository-level evidence for `The-Brain`:
+
+- Its README describes a local MCP STDIO server for Claude Desktop and Claude Code, and a separate HTTP API for dashboard/API use.
+- Its README also describes an OpenAI Function Calling/Codex path that executes tools against the HTTP API, but the inspected repository tree does not contain the referenced `openai-tools.json` file. That integration instruction is therefore incomplete in the current snapshot.
+- Its package scripts expose `start` (HTTP) and `start:stdio` (local MCP STDIO); there are no tracked Docker, Compose, Kubernetes, Wrangler, Render, Railway, or GitHub Actions deployment manifests in the inspected `The-Brain` tree.
+- The HTTP source calls `app.listen(PORT)` without an explicit host, so the actual bind address is not restricted to loopback by code, despite README's example URL using `127.0.0.1`.
+- `.env.example` advertises `JWT_SECRET` and `ALLOW_ORIGINS`, but the inspected HTTP/context source does not consume either variable; CORS is enabled with default `cors()`.
+- The local MCP STDIO process hardcodes a default admin context and directly opens its own SQLite database. This may be an intentional single-user local mode, but it is not evidence of trusted multi-tenant identity or a secure shared service.
+- The package `test` command is a successful no-op (`echo "No tests yet" && exit 0`); a green status from this script cannot validate authorization, tenant isolation, or data integrity.
+
+No tracked deployment manifest was found in the `The-Brain` repository snapshot, and no integration caller was established in the inspected MCP Hub or Master_Brain configuration files. This is not proof the service is not running elsewhere: untracked local configs, external hosts, manually launched processes, private repositories not listed by this account, and out-of-band callers remain outside this evidence boundary.
+
+**Disposition:** `The-Brain` is a repository-confirmed local/HTTP/MCP implementation, but its deployed status, actual users, data volume, network exposure, and external consumers remain UNKNOWN. It must not be treated as an active production memory authority, or silently merged into the canonical store, until runtime ownership and data inventory are verified.
+
 ## 3. Non-negotiable invariants
 
 1. **No source deletion:** legacy rows and legacy idempotency receipts remain untouched throughout backfill and verification.
@@ -216,7 +234,7 @@ Do not infer that `policy` means `decision`, `code` means `pattern`, or `task` m
 ## 7. Immediate blockers / unknowns
 
 - The inspected snapshot does not establish which schema migrations are actually applied in each deployed environment; `infra/init.sql` alone is not deployment evidence.
-- The complete caller inventory across all repositories and environments is not yet established; the separate SQLite-backed `The-Brain` service is a third storage island whose live usage and data ownership remain UNKNOWN.
+- The complete caller inventory across all repositories and environments is not yet established; the separate SQLite-backed `The-Brain` service is a third storage island whose live usage and data ownership remain UNKNOWN. The account's private `verbose-funicular` tree could not be inspected, and out-of-band deployments/callers remain outside repository evidence.
 - No canonical representation for legacy `refs`, `updated_at`, unsupported types, or oversized content is approved.
 - No source-mapping ledger or resumable backfill worker is evidenced in the inspected files.
 - No production row counts, data-quality profile, backup/restore test, or rollback drill is evidenced here.
