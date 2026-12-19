@@ -420,3 +420,31 @@ The source review of `src/auth.ts`, `src/db.ts`, `src/tools.ts`, and `test/http-
 **Required next atomic change (not implemented by this design update):** add explicit project membership with fail-closed lookup, trusted provisioning and revocation, project-creation membership semantics, and hostile tests for unassigned same-organization users, revoked users, membership changes, and concurrent revocation. Do not infer membership from JWT claims or automatically enroll all organization users. Existing rows must not receive implicit memberships without an approved backfill policy.
 
 This remains fork-only CI evidence. Upstream acceptance, a trusted JWT issuer/key lifecycle, deployment, and production readiness remain unproven.
+
+
+### 2.17 Updated The-Brain fork security status — per-project membership and revocation enforcement
+
+This section supersedes the earlier missing-membership finding in §2.16 for the **account-owned fork branch only**. It does not change the upstream repository or authorize integration.
+
+Current fork PR: https://github.com/mohammadrezayaghoobi123-dev/The-Brain/pull/8  
+Current branch: `security/http-auth-tenant-boundary-20261219`  
+Current PR head at this update: `abab7cb672df6d5f6537906bbd0d8fe586bfc049`.
+
+The fork now contains:
+- Explicit SQLite `project_memberships` rows with active/revoked state, foreign keys, consistency checks, active lookup index, and database triggers that reject cross-organization membership ownership.
+- Fail-closed project membership checks for HTTP and STDIO; project creation and creator membership are atomic.
+- Admin-only membership grant/revoke operations shared by HTTP and STDIO. Membership mutation and its audit event are one SQLite transaction; the last active project administrator cannot be revoked.
+- No implicit membership backfill for existing users. Populated deployments require a trusted, reviewed provisioning/backfill procedure.
+- STDIO now re-resolves user, role, organization, project, and active membership from SQLite before every `tools/call`. A long-running process cannot continue using a stale membership after revocation.
+
+Verification:
+- Code-bearing head `64d0826dbdeb3f4d560a4042ae918794ed7213a4` passed both Node 22 and Node 24 CI matrices (runs `50512348571` and `50512346816`). The Node 22 log records 26 tests, 26 passed, 0 failed, including a spawned-process integration test that revokes membership while STDIO remains running and proves the next write is rejected.
+- Current head `abab7cb672df6d5f6537906bbd0d8fe586bfc049` contains a documentation correction describing per-call revalidation. Its exact-head CI runs `50512538549` (pull_request) and `50512536376` (push) were queued/in progress when this section was authored; no current-head pass is claimed until both Node versions complete.
+
+Remaining blockers are unchanged in principle:
+- The fork is not upstream `Activi-AI/The-Brain`; upstream remains unmodified and connected GitHub access is read-only.
+- No trusted OIDC/JWT issuer, signing-key custody/rotation/JWKS, or complete revocation strategy has been proven across Master Brain repositories.
+- Existing populated installations still need a reviewed membership provisioning/backfill process.
+- No deployment, live migration, data mutation, or production-readiness evidence exists.
+
+**Integration disposition:** the fork's repository-level authorization gaps identified in §2.5 and §2.16 have been materially repaired and CI-tested at the code-bearing head, but The-Brain remains `NOT APPROVED FOR INTEGRATION` until upstream authority, trusted identity issuance, provisioning, deployment inventory, and cross-repository contract tests are resolved.
