@@ -475,3 +475,33 @@ The The-Brain fork PR #8 advanced to code-test head `f79b09d3c1cd853456b55321d52
 Exact-current-head pull_request workflow run `50512927441` passed Node 22 and Node 24. Both logs contain the expanded spawned-process test and report 26 tests, 26 passed, 0 failed. Push run `50512925666` had Node 22 passed and Node 24 still in progress at the time of this document update.
 
 This verifies role downgrade and membership revocation take effect for an already-running STDIO process on the next tool call. It does not establish trusted identity issuance, upstream acceptance, database provisioning/backfill, or production readiness. The fork PR remains unmerged and un-deployed.
+
+
+## 10. Cross-repository integration readiness snapshot — 2026-12-19
+
+This is an evidence-bounded snapshot of the active PR workstreams. “CI green” means the listed PR head passed its own configured checks; it does not mean the complete multi-repository system has passed an end-to-end integration test.
+
+| Workstream | Exact head / base | Evidence | Current disposition |
+|---|---|---|---|
+| Master_Brain Backend contract PR #59 | Head `61a368c57b98c6771f5e7534e98eeee711de6c7e`; base main `489d086d38f46165084c7b6c5bf918be83f9fa0a` | PR Quality Checks, Quality Gate, Org Policy, and Runtime Build/Contract CI runs `50416351234`, `50416351064`, `50416351198`, `50416351335` all passed. Docs-only contract alignment; no runtime/schema change. | Open Draft; not merged. |
+| Master_Brain memory reconciliation PR #60 | Head `2fcae8d95973c83f4d12255afff4a91bc04490f0`; base main `489d086d38f46165084c7b6c5bf918be83f9fa0a` | Exact-head PR Quality Checks `50513139636`, Quality Gate `50513139294`, Runtime Build/Contract CI `50513139325`, and Org Policy `50513139369` passed. Runtime job reports 34 tests, 34 passed, 0 failed. Docs-only design/evidence update. | Open Draft; migration explicitly not ready. |
+| MCP Hub integration PR #85 | Head `cd8d29d773c4eb64d89bb97be05505c2b1187b28`; base MCP Hub main `07c0a5c392a50fbd1b4adde93be033f406e76243` | Hub CI `50416445127` and real Hub-to-Backend integration `50416445123` passed. The integration job ran a real Hub client against a disposable PostgreSQL 16.16 Backend process and passed one integration test. It pins Backend main SHA `489d086d38f46165084c7b6c5bf918be83f9fa0a`. | Open Draft; proves compatibility with Backend main snapshot only, not a simultaneous multi-PR stack. |
+| Chat-gpt validation/idempotency PR #746 | Head `2549e91e2ca7bdc53fcfe9475d0f7e9a2da8541b`; base is unmerged PR #730 head `7bff1189a01b38b8b5a56b2881d8d261f3f1db9a` | Cloud Engineering Connector CI `50454216825` and Full History Secret Scan `50454216838` passed. Staging post-deploy smoke was skipped. Adds durable validation-receipt idempotency storage and blocks generic worker transition to READY without receipt consumption. | Open Draft; stacked on unmerged PR #730; no staging/runtime deployment proof. |
+| Security Engine PR #36 | Head `e282e706411643f56f7a2f19bfbc1bdbf7df42ec`; base main `1a4efaf72683c1b3309030e663d79cf22d50a1e8` | README-only bootstrap clarification; no CI workflow run found for the inspected head. No scanner runtime, immutable target intake, signing, evidence verifier, or cross-repo acceptance suite demonstrated. | Open Draft; not an operational Security Engine. |
+| The-Brain fork security PR #8 | Head `f79b09d3c1cd853456b55321d5202ec62532a564`; fork main base `a7717602ed448d9e121f271434df0a1c1fa087bb` | PR CI `50512927441` and push CI `50512925666` passed Node 22 and 24. Both logs report 26/26 tests passing, including spawned-process live role downgrade and membership revocation. | Open Draft; fork-only. Upstream `Activi-AI/The-Brain` remains unchanged and is not approved for integration. |
+
+### 10.1 Cross-workstream facts that block a “fully integrated” claim
+
+1. **No shared end-user identity issuer is proven.** Backend currently uses a static API token; the Chat-gpt MCP worker uses a shared service principal; its OAuth authorization route is not configured for interactive sign-in; The-Brain validates locally configured HS256 JWTs. Do not equate these identities or copy service secrets between systems.
+2. **The Hub integration is not a PR-stack integration.** Its CI pins Backend main SHA `489d086...`, not a dynamically composed stack of Backend PR #59 and MCP Hub PR #85. PR #59 is docs-only, but the distinction still matters for evidence.
+3. **Chat-gpt PR #746 is stacked.** Its base is PR #730's head, which is still unmerged. A green PR #746 run does not mean the entire Chat-gpt branch is ready for production.
+4. **Security Engine is not operationally present.** PR #36 only clarifies bootstrap documentation. A README and a green unrelated repository CI cannot substitute for scanner, signer, evidence-verification, and independent gate runtime proof.
+5. **The-Brain remains fork-only.** Its security improvements have code and CI evidence in the user's fork, but upstream is unchanged. Trusted identity issuance and populated-database membership provisioning are still external blockers.
+6. **No complete end-to-end test spans all repositories.** There is no single CI run that composes Backend, MCP Hub, Chat-gpt, Security Engine, The-Brain, and all their exact PR heads against a shared identity/artifact contract.
+7. **Repository inventory is incomplete at the operational boundary.** The private `verbose-funicular` tree could not be resolved in the earlier inspection; out-of-band deployments, external consumers, and untracked configuration remain unknown.
+
+### 10.2 Integration disposition
+
+**System status: PARTIALLY VERIFIED / NOT END-TO-END INTEGRATED / NOT PRODUCTION-READY.**
+
+The current PRs contain meaningful local improvements, but the evidence does not justify merging the stack, declaring a unified memory authority, claiming a shared security identity, or claiming Production readiness. Keep all PRs isolated until the cross-repo identity contract, artifact/evidence store, Security Engine runtime, upstream The-Brain authority, and exact-head stack integration tests are established. No merge, deployment, production migration, or main-branch mutation is authorized by this snapshot.
