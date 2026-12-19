@@ -689,3 +689,14 @@ To make downstream CI consume the same reviewed baseline without duplicating or 
 3. PR #756 — OAuth `/authorize` fail-closed regression test; base PR #757 branch; exact head `c74cc81fedbe28d6284a7da4ecc39a27ad7a4d05`. Connector CI `50527087865` and Full History scan `50527087765` were pending at record time.
 
 No PR was merged and no deployment or production mutation occurred.
+
+
+### 14.4 Downstream stack exact-head verification
+
+After the rebase, both downstream PRs now pass their full-history scans against the same Gitleaks baseline:
+- PR #757 head `66cab0feaf61a7635c79c05ed5f1fc1e36d97b97`: Connector CI `50527046843` passed (220 Node tests, 191 Vitest tests, Wrangler dry-runs); Full History Secret Scan `50527046896` passed with no leaks.
+- PR #756 head `c74cc81fedbe28d6284a7da4ecc39a27ad7a4d05`: Connector CI `50527087865` passed (221 Node tests, 191 Vitest tests, zero npm audit vulnerabilities, Wrangler dry-runs); Full History Secret Scan `50527087765` passed with no leaks.
+- PR #756's diff against PR #757 is verified to contain exactly one file: the OAuth fail-closed regression test.
+- For both scans, merge-resolution coverage was 248 observed / 247 eligible / 0 unsupported / 0 unscanned. Both retain `NECESSITY_NOT_RUN: UNKNOWN`.
+
+These results validate the stacked CI composition of the Gitleaks baseline, semver patch, and OAuth regression test in Chat-gpt. They do not prove the entire Master Brain multi-repository system is composed or deployed.
