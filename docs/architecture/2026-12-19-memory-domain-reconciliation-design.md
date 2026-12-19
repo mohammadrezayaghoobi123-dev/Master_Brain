@@ -137,14 +137,14 @@ No tracked deployment manifest was found in the `The-Brain` repository snapshot,
 A focused security repair was implemented in the account-owned fork `mohammadrezayaghoobi123-dev/The-Brain`, branch `security/http-auth-tenant-boundary-20261219`, Draft PR #8:
 
 - PR: https://github.com/mohammadrezayaghoobi123-dev/The-Brain/pull/8
-- Current head inspected: `9186bc2f5cd959042dc4f7f35d91808a635b1659`
+- Current head inspected: `89ce50df92490fe20b8281ed57b0a2791410ab1e`
 - The HTTP API now requires signed HS256 bearer tokens, validates issuer/audience/expiry/issued-at and a bounded lifetime, resolves user/org/role from SQLite, and enforces same-organization project ownership.
 - HTTP binds to loopback only; non-loopback host configuration fails closed.
 - CORS is restricted to exact allowlisted origins without credentials.
 - The previous no-op test script is replaced with TypeScript build + Node test execution; CI covers Node 22 and 24.
 
 Verification boundary at the time of this document update:
-- Local Windows checkout: TypeScript build and four auth/tenant-boundary tests passed. Dependency install was performed with native install scripts disabled, so the native SQLite binding was not built locally.
+- Local Windows checkout: TypeScript build and six auth/tenant-boundary tests passed, including HTTP middleware rejection of forged identity headers and cross-organization project claims. Dependency install was performed with native install scripts disabled, so the native SQLite binding was not built locally.
 - GitHub Actions for the exact head `9186bc2...`: Node 22 job passed; Node 24 job was still in progress. Do not mark the matrix green until the latter concludes successfully.
 - These tests establish JWT policy and tenant-context behavior, not end-to-end HTTP runtime or production readiness.
 
