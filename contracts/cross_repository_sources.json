@@ -370,6 +370,123 @@
           ]
         }
       ]
+    },
+    {
+      "id": "replay_registry_worker",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "576e752ebb132384cdc75c1c7ecfabd707821c07",
+      "checkout_dir": "replay-registry-worker",
+      "files": [
+        {
+          "path": "cloud-agent/src/replay-registry.js",
+          "git_blob_sha": "e1bb17400a2816144cc1db6d1b3e0005aeb4d721",
+          "required_text": [
+            "class ReplayRegistry",
+            "replay_audit_summary",
+            "transactionSync",
+            "IDENTITY_CONFLICT"
+          ]
+        },
+        {
+          "path": "cloud-agent/src/worker.js",
+          "git_blob_sha": "8aa4c73cfa56d6df00ebf8655e1bf3292550a025",
+          "required_text": [
+            "internal/replay-registry/consume",
+            "REPLAY_REGISTRY_AUTH_TOKEN",
+            "replayRegistryObjectName"
+          ]
+        },
+        {
+          "path": "cloud-agent/test/replay-registry.runtime.test.js",
+          "git_blob_sha": "c04981cd9ec50b39190aceeb38d46906e12c3b8c",
+          "required_text": [
+            "compacts 1000 replay and 1000 conflict attempts into one summary row",
+            "expect(summaries[0].replay_count).toBe(1000)",
+            "expect(summaries[0].conflict_count).toBe(1000)"
+          ]
+        },
+        {
+          "path": "cloud-agent/wrangler.toml",
+          "git_blob_sha": "b38fc1a78cb48cce027ad3ce6713826fd3cc5faf",
+          "required_text": [
+            "name = \"REPLAY_REGISTRY\"",
+            "class_name = \"ReplayRegistry\"",
+            "tag = \"v3\""
+          ]
+        },
+        {
+          "path": "cloud-agent/docs/replay-registry.md",
+          "git_blob_sha": "0b2d9704f0707a538ad9b19555bfc2a8990fe28d",
+          "required_text": [
+            "POST /internal/replay-registry/consume",
+            "replay_audit_summary",
+            "anti_replay_status=NOT_IMPLEMENTED",
+            "No Cloudflare deployment"
+          ]
+        },
+        {
+          "path": ".github/workflows/cloud-agent-ci.yml",
+          "git_blob_sha": "b587189faa920a62b2c79635acc4f283208230de",
+          "required_text": [
+            "npm audit --audit-level=moderate",
+            "npm test",
+            "./node_modules/.bin/wrangler deploy --dry-run --config wrangler.toml"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "replay_registry_consumer",
+      "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
+      "commit": "fac3bf72401e91982f4b11b40f72f498830dfcfd",
+      "checkout_dir": "replay-registry-consumer",
+      "files": [
+        {
+          "path": "tools/consume_replay_registry.py",
+          "git_blob_sha": "558790f57853c5dd9e8c6fc62cd4a8c696db7ed0",
+          "required_text": [
+            "ENDPOINT_PATH = \"/internal/replay-registry/consume\"",
+            "status == 201 and result.get(\"status\") == \"CONSUMED\"",
+            "REPLAY_REGISTRY_AUTH_TOKEN"
+          ]
+        },
+        {
+          "path": "tests/test_consume_replay_registry.py",
+          "git_blob_sha": "113e1d726f2578dd3d837ee632c617f32cb6c4a3",
+          "required_text": [
+            "test_redirect_is_not_followed",
+            "test_oversized_response_fails_closed",
+            "test_http_exception_while_reading_error_body_fails_closed"
+          ]
+        },
+        {
+          "path": ".github/workflows/trusted-candidate-source-fetch.yml",
+          "git_blob_sha": "a1bc0490da1d568636b56826fd75f6214c001ba4",
+          "required_text": [
+            "REPLAY_REGISTRY_URL: ${{ vars.REPLAY_REGISTRY_URL }}",
+            "REPLAY_REGISTRY_AUTH_TOKEN: ${{ secrets.REPLAY_REGISTRY_AUTH_TOKEN }}",
+            "python -m tools.consume_replay_registry"
+          ]
+        },
+        {
+          "path": ".github/workflows/python-unit-tests.yml",
+          "git_blob_sha": "bcfde197a74b138e3ed3fe79a5581e09efbcb292",
+          "required_text": [
+            "python -m compileall -q tools tests",
+            "python -m unittest discover -s tests -v",
+            "Python Unit Tests"
+          ]
+        },
+        {
+          "path": "tests/test_trusted_workflow_contract.py",
+          "git_blob_sha": "73aff79eda5be143adbc4b5886f05d5b24d7f8ba",
+          "required_text": [
+            "REPLAY_REGISTRY_AUTH_TOKEN",
+            "self.assertNotIn",
+            "self.assertEqual(self.text.count"
+          ]
+        }
+      ]
     }
   ],
   "equivalence_groups": [
