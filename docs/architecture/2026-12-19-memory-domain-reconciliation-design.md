@@ -1,0 +1,328 @@
+# Memory Domain Reconciliation — Evidence-First Design
+
+**Status:** DESIGN ONLY — no migration or runtime change is authorized by this document  
+**Date:** 2026-12-19  
+**Base:** `489d086d38f46165084c7b6c5bf918be83f9fa0a`  
+**Scope:** reconcile the legacy `memory` API/store with canonical `brain_entries` without data loss or an unsafe cutover.
+
+## 1. Executive finding
+
+The Master_Brain Backend exposes two distinct PostgreSQL persistence domains. In addition, the inspected project repositories contain a third, separate SQLite-backed memory service in `The-Brain`:
+
+- Legacy API: `/memory/*`, table `memory`, idempotency table `memory_idempotency`.
+- Canonical API: `/api/brain/*`, table `brain_entries`, idempotency table `brain_entry_idempotency`.
+
+They are not one store. The current schema and routes do not implement cross-domain replication, shared identity, deduplication, unified reads, deletion propagation, or reconciliation. The MCP Hub's `BrainClient` uses only the canonical `/api/brain/*` API; it does not bridge legacy rows.
+
+This is a material integration boundary, not a cosmetic naming difference.
+
+## 2. Evidence observed on the inspected default-branch snapshot
+
+Inspected files and immutable blob identifiers:
+
+| File | Blob SHA |
+|---|---|
+| `infra/src/index.js` | `98e2dbcd320a5280904988041971eac77b6a6a5e` |
+| `infra/init.sql` | `8aeb9cc9ff6828e42633b4afbfe73cbe3434be85` |
+| `src/brain/client.ts` (MCP Hub) | `847199aa1f0c623749227e5ecb1c4b2132e5d6f2` |
+| `src/types/index.ts` (MCP Hub) | `dcd83a4526a37f081abe235dacd2ec8076f92338` |
+
+### 2.1 Storage and identity mismatch
+
+- Legacy `memory.id` is `SERIAL` (integer); canonical `brain_entries.id` is UUID.
+- Legacy rows contain `type`, `content`, `tags`, `refs`, `created_at`, `updated_at`.
+- Canonical rows contain `type`, `content`, optional `summary`, `tags`, JSONB `source`, JSONB `metadata`, and `created_at`. There is no canonical `updated_at` field.
+- Canonical responses expose UUID `id` and ISO timestamp; legacy responses expose the integer id and database row fields.
+- Never cast or reuse a legacy integer as a canonical UUID. Preserve the source identity as a typed provenance tuple, e.g. `{system:"legacy-memory", id:"123"}`, in a dedicated mapping record or immutable metadata.
+
+### 2.2 Contract mismatch
+
+- Legacy accepts types: `policy`, `decision`, `learning`, `code`, `error`, `fix`, `note`, `task`.
+- Canonical accepts: `decision`, `fix`, `learning`, `pattern`, `preference`, `config`, `error`, `context`, `conversation`.
+- There is no safe one-to-one mapping for `policy`, `code`, `note`, or `task` in the canonical enum. Any mapping must be explicitly approved and semantically justified; do not silently relabel them.
+- Legacy content allows up to 50,000 characters; canonical content allows at most 10,000. Oversized records must be quarantined or explicitly transformed with a lossless, reviewable strategy. Truncation is forbidden.
+- Legacy tags allow zero through 20 strings, each up to 255 characters; canonical requires 1–10 non-empty tags. Empty or excess tags require explicit deterministic remediation or quarantine.
+- Legacy `refs` is an array of strings. Canonical has no `refs` field; it can only be preserved in metadata or a separate relation without changing meaning.
+- Legacy has no structured `source` object. Canonical requires `source.tool` from a fixed allowlist. Migration provenance must not be misrepresented as original authorship.
+- Legacy `updated_at` has no direct canonical column. It must be preserved separately if it has semantic value.
+
+### 2.3 Idempotency mismatch
+
+- Both APIs have separate receipt tables and separate key namespaces.
+- Legacy request hash is SHA-256 over ordinary `JSON.stringify({type, content, tags, refs})`.
+- Canonical request hash is SHA-256 over a versioned prefix plus canonicalized JSON request content.
+- A legacy idempotency key cannot be copied into the canonical receipt table as proof that the canonical write already happened. Existing legacy receipts must remain intact during any migration.
+- Content-based deduplication is unsafe: two intentionally separate memories may have identical content. The migration identity must be the legacy source tuple, not a content hash.
+- Legacy append without an `Idempotency-Key` is non-idempotent. Canonical POST also permits omission of the optional key. A migration worker must always supply a deterministic, namespaced key.
+
+### 2.4 Migration history and executable isolation proof
+
+The Backend's actual migration files are:
+
+- `infra/migrations/001_idempotency.sql` — creates the legacy `memory_idempotency` table.
+- `infra/migrations/002_brain_entries_contract.sql` — creates canonical `brain_entries` and `brain_entry_idempotency`, and explicitly leaves legacy rows/routes unchanged.
+
+The Backend integration test `infra/test/runtime.integration.test.js` contains an explicit regression test named “legacy Memory and canonical Brain use independent idempotency namespaces and isolated stores”. It deliberately uses the same key in both APIs and proves:
+- both APIs independently create one row and one receipt;
+- replay and conflicting-payload behavior are independently enforced;
+- legacy recent results do not contain canonical rows, and canonical recent results do not contain legacy rows.
+
+This is direct executable evidence of the isolation boundary, stronger than inferring it from table names alone.
+
+The inspected MCP Hub caller surface is also canonical-only:
+- `src/tools/save.ts` → `BrainClient.save()`;
+- `src/tools/observe.ts` → Auto-Memory → `BrainClient.save()`;
+- `src/tools/recent.ts`, `src/tools/search.ts`, and `src/tools/stats.ts` → canonical BrainClient read methods.
+No legacy `/memory/*` caller was found in the inspected MCP Hub tree. This is a bounded repository inspection, not proof that no other external caller exists.
+
+The inspected Backend exposes no legacy `DELETE /memory/...` route. The canonical BrainEntry API does expose `DELETE /api/brain/entries/:id`. This asymmetry must be included in any future deletion/retention policy; it is not evidence that no out-of-band database writer or deletion process exists.
+
+
+- Both APIs have separate receipt tables and separate key namespaces.
+- Legacy request hash is SHA-256 over ordinary `JSON.stringify({type, content, tags, refs})`.
+- Canonical request hash is SHA-256 over a versioned prefix plus canonicalized JSON request content.
+- A legacy idempotency key cannot be copied into the canonical receipt table as proof that the canonical write already happened. Existing legacy receipts must remain intact during any migration.
+- Content-based deduplication is unsafe: two intentionally separate memories may have identical content. The migration identity must be the legacy source tuple, not a content hash.
+- Legacy append without an `Idempotency-Key` is non-idempotent. Canonical POST also permits omission of the optional key. A migration worker must always supply a deterministic, namespaced key.
+
+### 2.5 Third memory island discovered: `The-Brain`
+
+A broader repository-tree inspection found that `mohammadrezayaghoobi123-dev/The-Brain` is not merely a README placeholder. Its inspected `main` contains an HTTP server, MCP stdio server, tool implementations, and a SQLite schema.
+
+Evidence from the inspected `The-Brain` snapshot:
+
+| File | Blob SHA |
+|---|---|
+| `src/db.ts` | `ed7d374a235efc9eb7a70c7ad6563badafeb569d` |
+| `src/tools.ts` | `848efc2ca030ec71fb03750c6787e034c53e8fba` |
+| `src/context.ts` | `1e9d693ef2910a4ab34f1547de3a7f97382a1505` |
+| `src/http.ts` | `960d0df83a9493d5242abd66b94fc1db61764647` |
+| `package.json` | `37d166de82cde19ff876d2a1a2eeba29ffef6aa1` |
+
+Observed characteristics:
+
+- Uses `better-sqlite3` and a local SQLite database path (`SQLITE_PATH`, default `./data/brain.sqlite`).
+- Stores memory in `memories` with TEXT UUID, `orgId`, `projectId`, `userId`, `type`, `content`, JSON-encoded tags, and `createdAt`.
+- Exposes `POST /api/memory/store`, `POST /api/memory/search`, `GET /api/memory/recent`, and `GET /api/memory/stats`.
+- Provides separate MCP tools `memory_store`, `memory_search`, `memory_recent`, and `memory_stats`.
+- Its types are open strings and do not match either the legacy Backend enum or canonical BrainEntry enum.
+- The storage is tenant/project/user scoped, unlike the global legacy Postgres `memory` table and the canonical `brain_entries` table inspected above. Any reconciliation must preserve these ownership boundaries; flattening rows into a global table would be a cross-tenant data leak.
+
+**Security blocker (code-level, deployment status unknown):** `src/http.ts` installs no authentication middleware on the memory routes. `src/context.ts` derives `orgId`, `userId`, `role`, and `projectId` directly from caller-controlled headers and defaults missing values to `org-001`, `user-admin-001`, `admin`, and `proj-001`. The current implementation therefore does not establish a trusted tenant/user/role identity at the HTTP boundary. If this service is reachable by untrusted clients, callers may be able to assert another tenant or admin role. This is a source-level finding, not evidence that the service is deployed or internet-exposed. It must be treated as a security blocker before integration or exposure.
+
+The package script `test` currently prints `No tests yet` and exits successfully. A green `npm test` would therefore not constitute behavioral verification for this service.
+
+No evidence was found in the inspected MCP Hub tree that it calls `The-Brain`. Its status as active, deprecated, experimental, or data-bearing in any environment remains UNKNOWN. Do not merge this store into the Postgres migration scope until its runtime usage, data ownership, and security boundary are independently established.
+
+### 2.6 Deployment and integration status: UNKNOWN, with repository-level evidence limits
+
+The complete accessible repository inventory for the inspected GitHub account returned eight repositories: `Chat-gpt`, `Master-Brain-MCP-Hub`, `Master_Brain`, `gitleaks-controller-lab`, `master-brain-security-engine`, `The-Brain`, `openclaw`, and `verbose-funicular`. OpenClaw was intentionally excluded from this project audit. The private `verbose-funicular` repository's listed default branch could not be resolved to a Git tree in this inspection; its contents remain uninspected.
+
+Repository-level evidence for `The-Brain`:
+
+- Its README describes a local MCP STDIO server for Claude Desktop and Claude Code, and a separate HTTP API for dashboard/API use.
+- Its README also describes an OpenAI Function Calling/Codex path that executes tools against the HTTP API, but the inspected repository tree does not contain the referenced `openai-tools.json` file. That integration instruction is therefore incomplete in the current snapshot.
+- Its package scripts expose `start` (HTTP) and `start:stdio` (local MCP STDIO); there are no tracked Docker, Compose, Kubernetes, Wrangler, Render, Railway, or GitHub Actions deployment manifests in the inspected `The-Brain` tree.
+- The HTTP source calls `app.listen(PORT)` without an explicit host, so the actual bind address is not restricted to loopback by code, despite README's example URL using `127.0.0.1`.
+- `.env.example` advertises `JWT_SECRET` and `ALLOW_ORIGINS`, but the inspected HTTP/context source does not consume either variable; CORS is enabled with default `cors()`.
+- The local MCP STDIO process hardcodes a default admin context and directly opens its own SQLite database. This may be an intentional single-user local mode, but it is not evidence of trusted multi-tenant identity or a secure shared service.
+- The package `test` command is a successful no-op (`echo "No tests yet" && exit 0`); a green status from this script cannot validate authorization, tenant isolation, or data integrity.
+
+No tracked deployment manifest was found in the `The-Brain` repository snapshot, and no integration caller was established in the inspected MCP Hub or Master_Brain configuration files. This is not proof the service is not running elsewhere: untracked local configs, external hosts, manually launched processes, private repositories not listed by this account, and out-of-band callers remain outside this evidence boundary.
+
+**Disposition:** `The-Brain` is a repository-confirmed local/HTTP/MCP implementation, but its deployed status, actual users, data volume, network exposure, and external consumers remain UNKNOWN. It must not be treated as an active production memory authority, or silently merged into the canonical store, until runtime ownership and data inventory are verified.
+
+### 2.7 Security remediation branch — isolated in fork, upstream still blocked
+
+A focused security repair was implemented in the account-owned fork `mohammadrezayaghoobi123-dev/The-Brain`, branch `security/http-auth-tenant-boundary-20261219`, Draft PR #8:
+
+- PR: https://github.com/mohammadrezayaghoobi123-dev/The-Brain/pull/8
+- Current head inspected: `89ce50df92490fe20b8281ed57b0a2791410ab1e`
+- The HTTP API now requires signed HS256 bearer tokens, validates issuer/audience/expiry/issued-at and a bounded lifetime, resolves user/org/role from SQLite, and enforces same-organization project ownership.
+- HTTP binds to loopback only; non-loopback host configuration fails closed.
+- CORS is restricted to exact allowlisted origins without credentials.
+- The previous no-op test script is replaced with TypeScript build + Node test execution; CI covers Node 22 and 24.
+
+Verification boundary at the time of this document update:
+- Local Windows checkout: TypeScript build and six auth/tenant-boundary tests passed, including HTTP middleware rejection of forged identity headers and cross-organization project claims. Dependency install was performed with native install scripts disabled, so the native SQLite binding was not built locally.
+- GitHub Actions for the exact head `9186bc2...`: Node 22 job passed; Node 24 job was still in progress. Do not mark the matrix green until the latter concludes successfully.
+- These tests establish JWT policy and tenant-context behavior, not end-to-end HTTP runtime or production readiness.
+
+**Repository authority issue:** GitHub metadata confirms `mohammadrezayaghoobi123-dev/The-Brain` is a fork of `Activi-AI/The-Brain`; both default branches were at the same base commit `a7717602ed448d9e121f271434df0a1c1fa087bb` when inspected. The upstream organization repository is read-only to the connected GitHub integration (`pull: true`, `push: false`). An attempt to open an upstream PR from the fork was rejected with HTTP 403 `Resource not accessible by integration`. Therefore PR #8 currently targets only the user's fork's `main`; the upstream `Activi-AI/The-Brain` remains unchanged and still has the vulnerable HTTP trust boundary described in §2.5.
+
+**Disposition:** the security repair is a verified fork proposal, not an upstream fix. Do not treat The-Brain as an approved Master Brain integration component until the upstream owner accepts an upstream PR or the canonical repository authority is resolved, and the remaining STDIO/token-issuer gaps are addressed.
+
+### 2.8 STDIO trust-boundary repair — CI correction in progress
+
+The fork security branch now also removes The-Brain's hard-coded default admin identity from its MCP STDIO process:
+
+- STDIO is disabled unless `BRAIN_STDIO_ENABLED=true`.
+- Startup requires explicit `BRAIN_STDIO_USER_ID` and `BRAIN_STDIO_PROJECT_ID`.
+- User role and organization are loaded from SQLite; environment role/org values are ignored.
+- Startup rejects unknown users and projects outside the selected user's organization.
+- The process closes SQLite on startup refusal and normal stdin closure.
+- Four dedicated tests cover opt-in, required identifiers, unknown/cross-organization identities, and database-derived authority.
+
+Evidence:
+- Implementation commits: `26d140d9bb1ac633a5b1ec833197671d78e5c1c0` (resolver), `c041ae70143931ba80bd0ae6be5acaa1b5d3357c` (STDIO wiring), `8aae1132c6b591965f958468fa0a5eca13ad987c` (tests), `71f215a850db6d21f7143997cef6976832bf5caa` (typing correction).
+- CI on intermediate head `b2922f2...` exposed a TypeScript compile error: Node's `ProcessEnv` weak type did not structurally overlap with the explicit STDIO environment interface. The call site was corrected to pass the three named environment fields only.
+- Latest head at this update: `99832da9350151de654ac4d32af2c5a5cac827fb`. CI run `50468262850` was queued. The test suite now additionally spawns the actual STDIO process in two scenarios: startup refusal without opt-in (exit 1, no protocol output) and successful MCP initialize handshake with explicit database-backed identity. Do not mark the branch verified until exact-head CI passes Node 22 and 24.
+- The paired Windows device became offline, so the latest STDIO patch has not been independently built/tested locally.
+
+This is still a fork-only proposal. Upstream `Activi-AI/The-Brain` remains unchanged and is not authorized for integration. The STDIO process remains a trusted local single-user boundary, not a remote authenticated transport.
+
+### 2.9 Shared role-based authorization across HTTP and STDIO
+
+A further authorization gap was identified after adding database-derived roles: the `admin`, `user`, and `viewer` roles were loaded but not consistently enforced by the shared tool layer. The fork security branch now applies the same authorization checks to both transports because HTTP and STDIO call the same `createTools` functions:
+
+- `viewer`: read-only; memory writes and audit-log writes return 403.
+- `user`: may write memory and audit events, but cannot create projects.
+- `admin`: may create projects.
+- Read operations remain available to all three roles within their authenticated project/organization scope.
+
+Implementation:
+- `requireWrite` rejects viewer mutation.
+- `requireAdmin` is enforced by `project_create`.
+- Checks are in shared tool functions, not duplicated in transport handlers, preventing HTTP/STDIO policy drift.
+- A real-SQLite integration test covers the viewer/user/admin permission matrix.
+
+Current evidence:
+- Authorization implementation commit: `cfac74e07731fdc4216c25f0a54ec2e8f8a28000`.
+- Test commit: `bc039af2a317e45f273501b837b38dbd56090892`.
+- Latest fork head: `bc039af2a317e45f273501b837b38dbd56090892`; CI run `50468367682` is queued/in progress. The previous head's CI passed 14 tests on Node 22, but this latest RBAC addition is not verified until exact-head Node 22 and 24 both pass.
+
+### 2.10 Unknown-role fail-closed behavior
+
+The previous database schema stores role as unrestricted text. This means a value such as `superadmin` could otherwise receive generic write privileges because it was not `viewer`, even though no such role is defined. The security branch now constrains the request-context schema and both HTTP/STDIO identity resolvers to exactly `admin`, `user`, or `viewer`. Unknown persisted roles are rejected rather than promoted.
+
+- Implementation commits: `fc85c6f8276d9b9c84ae04533e18a751f743c12a`, `eb6b34a825f9d964e3bbd86f16832e9510bab07c`, `6a95c211543d4dda65b4f7a04a674dfa7183f2c6`.
+- Integration regression test: `e9616cceb585923efa74d60959f711ccdeccfe83`.
+- README role matrix commit: `64f69613f9337131d89eca7dfbc4c320893bb556`.
+- Latest fork head: `64f69613f9337131d89eca7dfbc4c320893bb556`; CI run `50468479538` is queued for Node 22/24. Do not mark the latest branch verified until both jobs pass.
+
+## 3. Non-negotiable invariants
+
+1. **No source deletion:** legacy rows and legacy idempotency receipts remain untouched throughout backfill and verification.
+2. **No lossy transform:** no truncation, silent enum coercion, dropped refs/tags, invented source attribution, or timestamp substitution.
+3. **Stable provenance:** each migrated canonical record maps to exactly one legacy source identity; retries resolve to the same canonical record.
+4. **No content deduplication:** equality of content is not identity.
+5. **Idempotent replay:** rerunning a batch or restarting after interruption cannot create a second canonical record for the same legacy source row.
+6. **Conflict visibility:** changed source rows, mapping collisions, unsupported types, malformed records, and partial writes are explicit conflict/quarantine states, never silently skipped.
+7. **Read consistency:** no unified-read or cutover claim until completeness and equivalence checks are demonstrated.
+8. **Rollback safety:** rollback means disabling the new reader/writer path while retaining both stores and all migration evidence; never delete canonical copies as a routine rollback.
+9. **No production mutation:** this design authorizes no live migration, schema change, deployment, dual-write, or read cutover.
+
+## 4. Proposed target architecture — pending decision
+
+Preferred direction for evaluation: `brain_entries` as the future canonical write/read contract, with a durable source-mapping ledger for imported legacy rows. This is a proposal, not an approved source-of-truth decision.
+
+A mapping ledger should minimally record:
+
+- source system and source primary key (composite unique key);
+- source row fingerprint/version observed at import;
+- canonical BrainEntry UUID;
+- migration algorithm/version;
+- status: `pending | migrated | quarantined | conflict`;
+- attempt count and timestamps;
+- last safe error code (no secrets or raw credentials).
+
+The mapping ledger must enforce uniqueness on (source system, source id) and canonical target UUID. Do not overload user-facing tags or content to implement identity.
+
+### 4.1 Deterministic import request
+
+Use a namespaced key derived from the immutable source identity, such as:
+
+`legacy-memory-import-v1:<legacy-id>`
+
+The key is only a retry token. A separate mapping ledger remains the authoritative source-to-target identity record. Before replay, compare the source fingerprint; if the source row changed since the prior import, stop and mark conflict rather than silently overwrite or create a second record.
+
+### 4.2 Transform policy — unresolved by design
+
+No automatic mapping is authorized for unsupported types, missing source attribution, tag cardinality violations, oversized content, or legacy `updated_at` semantics. Each requires one of:
+- a formally approved, documented semantic mapping;
+- a reversible representation that preserves the original fields;
+- quarantine pending a policy decision.
+
+Do not infer that `policy` means `decision`, `code` means `pattern`, or `task` means `context`.
+
+## 5. Migration phases and gates
+
+### Phase 0 — inventory (read-only)
+- Obtain authoritative schema and migration history for every deployed environment.
+- Enumerate all legacy and canonical read/write callers across Backend, MCP Hub, and other connected repos.
+- Determine whether legacy rows are updated or deleted by any caller; inspect all triggers, jobs, backups, retention rules, and access controls.
+- Establish record counts, null/invalid distributions, type distributions, maximum content length, tag/ref distributions, timestamp ranges, and duplicate-content statistics without exposing content in logs.
+- Gate: inventory is complete and independently reproducible. Unknown callers or environments block migration.
+
+### Phase 1 — contract and mapping specification
+- Approve canonical ownership and source attribution semantics.
+- Specify every legacy type mapping, tag policy, refs representation, timestamp preservation, oversized-row handling, and conflict policy.
+- Define whether legacy updates/deletes are possible and how they propagate.
+- Gate: every field has a lossless mapping or an explicit quarantine rule.
+
+### Phase 2 — isolated implementation
+- Add mapping ledger and resumable backfill worker only in an isolated branch and disposable PostgreSQL test environment.
+- Do not change production schema or existing API behavior.
+- Process bounded batches with checkpointing and deterministic idempotency keys.
+- Gate: tests below pass against disposable PostgreSQL and exact commit CI.
+
+### Phase 3 — shadow verification
+- Backfill a non-production snapshot.
+- Compare source/target counts, per-record provenance coverage, field-preservation digests, timestamp preservation, and quarantine totals.
+- Exercise interrupted/restarted batches and concurrent source writes.
+- Gate: zero unexplained omissions, duplicates, or digest mismatches.
+
+### Phase 4 — controlled read transition
+- Only after explicit authorization: enable shadow reads, compare results, then consider a reversible read cutover.
+- Keep legacy writes and source data available until a separately approved retirement plan.
+- Gate: operational rollback tested and all clients migrated.
+
+## 6. Required hostile test matrix
+
+| Case | Required result |
+|---|---|
+| Same legacy row imported twice | One canonical row and one mapping |
+| Worker crashes after canonical POST but before mapping commit | Retry resolves to the same canonical row; no duplicate |
+| Two workers import same source row concurrently | Unique mapping / idempotency prevents duplicate |
+| Same content in two different legacy rows | Two distinct canonical records |
+| Same legacy ID from a different source system | No identity collision |
+| Unsupported legacy type | Quarantine; no invented enum |
+| Content length 10,001–50,000 | Quarantine or approved lossless representation; never truncate |
+| Zero tags or more than 10 tags | Explicit policy/quarantine; no silent drop |
+| Legacy refs present | Exact preservation in approved representation |
+| Legacy updated_at differs from created_at | Both timestamps preserved or row quarantined |
+| Source row changes after import | Conflict; no silent overwrite |
+| Malformed/null legacy fields | Quarantine with safe error code |
+| Unicode, combining marks, emoji | Exact content preservation; no implicit normalization |
+| Batch interruption at every write boundary | Safe resume; no duplicates or lost mapping |
+| Database serialization/deadlock retry | Bounded retry and deterministic outcome |
+| Rollback after partial backfill | Existing legacy reads/writes remain intact |
+| Read shadow mismatch | No cutover; discrepancy report identifies source IDs |
+
+## 7. Immediate blockers / unknowns
+
+- The inspected snapshot does not establish which schema migrations are actually applied in each deployed environment; `infra/init.sql` alone is not deployment evidence.
+- The complete caller inventory across all repositories and environments is not yet established; the separate SQLite-backed `The-Brain` service is a third storage island whose live usage and data ownership remain UNKNOWN. Its HTTP hardening exists only in fork PR #8; upstream `Activi-AI/The-Brain` remains unmodified because this GitHub connection has read-only upstream permissions. The account's private `verbose-funicular` tree could not be inspected, and out-of-band deployments/callers remain outside repository evidence.
+- No canonical representation for legacy `refs`, `updated_at`, unsupported types, or oversized content is approved.
+- No source-mapping ledger or resumable backfill worker is evidenced in the inspected files.
+- No production row counts, data-quality profile, backup/restore test, or rollback drill is evidenced here.
+- The canonical `source.tool` field cannot truthfully identify the original producer for historical legacy rows without additional provenance.
+
+## 8. Acceptance criteria before any production proposal
+
+- [ ] All callers and deployed schemas inventoried.
+- [ ] Every legacy field has a lossless mapping or explicit quarantine rule.
+- [ ] Source identity mapping is unique and immutable.
+- [ ] Backfill is resumable and idempotent under concurrency and crash recovery.
+- [ ] No content-based deduplication.
+- [ ] Source/target reconciliation report has zero unexplained differences.
+- [ ] Update/delete semantics and concurrent-write strategy are tested.
+- [ ] Backup restore and rollback are rehearsed.
+- [ ] Security review confirms least privilege, safe logs, and no secret-bearing evidence.
+- [ ] A separate explicit authorization exists for any production migration or cutover.
+
+## 9. Decision record
+
+**Current disposition:** `DISPUTED / NOT READY FOR MIGRATION`.
+
+The two stores are demonstrably separate. The proposed canonical direction is plausible but not yet approved. The safe next action is to complete the read-only caller/schema inventory and obtain explicit field-mapping decisions before writing migration code.
