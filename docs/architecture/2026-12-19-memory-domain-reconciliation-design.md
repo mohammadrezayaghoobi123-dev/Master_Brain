@@ -700,3 +700,30 @@ After the rebase, both downstream PRs now pass their full-history scans against 
 - For both scans, merge-resolution coverage was 248 observed / 247 eligible / 0 unsupported / 0 unscanned. Both retain `NECESSITY_NOT_RUN: UNKNOWN`.
 
 These results validate the stacked CI composition of the Gitleaks baseline, semver patch, and OAuth regression test in Chat-gpt. They do not prove the entire Master Brain multi-repository system is composed or deployed.
+
+
+## 15. Chat-gpt stacked PR dependency reconciliation — 2026-12-19
+
+### 15.1 Canonical branch chain
+
+The active Tenant Registry → Directory → Scheduler → Validation → Ledger work is not a flat set of independent PRs. Its dependency chain is:
+
+`#611 → #612 → #618 → #683 → #705 → #725 → #730 → #746`
+
+PR #753 is a parallel Registry-reservation integration branch based on PR #683.
+
+### 15.2 Base pointers refreshed
+
+- PR #612 base now points to current PR #611 head `c953b6ba5b47048927cd7dc8eb5112607bca5fcb`; GitHub reports mergeable/clean.
+- PR #683 base now points to current PR #618 head `810df4e24c08ab56c71a985c0a4973a34862d9a4`; GitHub reports mergeable/clean. Exact-head checks on PR #683 head `47003b7cbfa206534baffe95cb0910a2c99d5e97` were previously successful: Connector CI, Gitleaks Allowlist Integrity, and Full History Secret Scan.
+- PR #705 base now points to current PR #683 head `47003b7cbfa206534baffe95cb0910a2c99d5e97`; GitHub reports mergeable/unstable. Its previous full-history scan on head `1729d16f6370aab5667eef9b63cc3b7ab9beb69d` failed on four historical findings. The updated merge ref has not yet been rerun against the newer PR #758 baseline.
+- PR #725 remains based on PR #705 head `1729d16f6370aab5667eef9b63cc3b7ab9beb69d`; PR #730 remains based on PR #725 head `811de78ddf2869bc4dd1a245b7cde49fc2286363`; PR #746 remains based on PR #730 head `7bff1189a01b38b8b5a56b2881d8d261f3f1db9a`.
+- PR #746 exact head `2549e91e2ca7bdc53fcfe9475d0f7e9a2da8541b` had successful Connector CI and Full History Secret Scan. Its scan reported no leaks and merge-resolution coverage 242 observed / 241 eligible / 0 unsupported / 0 unscanned; necessity proof remains unknown.
+
+### 15.3 Parallel Registry reservation branch remains blocked
+
+PR #753 base was refreshed to current PR #683 head `47003b7cbfa206534baffe95cb0910a2c99d5e97`, but GitHub still reports `mergeable_state=dirty`. Its head parent is `4403359141d345fbd28e1e7531816861af30770d`; the current base contains eight commits not in that parent. Conflicting surfaces include TenantDirectory implementation/tests, lockfile/dependency state, and Gitleaks policy/validator files. Earlier PR #753 CI and Gitleaks results are from the old base and do not validate the current merge ref. A three-way rebase and conflict resolution are required before revalidation.
+
+### 15.4 Integration disposition
+
+Base pointers for PRs #612, #683, and #705 are synchronized; PR #753 is still conflict-blocked. All these PRs remain open and draft. The chain is not merged, deployed, or proven end-to-end. PR #758 → #757 → #756 is a separate verified security stack and has not yet been composed into the older Tenant Registry/Directory chain. The next safe integration step is a deliberate three-way reconciliation of PR #753 and a fresh exact-head scan/test pass for PR #705; do not merge any parent stack merely because its individual PR checks are green.
