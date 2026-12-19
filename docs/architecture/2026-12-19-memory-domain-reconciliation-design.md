@@ -352,3 +352,16 @@ Evidence:
 - This remains fork-only evidence. Upstream Activi-AI/The-Brain is unchanged.
 
 Important boundary: enabling foreign keys enforces that referenced org/user/project rows exist, but the current schema still does not enforce that a memory's orgId equals both its referenced user's and project's orgId at the relational constraint layer. The application context and query filters provide part of that boundary; a composite-key / project-membership design remains a separate unresolved task. No per-project membership model, identity issuer, key custody/rotation, upstream acceptance, or production deployment is claimed.
+
+
+### 2.12 Tenant ownership guards at the SQLite persistence boundary
+
+The follow-up review identified a remaining integrity gap after foreign-key enforcement: ordinary FKs only prove that org, user, and project rows exist. They do not prove that the memory/audit row's orgId is the same organization that owns its referenced user and project. The fork security branch now adds idempotent SQLite triggers for INSERT and ownership-changing UPDATE on both memories and audit. Each trigger rejects a row unless the referenced user and project both belong to NEW.orgId. Regression tests attempt mismatched-but-existing user/project references and an ownership-changing update, and require SQLite to abort the write.
+
+Evidence:
+- Trigger implementation commit: d7a30585700cf607b59f5fb5bf389811ad4bbe97.
+- Cross-tenant regression test commit: 965ea3b3beb0ed05900949002d315346e9e062f8.
+- README contract update: 8ba892b66b3c71c70c5daf218844661644d1a032.
+- At this design update, the current The-Brain PR #8 head was 8ba892b66b3c71c70c5daf218844661644d1a032; exact-head CI had not yet appeared in the workflow-run listing. Verification is pending; no pass is claimed.
+
+This closes the relational org-consistency gap for new memory/audit writes and ownership updates on this fork branch. It does not create per-project membership semantics: any user in an organization can still operate in any project in that organization under the current policy. Existing malformed historical rows are not rewritten or deleted by these triggers. Upstream remains unchanged.
