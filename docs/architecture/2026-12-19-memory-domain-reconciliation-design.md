@@ -727,3 +727,20 @@ PR #753 base was refreshed to current PR #683 head `47003b7cbfa206534baffe95cb09
 ### 15.4 Integration disposition
 
 Base pointers for PRs #612, #683, and #705 are synchronized; PR #753 is still conflict-blocked. All these PRs remain open and draft. The chain is not merged, deployed, or proven end-to-end. PR #758 → #757 → #756 is a separate verified security stack and has not yet been composed into the older Tenant Registry/Directory chain. The next safe integration step is a deliberate three-way reconciliation of PR #753 and a fresh exact-head scan/test pass for PR #705; do not merge any parent stack merely because its individual PR checks are green.
+
+
+## 15.5 PR #753 conflict reconciliation and exact-head evidence
+
+PR #753 was reconciled with current PR #683 head `47003b7cbfa206534baffe95cb0910a2c99d5e97` using merge commit `b5df59f0f53a6e037ec15f0fc813528c7c87e62a` (two parents: prior PR #753 head and current PR #683 head). The merge tree preserves:
+- PR #683's Lease-renewal timestamp fix and patched semver 7.8.6;
+- PR #683's current Gitleaks baseline and validator, rather than replaying obsolete duplicate exception edits from the older PR #753 branch;
+- PR #753's historical reservation assertion verifier, historical/live reservation readers, tenant-scoped adapter methods, and regression tests.
+
+The resulting PR #753 diff is reduced to four functional files. GitHub reports mergeable=true; PR remains open/draft/unmerged.
+
+Exact-head CI at `b5df59f0...`:
+- Connector CI `50538411333`: success; Node 328/328, Vitest 477/477, two additional Cloudflare groups 10/10 each, npm audit and Wrangler/syntax checks passed.
+- Full History Secret Scan `50538411357`: success; 249 merge resolutions covered, 248 eligible, 0 unsupported, 0 unscanned; no leaks in PR diff or fetched refs.
+- `NECESSITY_NOT_RUN: UNKNOWN` remains explicit. Staging post-deploy smoke was skipped; no deployment occurred.
+
+This proves the isolated Registry reservation feature branch composes with the current Scheduler/Directory parent at CI level. It does not prove that the Ledger consumes this new historical reservation reader, nor that the full Task Admission → Registry → Directory → Ledger → Scheduler flow is end-to-end complete.
