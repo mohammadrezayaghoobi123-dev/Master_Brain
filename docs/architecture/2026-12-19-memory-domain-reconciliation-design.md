@@ -382,3 +382,23 @@ The fork now executes the SQLite schema/index/trigger initialization inside one 
 The latest The-Brain fork PR #8 head, d52ef6b2fbb694f56eb90b73e910040e4224a811, completed CI run 50506204360 successfully on both Node 22 and Node 24. Both matrix jobs completed dependency installation and the combined TypeScript build + Node test command successfully. This exact head includes the real HTTP app integration suite, no-default-admin initialization, SQLite foreign-key enforcement, cross-tenant memory/audit triggers, explicit test fixtures, and atomic/repeatable schema initialization.
 
 This is fork CI evidence only. It does not prove upstream acceptance, trusted JWT issuer/key custody, per-project membership, deployed runtime health, existing-database anomaly remediation, or production readiness. No merge or deployment occurred.
+
+
+### 2.15 Cross-repository identity bridge audit — no compatible end-user issuer proven
+
+A read-only inspection of the current Chat-gpt default branch found an existing identity/policy subsystem, but it does not yet provide a compatible end-user JWT issuer for The-Brain:
+
+- Master_Brain Backend HTTP authentication uses a configured static Bearer API_TOKEN, not OIDC/JWT identity.
+- Chat-gpt cloud-engineering-connector/worker.js authenticates MCP requests by constant-time comparison against MCP_AUTH_TOKEN and constructs the fixed service principal service:shared-mcp-bearer. It is not an end-user identity.
+- For the privileged create_change_pr operation, that worker then resolves active tenant membership and exact project policy through the TenantDirectory adapter before making the first GitHub API request. This is a meaningful service-principal authorization boundary, but it is not an issuer for per-user The-Brain access tokens.
+- Chat-gpt identity/oauth-provider.js constructs OAuth 2.1 provider metadata and token handling, but its default authorization handler explicitly returns HTTP 503 for /authorize because interactive sign-in is not configured. The inspected worker.js does not import or call createOAuthProvider; index.js exports the worker and selected services but not an integrated OAuth issuer route.
+- The-Brain fork HTTP API currently validates HS256 tokens against a locally configured shared secret and requires issuer/audience claims. No inspected repo provides a demonstrated compatible signing path and operational key custody for that contract.
+
+Evidence blobs on inspected main snapshots:
+- Chat-gpt worker.js: 8911b4fc7df279ecbea7689506e0f814b2414dff.
+- Chat-gpt identity/oauth-provider.js: a05ae52df029e3d4e6644a4c21e1470086248ec7.
+- Chat-gpt identity/tenant-context.js: e37f6db402505f028f367f15294b72d4ccc876f9.
+- Chat-gpt identity/tenant-directory-adapter.js: a0efff296235b6b52ab6fcd568f1f0858744b84b.
+- Master_Brain infra/src/auth.js: c0ebe53e86a45e0479a37bc375878becb7d1d6d9.
+
+**Decision:** do not wire The-Brain JWT validation to MCP_AUTH_TOKEN, do not treat the shared service principal as a human identity, and do not invent a token issuer or copy secrets across services. A trusted OIDC authorization flow, issuer/key lifecycle, principal mapping, and revocation semantics must be implemented and independently verified before cross-service end-user authentication is claimed.
