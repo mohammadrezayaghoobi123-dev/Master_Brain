@@ -101,3 +101,11 @@ All evidence above is candidate/CI evidence only. No organization Main, merge, l
 | `Master-Brain-MCP-Hub` | #87 | `68703ad4d025f971ab4b8fc972d35490c7653da2` | stacked on Hub PR #84 branch `feature/brain-observe-operation-id-20261219` | Draft/open; exact-head real Backend integration PASS; Hub full CI pending. |
 
 Hub PR #87 pins immutable Backend code commit `d4c20be7fa9410ff08071f09d9e2856301e4bead` for the identity and operation-resolution integration test. Backend PR #10 has a later README-only documentation commit at `4b9aee416cefe3505122ba9d995dc1a6221435d7`; both exact-head Backend CI workflows passed on that later head. All three PRs remain unmerged. No default-branch or production deployment is implied.
+
+
+### Latest Hub identity-binding revalidation — 2026-12-19
+
+- Hub PR #87 current head: `ccd10ed9db121e517d30d4dfcf21521765961ef2`; Draft/open, stacked on PR #84.
+- Exact-head Hub↔Backend integration run `50520022898`: PASS against immutable Backend code commit `d4c20be7fa9410ff08071f09d9e2856301e4bead`.
+- Exact-head Hub CI run `50520022949`: PENDING with no job records returned. Do not claim full Hub CI PASS.
+- PR #87 now also fails closed in the operator-only Dedup CLI under production/required-binding mode; it refuses list/audit/resolve until an identity-aware operator workflow exists.
