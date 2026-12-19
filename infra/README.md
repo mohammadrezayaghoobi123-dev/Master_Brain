@@ -89,7 +89,7 @@ Search modes: keyword uses substring search; hybrid combines substring, PostgreS
 The legacy Memory API and the canonical Brain API are separate compatibility surfaces, not aliases over one shared record store.
 
 - `POST /memory/append` stores rows in `memory` and uses `memory_idempotency` when an optional key is supplied.
-- `POST /api/brain/entries` stores rows in `brain_entries` and requires a key recorded in `brain_entry_idempotency`.
+- `POST /api/brain/entries` stores rows in `brain_entries`; when an `Idempotency-Key` is supplied, its receipt is stored in `brain_entry_idempotency`. The header is optional, so writes without it are non-idempotent.
 - Idempotency keys are scoped to their API surface. Reusing the same key once on each API does not replay across surfaces and does not create a cross-surface conflict. Same-key replay and payload-conflict detection apply within each surface independently.
 - `/memory/*` reads only the legacy `memory` table. `/api/brain/*` reads only `brain_entries`. A write to one surface is not automatically copied, migrated, or made visible through the other surface.
 - A legacy append without an idempotency key remains non-idempotent. A BrainEntry append without an idempotency key is accepted but non-idempotent; callers must not automatically retry an ambiguous write unless they reuse the exact same key and payload.
