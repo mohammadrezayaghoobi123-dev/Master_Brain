@@ -55,6 +55,36 @@ Inspected files and immutable blob identifiers:
 - Content-based deduplication is unsafe: two intentionally separate memories may have identical content. The migration identity must be the legacy source tuple, not a content hash.
 - Legacy append without an `Idempotency-Key` is non-idempotent. Canonical POST also permits omission of the optional key. A migration worker must always supply a deterministic, namespaced key.
 
+### 2.4 Migration history and executable isolation proof
+
+The Backend's actual migration files are:
+
+- `infra/migrations/001_idempotency.sql` — creates the legacy `memory_idempotency` table.
+- `infra/migrations/002_brain_entries_contract.sql` — creates canonical `brain_entries` and `brain_entry_idempotency`, and explicitly leaves legacy rows/routes unchanged.
+
+The Backend integration test `infra/test/runtime.integration.test.js` contains an explicit regression test named “legacy Memory and canonical Brain use independent idempotency namespaces and isolated stores”. It deliberately uses the same key in both APIs and proves:
+- both APIs independently create one row and one receipt;
+- replay and conflicting-payload behavior are independently enforced;
+- legacy recent results do not contain canonical rows, and canonical recent results do not contain legacy rows.
+
+This is direct executable evidence of the isolation boundary, stronger than inferring it from table names alone.
+
+The inspected MCP Hub caller surface is also canonical-only:
+- `src/tools/save.ts` → `BrainClient.save()`;
+- `src/tools/observe.ts` → Auto-Memory → `BrainClient.save()`;
+- `src/tools/recent.ts`, `src/tools/search.ts`, and `src/tools/stats.ts` → canonical BrainClient read methods.
+No legacy `/memory/*` caller was found in the inspected MCP Hub tree. This is a bounded repository inspection, not proof that no other external caller exists.
+
+The inspected Backend exposes no legacy `DELETE /memory/...` route. The canonical BrainEntry API does expose `DELETE /api/brain/entries/:id`. This asymmetry must be included in any future deletion/retention policy; it is not evidence that no out-of-band database writer or deletion process exists.
+
+
+- Both APIs have separate receipt tables and separate key namespaces.
+- Legacy request hash is SHA-256 over ordinary `JSON.stringify({type, content, tags, refs})`.
+- Canonical request hash is SHA-256 over a versioned prefix plus canonicalized JSON request content.
+- A legacy idempotency key cannot be copied into the canonical receipt table as proof that the canonical write already happened. Existing legacy receipts must remain intact during any migration.
+- Content-based deduplication is unsafe: two intentionally separate memories may have identical content. The migration identity must be the legacy source tuple, not a content hash.
+- Legacy append without an `Idempotency-Key` is non-idempotent. Canonical POST also permits omission of the optional key. A migration worker must always supply a deterministic, namespaced key.
+
 ## 3. Non-negotiable invariants
 
 1. **No source deletion:** legacy rows and legacy idempotency receipts remain untouched throughout backfill and verification.
