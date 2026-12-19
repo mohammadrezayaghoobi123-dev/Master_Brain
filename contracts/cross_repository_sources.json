@@ -105,25 +105,28 @@
     {
       "id": "canonical_backend_contract",
       "repository": "mohammadrezayaghoobi123-dev/The-Brain",
-      "commit": "21f3797dcd5f780c85cbcdd96fac5d67ac5f5828",
+      "commit": "b0fc8e1efa85616664beab6b9147fc7b26eff7a0",
       "checkout_dir": ".cross-repo/canonical-backend-contract",
       "files": [
         {
           "path": "README.md",
-          "git_blob_sha": "9e64651e66633d37d7db0374c58d84eacc760a54",
+          "git_blob_sha": "b5016131efabee364fdfe5652135a9195f633526",
           "required_text": [
             "Master Brain MCP Hub Contract v1.2",
             "API_TOKEN",
             "BRAIN_API_KEY",
+            "GET | `/api/brain/identity`",
+            "POST | `/api/brain/operations/resolve`",
             "UNSUPPORTED_SEARCH_MODE"
           ]
         },
         {
           "path": "docs/architecture/2026-12-18-hub-contract-v1.2.md",
-          "git_blob_sha": "9db69ee2b9cff9356364d61aa9d0c61c7f1ef8b6",
+          "git_blob_sha": "fe9769b90ffee033dbfb51b5ad3e8c571f00562f",
           "required_text": [
             "service principal",
-            "main SQLite file"
+            "main SQLite file",
+            "one deployment-configured service principal per Backend process"
           ]
         }
       ]
@@ -131,44 +134,43 @@
     {
       "id": "canonical_backend_runtime",
       "repository": "mohammadrezayaghoobi123-dev/The-Brain",
-      "commit": "6b565a24b3c6a4492b1bc7010b78b18c64d51171",
+      "commit": "b0fc8e1efa85616664beab6b9147fc7b26eff7a0",
       "checkout_dir": ".cross-repo/canonical-backend-runtime",
       "files": [
         {
           "path": "src/http-app.ts",
-          "git_blob_sha": "b4f35ca048659ae677d877df2613388aa720a13d",
+          "git_blob_sha": "1fa894d9beaa6a32edbf7c278a57c579fc1163a7",
           "required_text": [
-            "app.post(\"/api/brain/entries\"",
-            "app.get(\"/api/brain/search\"",
-            "Query parameters must be provided once",
-            "UNSUPPORTED_SEARCH_MODE"
+            "app.get(\"/api/brain/identity\"",
+            "app.post(\"/api/brain/operations/resolve\""
           ]
         },
         {
           "path": "src/db.ts",
-          "git_blob_sha": "d6825e0679286668a083d1be5a4176227af6e364",
+          "git_blob_sha": "471599f86f30d6b7cdd2addc999882f8e0ffe300",
           "required_text": [
             "idempotency_records",
             "foreign_key_check",
-            "deletedAt"
+            "deletedAt",
+            "audit_append_only_delete"
           ]
         },
         {
           "path": "src/tools.ts",
-          "git_blob_sha": "08f4d6a74efad680cf1bc2c1c3b8b262cbe1f664",
+          "git_blob_sha": "dd6fd873876dc343cb5af4099129a695e0ba2667",
           "required_text": [
-            "brain_entry_create",
-            "brain_entry_search",
-            "UNSUPPORTED_SEARCH_MODE",
-            "memory.deleted"
+            "brain_operation_resolve",
+            "IDEMPOTENCY_RESULT_TOMBSTONED",
+            "IDEMPOTENCY_RESULT_UNAVAILABLE"
           ]
         },
         {
           "path": "src/context.ts",
-          "git_blob_sha": "97e78d74914c290d970ab0539d4f82e73a48039f",
+          "git_blob_sha": "396ee792dbeeaeac0264436317f8b848511e62df",
           "required_text": [
             "API_TOKEN",
             "BRAIN_API_ORG_ID",
+            "BRAIN_API_PROJECT_ID",
             "role: \"service\""
           ]
         }
@@ -177,38 +179,39 @@
     {
       "id": "canonical_hub_contract",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "50f45b34cc60f0b68a14bb3400035d34a85834ae",
+      "commit": "379c35c98e9fbdc887b55a8e539393ad8147a89b",
       "checkout_dir": ".cross-repo/canonical-hub-contract",
       "files": [
         {
           "path": "README.md",
-          "git_blob_sha": "1b857001326fdb24b1bb6eb69437611ff35d3389",
+          "git_blob_sha": "475e57b4f1e634a3bf1f0f0770f9cf436c791139",
           "required_text": [
-            "canonical Activi-AI/The-Brain Backend",
+            "## Backend authentication",
             "BRAIN_API_KEY",
-            "API_TOKEN"
+            "Auto-Memory calls the authenticated",
+            "UUID of its durable claim"
           ]
         },
         {
           "path": "CONTRACTS/api_contract.md",
-          "git_blob_sha": "4c92d63103242960c2d7f8ee1009c5d27b3e670d",
+          "git_blob_sha": "7611ba7714645f3bdc53c912c69dadd7fb72a022",
           "required_text": [
-            "1.2.0",
-            "POST /api/brain/entries",
-            "GET /api/brain/search",
+            "**Version:** 1.2.0",
+            "**Optional idempotency extension:**",
             "Idempotency-Key",
-            "UNSUPPORTED_SEARCH_MODE",
-            "HTTP 501"
+            "HTTP 409",
+            "HTTP 501",
+            "legacy canonical-content-derived key"
           ]
         },
         {
           "path": "CONTRACTS/data_contract.md",
-          "git_blob_sha": "6b4bc5efc2ec6dacfd74f6a9f455eab0696ce93a",
+          "git_blob_sha": "5e7ba695ee2c7d2d17fe294626342569109bdbfc",
           "required_text": [
-            "summary",
-            "sourceJson",
-            "metadataJson",
-            "legacyProvenanceUnknown"
+            "**Version:** 1.1.0",
+            "Local dedup store (MCP Hub only)",
+            "CREATE TABLE content_hashes",
+            "expires_at"
           ]
         }
       ]
@@ -216,49 +219,78 @@
     {
       "id": "canonical_hub_runtime",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "b030b5d70e6d849719c6ff49d752f20d9299a494",
+      "commit": "379c35c98e9fbdc887b55a8e539393ad8147a89b",
       "checkout_dir": ".cross-repo/canonical-hub-runtime",
       "files": [
         {
           "path": "src/brain/client.ts",
-          "git_blob_sha": "d94078cf87965c56c1878ea0f584a6ce30c8bc01",
+          "git_blob_sha": "e5783953d442ef8b9b313caae09e0d9678a89a7f",
           "required_text": [
-            "BRAIN_HTTP_ERROR",
-            "backendCode"
+            "identityVersion: 1",
+            "resolveOperation(operationId",
+            "Idempotency-Key"
           ]
         },
         {
           "path": "src/types/index.ts",
-          "git_blob_sha": "5b9ef502bf283472986470183d2427bd6ce0a83e",
+          "git_blob_sha": "07265ea358b5eff40efa174b1108d3e1cede8818",
           "required_text": [
-            "lastUpdated: string | null"
+            "export interface BrainEntry",
+            "export interface MemorySource",
+            "export interface BrainStats"
           ]
         },
         {
-          "path": "tests/brain-client.test.ts",
-          "git_blob_sha": "74d659e38ebd3d00d31155f6aa662e66a74f33b4",
+          "path": "src/middleware/auto-memory.ts",
+          "git_blob_sha": "78125183fdc17d3dcddd43d3f66f5feb9abc949d",
           "required_text": [
-            "semantic",
-            "hybrid",
-            "backendCode",
-            "lastUpdated"
+            "unknownSourceTool",
+            "duplicate_reconciled",
+            "const stableOperationId = operationId ?? reservationToken"
           ]
         },
         {
-          "path": "scripts/verify-canonical-backend.mjs",
-          "git_blob_sha": "20ed2eb83e001aabcd3078cdcba927a06166b0eb",
+          "path": "src/lib/dedup-store.ts",
+          "git_blob_sha": "9e73b0bf839dd3a40940208e8ca3ec837bf9898a",
           "required_text": [
-            "API_TOKEN",
-            "THE_BRAIN_PATH",
-            "UNSUPPORTED_SEARCH_MODE"
+            "unknownSourceTool",
+            "source_tool",
+            "clear_source_tool_outside_unknown"
           ]
         },
         {
-          "path": ".github/workflows/canonical-backend-v1.2-integration.yml",
-          "git_blob_sha": "1ed32f2e0b7a8856fa5dfbef7c28bd75346f518b",
+          "path": "tests/brain-backend.integration.test.ts",
+          "git_blob_sha": "15a18b6cb7020aafbbb38e043ffd7ce54a429504",
           "required_text": [
-            "BACKEND_COMMIT: 6b565a24b3c6a4492b1bc7010b78b18c64d51171",
-            "The-Brain"
+            "/api/brain/operations/resolve",
+            "duplicate_reconciled",
+            "Idempotency-Key"
+          ]
+        },
+        {
+          "path": "tests/auto-memory.test.ts",
+          "git_blob_sha": "323ce03a9d7565170d3a98d429afceb2f2649653",
+          "required_text": [
+            "unknownOperationId",
+            "duplicate_reconciled",
+            "manual"
+          ]
+        },
+        {
+          "path": "tests/dedup-store.test.ts",
+          "git_blob_sha": "c6158a5257976f4f637150053b91c42f157e9567",
+          "required_text": [
+            "source_tool",
+            "legacy writer",
+            "it.skipIf(!Database)"
+          ]
+        },
+        {
+          "path": ".github/workflows/backend-contract-integration.yml",
+          "git_blob_sha": "7a535d243bb170f7dcf39705da6d0ed2713074e5",
+          "required_text": [
+            "BACKEND_COMMIT: b0fc8e1efa85616664beab6b9147fc7b26eff7a0",
+            "Verify immutable Backend commit"
           ]
         }
       ]
