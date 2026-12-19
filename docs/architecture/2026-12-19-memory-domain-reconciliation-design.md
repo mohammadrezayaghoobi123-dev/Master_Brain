@@ -460,3 +460,18 @@ The current The-Brain fork PR #8 head `abab7cb672df6d5f6537906bbd0d8fe586bfc049`
 - Each matrix log reports 26 tests, 26 passed, 0 failed.
 
 This supersedes the pending-CI status recorded in §2.17. The verification is still limited to the fork repository's TypeScript build and test suite. It does not establish upstream acceptance, trusted cross-repository JWT issuance/key custody, populated-database provisioning, deployed runtime state, or Production readiness. The fork PR remains Draft/open/unmerged; no live migration or deployment occurred.
+
+
+### 2.19 Live role-downgrade verification added to STDIO revocation test
+
+The The-Brain fork PR #8 advanced to code-test head `f79b09d3c1cd853456b55321d5202ec62532a564`. Its spawned-process integration test now exercises both live authorization changes without restarting STDIO:
+
+1. A configured database-backed admin successfully writes one memory.
+2. An external SQLite connection downgrades that user's role from `admin` to `user`.
+3. The next `project_member_grant` tool call is denied with `Admin required`; no project or membership mutation occurs.
+4. An external SQLite connection revokes the user's project membership.
+5. The next `memory_store` call is denied because active project membership is absent; the memory count remains unchanged.
+
+Exact-current-head pull_request workflow run `50512927441` passed Node 22 and Node 24. Both logs contain the expanded spawned-process test and report 26 tests, 26 passed, 0 failed. Push run `50512925666` had Node 22 passed and Node 24 still in progress at the time of this document update.
+
+This verifies role downgrade and membership revocation take effect for an already-running STDIO process on the next tool call. It does not establish trusted identity issuance, upstream acceptance, database provisioning/backfill, or production readiness. The fork PR remains unmerged and un-deployed.
