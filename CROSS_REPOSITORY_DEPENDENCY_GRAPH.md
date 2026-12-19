@@ -93,3 +93,14 @@ Hub PR #81 is a parallel, stale-base candidate: its base SHA is `53b7b727d0f789f
 
 The old `Master_Brain/infra` PostgreSQL runtime is an alternate/historical implementation. It must not be dual-written or treated as a second canonical Brain store.
 \n\n## 2026-12-19 candidate-chain update\n\n```text\nActivi-AI/The-Brain (canonical Backend)\n  └── personal fork PR #1 → PR #2 → PR #6 (tombstone replay guard)\n        └── Master-Brain-MCP-Hub PR #82 (tombstone integration)\n              └── PR #83 (caller-stable operationId; retains PR #82 ancestry)\n\nChat-gpt PR #706\n  └── TenantRegistry consumes tenant-scoped historical Directory reservation proof\n```\n\nHub PR #83 head `d8408cb250e9f1476484b511534317df989e8ec9` compares to PR #82 head `197afd74f36d1236b74bf555375f8ab8629cae7c` as 13 commits ahead / 0 behind. Its real Hub↔Backend integration run `50413525322` and Hub CI run `50413525309` passed against the immutable Backend PR #6 SHA `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`. Candidate-only; all PRs remain unmerged.\n
+
+## 2026-12-19 AutoMemory operation-identity edge
+
+```text
+brain_observe (MCP schema + handler)
+  → AutoMemoryMiddleware.processInteraction(operationId?)
+  → BrainClient.save(entry, operationId?)
+  → canonical The-Brain Idempotency-Key
+```
+
+Hub PR #84 (`4c8bffac365df2bf573b536eb17584bcfb14fd09`) supplies this edge as a separate stacked candidate on PR #83. The ID is forwarded only when AutoMemory actually dispatches a save. The local content-hash deduplication policy remains unchanged; `operationId` is not a force-save switch. PR #84 remains Draft and unmerged.
