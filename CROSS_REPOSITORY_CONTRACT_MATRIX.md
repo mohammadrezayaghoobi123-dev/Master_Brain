@@ -155,3 +155,8 @@ All evidence above is from isolated GitHub CI and immutable source reads. No Mai
 The consumer's successful unit tests use controlled HTTP fixtures. They do not prove that the deployed Cloudflare Worker is reachable, that the production secret matches, or that a live Durable Object namespace has been materialized. The Worker has not been deployed; `anti_replay_status` must remain `NOT_IMPLEMENTED`. No signed receipt/recovery, backup/restore, privileged rollback resistance, or tamper-evident audit is claimed.
 
 The current Master_Brain conformance manifest now pins both exact commits and the checkout workflow uses the private Security Engine read token only for the private consumer repository; Chat-gpt is public and requires no additional credential. Full manifest verification remains blocked by the existing `CROSS_REPO_READ_TOKEN` authorization 404 at the private fixture preflight. Do not weaken that preflight.
+
+
+### Replay Registry source-read verification
+
+The 11 files in the two Replay Registry manifest sources were independently read through the authenticated GitHub connector at their exact immutable commits. All 11 returned Git blob IDs matched the manifest, and every declared required-text marker was present (6/6 Worker files; 5/5 Consumer files). This independently validates the newly added source pins but does not replace the blocked Actions checkout/conformance job or establish a live Worker↔consumer call.
