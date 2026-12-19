@@ -26,7 +26,7 @@ The repository inventory and immutable baseline were established for the four de
 
 - `CROSS_REPO_READ_TOKEN` is missing/empty in Actions. Final Master_Brain PR #52 run `49773842736` passed unit tests but failed credential preflight. Cross-repository conformance was skipped.
 - Registry terminalization lacks a separately persisted signed Ledger Terminal Receipt and Directory terminal ACK receipt/event. TenantRegistry's consumer requires evidence the current Directory operation receipt cannot produce.
-- The new historical reservation proof reader on Chat-gpt PR #706 is not called by TenantRegistry's terminalization resolver. It proves historical reservation provenance, not terminal effect or ACK.
+- Chat-gpt PR #706 now wires the historical reservation proof reader into TenantRegistry resolution as an additional provenance predicate. It does not prove terminal effect or ACK; the independent signed Ledger Terminal Receipt and Directory terminal-ACK chain remains open.
 
 ### High
 
@@ -50,7 +50,7 @@ The repository inventory and immutable baseline were established for the four de
 
 - **Brain API:** Hub and Backend API contract 1.2.0; candidate compatibility verified by Hub PR #76 exact-head integration run `49664210273`. Deployed environment remains UNKNOWN.
 - **Task Admission:** signed Scheduler/Directory proofs and Platform Admission grant bind task and scope. Scheduler source prepares Registry claim before Ledger Task creation. The full deployed chain is not independently proven.
-- **Registry reservation:** historical Directory reservation reader exists on PR #706; TenantRegistry does not consume it.
+- **Registry reservation:** PR #706 wires historical Directory reservation proof into TenantRegistry as admission provenance. Latest cross-tenant regression and full-history scan are not yet verified.
 - **Registry terminal state:** incompatible/incomplete. No independent immutable signed Ledger Terminal Receipt and no Directory terminal ACK binding its digest.
 - **Artifacts:** verifier unavailable; Ledger fails closed.
 - **MBREG1:** fixture copies are byte-identical at declared pins; current PR #701 candidate is not parity-verified.
@@ -71,7 +71,7 @@ No runtime terminalization, artifact, schema, migration, or deployed-service cor
 - Master_Brain PR #52 final candidate: unit 23/23 PASS; Runtime Build/Contract PASS; Quality Gate PASS; PR Quality PASS; org policy PASS; conformance BLOCKED by missing private read token; legacy CI failure opaque.
 - Backend PR #21: 43 tests, 0 skipped; runtime/auth/PostgreSQL/container checks PASS.
 - Hub PR #76: exact-head CI PASS; eight jobs; Backend integration including restart PASS; P1 release gate PASS; Node 22/26 benchmark skipped, Node 24 benchmark passed.
-- Chat-gpt PR #706: 333 Node tests and 475 Vitest tests passed; staging smoke skipped; full-history scan passed.
+- Chat-gpt PR #706 predecessor head `e65ecf5560aa79889631bde30cc711e2bcab49c1`: Connector CI and allowlist integrity passed; staging smoke skipped; full-history scan was still in progress at the last check. Latest head `efec25f4e024fb963d9cefd9fe95d34c42a8f25b` adds cross-tenant proof-replay coverage; Connector CI and full-history scan are in progress, so no current-head PASS is claimed.
 - Chat-gpt PR #683: exact-head CI, full-history scan and allowlist integrity passed on that SHA.
 - Chat-gpt PR #701: npm audit, Gitleaks allowlist integrity and full-history scan failed.
 - Security Engine PR #30: exact-head parity and Python unit CI passed for its pinned source set.
@@ -358,4 +358,4 @@ Read-only triage of all four exact coordinates established:
 
 Four allowlists were added in Chat-gpt PR #706 current head `e65ecf5560aa79889631bde30cc711e2bcab49c1`, each constrained to exactly one commit, file path, full-line expression, and `generic-api-key` rule. The validator's expected inventory is now 49 total allowlists / 32 exact historical line exceptions. No global rule disablement, path-wide exception, or commit-range suppression was added.
 
-Exact-head Gitleaks Allowlist Integrity run `50414828152`: SUCCESS, including policy validation. Exact-head Cloud Engineering Connector CI run `50414828179` and Full History Secret Scan run `50414828112` were still running at the last check. Therefore the exact historical exceptions are policy-validated, but a clean full-history scan is not yet established.
+Exact-head Gitleaks Allowlist Integrity run `50414828152`: SUCCESS, including policy validation. Exact-head Cloud Engineering Connector CI run `50414828179` and Full History Secret Scan run `50414828112` were still running at the last check. Therefore the exact historical exceptions are policy-validated, but a clean full-history scan is not yet established.\n\n## 2026-12-19 rolling integration update\n\n- The canonical Backend service is `Activi-AI/The-Brain`, not the historical `Master_Brain` contract/runtime repository. Personal fork PR #6 (`2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`) contains the transactional tombstone replay guard and exact-head CI passed on Node 22/24.\n- Hub PR #83 (`d8408cb250e9f1476484b511534317df989e8ec9`) includes PR #82 ancestry (13 commits ahead / 0 behind) and adds optional caller-stable `operationId`. Exact-head Hub CI `50413525309` and real Hub↔Backend integration `50413525322` passed against the immutable Backend PR #6 pin. AutoMemory's two direct save paths are not yet migrated to caller IDs; do not claim every caller uses the new contract.\n- Chat-gpt PR #706 now consumes historical Directory reservation proof in the TenantRegistry resolver. The new cross-tenant replay test is on head `efec25f4e024fb963d9cefd9fe95d34c42a8f25b`; Gitleaks allowlist integrity passed (`50415178968`), while Connector CI (`50415179131`) and Full History Secret Scan (`50415179087`) remain in progress. Staging smoke is skipped.\n- All candidates remain Draft/unmerged. No Main/Production change, deployment, migration, secret mutation, or live-data operation was performed.\n
