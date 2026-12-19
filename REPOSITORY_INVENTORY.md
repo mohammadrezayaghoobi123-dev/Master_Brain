@@ -84,3 +84,9 @@ PR #81 is not based on the current PR #79 head. PR #81 base SHA `53b7b727d0f789f
 
 All evidence above is candidate/CI evidence only. No organization Main, merge, live secret, production database, or deployment was changed.
 \n## 2026-12-19 integration evidence update\n\n- Backend PR #6 is pinned at `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`; exact-head Node 22/24 CI run `50407643100` passed.\n- Hub PR #83 head `d8408cb250e9f1476484b511534317df989e8ec9` descends directly from PR #82 head `197afd74f36d1236b74bf555375f8ab8629cae7c` (compare: 13 commits ahead, 0 behind) and its integration workflow pins Backend PR #6.\n- Chat-gpt PR #706 latest head `efec25f4e024fb963d9cefd9fe95d34c42a8f25b` adds a cross-tenant reservation-proof replay regression test. Its Connector CI and full-history scan are pending; do not record them as PASS.\n
+
+## 2026-12-19 AutoMemory caller-identity candidate
+
+- MCP Hub PR #84 `feature/brain-observe-operation-id-20261219` is stacked on PR #83 `feature/brain-operation-id-20261219` and has exact head `4c8bffac365df2bf573b536eb17584bcfb14fd09`.
+- PR #84 adds optional validated `operationId` propagation from `brain_observe` through `AutoMemoryMiddleware.processInteraction` and `saveDirectly` to `BrainClient.save`.
+- PR #84 remains Draft/open. Its current exact-head CI and real Hub↔Backend integration passed; see `EXACT_HEAD_CI_EVIDENCE.md`.
