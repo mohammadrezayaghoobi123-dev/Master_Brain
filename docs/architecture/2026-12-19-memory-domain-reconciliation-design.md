@@ -518,3 +518,79 @@ Exact-current-head checks for `de864a03f49bc8ee00e6f79f6c26c2cc12cb1e3a` all pas
 - Org Policy: `50513355251`
 
 This confirms the documentation/matrix change passes the repository's configured checks. It does not change the system-level disposition in §10.2: no full end-to-end integration, shared identity issuer, or Production readiness is established.
+
+
+## 11. Cross-repository identity and authorization contract — evidence-led design
+
+### 11.1 Current implementation facts (inspected source, not deployment assumptions)
+
+| Component | Observed authentication boundary | What it proves | What it does not prove |
+|---|---|---|---|
+| Master_Brain Backend | `infra/src/auth.js` accepts one configured static `API_TOKEN` as a Bearer value and compares it in constant time. | A caller possessing the configured shared token can pass the Backend middleware. | No end-user subject, tenant, project, role, issuer, audience, per-user revocation, or user-level audit identity is established by this middleware. |
+| MCP Hub | `src/brain/client.ts` adds `Authorization: Bearer <apiKey>` only when `BrainClientConfig.apiKey` is present. | The Hub can present the Backend's service credential when configured. | The client type makes the credential optional; source inspection alone does not establish that the deployed environment supplies it. It is not an end-user identity propagation mechanism. |
+| Chat-gpt OAuth provider | `cloud-engineering-connector/identity/oauth-provider.js` exposes OAuth metadata, protected-resource metadata, and the MCP bearer boundary. Its default `/authorize` handler explicitly returns HTTP 503 with “Interactive sign-in is not configured yet.” | OAuth protocol discovery and protected-resource token enforcement are implemented; absent OAuth KV storage fails closed. | No working interactive identity proof, account linking, user consent, trusted issuer-to-user mapping, or production token issuance is established. Metadata advertising an authorization endpoint is not proof the endpoint can authorize a user. |
+| Chat-gpt tenant context | `identity/tenant-context.js` accepts OIDC claims only from a server-side trusted authenticator adapter, then resolves tenant membership and project authorization through authoritative stores. | A useful trust-boundary abstraction exists for a future OIDC integration. | It does not create an identity provider; it depends on an authenticator and membership/policy stores being correctly wired. |
+| The-Brain fork | `src/auth.ts` verifies locally configured HS256 tokens, then derives user/org/role/project/membership from SQLite. | The fork can authenticate tokens from a party possessing the configured shared secret and enforce local project membership. | It does not establish a common issuer with Chat-gpt or Backend. A shared HS256 secret across services would increase compromise blast radius and is not an acceptable federation design. |
+
+### 11.2 Decision: do not pretend that a shared identity provider already exists
+
+**Disposition: NOT ESTABLISHED / BLOCKING FOR CROSS-REPOSITORY END-USER SSO.**
+
+No code in this workstream should:
+- copy `API_TOKEN`, `MCP_AUTH_TOKEN`, or The-Brain's HS256 secret between repositories;
+- treat an OAuth metadata document or an advertised `/authorize` URL as a functioning login service;
+- trust caller-supplied `user_id`, `orgId`, `role`, `project_id`, or tenant headers as authorization;
+- accept a JWT merely because its signature is valid under a locally shared secret;
+- map email addresses directly to immutable principal IDs;
+- silently convert an existing service principal into a human principal.
+
+Keep existing service-to-service authentication isolated and explicitly labelled as a service identity until a real issuer is provisioned. Do not remove the Backend static-token boundary before a tested replacement exists.
+
+### 11.3 Canonical identity contract to implement after issuer provisioning
+
+The future issuer must be a real, operator-controlled OAuth 2.1 / OpenID Connect authorization server. The following is the minimum inter-service contract; it is not a claim that the issuer exists today.
+
+**Issuer and token contract**
+1. One canonical HTTPS issuer identifier, with discovery metadata and a functioning authorization-code flow using PKCE S256. The authorization endpoint must perform actual authentication and consent; an always-503 placeholder is not acceptable.
+2. Audience/resource-bound access tokens. A token minted for the MCP resource must not be accepted by the Backend API or The-Brain unless explicitly issued for that audience.
+3. Prefer asymmetric signing with a published, versioned JWKS and bounded key rotation. Do not distribute a symmetric signing secret to every resource server. The concrete signing algorithm must be selected and tested against the chosen issuer/library; consumers must pin an explicit allowlist and reject algorithm/key-type confusion.
+4. Validate issuer, audience, signature, key ID, expiry, issued-at, not-before, token type, and maximum lifetime. Reject malformed or ambiguous claims. Define revocation/introspection behavior and bounded cache staleness before enabling long-lived sessions.
+5. The stable principal key is the pair `(issuer, subject)`; email is profile data only. Service principals have a separate type and namespace from human principals.
+6. Tokens may carry requested tenant/project selectors, but selectors are not proof of authorization. Every resource server resolves active tenant membership, project membership, role, and current policy from its authoritative store. No role or membership claim from a caller can override current store state.
+7. Scope checks are action-specific and least-privilege. The issuer authenticates a principal; each resource server remains responsible for authorization to its own resource.
+8. Audit records retain the stable principal reference, actor type, client ID, tenant/project context, authorization decision, and correlation ID without storing bearer tokens or raw credentials.
+
+**Consumer adapter contract**
+- Backend: retain the existing service-token path for explicitly configured machine-to-machine clients during migration; add a separate OIDC verifier and user-principal context only after issuer discovery/JWKS and membership authority are available. Never infer an end-user identity from the static token.
+- MCP Hub: distinguish its Backend service credential from the initiating user. If delegated user context is later supported, use a resource-specific token or token exchange with explicit audience and scopes; never forward a bearer token indiscriminately.
+- Chat-gpt: replace the 503 authorization placeholder only when the upstream identity provider, login callback, account-linking policy, consent, CSRF/state/nonce validation, and durable identity mapping are implemented and tested. Keep the current fail-closed behavior until then.
+- The-Brain: replace or isolate the local HS256 trust domain only after a real issuer and verifier adapter exist. Continue deriving role, org, project, and membership from SQLite. Keep the local secret independent; no cross-service secret sharing.
+- Security Engine: consume a narrowly scoped service identity for machine operations and independently verify signed evidence; it must not become an implicit identity issuer or inherit authorization from a caller's assertion.
+
+### 11.4 Atomic rollout sequence and hard gates
+
+| Phase | Change | Required evidence | Stop condition |
+|---|---|---|---|
+| I0 — issuer inventory | Identify and approve the actual issuer, operator, domain, account recovery, key custody, and environments. | Issuer ownership and operational controls documented; discovery endpoint and JWKS/introspection behavior independently checked. | No issuer or unclear key custody: stop. |
+| I1 — contract conformance | Add shared positive/negative conformance vectors for issuer, audience, signature, time claims, key rotation, revocation, and token type. | Same vectors pass in every consumer adapter; wrong audience and wrong issuer are rejected. | Any consumer accepts a token another rejects: stop. |
+| I2 — principal mapping | Establish immutable `(iss, sub)` mapping and explicit human/service principal separation. | Duplicate email, changed email, deleted user, cross-tenant collision, and account-linking tests. | Email-based implicit account merge: stop. |
+| I3 — authorization parity | Connect each service to authoritative tenant/project membership and role lookup. | Cross-tenant, unassigned project, revoked membership, downgraded role, stale cache, and race tests. | Caller-controlled role or stale membership permits access: stop. |
+| I4 — shadow verification | Verify new identity in parallel without granting new access; compare decisions with current policy. | Redacted decision parity report, no token/secret leakage, bounded failure metrics. | Any unexplained allow/deny divergence: stop. |
+| I5 — controlled cutover | Enable one consumer at a time behind an explicit rollback switch. | Staging end-to-end test, rollback rehearsal, audit completeness, incident/recovery runbook. | No production cutover until all prior gates are evidenced and separately authorized. |
+
+### 11.5 Required cross-repository conformance tests
+
+1. A token signed by the configured issuer but with the wrong audience is rejected by every consumer.
+2. A token from a different issuer, unknown key ID, disallowed algorithm, malformed key, expired token, future `nbf`, future `iat`, or excessive lifetime is rejected.
+3. Rotation accepts the old key only during the explicitly bounded overlap and rejects it after retirement; rollback to an older keyset revision is rejected.
+4. Revocation and membership changes take effect within the documented maximum cache interval; tests include a long-running process and concurrent role/membership mutation.
+5. The same human subject cannot cross organizations by changing tenant/project selectors or identity headers.
+6. A service principal cannot invoke human-only actions, and a human token cannot silently impersonate a service principal.
+7. No raw bearer token, signing secret, refresh token, or authorization code appears in logs, audit rows, test artifacts, or error responses.
+8. The complete composed test uses exact pinned commits of Backend, MCP Hub, Chat-gpt, The-Brain, and Security Engine adapters; a repository-local green CI is not a substitute.
+
+### 11.6 Current status and safe next action
+
+**Identity federation remains UNKNOWN / NOT IMPLEMENTED / NOT READY FOR CUTOVER.** The current fail-closed Chat-gpt authorization placeholder and The-Brain's local HS256 verifier are safer than a fabricated common issuer. The next code change must wait for an actual issuer and its operational ownership; otherwise the implementation would manufacture a trust root without custody, recovery, or independent verification.
+
+Until then, the safe work is contract conformance tests and adapter isolation. No production secret changes, user migration, token exchange, key rotation, merge, or deployment is authorized by this design.
