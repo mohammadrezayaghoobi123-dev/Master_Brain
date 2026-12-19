@@ -171,6 +171,26 @@ Evidence:
 
 This is still a fork-only proposal. Upstream `Activi-AI/The-Brain` remains unchanged and is not authorized for integration. The STDIO process remains a trusted local single-user boundary, not a remote authenticated transport.
 
+### 2.9 Shared role-based authorization across HTTP and STDIO
+
+A further authorization gap was identified after adding database-derived roles: the `admin`, `user`, and `viewer` roles were loaded but not consistently enforced by the shared tool layer. The fork security branch now applies the same authorization checks to both transports because HTTP and STDIO call the same `createTools` functions:
+
+- `viewer`: read-only; memory writes and audit-log writes return 403.
+- `user`: may write memory and audit events, but cannot create projects.
+- `admin`: may create projects.
+- Read operations remain available to all three roles within their authenticated project/organization scope.
+
+Implementation:
+- `requireWrite` rejects viewer mutation.
+- `requireAdmin` is enforced by `project_create`.
+- Checks are in shared tool functions, not duplicated in transport handlers, preventing HTTP/STDIO policy drift.
+- A real-SQLite integration test covers the viewer/user/admin permission matrix.
+
+Current evidence:
+- Authorization implementation commit: `cfac74e07731fdc4216c25f0a54ec2e8f8a28000`.
+- Test commit: `bc039af2a317e45f273501b837b38dbd56090892`.
+- Latest fork head: `bc039af2a317e45f273501b837b38dbd56090892`; CI run `50468367682` is queued/in progress. The previous head's CI passed 14 tests on Node 22, but this latest RBAC addition is not verified until exact-head Node 22 and 24 both pass.
+
 ## 3. Non-negotiable invariants
 
 1. **No source deletion:** legacy rows and legacy idempotency receipts remain untouched throughout backfill and verification.
