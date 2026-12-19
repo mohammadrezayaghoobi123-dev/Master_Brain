@@ -744,3 +744,24 @@ Exact-head CI at `b5df59f0...`:
 - `NECESSITY_NOT_RUN: UNKNOWN` remains explicit. Staging post-deploy smoke was skipped; no deployment occurred.
 
 This proves the isolated Registry reservation feature branch composes with the current Scheduler/Directory parent at CI level. It does not prove that the Ledger consumes this new historical reservation reader, nor that the full Task Admission → Registry → Directory → Ledger → Scheduler flow is end-to-end complete.
+
+
+## 16. Ledger terminal receipt still does not consume historical Registry proof
+
+A source-level cross-check of Chat-gpt PR #746 head `2549e91e2ca7bdc53fcfe9475d0f7e9a2da8541b` against reconciled PR #753 head `b5df59f0f53a6e037ec15f0fc813528c7c87e62a` found a remaining integration seam:
+
+- PR #753 now exposes TenantDirectory `getHistoricalRegistryAdmissionReservation` and `getRegistryAdmissionReservation`, including tenant-scoped adapter methods. Its exact-head CI and full-history scan pass.
+- PR #746 Ledger `createTask` persists `registry_linkage_digest` in the Task Admission Receipt and `task.admitted` event, and rejects digest substitution/removal on idempotent replay.
+- However, PR #746 `getTerminalTaskReceipt` currently builds receiptVersion 2 from Task/Admission/CompletionReview fields only; its canonical payload omits `registryLinkageDigest` and does not query TenantDirectory's historical reservation reader.
+- PR #746 `tenant-registry.js::resolvePermitAdmission` validates that Task terminal receipt and separately validates the Directory Registry operation terminal receipt/ACK, but it does not prove that the exact Task Admission Receipt is linked to the exact Registry operation/outbox/claim generation.
+
+**Disposition:** Registry admission creation and digest propagation are implemented, but Registry-linked terminalization is not yet fully bound. This is a real cross-domain proof gap, not a documentation-only concern.
+
+**Next atomic implementation slice (not yet implemented):**
+1. In Ledger `getTerminalTaskReceipt`, for a Registry-linked Task, load the TenantDirectory historical reservation by exact `admissionId + tenantId`; require `found && valid`, exact tenant/project/task scope, and equality between the recomputed historical `registryLinkageDigest` and the immutable Ledger Admission Receipt digest.
+2. Include the verified linkage digest in the Ledger terminal receipt canonical payload and digest. A Registry-rooted Task with missing linkage or unavailable/mismatched Directory proof must fail closed; ordinary non-Registry Task receipts retain their existing contract.
+3. Update TenantRegistry `resolvePermitAdmission` to require and digest-bind the Registry linkage field for Registry-rooted admissions before accepting the Directory ACK and releasing the Scope Lock.
+4. Add hostile integration tests for missing proof, wrong admission ID, cross-tenant/project/task mismatch, altered digest, revoked key, verify-only historical key, and valid terminal replay after the claim lease expires.
+5. Run exact-head Connector CI and Full History Secret Scan. No Merge/Deploy or Production changes.
+
+This work must be implemented as a new stacked feature branch after a focused red-green test cycle; do not silently broaden PR #753 or rewrite the existing PR #746 branch. The current PR #746 and PR #753 remain Draft/Open/Unmerged.
