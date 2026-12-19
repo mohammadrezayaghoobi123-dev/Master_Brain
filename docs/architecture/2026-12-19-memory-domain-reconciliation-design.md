@@ -632,3 +632,34 @@ These tests close two specific adapter-boundary proof gaps:
 2. Hub's configured Backend service credential is not forwarded to a cross-origin redirect target by the tested Fetch runtime.
 
 They do **not** close the central federation blocker. There is still no configured and operationally owned OIDC issuer, no shared `(iss, sub)` principal registry, no cross-service delegated-user authorization, and no composed end-to-end test spanning all active PR heads. Hub's real integration remains pinned to Backend `main`, not a composed PR stack. System disposition remains **PARTIALLY VERIFIED / NOT END-TO-END INTEGRATED / NOT PRODUCTION-READY**.
+
+
+## 13. Chat-gpt OAuth fail-closed regression and dependency advisory — 2026-12-19
+
+### 13.1 OAuth authorization endpoint regression — PR #756
+
+- PR: `https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/756`
+- Exact head: `3f5df7dc4e786a7f5969ef7b836b5124c1dba2d4`
+- Base: PR #757 security branch `security/semver-redos-patch-20261219`, exact base SHA `1cd1bb8ce18fe75bd61f775ddeeff38aa3e89358`.
+- Exact-head Connector CI run `50518133597`: passed. npm audit reports 0 vulnerabilities; Node and Vitest suites passed; syntax/Wrangler checks and production/staging dry-runs passed.
+- New test pins `GET /authorize` to HTTP 503, `Cache-Control: no-store`, no redirect, and no resource-handler invocation until interactive identity is configured.
+- Full History Secret Scan run `50518133536` was still running when this record was written. An earlier attempt on the unpatched main base failed before tests because the base dependency audit found the semver advisory; that attempt is superseded by this stacked exact-head CI result. No deployment occurred.
+
+This is a fail-closed regression test only. The OAuth provider still has no configured interactive identity provider; no login or token issuance was implemented.
+
+### 13.2 semver ReDoS dependency remediation — PR #757
+
+- PR: `https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/757`
+- Exact head: `1cd1bb8ce18fe75bd61f775ddeeff38aa3e89358`
+- Changes: npm override and lockfile pin from vulnerable `semver 7.8.5` to patched `7.8.6`; no application code changed.
+- Connector CI run `50517913462`: passed; npm audit reports zero vulnerabilities, 220 Node tests and 191 Vitest tests passed, syntax/config checks and both Wrangler dry-runs passed.
+- Full History Secret Scan run `50517913474`: failed because the reachable Git history contains 17 `generic-api-key` baseline findings across older commits and paths. These are historical scanner findings, not introduced by the semver patch; they are **not yet adjudicated as false positives or confirmed secrets**. Do not blanket-allowlist them. Each finding requires identity-bound review; confirmed credentials require revocation/rotation, while false positives require narrowly scoped, exact-evidence allowlisting.
+
+### 13.3 Current cross-repository implications
+
+1. The OAuth authorization endpoint is now explicitly protected by a regression test that prevents accidental conversion of a 503 placeholder into an unverified login flow.
+2. The semver audit blocker is patched on PR #757, and PR #756 is stacked on that patch so its CI can execute with zero known npm advisories.
+3. Chat-gpt full-history secret hygiene remains a separate security blocker. The 17 historical findings must be triaged before the secret-scan gate can be treated as clean.
+4. Neither PR establishes the missing operational OIDC issuer, common principal registry, delegated-user authorization, or full composed integration across all project repositories.
+
+Disposition remains **PARTIALLY VERIFIED / NOT END-TO-END INTEGRATED / NOT PRODUCTION-READY**.
