@@ -448,3 +448,15 @@ Remaining blockers are unchanged in principle:
 - No deployment, live migration, data mutation, or production-readiness evidence exists.
 
 **Integration disposition:** the fork's repository-level authorization gaps identified in §2.5 and §2.16 have been materially repaired and CI-tested at the code-bearing head, but The-Brain remains `NOT APPROVED FOR INTEGRATION` until upstream authority, trusted identity issuance, provisioning, deployment inventory, and cross-repository contract tests are resolved.
+
+
+### 2.18 Exact-current-head verification correction — The-Brain fork PR #8
+
+The current The-Brain fork PR #8 head `abab7cb672df6d5f6537906bbd0d8fe586bfc049` has now completed its exact-head CI successfully:
+
+- Pull-request workflow run `50512538549`: Node 22 and Node 24 both passed.
+- Push workflow run `50512536376`: Node 22 and Node 24 both passed.
+- Both Node 22 and Node 24 test logs include `long-lived STDIO process revalidates membership after revocation`.
+- Each matrix log reports 26 tests, 26 passed, 0 failed.
+
+This supersedes the pending-CI status recorded in §2.17. The verification is still limited to the fork repository's TypeScript build and test suite. It does not establish upstream acceptance, trusted cross-repository JWT issuance/key custody, populated-database provisioning, deployed runtime state, or Production readiness. The fork PR remains Draft/open/unmerged; no live migration or deployment occurred.
