@@ -375,12 +375,20 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
 
         source_by_id = {source["id"]: source for source in manifest["sources"]}
         self.assertEqual(
+            source_by_id["canonical_backend_contract"]["commit"],
+            "b0fc8e1efa85616664beab6b9147fc7b26eff7a0",
+        )
+        self.assertEqual(
             source_by_id["canonical_backend_runtime"]["commit"],
-            "6b565a24b3c6a4492b1bc7010b78b18c64d51171",
+            "b0fc8e1efa85616664beab6b9147fc7b26eff7a0",
+        )
+        self.assertEqual(
+            source_by_id["canonical_hub_contract"]["commit"],
+            "379c35c98e9fbdc887b55a8e539393ad8147a89b",
         )
         self.assertEqual(
             source_by_id["canonical_hub_runtime"]["commit"],
-            "b030b5d70e6d849719c6ff49d752f20d9299a494",
+            "379c35c98e9fbdc887b55a8e539393ad8147a89b",
         )
         self.assertEqual(
             source_by_id["canonical_backend_contract"]["repository"],
