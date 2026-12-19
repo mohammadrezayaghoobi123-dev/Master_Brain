@@ -1,0 +1,360 @@
+'use strict';
+
+const { test } = require('node:test');
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+
+process.env.NODE_ENV = 'test';
+process.env.API_TOKEN = process.env.API_TOKEN || 'runtime-integration-test-token-2026';
+process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://brain:brain_test_password@127.0.0.1:5432/brain_test';
+
+const { app, pool } = require('../src/index');
+
+test('Runtime DB_QUERY_TIMEOUT_MS cancels a PostgreSQL statement that exceeds its deadline', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, () => {
+  const infraDir = path.resolve(__dirname, '..');
+  const script = [
+    "process.env.NODE_ENV = 'test';",
+    "process.env.API_TOKEN = 'statement-timeout-integration-token';",
+    "process.env.DB_QUERY_TIMEOUT_MS = '50';",
+    "const { pool } = require('./src/index.js');",
+    "pool.query('SELECT pg_sleep(0.2)').then(async () => {",
+    "  console.error('Statement unexpectedly exceeded configured deadline');",
+    "  await pool.end();",
+    "  process.exitCode = 1;",
+    "}).catch(async (error) => {",
+    "  console.log('STATEMENT_TIMEOUT:' + error.code);",
+    "  await pool.end();",
+    "  if (error.code !== '57014') process.exitCode = 1;",
+    "});"
+  ].join(String.fromCharCode(10));
+  const child = spawnSync(process.execPath, ['-e', script], {
+    cwd: infraDir,
+    encoding: 'utf8',
+    env: { ...process.env, NODE_ENV: 'test' },
+    timeout: 5000
+  });
+  assert.equal(child.status, 0, child.stderr);
+  assert.match(child.stdout, /STATEMENT_TIMEOUT:57014/);
+});
+test('PostgreSQL append idempotency is atomic under concurrent requests', {
+  skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
+}, async (t) => {
+  await pool.query('TRUNCATE TABLE brain_entry_idempotency, brain_entries, memory_idempotency, memory RESTART IDENTITY CASCADE');
+
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await pool.end();
+  });
+
+  const baseUrl = 'http://127.0.0.1:' + server.address().port;
+  const token = process.env.API_TOKEN;
+
+  async function append(key, payload) {
+    const response = await fetch(baseUrl + '/memory/append', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': key
+      },
+      body: JSON.stringify(payload)
+    });
+    return { status: response.status, body: await response.json() };
+  }
+
+  await t.test('two simultaneous writes with one key persist exactly one row', async () => {
+    const key = 'concurrent-key-001';
+    const payload = {
+      type: 'note',
+      content: 'parallel idempotency proof',
+      tags: ['integration'],
+      refs: ['test/runtime.integration.test.js']
+    };
+
+    const results = await Promise.all([append(key, payload), append(key, payload)]);
+    assert.deepEqual(results.map((result) => result.status).sort(), [200, 201]);
+    assert.equal(results[0].body.id, results[1].body.id);
+
+    const memoryCount = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM memory WHERE content = $1',
+      [payload.content]
+    );
+    const receiptCount = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM memory_idempotency WHERE idempotency_key = $1',
+      [key]
+    );
+    assert.equal(memoryCount.rows[0].count, 1);
+    assert.equal(receiptCount.rows[0].count, 1);
+
+    const replay = await append(key, payload);
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.id, results[0].body.id);
+  });
+
+  await t.test('same key with a different payload returns 409 and does not append', async () => {
+    const key = 'payload-conflict-001';
+    const original = { type: 'note', content: 'original body', tags: [], refs: [] };
+    const changed = { type: 'note', content: 'changed body', tags: [], refs: [] };
+
+    const first = await append(key, original);
+    const second = await append(key, changed);
+
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 409);
+
+    const rows = await pool.query(
+      'SELECT content FROM memory WHERE content IN ($1, $2) ORDER BY content',
+      [original.content, changed.content]
+    );
+    assert.deepEqual(rows.rows.map((row) => row.content), [original.content]);
+  });
+
+  await t.test('invalid idempotency key is rejected before persistence', async () => {
+    const response = await fetch(baseUrl + '/memory/append', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'invalid key with spaces'
+      },
+      body: JSON.stringify({ type: 'note', content: 'must not persist', tags: [], refs: [] })
+    });
+
+    assert.equal(response.status, 400);
+    const rows = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM memory WHERE content = $1',
+      ['must not persist']
+    );
+    assert.equal(rows.rows[0].count, 0);
+  });
+
+  await t.test('canonical BrainEntry API persists and replays the complete Hub contract atomically', async () => {
+    const key = 'brain-contract-integration-001';
+    const payload = {
+      type: 'decision',
+      content: 'atomic brain contract proof',
+      summary: 'integration',
+      tags: ['integration', 'atomic'],
+      source: { tool: 'manual', project: 'runtime-ci' },
+      metadata: { confidence: 1, source: 'test' }
+    };
+
+    async function save(entry = payload) {
+      const response = await fetch(baseUrl + '/api/brain/entries', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': key
+        },
+        body: JSON.stringify(entry)
+      });
+      return { status: response.status, body: await response.json() };
+    }
+
+    const results = await Promise.all([save(), save()]);
+    assert.deepEqual(results.map((result) => result.status).sort(), [200, 201]);
+    assert.equal(results[0].body.id, results[1].body.id);
+    assert.match(results[0].body.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    assert.equal(results[0].body.source.tool, 'manual');
+    assert.equal(results[0].body.metadata.confidence, 1);
+    assert.equal(typeof results[0].body.timestamp, 'string');
+
+    const conflicting = await save({ ...payload, content: 'different body for the same key' });
+    assert.equal(conflicting.status, 409);
+
+    const counts = await pool.query(
+      'SELECT (SELECT COUNT(*)::int FROM brain_entries) AS entries, ' +
+      '(SELECT COUNT(*)::int FROM brain_entry_idempotency) AS receipts'
+    );
+    assert.equal(counts.rows[0].entries, 1);
+    assert.equal(counts.rows[0].receipts, 1);
+
+    const health = await fetch(baseUrl + '/api/brain/health');
+    assert.equal(health.status, 200);
+    assert.equal((await health.json()).status, 'ok');
+
+    const recent = await fetch(baseUrl + '/api/brain/recent?limit=10', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    assert.equal(recent.status, 200);
+    assert.equal((await recent.json())[0].id, results[0].body.id);
+
+    const search = await fetch(baseUrl + '/api/brain/search?q=atomic%20brain%20contract&mode=hybrid', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    assert.equal(search.status, 200);
+    assert.equal((await search.json()).total, 1);
+
+    const stats = await fetch(baseUrl + '/api/brain/stats', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    assert.equal(stats.status, 200);
+    const statsBody = await stats.json();
+    assert.equal(statsBody.totalEntries, 1);
+    assert.equal(statsBody.entriesBySource.manual, 1);
+    assert.equal(typeof statsBody.lastUpdated, 'string');
+
+    const unsupportedSemantic = await fetch(baseUrl + '/api/brain/search?q=atomic&mode=semantic', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    assert.equal(unsupportedSemantic.status, 501);
+
+    const deleted = await fetch(baseUrl + '/api/brain/entries/' + encodeURIComponent(results[0].body.id), {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    assert.equal(deleted.status, 200);
+    assert.deepEqual(await deleted.json(), { ok: true });
+  });
+
+
+
+  await t.test('canonical BrainEntry POST accepts the frozen contract without an Idempotency-Key header', async () => {
+    const payload = {
+      type: 'decision',
+      content: 'contract-compatible POST without optional idempotency header',
+      summary: 'no header required by published Hub contract',
+      tags: ['integration', 'contract'],
+      source: { tool: 'manual', project: 'runtime-ci' },
+      metadata: { contract: 'frozen-v1' }
+    };
+    const before = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM brain_entry_idempotency'
+    );
+    const response = await fetch(baseUrl + '/api/brain/entries', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 201);
+    assert.equal(body.content, payload.content);
+    assert.equal(body.type, payload.type);
+    assert.equal(body.source.tool, 'manual');
+    assert.match(body.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    assert.equal(typeof body.timestamp, 'string');
+
+    const after = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM brain_entry_idempotency'
+    );
+    assert.equal(after.rows[0].count, before.rows[0].count);
+    const persisted = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM brain_entries WHERE content = $1',
+      [payload.content]
+    );
+    assert.equal(persisted.rows[0].count, 1);
+  });
+
+  await t.test('legacy Memory and canonical Brain use independent idempotency namespaces and isolated stores', async () => {
+    const sharedKey = 'cross-surface-idempotency-001';
+    const legacyPayload = {
+      type: 'note',
+      content: 'legacy-scope-contract-row',
+      tags: [],
+      refs: ['cross-surface-contract-test']
+    };
+    const brainPayload = {
+      type: 'decision',
+      content: 'canonical-brain-scope-contract-row',
+      tags: ['integration', 'scope'],
+      source: { tool: 'manual', project: 'cross-surface-contract-test' },
+      metadata: { purpose: 'independent-idempotency-namespace-regression' }
+    };
+
+    const legacyFirst = await append(sharedKey, legacyPayload);
+    const brainFirstResponse = await fetch(baseUrl + '/api/brain/entries', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': sharedKey
+      },
+      body: JSON.stringify(brainPayload)
+    });
+    const brainFirst = { status: brainFirstResponse.status, body: await brainFirstResponse.json() };
+
+    assert.equal(legacyFirst.status, 201);
+    assert.equal(brainFirst.status, 201);
+
+    const legacyReplay = await append(sharedKey, legacyPayload);
+    const brainReplayResponse = await fetch(baseUrl + '/api/brain/entries', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': sharedKey
+      },
+      body: JSON.stringify(brainPayload)
+    });
+    const brainReplay = { status: brainReplayResponse.status, body: await brainReplayResponse.json() };
+
+    assert.equal(legacyReplay.status, 200);
+    assert.equal(legacyReplay.body.id, legacyFirst.body.id);
+    assert.equal(brainReplay.status, 200);
+    assert.equal(brainReplay.body.id, brainFirst.body.id);
+
+    const legacyConflict = await append(sharedKey, {
+      ...legacyPayload,
+      content: 'legacy-scope-conflicting-payload'
+    });
+    const brainConflictResponse = await fetch(baseUrl + '/api/brain/entries', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': sharedKey
+      },
+      body: JSON.stringify({ ...brainPayload, content: 'brain-scope-conflicting-payload' })
+    });
+    await brainConflictResponse.body?.cancel();
+
+    assert.equal(legacyConflict.status, 409);
+    assert.equal(brainConflictResponse.status, 409);
+
+    const persisted = await pool.query(
+      'SELECT ' +
+      '(SELECT COUNT(*)::int FROM memory WHERE content = $1) AS legacy_rows, ' +
+      '(SELECT COUNT(*)::int FROM brain_entries WHERE content = $2) AS brain_rows, ' +
+      '(SELECT COUNT(*)::int FROM memory_idempotency WHERE idempotency_key = $3) AS legacy_receipts, ' +
+      '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE idempotency_key = $3) AS brain_receipts',
+      [legacyPayload.content, brainPayload.content, sharedKey]
+    );
+    assert.deepEqual(persisted.rows[0], {
+      legacy_rows: 1,
+      brain_rows: 1,
+      legacy_receipts: 1,
+      brain_receipts: 1
+    });
+
+    const legacyRecentResponse = await fetch(baseUrl + '/memory/recent?limit=100', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    const legacyRecent = await legacyRecentResponse.json();
+    const brainRecentResponse = await fetch(baseUrl + '/api/brain/recent?limit=50', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    const brainRecent = await brainRecentResponse.json();
+
+    assert.equal(legacyRecentResponse.status, 200);
+    assert.equal(brainRecentResponse.status, 200);
+    assert.ok(legacyRecent.some((entry) => entry.content === legacyPayload.content));
+    assert.ok(!legacyRecent.some((entry) => entry.content === brainPayload.content));
+    assert.ok(brainRecent.some((entry) => entry.content === brainPayload.content));
+    assert.ok(!brainRecent.some((entry) => entry.content === legacyPayload.content));
+  });
+
+});

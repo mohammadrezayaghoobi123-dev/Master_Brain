@@ -21,11 +21,7 @@ function makeResponse() {
 
 test('service-token middleware rejects missing, empty, and whitespace-padded configuration', () => {
   for (const token of [undefined, null, '', ' ', ' token', 'token ']) {
-    assert.throws(
-      () => createAuthMiddleware(token),
-      /API_TOKEN/,
-      'invalid API_TOKEN configuration must fail during startup'
-    );
+    assert.throws(() => createAuthMiddleware(token), /API_TOKEN/);
   }
 });
 
@@ -44,11 +40,7 @@ test('service-token middleware rejects missing, malformed, and incorrect credent
     const req = { headers };
     const res = makeResponse();
     let nextCalled = false;
-
-    middleware(req, res, () => {
-      nextCalled = true;
-    });
-
+    middleware(req, res, () => { nextCalled = true; });
     assert.equal(nextCalled, false);
     assert.equal(res.statusCode, 401);
     assert.deepEqual(res.body, { error: 'Unauthorized' });
@@ -68,10 +60,7 @@ test('valid service token does not manufacture an end-user identity from caller 
   };
   const res = makeResponse();
   let nextCalled = false;
-
-  middleware(req, res, () => {
-    nextCalled = true;
-  });
+  middleware(req, res, () => { nextCalled = true; });
 
   assert.equal(nextCalled, true);
   assert.equal(res.statusCode, null);
@@ -91,9 +80,7 @@ test('service token comparison remains exact and does not normalize credential b
     const req = { headers: { authorization } };
     const res = makeResponse();
     let nextCalled = false;
-    middleware(req, res, () => {
-      nextCalled = true;
-    });
+    middleware(req, res, () => { nextCalled = true; });
     assert.equal(nextCalled, false);
     assert.equal(res.statusCode, 401);
   }
