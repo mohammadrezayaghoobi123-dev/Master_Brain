@@ -594,3 +594,41 @@ The future issuer must be a real, operator-controlled OAuth 2.1 / OpenID Connect
 **Identity federation remains UNKNOWN / NOT IMPLEMENTED / NOT READY FOR CUTOVER.** The current fail-closed Chat-gpt authorization placeholder and The-Brain's local HS256 verifier are safer than a fabricated common issuer. The next code change must wait for an actual issuer and its operational ownership; otherwise the implementation would manufacture a trust root without custody, recovery, or independent verification.
 
 Until then, the safe work is contract conformance tests and adapter isolation. No production secret changes, user migration, token exchange, key rotation, merge, or deployment is authorized by this design.
+
+
+## 12. New adapter-boundary verification — 2026-12-19
+
+This section records two narrowly scoped tests added after the identity-federation design. They improve the proof boundary without claiming that an issuer or end-user federation exists.
+
+### 12.1 Backend static service-token boundary — PR #61
+
+- Repository: `mohammadrezayaghoobi123-dev/Master_Brain`
+- PR: `https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/pull/61`
+- Exact head: `6ff0bdb035a39fffbab13d7246bf6213c3af8de1`
+- New file: `infra/test/auth-boundary.test.js`
+- Exact-head Runtime Build and Contract CI: `50517203171` — success.
+- Exact-head Org Policy: `50517203219` — all jobs and gate passed.
+- Exact-head Quality Gate: `50517203177` — passed.
+- Exact-head PR Quality Checks: `50517203200` — passed.
+- Runtime CI reported 38 tests, 38 passed, 0 failed. It also passed disposable PostgreSQL integration, production dependency audit, Docker Compose validation, production container build, and container smoke test.
+
+The tests freeze the existing Backend middleware as a static service-token boundary. They prove missing/malformed credentials fail closed and caller-provided identity/tenant/project/role headers do not create `req.user`, `req.auth`, `req.principal`, or `req.tenant` context. This is deliberately test-only: no OIDC implementation, user identity, schema, runtime behavior, or secret configuration was added.
+
+### 12.2 MCP Hub cross-origin redirect credential isolation — PR #85
+
+- Repository: `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub`
+- PR: `https://github.com/mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub/pull/85`
+- Exact head: `518e755ab8c633cab697a24bebb212b99164fcfb`
+- New regression: `tests/brain-client-redirects.test.ts`
+- Exact-head Hub CI run `50517401239`: Node 22.14, 24, and 26 all passed native SQLite smoke tests, unit tests, and build; npm moderate-plus audit passed. Node 24 reported 260 passed, 1 skipped.
+- Exact-head real Hub-to-Backend integration run `50517401260`: passed. It checked out immutable Backend main `489d086d38f46165084c7b6c5bf918be83f9fa0a`, initialized isolated PostgreSQL, and passed the real Hub client integration including concurrent idempotent replay, payload conflict, post-commit response loss, process restart durability, reads, auth rejection, and delete.
+
+The new real-socket test proves the configured Backend service Bearer credential reaches the intended first hop but is not forwarded by Fetch to a different origin after a read-only GET redirect. Existing behavior remains: GET may follow redirects; writes do not. This protects the service credential in transit but does not replace correct Backend URL pinning, and it is not user SSO.
+
+### 12.3 Updated evidence interpretation
+
+These tests close two specific adapter-boundary proof gaps:
+1. Backend's static token is not an implicit end-user identity or a carrier for caller-controlled role/tenant headers.
+2. Hub's configured Backend service credential is not forwarded to a cross-origin redirect target by the tested Fetch runtime.
+
+They do **not** close the central federation blocker. There is still no configured and operationally owned OIDC issuer, no shared `(iss, sub)` principal registry, no cross-service delegated-user authorization, and no composed end-to-end test spanning all active PR heads. Hub's real integration remains pinned to Backend `main`, not a composed PR stack. System disposition remains **PARTIALLY VERIFIED / NOT END-TO-END INTEGRATED / NOT PRODUCTION-READY**.
