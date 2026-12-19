@@ -365,3 +365,13 @@ Evidence:
 - At this design update, the current The-Brain PR #8 head was 8ba892b66b3c71c70c5daf218844661644d1a032; exact-head CI had not yet appeared in the workflow-run listing. Verification is pending; no pass is claimed.
 
 This closes the relational org-consistency gap for new memory/audit writes and ownership updates on this fork branch. It does not create per-project membership semantics: any user in an organization can still operate in any project in that organization under the current policy. Existing malformed historical rows are not rewritten or deleted by these triggers. Upstream remains unchanged.
+
+
+### 2.13 Atomic and repeatable SQLite schema initialization
+
+The fork now executes the SQLite schema/index/trigger initialization inside one better-sqlite3 transaction. This prevents a failed schema setup from leaving a partially applied set of integrity guards. A regression test reopens an existing database, verifies provisioned rows survive, confirms FK enforcement remains active, and confirms all four tenant-guard triggers are present after repeat initialization.
+
+- Atomic migration implementation commit: 887aa76184b70770b82e053c79bb51243a6b5c88.
+- Repeat-initialization regression test commit: d52ef6b2fbb694f56eb90b73e910040e4224a811.
+- Current The-Brain PR #8 head: d52ef6b2fbb694f56eb90b73e910040e4224a811; CI run 50506204360 queued/in progress for Node 22 and 24 at this update. No exact-head pass is claimed.
+- This is additive schema initialization on the fork; no production DB was migrated or mutated.
