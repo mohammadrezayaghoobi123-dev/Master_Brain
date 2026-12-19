@@ -191,6 +191,15 @@ Current evidence:
 - Test commit: `bc039af2a317e45f273501b837b38dbd56090892`.
 - Latest fork head: `bc039af2a317e45f273501b837b38dbd56090892`; CI run `50468367682` is queued/in progress. The previous head's CI passed 14 tests on Node 22, but this latest RBAC addition is not verified until exact-head Node 22 and 24 both pass.
 
+### 2.10 Unknown-role fail-closed behavior
+
+The previous database schema stores role as unrestricted text. This means a value such as `superadmin` could otherwise receive generic write privileges because it was not `viewer`, even though no such role is defined. The security branch now constrains the request-context schema and both HTTP/STDIO identity resolvers to exactly `admin`, `user`, or `viewer`. Unknown persisted roles are rejected rather than promoted.
+
+- Implementation commits: `fc85c6f8276d9b9c84ae04533e18a751f743c12a`, `eb6b34a825f9d964e3bbd86f16832e9510bab07c`, `6a95c211543d4dda65b4f7a04a674dfa7183f2c6`.
+- Integration regression test: `e9616cceb585923efa74d60959f711ccdeccfe83`.
+- README role matrix commit: `64f69613f9337131d89eca7dfbc4c320893bb556`.
+- Latest fork head: `64f69613f9337131d89eca7dfbc4c320893bb556`; CI run `50468479538` is queued for Node 22/24. Do not mark the latest branch verified until both jobs pass.
+
 ## 3. Non-negotiable invariants
 
 1. **No source deletion:** legacy rows and legacy idempotency receipts remain untouched throughout backfill and verification.
