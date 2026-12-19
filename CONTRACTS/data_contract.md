@@ -1,130 +1,121 @@
-# Data Contract
+# Data Contract — Master Brain Backend
 
-> **REGEL:** DB Felder/Tabellen hier definieren. Keine stillen Änderungen.
-> Änderungen nur mit expliziter Genehmigung: `ÄNDERUNG ERLAUBT: ...`
+**Version:** 1.1.1
+**Last verified against:** `infra/init.sql` at Backend main `489d086d38f46165084c7b6c5bf918be83f9fa0a`
+**Rule:** No silent field, type, constraint, index, or storage-boundary changes. Runtime/schema changes require a reviewed contract update and additive migration where applicable.
 
-**Version:** 1.0.0
-**Database:** PostgreSQL / SQLite / MongoDB
-**Letzte Änderung:** YYYY-MM-DD
+## 1. Two separate persistence domains
 
----
+The Backend currently exposes two distinct data surfaces:
 
-## Konventionen
+1. Canonical BrainEntry domain: `brain_entries` and `brain_entry_idempotency`.
+2. Legacy Memory domain: `memory` and `memory_idempotency`.
 
-### Naming
-- Tabellen: `snake_case`, Plural (`users`, `audit_logs`)
-- Felder: `snake_case`
-- Primary Keys: `id`
-- Foreign Keys: `{table}_id`
-- Timestamps: `created_at`, `updated_at`
+They are intentionally separate. There is no implicit cross-copy, shared ID namespace, cross-domain deduplication, unified query, or reconciliation process.
 
-### Standard-Felder (empfohlen für jede Tabelle)
-```sql
-id            UUID/SERIAL PRIMARY KEY
-created_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-updated_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-```
+## 2. Canonical BrainEntry domain
 
----
+### BrainEntry wire type
 
-## Tabellen
+| Field | Type | Required | Constraint / meaning |
+|---|---|---:|---|
+| `id` | string | server | UUID primary key |
+| `type` | MemoryType | yes | One of the enum values below |
+| `content` | string | yes | Maximum 10,000 characters |
+| `summary` | string | no | Maximum 200 characters |
+| `tags` | string[] | yes | 1–10 items; each item is a non-empty string |
+| `source` | MemorySource | yes | JSON object with an allowed `tool` |
+| `timestamp` | ISO-8601 string | server | Derived from database `created_at`; never a Date object on the wire |
+| `metadata` | object | server/default | JSON object; defaults to `{}` |
 
-### users (falls Auth benötigt)
-```sql
-CREATE TABLE users (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email         VARCHAR(255) UNIQUE NOT NULL,
-  password_hash VARCHAR(255),           -- NULL für OAuth/MagicLink
-  name          VARCHAR(255),
-  role          VARCHAR(50) DEFAULT 'user',
-  is_active     BOOLEAN DEFAULT true,
-  created_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
-CREATE INDEX idx_users_email ON users(email);
-```
-
-### audit_logs (empfohlen)
-```sql
-CREATE TABLE audit_logs (
-  id          SERIAL PRIMARY KEY,
-  user_id     UUID REFERENCES users(id),
-  action      VARCHAR(100) NOT NULL,
-  entity_type VARCHAR(100),
-  entity_id   VARCHAR(255),
-  payload     JSONB,
-  ip_address  INET,
-  created_at  TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
-CREATE INDEX idx_audit_user ON audit_logs(user_id);
-CREATE INDEX idx_audit_created ON audit_logs(created_at DESC);
-```
-
-### [YOUR_TABLE]
-```sql
-CREATE TABLE your_table (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  -- Felder hier
-  created_at  TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at  TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
--- Indizes
-CREATE INDEX idx_your_table_field ON your_table(field);
-```
-
----
-
-## Relationen
+### MemoryType
 
 ```
-users 1──────< audit_logs
-      └──────< [your_relations]
+decision | fix | learning | pattern | preference | config | error | context | conversation
 ```
 
----
+### MemorySource
 
-## Indizes (Pflicht)
+| Field | Type | Required | Constraint |
+|---|---|---:|---|
+| `tool` | enum string | yes | `claude-code`, `codex`, `cursor`, `api`, `manual`, `auto-memory` |
+| `session_id` | string | no | Optional provenance |
+| `project` | string | no | Optional provenance |
+| `file` | string | no | Optional provenance |
+| `user_id` | string | no | Optional provenance |
 
-Für jede Tabelle dokumentieren:
+Unknown top-level BrainEntry fields and unknown MemorySource fields are rejected by the current runtime validator. `metadata` must be a JSON object. The database additionally enforces the canonical type set, content length, tag cardinality, source object/tool presence, and metadata object type.
 
-| Tabelle | Index | Felder | Grund |
-|---------|-------|--------|-------|
-| users | idx_users_email | email | Login-Lookup |
-| audit_logs | idx_audit_user | user_id | User-History |
-| audit_logs | idx_audit_created | created_at DESC | Recent Logs |
+### PostgreSQL table: brain_entries
 
----
+- `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`
+- `type VARCHAR(32) NOT NULL` with the canonical enum CHECK constraint.
+- `content TEXT NOT NULL` with `char_length(content) <= 10000`.
+- `summary VARCHAR(200)`.
+- `tags TEXT[] NOT NULL` with cardinality between 1 and 10.
+- `source JSONB NOT NULL` with object/tool CHECK constraints.
+- `metadata JSONB NOT NULL DEFAULT '{}'::jsonb` with object CHECK constraint.
+- `created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()`.
 
-## Migrations
+Indexes:
+- `idx_brain_entries_created_at` on `created_at DESC`.
+- `idx_brain_entries_type_created_at` on `(type, created_at DESC)`.
+- `idx_brain_entries_tags` GIN on `tags`.
+- `idx_brain_entries_source_tool` on expression `(source->>'tool')`.
 
-Migrations werden in `/migrations/` oder via ORM verwaltet.
+## 3. Canonical idempotency receipt
 
-```
-migrations/
-├── 001_initial_schema.sql
-├── 002_add_users.sql
-└── 003_add_audit_logs.sql
-```
+Table: `brain_entry_idempotency`.
 
----
+| Column | Type | Constraint |
+|---|---|---|
+| `idempotency_key` | VARCHAR(255) | Primary key; length 1–255 |
+| `request_hash` | CHAR(64) | Lowercase hexadecimal SHA-256 |
+| `response_body` | JSONB | Stored original BrainEntry response |
+| `created_at` | TIMESTAMPTZ | Defaults to NOW() |
 
-## Seed Data
+The Hub sends a deterministic SHA-256 idempotency key. The API contract nevertheless treats the header as optional for compatibility. When a key is supplied, the Backend atomically commits the receipt, BrainEntry row and replay body. Receipts are retained indefinitely; no automatic expiry or cleanup is implemented. Any retention change must explicitly revise the replay guarantee and include a migration/capacity analysis.
 
-Initiale Daten in `/seeds/` oder `init.sql`:
+## 4. Legacy Memory domain
 
-```sql
--- Beispiel: Admin User
-INSERT INTO users (email, password_hash, role)
-VALUES ('admin@example.com', '$2b$...', 'admin');
-```
+### Legacy Memory row
 
----
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | SERIAL | Integer primary key |
+| `type` | VARCHAR(50) | Legacy type |
+| `content` | TEXT | Legacy content |
+| `tags` | TEXT[] | Defaults to empty array |
+| `refs` | TEXT[] | Defaults to empty array |
+| `created_at` | TIMESTAMPTZ | Defaults to NOW() |
+| `updated_at` | TIMESTAMPTZ | Defaults to NOW() |
+
+Legacy accepted types: `policy`, `decision`, `learning`, `code`, `error`, `fix`, `note`, `task`.
+
+Indexes:
+- `idx_memory_tags` GIN on `tags`.
+- `idx_memory_type` on `type`.
+- `idx_memory_created_at` on `created_at DESC`.
+
+### Legacy idempotency receipt
+
+Table: `memory_idempotency`. It has the same four columns and constraints as the canonical receipt table, but its keys and replay results are scoped only to `POST /memory/append`.
+
+## 5. Local MCP Hub deduplication is not Backend storage
+
+The MCP Hub's optional local SQLite `content_hashes` table is a separate Auto-Memory deduplication mechanism. It is not the PostgreSQL Brain database, is not authoritative for BrainEntry persistence, and must not be treated as a substitute for Backend idempotency receipts.
+
+## 6. Migration and compatibility rules
+
+- Fresh-volume initialization is defined by `infra/init.sql`.
+- Existing-volume changes use ordered additive migrations under `infra/migrations/`.
+- Migration 001 creates the legacy `memory_idempotency` receipt table.
+- Migration 002 creates the canonical `brain_entries` and `brain_entry_idempotency` tables and indexes.
+- Do not rewrite or delete legacy Memory rows as part of canonical BrainEntry changes.
+- Any future cross-domain consolidation requires a separate design covering identity mapping, duplicate resolution, source-of-truth selection, backfill verification, rollback and compatibility.
 
 ## Changelog
 
-| Datum | Änderung | Genehmigt von |
-|-------|----------|---------------|
-| YYYY-MM-DD | Initial Schema | ... |
+| Version | Change |
+|---|---|
+| 1.1.1 | Replaced generic schema placeholders with the actual canonical and legacy PostgreSQL schemas and clarified storage isolation. |
