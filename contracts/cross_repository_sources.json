@@ -375,7 +375,7 @@
       "id": "replay_registry_worker",
       "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
       "commit": "576e752ebb132384cdc75c1c7ecfabd707821c07",
-      "checkout_dir": "replay-registry-worker",
+      "checkout_dir": ".cross-repo/replay-registry-worker",
       "files": [
         {
           "path": "cloud-agent/src/replay-registry.js",
@@ -439,7 +439,7 @@
       "id": "replay_registry_consumer",
       "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
       "commit": "fac3bf72401e91982f4b11b40f72f498830dfcfd",
-      "checkout_dir": "replay-registry-consumer",
+      "checkout_dir": ".cross-repo/replay-registry-consumer",
       "files": [
         {
           "path": "tools/consume_replay_registry.py",
