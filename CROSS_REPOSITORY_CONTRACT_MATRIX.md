@@ -4,9 +4,9 @@ Audit baseline: immutable commits recorded in `REPOSITORY_INVENTORY.md`.
 
 | Contract | Authority / source | Producer → consumer | Version / key fields | Compatibility | Evidence and gaps |
 |---|---|---|---|---|---|
-| Brain API | Backend `CONTRACTS/api_contract.md` at `1e693fca2824b90e64d470b5190321a45710c058`; runtime `infra/src/index.js` at Main `489d086d38f46165084c7c6b5bf918be83f9fa0a` | Backend → Hub BrainClient | API contract `1.2.0`; protected routes require bearer token; BrainEntry fields, `Idempotency-Key`, HTTP 200 replay / 201 create / 409 conflicting reuse; `lastUpdated` null for empty store | Conditionally compatible; see notes | Hub PR #76 exact-head integration run `49664210273` passed against immutable Backend Main snapshot, including process restart recovery. Deployment identity remains UNKNOWN. |
+| Brain API (historical, superseded) | Historical Master_Brain/infra `CONTRACTS/api_contract.md` at `1e693fca2824b90e64d470b5190321a45710c058`; runtime `infra/src/index.js` at Main `489d086d38f46165084c7c6b5bf918be83f9fa0a` | Historical Backend → Hub BrainClient | API contract `1.2.0`; protected routes require bearer token; BrainEntry fields, `Idempotency-Key`, HTTP 200 replay / 201 create / 409 conflicting reuse; `lastUpdated` null for empty store | Historical snapshot only; not current canonical Backend | Hub PR #76 exact-head integration run `49664210273` tested immutable Backend Main snapshot, not PR #21 contract candidate. Superseded for canonical selection by `Activi-AI/The-Brain`; deployment identity remains UNKNOWN. |
 | Hub Brain API client | Hub `src/brain/client.ts`, `src/types/index.ts`, contract at `3bfbaff21089b09aa425736c17c3e37ad5b5610d` | Hub → Backend | `BrainStats.lastUpdated: string | null`; `semantic` mode is declared but Backend returns 501; Hub does not fallback | Compatible with Backend contract candidate | Hub exact-head CI passed; Node 24 integration and P1 release gate passed. |
-| Service/package version | Backend `infra/package.json` Main; Hub `package.json` at PR #76 | Each service → health/read-model consumers | Backend package `1.0.0`; Hub package `1.1.0`; API contract is separately `1.2.0` | Not a contract conflict | Backend health endpoint returns package version with `1.0.0` fallback. Contract docs explicitly distinguish service version from API contract version. |
+| Service/package version (historical PR #76 snapshot) | Historical Backend `infra/package.json` Main; Hub `package.json` at PR #76 | Each historical service → health/read-model consumers | Backend package `1.0.0`; Hub package `1.1.0`; API contract separately `1.2.0` | Historical namespace distinction only | This row records the old Master_Brain/infra pairing; it does not identify the current canonical Backend package version. |
 | Task Admission | Chat-gpt `orchestrator-ledger.js`, `platform-admission-scheduler/worker.js`, `orchestrator-admission.js` at PR #706 head `d2475e6d2bc2573cf324f2d2c43f273bd490ea07` | Scheduler + Directory Signer + Platform Admission Signer → Ledger | Signed grant claims bind principal, tenant, project, task, task digest, action, resource digest, idempotency digest, admission ID, proof digests, keyset version, expiry, optional Registry linkage digest | Source-level conditional compatibility | Ledger verifies grant and proof digests. Task, immutable Admission Receipt, claim candidate, and Outbox are persisted in one local transaction. Full deployed end-to-end execution not proven. |
 | Registry claim ordering | Chat-gpt `platform-admission-scheduler/worker.js` and `orchestrator-ledger.js` at PR #706 head | Scheduler → Ledger claim intent → TenantDirectory claim/reservation → Platform Admission → Ledger Task Admission | Claim request ID, tenant/project/task, operation/outbox/attempt, request digest, claim generation, claim JTI, lease expiry, Registry linkage digest | Static order verified; full runtime chain conditional | Scheduler calls `prepareRegistryClaimForAdmission` before `createTask`. Claim intent is persisted before Directory RPC and marked CLAIMED only after Directory evidence checks. Negative/recovery coverage must be assessed separately. |
 | Registry historical reservation proof | TenantDirectory `identity/tenant-directory.js`, assertion verifier, adapter at PR #706 head | Directory → intended TenantRegistry consumer | Admission/tenant/project/task/operation/outbox/attempt; operation/acceptance/linkage digests; claim generation/JTI/lease; reservation assertion JTI/key ID/time | Incomplete integration | Directory method verifies stored append-only reservation and historical assertion. Adapter exposes tenant-scoped read. TenantRegistry currently does not call this method. |
@@ -24,7 +24,7 @@ The inspected source distinguishes three namespaces:
 - Hub package version: `1.1.0`.
 - Hub↔Backend API contract version: `1.2.0` in both contract documents.
 
-The apparent 1.0.0/1.2.0 mismatch is therefore not a demonstrated API incompatibility. The API contract is 1.2.0; the health response's 1.0.0 is a service version. The Hub PR #76 candidate explicitly documents the distinction and tests the nullable empty-store stats behavior. Do not silently rewrite package versions to 1.2.0.
+At the historical PR #76 snapshot, the apparent 1.0.0/1.2.0 mismatch was a namespace distinction: service package version versus API contract version. This is not a statement about the current canonical Backend package. Do not silently rewrite package versions to 1.2.0.
 
 ## API behavior details established from source
 
@@ -96,3 +96,29 @@ At the exact Hub PR #79 head, `src/tools/save.ts` exposes no caller-supplied `op
 - An operation ID is not an Actor/user identity, authorization token, or proof of key ownership.
 
 The end-to-end candidates remain Draft and unmerged. Cross-repository caller inventory, concurrency/failure-injection stress, and stacked-branch reconciliation remain acceptance gates.
+
+
+## 2026-12-20 addendum — current exact-head integration and Registry proof status
+
+### Canonical Hub ↔ Backend candidate chain
+
+- Canonical service authority: `Activi-AI/The-Brain`; active personal-fork candidate is `mohammadrezayaghoobi123-dev/The-Brain` PR #11 at exact HEAD `86c3a9972fad1c44e30964ebff1ecfebbba34c9c` (Draft/open).
+- Hub candidate: `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub` PR #87 at exact HEAD `76797872408b3834e2e3c322a3089803d56376dd` (Draft/open).
+- Hub-to-pinned-Backend integration run `50545906971`: **SUCCESS**. The workflow checked out and asserted the exact Backend SHA above, then ran the real Hub client against that Backend. The integration test covered concurrent replay, conflict, post-commit response loss, process restart durability, reads, authentication, and delete.
+- Hub CI run `50545906962`: **SUCCESS**. Backend PR #11 CI runs `50545313720` and `50545313745`: **SUCCESS**.
+- This is candidate-level exact-pair evidence only; no merge, deployment, production credential, or live runtime proof is implied.
+
+### Chat-gpt Registry historical-proof candidate
+
+- Chat-gpt PR #760 exact HEAD `0982f518aa3ecf807f4a47d12e19479462da2825`: Draft/open.
+- Connector CI run `50624839343`: **SUCCESS** — 49 test files / 510 tests, Admission Signer 10/10, Scheduler 10/10, npm audit 0 vulnerabilities.
+- Full History Secret Scan run `50624839364`: **SUCCESS** — 10,565 commits scanned; no leaks; 260/260 merge-resolution diffs covered; 259 eligible, 0 unsupported, 0 unscanned.
+- SonarCloud: **Quality Gate PASS** — 0 new issues, 0 security hotspots, 1.1% duplicated lines, Reliability A / 0 new bugs. New-code coverage remains 0.0%, so coverage instrumentation/report ingestion is not demonstrated.
+- Scope: historical Registry admission provenance is now consumed at the permit-admission boundary. This does not implement terminal ACK or independently attest terminal Task completion.
+
+### Terminalization trust boundary remains blocked
+
+- Chat-gpt PR #763 is design-only and Draft. PR #762 is explicitly superseded and must not be used as implementation acceptance criteria.
+- G0 independent Terminal Attestor and G1 independently verifiable Artifact Verifier receipt remain **NOT ESTABLISHED**.
+- Ledger-owned terminal signing, positive Directory terminal ACK, and TenantRegistry terminal resolution remain fail-closed. Do not infer terminalization readiness from the PR #760 historical-proof CI results.
+- No Main/Production mutation, merge, deploy, migration, or secret change was performed.

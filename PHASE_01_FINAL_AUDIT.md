@@ -14,8 +14,8 @@ The repository inventory and immutable baseline were established for the four de
 ## 2. What is genuinely fixed or verified
 
 1. Master_Brain PR #52 candidate now declares all eight immutable source checkouts in the conformance manifest's exact source set. The new regression test produced RED on the original drifted workflow and GREEN on final candidate SHA `d8a823a852fd66ba23a1e9203ec1256aab55b44e` (23/23 tests).
-2. Hub PR #76 and Backend PR #21 both document API contract version 1.2.0. Hub exact-head CI verifies the real client against an immutable Backend Main snapshot, disposable PostgreSQL, and Backend process restart recovery.
-3. The 1.0.0 versus 1.2.0 discrepancy is a namespace distinction: Backend service package version 1.0.0 is not the API contract version 1.2.0. Hub package version 1.1.0 is separate again.
+2. **Historical / superseded Backend evidence:** Hub PR #76 and Master_Brain/infra PR #21 recorded an API contract 1.2.0 candidate and a Hub integration against an immutable Backend Main snapshot. This does not establish compatibility with the current canonical Backend. The selected canonical service is `Activi-AI/The-Brain`; see the 2026-12-19 canonical Backend addendum and current exact-head evidence in `CROSS_REPOSITORY_CONTRACT_MATRIX.md`.
+3. **Historical version namespace only:** at the PR #76 snapshot, Backend package 1.0.0, Hub package 1.1.0, and API contract 1.2.0 were distinct version namespaces. Do not infer the current canonical Backend package version from that historical snapshot.
 4. Source inspection confirms the Platform Admission Scheduler prepares the Registry claim before Ledger Task creation. Ledger creates Task, Admission Receipt, claim candidate and Outbox in one local transaction.
 5. Artifact verification remains fail-closed: Ledger rejects `VERIFYING` while the authoritative verifier is unavailable.
 6. Security Engine PR #30's Python–JavaScript parity gate passed for its exact pinned snapshots. This does not cover the current Chat-gpt PR #701 head.
@@ -41,14 +41,14 @@ The repository inventory and immutable baseline were established for the four de
 
 | Repository | Main baseline | Candidate baseline |
 |---|---|---|
-| Master_Brain | `489d086d38f46165084c7c6b5bf918be83f9fa0a` | PR #21 `1e693fca2824b90e64d470b5190321a45710c058`; PR #52 `d8a823a852fd66ba23a1e9203ec1256aab55b44e` |
+| Master_Brain | `489d086d38f46165084c7c6b5bf918be83f9fa0a` | PR #21 `1e693fca2824b90e64d470b5190321a45710c058` (**HISTORICAL: superseded as canonical Backend; see 2026-12-19 addendum**); PR #52 `d8a823a852fd66ba23a1e9203ec1256aab55b44e` |
 | Master-Brain-MCP-Hub | `07c0a5c392a50fbd1b4adde93be033f406e76243` | PR #76 `3bfbaff21089b09aa425736c17c3e37ad5b5610d` |
 | Chat-gpt | `c17d5385a62d2d1ea3be7ff7577b52be7ffafb8b` | PR #683 `8440c484f0e7f3ed599561228c6209e50be4477d`; PR #693 `7f30ea6121e0177a7398d689de314d4b2add8d0d`; PR #706 `d2475e6d2bc2573cf324f2d2c43f273bd490ea07`; PR #701 `5435c7ea2fd9f614b8c40a533e6af0488e413917` |
 | master-brain-security-engine | `1a4efaf72683c1b3309030e663d79cf22d50a1e8` | PR #29 `30ddbd7a1a3a695f09d0f07d11e94796bc59e8ef`; PR #30 `890af421d10d6ea9a3e3f466c2e3919caf1a9438` |
 
 ## 5. Contract integrity
 
-- **Brain API:** Hub and Backend API contract 1.2.0; candidate compatibility verified by Hub PR #76 exact-head integration run `49664210273`. Deployed environment remains UNKNOWN.
+- **Brain API (historical snapshot):** Hub PR #76 / Master_Brain/infra PR #21 exact-pair compatibility was not established; run `49664210273` tested the immutable Backend Main snapshot, not PR #21's contract candidate. This pairing is superseded as canonical authority by `Activi-AI/The-Brain`; see the 2026-12-19 addendum and current exact-pair evidence in `CROSS_REPOSITORY_CONTRACT_MATRIX.md`. Deployed environment remains UNKNOWN.
 - **Task Admission:** signed Scheduler/Directory proofs and Platform Admission grant bind task and scope. Scheduler source prepares Registry claim before Ledger Task creation. The full deployed chain is not independently proven.
 - **Registry reservation:** PR #706 wires historical Directory reservation proof into TenantRegistry as admission provenance. Latest cross-tenant regression and full-history scan are not yet verified.
 - **Registry terminal state:** incompatible/incomplete. No independent immutable signed Ledger Terminal Receipt and no Directory terminal ACK binding its digest.
@@ -69,8 +69,8 @@ No runtime terminalization, artifact, schema, migration, or deployed-service cor
 ## 7. CI and verification summary
 
 - Master_Brain PR #52 final candidate: unit 23/23 PASS; Runtime Build/Contract PASS; Quality Gate PASS; PR Quality PASS; org policy PASS; conformance BLOCKED by missing private read token; legacy CI failure opaque.
-- Backend PR #21: 43 tests, 0 skipped; runtime/auth/PostgreSQL/container checks PASS.
-- Hub PR #76: exact-head CI PASS; eight jobs; Backend integration including restart PASS; P1 release gate PASS; Node 22/26 benchmark skipped, Node 24 benchmark passed.
+- Backend PR #21: **HISTORICAL Master_Brain/infra candidate; not the canonical Backend**. Its 43-test result is retained only as historical evidence.
+- Hub PR #76: **HISTORICAL pairing** against the old Backend Main snapshot; its CI/restart result does not verify the current canonical Hub↔Backend chain. Current candidate evidence is maintained in `CROSS_REPOSITORY_CONTRACT_MATRIX.md`.
 - Chat-gpt PR #706 predecessor head `e65ecf5560aa79889631bde30cc711e2bcab49c1`: Connector CI and allowlist integrity passed; staging smoke skipped; full-history scan was still in progress at the last check. Latest head `efec25f4e024fb963d9cefd9fe95d34c42a8f25b` adds cross-tenant proof-replay coverage; Connector CI and full-history scan are in progress, so no current-head PASS is claimed.
 - Chat-gpt PR #683: exact-head CI, full-history scan and allowlist integrity passed on that SHA.
 - Chat-gpt PR #701: npm audit, Gitleaks allowlist integrity and full-history scan failed.
@@ -134,27 +134,10 @@ The Hub↔canonical Backend candidate edge is now **PROVISIONALLY SUPPORTED** by
 No merge, deployment, migration, production change, or live secret change was made by this addendum.
 
 
-## 2026-12-19 addendum — write idempotency semantic gap
+## 2026-12-19 addendum — idempotency findings
 
-The canonical Backend + Hub candidate path now has exact-pair CI evidence, but a further source audit found that Hub idempotency keys are derived solely from the canonical request payload. This makes the Hub's behavior permanent content-addressed deduplication: any two independent save calls with equivalent payloads always replay the same stored entry because Backend idempotency records have no expiry.
+At the audited Hub PR #79 / Backend PR #2 snapshot: content-addressed deduplication semantics were **SEMANTIC DECISION REQUIRED / NOT CLOSED**; replay-after-soft-delete was **HIGH / OPEN**; and caller-supplied operation identity was unavailable at the MCP tool boundary. This is a historical status snapshot, not the current implementation state. The canonical analysis, exact source evidence, superseding operation-ID candidates, and required dispositions are maintained in `CROSS_REPOSITORY_CONTRACT_MATRIX.md` under the idempotency and write-operation-identity sections. Do not maintain a second copy of the full analysis here.
 
-The current tests prove this behavior; they do not establish that it is the intended product semantic. The API contract currently describes retry safety but does not disclose that intentional duplicate entries are impossible through this client. The Backend API without an Idempotency-Key can create distinct entries, so the Hub's behavior is stricter than the Backend's.
-
-Disposition: **SEMANTIC DECISION REQUIRED / NOT CLOSED**. Decide between (a) intentional permanent content deduplication, documented and tested as a product invariant, or (b) request-scoped idempotency using a caller-supplied stable operation key, allowing distinct intentional saves of identical payloads. Do not silently change the key derivation or retention semantics. Comments recording this finding were added to Hub PR #79 and Backend PR #2.
-
-
-## 2026-12-19 addendum — replay-after-delete false-success path
-
-The idempotency audit found a higher-severity cross-operation defect. Hub computes the idempotency key from the complete payload. Backend permanently stores the original response snapshot. Backend soft-delete updates only the memory tombstone and append-only audit; it does not retire or bind the idempotency receipt to the tombstone. Active search/recent omit deleted rows.
-
-A later Hub save of the identical payload therefore replays the old deleted entry response rather than creating an active entry. The caller receives a successful BrainEntry response, but the returned ID is not visible in active search/recent. This is a false-success/data-recovery defect.
-
-The existing Backend tests separately verify idempotent replay, soft delete, and persistence across restart; the inspected test suite does not compose replay-after-delete. Finding recorded in Backend PR #2 and Hub PR #79 comments. Status: **HIGH / OPEN**. A regression test and an explicit operation-key/tombstone policy are required before claiming the write lifecycle is fully correct. No runtime code or database was changed by this audit.
-
-
-### Hub tool-level operation identity limitation
-
-At the exact Hub PR #79 head, `src/tools/save.ts` exposes no caller-supplied `operationId` or `idempotencyKey`; the MCP `brain_save` schema accepts only content/type/tags/summary/project. The handler passes only the payload to `BrainClient.save()`, which always derives the idempotency key from that payload. Thus no current MCP caller can intentionally distinguish a new identical save from a retry or request a new key after a soft-delete. Any request-scoped fix must update the MCP schema/definition, handler, client, Backend contract and integration tests together.
 
 
 ## 2026-12-19 addendum — exact-head CI closure and regression-test recheck
