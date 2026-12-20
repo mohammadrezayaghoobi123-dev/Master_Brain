@@ -528,3 +528,13 @@ No merge, deployment, secret provisioning, migration, production mutation, or Ma
 - Full real-DO positive Gateway path, independent Artifact Verifier, complete Task→Ledger→Directory→Registry terminalization, and Production readiness: **NOT ESTABLISHED / BLOCKED**.
 
 No merge, deployment, secret provisioning, Access-policy mutation, migration, production mutation, or Main-branch change was performed.
+
+
+
+### 12.21 Concurrent branch advance after verification — PR #760 head `109cc8215ed055ef86583aae15da0e21208c08fa` (2026-12-21)
+
+- Immediately after the exact-head CI and Full History Secret Scan completed successfully on `612c713bde3938fb74093367ff88545cce1d9df6`, a fresh PR metadata read showed PR #760 had advanced to `109cc8215ed055ef86583aae15da0e21208c08fa` (177 commits, 32 changed files).
+- Exact-head Connector CI run `50694614366` and Full History Secret Scan run `50694614345` are **IN PROGRESS** on `109cc821...`. No result from `612c713...` is transferred to the new head.
+- PR #760 remains Draft/open/unmerged. The description now includes the `612c713...` verification snapshot and explicitly states the operational Access/edge-auth blockers; this does not change source code.
+- The latest branch movement means the next acceptance decision must wait for checks pinned to `109cc821...` and a fresh source review. Exact-head status at this pin is **PENDING**.
+- No merge, deploy, secret provisioning, Access-policy mutation, migration, production mutation, or Main-branch change was performed.
