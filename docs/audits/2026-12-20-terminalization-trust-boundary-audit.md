@@ -550,3 +550,14 @@ No merge, deployment, secret provisioning, Access-policy mutation, migration, pr
 - The new commit does not itself close the previously identified persisted-attestation corruption/scope/expiry/key-policy regression-test gap. Exact-head test outcomes remain pending.
 - Staging smoke, exact-head SonarCloud, Access edge policies, custom hostname, separate token custody, independently administered account, live cross-account request, and full seeded positive Gateway path remain unverified/unknown.
 - Disposition: previous SHA `612c713b...` has CI and full-history scan **PASS**; current SHA `109cc821...` is **PENDING**. Operational trust boundary and Production readiness remain **NOT ESTABLISHED**. No merge/deploy, secret provisioning, migration, production mutation, or Main-branch change.
+
+
+
+### 12.22 Attestor request-body guard RED and corrective implementation — 2026-12-21
+
+- PR #760 reached head `fe8c171f7200ba5fe80cbc7feb2019e5ccfb1939` (178 commits), Draft/open/unmerged.
+- Exact-head CI for predecessor `109cc821...` failed in two newly added tests: non-JSON Content-Type returned 200 rather than 415; oversized streaming request without Content-Length was fully consumed instead of cancelled at the configured cap. This is the recorded RED evidence.
+- Commit `fe8c171f...` adds media-type validation, strict Content-Length parsing, bounded streaming body reads, cancellation on overflow, and fatal UTF-8 decoding.
+- Exact-head Connector CI run `50694683771` is **IN PROGRESS** (npm audit succeeded; test step running). Full History Secret Scan run `50694683783` is **PENDING/QUEUED**. Staging smoke is **SKIPPED**.
+- No GREEN result is claimed until exact-head tests and static/Wrangler checks complete. Sonar exact-head status remains unknown.
+- No merge/deploy, secret provisioning, migration, production mutation, or Main-branch change.
