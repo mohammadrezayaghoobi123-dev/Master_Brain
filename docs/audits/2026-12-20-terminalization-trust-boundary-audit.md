@@ -609,3 +609,47 @@ No source code, Main branch, deployment, secret, Access policy, migration, or Pr
 - No staging deployment/smoke, exact-head SonarCloud result, or live cross-account Access request was observed.
 - Disposition: exact-head Connector CI **PASS**; exact-head Full History Secret Scan **PENDING**; Gateway JWT authentication **MISSING / BLOCKING**; full real-DO positive Gateway path **NOT ESTABLISHED**; Production readiness **NOT ESTABLISHED**.
 - No merge, deployment, secret provisioning, Access-policy mutation, migration, production mutation, or Main-branch change.
+
+
+
+### 12.25 PR #771 — Registry Evidence Gateway Access JWT hardening — 2026-12-21
+
+**Change record**
+- New stacked Draft PR: [Chat-gpt #771](https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/771).
+- Head branch: `fix/registry-gateway-access-jwt-20261221`.
+- Exact head: `8360575deace0629cdc76695c3c36d381cbfc4da`.
+- Base branch: PR #760 integration branch `integration/registry-historical-proof-terminal-v2-20261220`, exact base SHA `666789fd8b36727ab01c3fedf372f0959345c69b`.
+- PR #771 is Draft/open/unmerged and does not target `main`.
+- Atomic commits: `ffc8715` (JWT verification + tests + runtime configuration documentation) and `8360575` (Windows CRLF-tolerant staging workflow test).
+
+**Implemented control**
+- Gateway no longer treats header presence as authentication. It verifies RS256 signature against Cloudflare Access JWKS from a strictly constrained HTTPS team issuer.
+- Enforces exact issuer, application audience, token type `app`, empty service-token subject, exact `common_name` service-token Client ID, expiry, issuance time, and optional not-before.
+- Rejects algorithm/key/header substitution, invalid/duplicate JWKS key metadata, redirects, non-JSON JWKS, and oversized JWKS responses.
+- JWKS is cached for five minutes and refreshed once on unknown `kid`.
+- Invalid assertion returns 401; missing auth configuration or unavailable/invalid JWKS fails closed with 503. Gateway reads no Ledger/Directory evidence before successful verification.
+- Wrangler comments document the three required runtime variables for Production and Staging. Their actual values remain intentionally unset because the Cloudflare Access application/policy and dedicated service-token identities have not been provisioned/verified.
+
+**Local verification**
+- Gateway focused suite: **16/16 PASS** (includes valid RSA-signed fixture, forged token, tampered signature, wrong issuer/AUD/service-token Client ID, expiry, missing config, JWKS unavailability, and real Ledger/Directory negative cases).
+- Node regression suite: **348/348 PASS** after the Windows line-ending test correction.
+- Attestor Registry Vitest: **9/9 PASS**.
+- Attestor Worker Node tests: **8/8 PASS**.
+- Scheduler suite: **10/10 PASS**.
+- Wrangler Production and Staging dry-runs: **PASS**; no deployment.
+- Changed JS syntax checks and `git diff --check`: **PASS**.
+- Full DO suite exceeded the local 120-second command limit; no full-suite pass is claimed.
+- Platform Admission Signer suite has one local failure in the expired-grant retry test (expected 201, received 400); this code path is outside PR #771's changed files and remains a separate unresolved local validation discrepancy.
+- The package `npm run check` wrapper could not execute its first `node -e` preflight under Windows CMD quoting; the changed JS files were checked directly and both Wrangler dry-runs succeeded.
+
+**Exact-head hosted verification**
+- Connector CI run `50697120771`: **IN PROGRESS** at observation; test job `156437371218` is running; Staging post-deploy smoke is **SKIPPED**.
+- Full History Secret Scan run `50697120751`: **IN PROGRESS**; PR-diff scan and preliminary history checks succeeded; two-parent merge-resolution scan is running.
+- No exact-head SonarCloud Quality Gate or live Access request has been observed.
+
+**Disposition**
+- Worker-level JWT verification: **IMPLEMENTED IN DRAFT BRANCH; LOCAL FOCUSED TESTS PASS**.
+- Cloudflare Access app/policy, custom hostname, separate token custody, and runtime variable values: **UNKNOWN / NOT OPERATIONALLY ESTABLISHED**.
+- Full seeded real-DO positive Gateway path: **NOT ESTABLISHED**.
+- Independent Artifact Verifier, complete Task→Ledger→Directory→Registry terminalization, and Production readiness: **NOT ESTABLISHED / BLOCKED**.
+- No merge, deploy, secret provisioning, Access-policy mutation, migration, Production mutation, or Main-branch change.
