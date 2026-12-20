@@ -210,3 +210,49 @@ This update is evidence reconciliation only. It does not merge or promote any br
 ### 10.3 Current disposition
 
 PR #760's historical-proof candidate has exact-head Cloud CI **PASS**, current Full History Secret Scan **PENDING**, and staging smoke **SKIPPED**. PR #763 remains a design-only candidate with stale baseline and branch divergence. Registry terminalization remains **BLOCKED / NOT IMPLEMENTED**; Production remains **NOT READY**.
+
+
+## 11. Rolling exact-head refresh — PR #760 / PR #764 / PR #55 (2026-12-20)
+
+This section supersedes earlier branch-head and run-status snapshots above where they conflict. Earlier entries remain historical records, not current pins.
+
+### 11.1 Chat-gpt PR #760 — historical Registry admission proof
+
+- PR #760 is still **Draft / open / unmerged**.
+- Current observed head: `e285cb80e12b9b56a367ca45fde930cf557e1a03`.
+- Current base branch: `feature/ledger-validation-idempotency-v33-20261219`, base SHA `2549e91e2ca7bdc53fcfe9475d0f7e9a2da8541b`.
+- GitHub reports 81 commits and 15 changed files in the PR.
+- Exact-head Cloud Engineering Connector CI run `50626203464`: **SUCCESS**. The test job, npm dependency advisory audit, JavaScript syntax/Wrangler checks all completed successfully. The post-deploy staging smoke job was **SKIPPED**. This refresh does not infer a test count from the job conclusion alone.
+- Exact-head Full History Secret Scan run `50626203402`: **IN PROGRESS** at this refresh. PR-diff, merge-resolution coverage, fail-closed inventory, read-only object observation, allowlist binding, synthetic merge scan, and full-history orchestration steps had completed; fetched-ref/reachable-commit scanning was still running. No exact-head secret-scan PASS is claimed.
+- The current change set includes historical Registry reservation/proof validation and test coverage. It does not establish an independent Terminal Attestor, an operational Artifact Verifier, or a terminalization ACK chain.
+
+### 11.2 Chat-gpt PR #764 — protocol document is stale against its parent
+
+- PR #764 remains **Draft / open / unmerged**, head `cbfa13b585b03254052088175ee73cfea2f356d3`.
+- Its recorded base SHA is `53e11126a4ca178087a36142bc17d9c0e438792a`, while the current PR #760 branch head is `e285cb80e12b9b56a367ca45fde930cf557e1a03`.
+- Comparing the current PR #760 branch against PR #764's head reports **DIVERGED**: PR #764 is 1 commit ahead and 11 commits behind; merge base `eea9f1a2854e2fd04ea3d5d9116fbc5d206148d3`.
+- Its only changed file is the 254-line protocol design document. The document still identifies `eea9f1a...` as its baseline; this is stale and must be refreshed before implementation or merge consideration.
+- Full History Secret Scan run `50624739465` completed **SUCCESS** on the exact PR #764 head. This verifies that scan run only; it does not repair branch drift or validate the design against current source.
+- No runtime implementation, migration, merge, or deployment is authorized by this protocol PR.
+
+### 11.3 Master_Brain PR #55 — audit branch checks
+
+- PR #55 remains **Draft / open / unmerged**, head `9a16312e75f0cb9b194ed0c1271568b7fb3e5464`, based on main SHA `489d086d38f46165084c7c6b5bf918be83f9fa0a`.
+- Its current pull-request workflows completed successfully: Runtime Build and Contract CI run `50625837907`; PR Quality Checks `50625837897`; Quality Gate `50625837932`; Organization Policy `50625837900`.
+- These are checks on the audit branch. They do not prove cross-repository runtime integration or Production readiness.
+
+### 11.4 Independent Cloudflare account prerequisite
+
+- The connected Cloudflare identity was read successfully. The connected integration currently lists **one** accessible Cloudflare account.
+- This does not prove that no other account exists under another login.
+- A second independently administered Cloudflare account has **not** been confirmed or provisioned in this evidence set. Do not treat a new Worker, KV namespace, D1 database, or API token in the current account as an independent trust domain.
+- G0/G1 remain blocked until the Terminal Attestor and Artifact Verifier have separate, verifiable operational authority and key custody. Until then, dependent runtime gates must remain fail-closed.
+
+### 11.5 Current disposition and next atomic actions
+
+1. Preserve PR #760's current historical-proof candidate as an unmerged candidate; wait for its exact-head Full History Secret Scan to complete and record the result against `e285cb8...`.
+2. Rebase/recreate the PR #764 protocol candidate from the current PR #760 head and refresh every source pin before any implementation review. Do not merge the stale branch.
+3. Continue the independent Terminal Attestor and Artifact Verifier design/qualification work without placing either authority inside Ledger, TenantDirectory, TenantRegistry, or the existing same-account Cloudflare environment.
+4. Keep terminalization, cross-repository conformance, and Production readiness **BLOCKED / NOT ESTABLISHED** until the independent authorities and exact end-to-end evidence exist.
+
+This rolling update is documentation-only. No Main/Production changes, secret provisioning, resource creation, merge, or deployment were performed.
