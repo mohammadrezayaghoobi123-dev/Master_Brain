@@ -450,3 +450,39 @@ A further exact-SHA check after §12.17 established:
 - This audit file update is committed on the PR #55 audit branch as a documentation-only change; it does not alter Master_Brain Main or any runtime code.
 
 **Disposition:** current code has source-level evidence for the HTTPS gateway boundary, but exact-head quality gate failure blocks acceptance. Continue by retrieving SonarCloud's precise findings and correcting only confirmed issues; then rerun all checks on one immutable final SHA. Do not merge or deploy.
+
+
+
+### 12.19 Rolling exact-head refresh — PR #760 `612c713bde3938fb74093367ff88545cce1d9df6` (2026-12-21)
+
+This entry supersedes the current-head references in §§12.17–12.18 where they conflict. Historical findings remain tied to their exact SHAs.
+
+**PR and source state**
+- Chat-gpt PR #760 is Draft/open/unmerged, based on `feature/ledger-validation-idempotency-v33-20261219` at base SHA `2549e91e2ca7bdc53fcfe9475d0f7e9a2da8541b`.
+- GitHub PR metadata reports head branch `integration/registry-historical-proof-terminal-v2-20261220`, exact head `612c713bde3938fb74093367ff88545cce1d9df6`, 176 commits, 32 changed files.
+- Source inspection at this SHA confirms the active `worker.js` router dispatches `POST /internal/registry-terminal-evidence` to `handleRegistryEvidenceGateway`. The historical §12.16 route-absence finding applied only to `6f6096e...` and is superseded.
+- Attestor source fetches the Evidence Gateway over HTTPS with the source-account Cloudflare Access service-token headers, manual redirect handling, a 10-second timeout, bounded response parsing, and independent validation of Ledger/Directory/historical reservation evidence.
+- Attestor Wrangler config contains only its own `REGISTRY_TERMINAL_ATTESTATIONS` Durable Object binding; no source `ORCHESTRATOR_LEDGER` or `TENANT_DIRECTORY` binding is present.
+- TenantRegistry's source contains an outbound HTTPS call to the Attestor with separate Access client ID/secret environment variables and validates the returned assertion digest/signature before accepting it.
+
+**Exact-head CI and security state**
+- Pull-request Connector CI run `50694390756` for this exact SHA: **IN PROGRESS** at observation time. Its `test` job `156428733490` was executing the test step; syntax/Wrangler checks had not yet run.
+- Push-triggered Connector CI run `50694387844`: **IN PROGRESS**.
+- Full History Secret Scan run `50694390802`: **IN PROGRESS**.
+- Staging post-deploy smoke job `156428734978`: **SKIPPED**.
+- Combined commit status endpoint returned no status entries; this is not a pass.
+- The previous SonarCloud failure belongs to exact head `b189f189...`. No current Sonar result for `612c713...` was observed in this refresh.
+
+**Test coverage boundary**
+- `registry-evidence-gateway.test.js` includes a happy-path test using fake Ledger and Directory objects, real-router dispatch, unauthenticated/host-bypass/extra-field rejection, a real source Ledger missing-evidence negative test, and a real Directory unaccepted-operation negative test using a fake Ledger.
+- The inspected test set does not establish a fully seeded positive end-to-end Gateway path through both real source Durable Objects. Do not describe that path as proven.
+- The Gateway's in-Worker presence check for `cf-access-jwt-assertion` is not proof that Cloudflare Access Service Auth is actually configured and enforced at the custom hostname. Edge policy, hostname routing, distinct token custody, and a live cross-account request remain **UNKNOWN / NOT OPERATIONALLY ESTABLISHED**.
+
+**Disposition**
+- Source-level cross-account transport refactor: **PROVISIONALLY SUPPORTED**.
+- Exact-head tests and full-history secret scan: **PENDING**.
+- Full real-DO Gateway happy path: **NOT ESTABLISHED**.
+- Cloudflare Access edge enforcement and independent account administration: **UNKNOWN / NOT ESTABLISHED**.
+- Terminalization, Artifact Verifier, complete Task→Ledger→Directory→Registry saga, and Production readiness: **BLOCKED / NOT ESTABLISHED**.
+
+No merge, deployment, secret provisioning, migration, production mutation, or Main-branch change was performed or authorized by this audit update.
