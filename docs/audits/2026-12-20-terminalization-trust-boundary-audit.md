@@ -179,3 +179,34 @@ The MBREG1 branch's `docs/DECISIONS.md` blob `bf1771fb23aa62eb61159ec79dad22d8aa
 6. **Terminal Attestor and Artifact Verifier:** still NOT ESTABLISHED by inspected repository evidence.
 
 This update is evidence reconciliation only. It does not merge or promote any branch, approve a provider, provision credentials/resources, wire runtime callers, or authorize Production.
+
+
+## 10. Exact-head refresh — Chat-gpt PR #760 / PR #763 stack (2026-12-20 15:40 +03:30)
+
+### 10.1 PR #760 current candidate
+
+- PR #760 remains Draft/open/unmerged.
+- Current head observed from GitHub: `eea9f1a2854e2fd04ea3d5d9116fbc5d206148d3`.
+- Base remains PR #746 branch head `2549e91e2ca7bdc53fcfe9475d0f7e9a2da8541b`.
+- The earlier runs `50622991976` and `50622991974` were cancelled on a superseded head and are not evidence for the current candidate.
+- Current Cloud Engineering Connector CI run `50623248117`: **SUCCESS** on exact head `eea9f1a...`.
+  - 49 test files / 509 tests passed.
+  - Two additional Vitest suites passed 10/10 each (529 tests total across these reported suites).
+  - npm audit: 0 vulnerabilities.
+  - JavaScript syntax and Wrangler configuration checks passed.
+  - Staging post-deploy smoke: **SKIPPED**.
+- Current Full History Secret Scan run `50623248177` was **IN PROGRESS** at this refresh. No secret-scan PASS is claimed until it completes on this exact SHA.
+- The change set since rollback head `afbeb0f05aa9331dbe5128318ace85ce8b358561` is 29 commits and eight changed files, limited to tests/helpers and `tenant-registry.js`; no Ledger or TenantDirectory terminal-ACK implementation is established by this delta. The active PR description still distinguishes historical admission proof from terminalization.
+- CI success verifies the candidate's tested behavior only. It does not establish an independent Terminal Attestor, Artifact Verifier, immutable terminal receipt, Directory ACK, or end-to-end saga.
+
+### 10.2 PR #763 integration drift
+
+- PR #763 remains Draft/open/unmerged at head `4c5ac562f7b919d6c44a56cdb6bde7f68ceb0896`; its recorded base SHA is still `afbeb0f05aa9331dbe5128318ace85ce8b358561`.
+- Its protocol document still names the rollback SHA as its baseline. That source pin is now stale relative to PR #760's current head `eea9f1a...`.
+- Comparing current PR #760 head as base against PR #763 head returns **DIVERGED**: PR #763 is 12 commits ahead and 29 commits behind, with merge base `afbeb0f...`. The only file introduced by PR #763 is the 209-line protocol document; however, the branch history is not synchronized.
+- The PR #763 secret scan run `50608197071` passed on its exact head, but this does not resolve its base-branch drift or validate its protocol against the newer PR #760 source.
+- Do not merge PR #763 or implement from it until its branch is reconciled with current PR #760, all source pins are refreshed, and the protocol is reviewed against the current tree. No force-push or history rewrite is authorized.
+
+### 10.3 Current disposition
+
+PR #760's historical-proof candidate has exact-head Cloud CI **PASS**, current Full History Secret Scan **PENDING**, and staging smoke **SKIPPED**. PR #763 remains a design-only candidate with stale baseline and branch divergence. Registry terminalization remains **BLOCKED / NOT IMPLEMENTED**; Production remains **NOT READY**.
