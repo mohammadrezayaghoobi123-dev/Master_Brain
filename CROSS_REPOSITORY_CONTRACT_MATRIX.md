@@ -115,6 +115,7 @@ The end-to-end candidates remain Draft and unmerged. Cross-repository caller inv
 - Full History Secret Scan run `50624839364`: **SUCCESS** — 10,565 commits scanned; no leaks; 260/260 merge-resolution diffs covered; 259 eligible, 0 unsupported, 0 unscanned.
 - SonarCloud: **Quality Gate PASS** — 0 new issues, 0 security hotspots, 1.1% duplicated lines, Reliability A / 0 new bugs. New-code coverage remains 0.0%, so coverage instrumentation/report ingestion is not demonstrated.
 - Scope: historical Registry admission provenance is now consumed at the permit-admission boundary. This does not implement terminal ACK or independently attest terminal Task completion.
+- Historical key lifecycle limitation: the Directory reservation row stores key ID, assertion, and reservedAt, but no reservation-time public-key/status snapshot. The historical reader verifies against currently configured retained keys/statuses; the retained `verify_only` path is tested, explicit current revocation fails closed, and removing old key material makes historical proof unavailable. Do not claim a persisted key snapshot.
 
 ### Terminalization trust boundary remains blocked
 
