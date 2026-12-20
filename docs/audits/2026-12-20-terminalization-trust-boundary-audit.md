@@ -57,7 +57,7 @@ Active-tree read-back at `afbeb0f...` confirms:
 ## 3. PR #763 — protocol design only
 
 - PR: [Chat-gpt PR #763](https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/763)
-- Current head at audit time: `ae91e42681558907415e369b59e4081ebf8a6424`
+- Current head at latest audit refresh: `4c5ac562f7b919d6c44a56cdb6bde7f68ceb0896`
 - Base: PR #760 active head `afbeb0f05aa9331dbe5128318ace85ce8b358561`
 - Branch-ref comparison: one added documentation file, no runtime changes.
 - The design specifies:
@@ -72,7 +72,7 @@ Active-tree read-back at `afbeb0f...` confirms:
 - TTL 120 seconds and 5-second clock skew are proposed values only. They require approval in the independent Attestor's versioned policy and an accepted Decision Register before implementation.
 - No runtime terminalization, ACK, or release-marker code is implemented by PR #763.
 
-The latest exact-head Full History Secret Scan for PR #763 at `ae91e426...` was still in progress at the time of this audit (run `50607562718`). No exact-head result is claimed here.
+Exact-head Full History Secret Scan for PR #763 head `4c5ac562f7b919d6c44a56cdb6bde7f68ceb0896`, run `50608197071`: **SUCCESS**. The job scanned 10,526 commits with no leaks; merge-resolution coverage was 260 covered / 259 eligible / 0 unsupported / 0 unscanned. PR-diff and fail-closed coverage tests passed. Allowlist necessity remains **UNKNOWN / NOT_RUN**; this scan does not establish that each historical exception is necessary.
 
 ## 4. Missing canonical security design and Decision Register
 
