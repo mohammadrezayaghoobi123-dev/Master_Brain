@@ -665,3 +665,18 @@ No source code, Main branch, deployment, secret, Access policy, migration, or Pr
 - No exact-head SonarCloud Quality Gate or live Cloudflare Access service-token request has been observed.
 - PR #771 remains Draft/open/unmerged. The code-level JWT verifier is CI-supported on this SHA, but operational Access configuration is still missing/unknown. No Production readiness is established.
 - No merge, deploy, secret provisioning, Access-policy mutation, migration, Production mutation, or Main-branch change.
+
+
+
+### 12.27 PR #771 exact-head full-history scan completion — 2026-12-21
+
+- PR #771 exact head remains `8360575deace0629cdc76695c3c36d381cbfc4da`; PR remains Draft/open/unmerged and targets PR #760's integration branch at base SHA `666789fd8b36727ab01c3fedf372f0959345c69b`.
+- Connector CI run `50697120771`: **SUCCESS**; test job **SUCCESS**.
+- Full History Secret Scan run `50697120751`: **SUCCESS**; the Gitleaks PR diff and all fetched refs/reachable history job completed successfully.
+- Staging post-deploy smoke: **SKIPPED**. No deployment was performed.
+- Exact-head SonarCloud Quality Gate: **NOT OBSERVED**.
+- Live Cloudflare Access service-token request and effective Access policy/hostname routing: **NOT VERIFIED**.
+- Code-level JWT verification: **PROVISIONALLY SUPPORTED** by focused 16/16 local Gateway tests, hosted Connector CI success, and full-history secret scan success.
+- Operational Access configuration and three required Worker variables: **UNKNOWN / NOT PROVISIONED**. Gateway therefore remains fail-closed until these are configured.
+- Full seeded real-DO positive Gateway path, independent Artifact Verifier, complete cross-repository terminalization, and Production readiness: **NOT ESTABLISHED / BLOCKED**.
+- No merge, deploy, secret provisioning, Access-policy mutation, migration, Production mutation, or Main-branch change.
