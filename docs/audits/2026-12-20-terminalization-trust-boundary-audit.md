@@ -486,3 +486,16 @@ This entry supersedes the current-head references in §§12.17–12.18 where the
 - Terminalization, Artifact Verifier, complete Task→Ledger→Directory→Registry saga, and Production readiness: **BLOCKED / NOT ESTABLISHED**.
 
 No merge, deployment, secret provisioning, migration, production mutation, or Main-branch change was performed or authorized by this audit update.
+
+
+
+### 12.20 Exact-head CI completion for Chat-gpt PR #760 — 2026-12-21
+
+- PR #760 remains Draft/open/unmerged at head `612c713bde3938fb74093367ff88545cce1d9df6`.
+- Pull-request Connector CI run `50694390756` completed **SUCCESS** on this exact SHA. Test job `156428733490` completed test execution, JavaScript syntax checks, Wrangler configuration checks, and npm advisory audit successfully.
+- Staging post-deploy smoke job `156428734978` is **SKIPPED**; no deployed staging evidence exists.
+- Full History Secret Scan run `50694390802` remains **IN PROGRESS**. PR-diff scan and preparatory/history characterization steps succeeded; two-parent merge-resolution scan is still running and fetched-ref/reachable-commit scan is pending. No overall secret-scan PASS is claimed.
+- Combined commit-status endpoint returned no status rows. No exact-head SonarCloud result or detailed issue list was available.
+- Commit `612c713b...` adds persisted Attestor assertion digest/signature/claim verification in `registry-terminal-attestor/worker.js`. Its commit diff changes only that Worker file and adds no test diff. Dedicated regression coverage for corrupted persisted assertions, replay/wrong scope, expiry, and key-policy mismatch was not established by this commit's diff. CI green is confirmed but must not be over-interpreted as proof of those individual negative cases.
+- Access edge enforcement, custom hostname, distinct token custody, independently administered Cloudflare account, live cross-account request, and full seeded positive Gateway path remain **UNKNOWN / NOT OPERATIONALLY ESTABLISHED**.
+- Disposition: source change **PROVISIONALLY SUPPORTED**; exact-head Connector CI **PASS**; Full History scan **PENDING**; staging **NOT RUN**; Sonar **UNKNOWN**; live trust boundary **NOT ESTABLISHED**. No merge/deploy, secret provisioning, migration, production mutation, or Main-branch change.
