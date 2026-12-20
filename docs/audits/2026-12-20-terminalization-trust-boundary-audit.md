@@ -538,3 +538,15 @@ No merge, deployment, secret provisioning, Access-policy mutation, migration, pr
 - PR #760 remains Draft/open/unmerged. The description now includes the `612c713...` verification snapshot and explicitly states the operational Access/edge-auth blockers; this does not change source code.
 - The latest branch movement means the next acceptance decision must wait for checks pinned to `109cc821...` and a fresh source review. Exact-head status at this pin is **PENDING**.
 - No merge, deploy, secret provisioning, Access-policy mutation, migration, production mutation, or Main-branch change was performed.
+
+
+
+### 12.21 PR #760 advanced to a new exact head after CI/scan completion — 2026-12-21
+
+- PR #760 current head observed during this audit: `109cc8215ed055ef86583aae15da0e21208c08fa` (177 commits), Draft/open/unmerged.
+- Previous immutable SHA `612c713bde3938fb74093367ff88545cce1d9df6` has Connector CI **SUCCESS** (run `50694390756`) and Full History Secret Scan **SUCCESS** (run `50694390802`). These are valid only for that earlier SHA.
+- New commit `109cc821...` adds tests for rejecting non-JSON Attestor requests before evidence fetch (415) and cancelling oversized streaming request bodies without Content-Length (413) before evidence fetch.
+- Exact-head PR Connector CI run `50694614366`, push CI run `50694609982`, and Full History Secret Scan run `50694614345` are all **IN PROGRESS** at observation. No prior-SHA result is transferred.
+- The new commit does not itself close the previously identified persisted-attestation corruption/scope/expiry/key-policy regression-test gap. Exact-head test outcomes remain pending.
+- Staging smoke, exact-head SonarCloud, Access edge policies, custom hostname, separate token custody, independently administered account, live cross-account request, and full seeded positive Gateway path remain unverified/unknown.
+- Disposition: previous SHA `612c713b...` has CI and full-history scan **PASS**; current SHA `109cc821...` is **PENDING**. Operational trust boundary and Production readiness remain **NOT ESTABLISHED**. No merge/deploy, secret provisioning, migration, production mutation, or Main-branch change.
