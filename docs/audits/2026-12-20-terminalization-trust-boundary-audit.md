@@ -372,3 +372,11 @@ This section supersedes earlier snapshots where they conflict. It records the cu
 - The Directory acceptance digest contract was corrected to hash immutable acceptance-root/event fields only; mutable Outbox state, attempt, and latest event revision must not alter it across terminal ACK. It is distinct from the Ledger proof's `registryAcceptanceReceiptDigest`.
 - The Attestor issuance registry needs dedicated DO tests and hardening: recompute assertion digest in `commitIssuance`, reject commits at/after expiry, bind the assertion JTI and generation to the reserved row, and verify persisted state after commit. The latest exact-head CI for `25db58f...` had not yet started at observation time; no pass is claimed.
 - The standalone Free Account creation request returned success but remains inaccessible through the current Cloudflare connector (403/9109); no Access policy, token, secret, Worker deployment, or resource has been provisioned. Separate administrator custody remains unknown.
+
+
+### 12.13 Latest Attestor issuance-registry test expansion (2026-12-20)
+
+- PR #760 latest observed head: `419b23f40513dc0d8ba567c16a82d923242c40b8` (137 commits, 28 changed files), Draft/open/unmerged.
+- The issuance-registry DO test suite was added and then expanded with additional replay/commit invariants. Exact-head Connector CI run `50632169705` and Full History Secret Scan run `50632169779` are **IN PROGRESS**; staging post-deploy smoke is **SKIPPED**. No exact-head PASS is claimed.
+- The Attestor Worker itself remains architecturally blocked: the last inspected Worker still reads source-account Ledger/Directory DO bindings directly and uses a custom Bearer token. The two-account HTTPS + Access Service Auth design is not yet implemented in that Worker or the source Evidence Gateway.
+- The separate Cloudflare account remains inaccessible to the current connector (403/9109); no secrets, Access tokens/policies, Worker deployment, or production resources were created. PR #760 and PR #55 remain Draft; no merge or deploy occurred.
