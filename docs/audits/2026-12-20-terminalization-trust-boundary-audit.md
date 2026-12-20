@@ -413,3 +413,26 @@ A fresh read-only inspection of the current Chat-gpt PR #760 head found a new in
 - No code, secrets, Access policies, account resources, deployment, merge, or Main/Production state was changed in this inspection.
 
 **Disposition:** Evidence Gateway implementation is **NOT PRESENT** in the active Worker despite a new test file. The test/route mismatch and direct cross-account DO bindings block acceptance. The next atomic code change must first implement the source-account route in the actual Wrangler entrypoint, test it against the real router (including fail-closed malformed/unauthenticated requests), and establish edge-enforced Access Service Auth before treating the endpoint as deployable. Then refactor Attestor to consume only the HTTPS evidence contract and remove both direct source-account DO bindings. Do not deploy.
+
+
+### 12.17 Evidence Gateway route now present; cross-account operational trust still unproven — PR #760 head `b189f18938ff9f70f97e15f98dbc1592bb5c5dad` (2026-12-21)
+
+This entry supersedes the source-code observations in §12.16 where the branch has since changed. It does not erase the historical finding that the route was absent at `6f6096e...`.
+
+**Current source observations at exact head `b189f189...`:**
+
+- `cloud-engineering-connector/worker.js` now declares `REGISTRY_EVIDENCE_GATEWAY_PATH = "/internal/registry-terminal-evidence"` and dispatches that path from the active `handleRequest` router to `handleRegistryEvidenceGateway`. The route checks HTTPS, exact configured host, no query/hash, POST, JSON content type, bounded body, exact request keys, and validates Ledger v3 proof, Directory acceptance, and historical reservation linkage.
+- The active root Wrangler entrypoint remains `index.js`, which imports/re-exports `worker.js`; therefore the route is in the actual active Worker source, unlike the stale condition described in §12.16.
+- `registry-terminal-attestor/worker.js` now calls the Gateway using HTTPS and `cf-access-client-id` / `cf-access-client-secret`, manual redirects, a 10-second timeout, bounded response parsing, and independent evidence validation.
+- `registry-terminal-attestor/wrangler.toml` now declares only its own `REGISTRY_TERMINAL_ATTESTATIONS` Durable Object binding; source `ORCHESTRATOR_LEDGER` and `TENANT_DIRECTORY` bindings are absent. This removes the previously observed direct cross-script DO binding defect from the Attestor configuration.
+- Latest commit `b189f189...` adds tests exercising the active Worker against source Durable Objects for missing Ledger evidence and unaccepted Directory operations. The second test uses a fake Ledger and the real Directory namespace; it is not evidence of a complete seeded Ledger+Directory end-to-end success path.
+
+**Exact-head verification at the time of this audit:**
+
+- Two Connector CI runs for `b189f189...` (`50694043295`, `50694036758`) were still running; no pass/fail conclusion is claimed.
+- Full History Secret Scan run `50694043275` was still running; no secret-scan pass is claimed.
+- Both staging post-deploy smoke jobs were skipped.
+- SonarCloud result for this exact SHA was not yet observed.
+- No live deployment, Cloudflare Access policy inspection, custom-hostname routing verification, distinct service-token custody proof, or cross-account live request was available.
+
+**Disposition:** the route implementation and removal of source DO bindings are **provisionally supported by source inspection**. Exact-head test/security gates are **pending**. Edge-enforced Access Service Auth and the operational independent-account trust boundary remain **UNKNOWN / NOT ESTABLISHED**. Do not mark the cross-account integration complete or Production-ready. No merge, deploy, secret provisioning, migration, production mutation, or Main-branch change is authorized by this audit.
