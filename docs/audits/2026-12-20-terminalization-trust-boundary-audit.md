@@ -595,3 +595,17 @@ No merge, deployment, secret provisioning, Access-policy mutation, migration, pr
 - Independent Artifact Verifier, complete Task→Ledger→Directory→Registry terminalization, and Production readiness: **NOT ESTABLISHED / BLOCKED**.
 
 No source code, Main branch, deployment, secret, Access policy, migration, or Production resource was changed by this audit append. No merge was performed.
+
+
+
+### 12.24 PR #760 moved again; exact-head CI refresh — 2026-12-21
+
+- After the 12.23 audit append, PR #760 advanced from `fe8c171f7200ba5fe80cbc7feb2019e5ccfb1939` to `666789fd8b36727ab01c3fedf372f0959345c69b`.
+- Current PR metadata at refresh: Draft/open/unmerged; base remains `feature/ledger-validation-idempotency-v33-20261219` at `2549e91e2ca7bdc53fcfe9475d0f7e9a2da8541b`; it does not target `main`.
+- Commit `666789fd...` adds Attestor tests for rejecting Evidence Gateway redirects and oversized Gateway responses before parsing/signing.
+- Exact-head Connector CI run `50694841327`: **SUCCESS** on `666789fd...`.
+- Exact-head Full History Secret Scan run `50694839025`: **IN PROGRESS** at observation. The preceding scan run `50694683783` for `fe8c171f...` was **CANCELLED**; it is not a pass.
+- This successful CI result does not establish JWT signature/issuer/audience validation in the Gateway, live Access policy enforcement, or a full positive path through both real source Durable Objects. The prior findings remain open.
+- No staging deployment/smoke, exact-head SonarCloud result, or live cross-account Access request was observed.
+- Disposition: exact-head Connector CI **PASS**; exact-head Full History Secret Scan **PENDING**; Gateway JWT authentication **MISSING / BLOCKING**; full real-DO positive Gateway path **NOT ESTABLISHED**; Production readiness **NOT ESTABLISHED**.
+- No merge, deployment, secret provisioning, Access-policy mutation, migration, production mutation, or Main-branch change.
