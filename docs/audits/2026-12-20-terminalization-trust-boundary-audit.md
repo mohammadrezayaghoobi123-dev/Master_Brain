@@ -303,3 +303,12 @@ This section supersedes earlier snapshots where they conflict. It records the cu
 - PR #768 remains Draft/open/unmerged and its base snapshot is `262c2a8...`; compared with the current PR #760 head `1f02029...`, it is **DIVERGED** (2 commits ahead / 7 behind). It is not merge-ready. PR #764 remains an older stale design candidate. Do not merge either protocol PR or use their stale baseline for implementation.
 - PR #55 audit branch is now at head `60fd9aee070548bd0d5de1e96637d45c96d991e5`, based on Main `489d086d...`. On this exact head, the latest observed check runs were: `ci:gate` completed/success; `quality-gates` completed/success; `ci:capabilities` completed/success; `ci:structure` completed/success; `ci:testplan` completed/success; `quality-gate` completed/success; `Runtime build, auth, and PostgreSQL contract` completed/success; `ci:brief` completed/success. These are audit-branch checks only and do not establish runtime integration.
 - G0/G1 remain UNKNOWN / NOT ESTABLISHED; G2-G6 remain NOT IMPLEMENTED / NOT PASSED. Preserve fail-closed behavior and do not skip the real Directory acceptance-boundary test.
+
+
+### 12.6 Exact-head Connector CI result — PR #760 `1f02029...` (2026-12-20)
+
+- Cloud Engineering Connector CI run `50628717094` completed **FAILURE** on exact head `1f02029c747eca1cf92750eb4b814db0cd4394a0`: 48/49 test files passed and 510/511 tests passed.
+- The sole failure is the active real Directory acceptance-boundary test in `tenant-registry-permit-admission.test.js`. The exception is `TypeError: Failed to execute 'runInDurableObject': parameter 1 is not of type 'DurableObjectStub'`, with the stack in `prepareDirectory` (`tenant-directory-registry-operation-fixtures.js:126`).
+- The exact-head Full History Secret Scan run `50628717087` was still **IN PROGRESS** at observation time; Staging post-deploy smoke was **SKIPPED**. No secret-scan PASS or staging-smoke PASS is claimed.
+- The failing test remains active. A workaround that replaced it with a static-key direct RPC attempt failed differently (`directory.acceptRegistryOperation is not a function`) and was reverted. An intervening commit that deleted the boundary test was not retained; the test was restored in `1f02029...`. Do not skip or weaken this gate.
+- Root cause classification: **test-runtime/DO-binding mismatch — unresolved**. It has not been proven to be a production logic defect, but it blocks exact-head CI and therefore blocks acceptance of this candidate.
