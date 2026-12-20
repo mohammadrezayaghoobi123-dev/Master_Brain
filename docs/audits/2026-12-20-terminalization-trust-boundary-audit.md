@@ -120,3 +120,62 @@ The current `Master_Brain/main` `docs/DECISIONS.md` blob `bf1771fb23aa62eb61159e
 ## 8. Safety boundary
 
 This audit is documentation-only. No Main/Production changes, runtime mutations, key/secret provisioning, database migrations, merge, or deployment were performed. Green CI on an isolated candidate does not imply full-system integration or Production readiness.
+
+
+## 9. Additional MBREG1 source discovery — scope separation and operational status
+
+A branch-level search found substantial MBREG1/Witness material that is absent from the current `main` tree. These documents are relevant evidence, but they do **not** replace the missing canonical A/B Terminalization security-gate design.
+
+### 9.1 User-approved MBREG1 protocol is a different security scope
+
+- Source: `design/mbreg1-independent-witness-protocol-20261215`, `docs/specs/2026-12-15-mbreg1-independent-witness-protocol-design.md`, blob `130107dbe553d56379097b3bbedbb99011c54f2f`.
+- The document records **User-approved on 2026-12-15; frozen for implementation**, but its declared scope is **R4 Root Key Rotation / Witness read path**.
+- Its goals include signed checkpoints, locally verified inclusion/consistency proofs, a durable anti-rollback anchor outside Primary's administrative/storage failure domain, restart/recovery behavior, and identical Python/JavaScript verification.
+- Its non-goals explicitly exclude provisioning/deploying a Witness, selecting a cloud vendor, changing Main/Production, or authorizing Root activation.
+- It must not be reinterpreted as the missing A/B Terminal Attestor / Artifact Verifier policy for Registry Task terminalization.
+
+### 9.2 MBREG1 operational evidence remains blocked or unknown
+
+The same protocol document records:
+- Composition factories exist, but no inspected Chat-gpt Worker request handler calls the independent R4 verifier.
+- Factories validate adapter interfaces, not actual cloud account, operator, credential, storage, backup/PITR, or failure-domain independence.
+- No live independent Witness endpoint, external CAS Anchor service, real durable restart/PITR test, or live staging smoke is demonstrated.
+- Its classification is provider-to-verifier composition **PROVISIONALLY SUPPORTED**, Worker/runtime caller wiring **UNKNOWN / NOT EVIDENCED**, independent operational Witness and durable Anchor **UNKNOWN**, and R4 activation readiness **UNKNOWN**.
+
+The document further records that the existing Cloudflare Durable Objects share Primary's Cloudflare account and therefore cannot qualify as the independent Witness anti-rollback anchor; a new namespace/Worker in that same account does not repair the administrative/failure-domain defect. A separately administered account/provider and distinct credentials are required before live caller wiring.
+
+### 9.3 Provider assessment is research-only, not a selection
+
+- Source: `docs/specs/2026-12-16-mbreg1-independent-anchor-provider-assessment.md`, blob `3a0373a23c0f95fe28f8551f94a547fcbc9f157f`, on the same MBREG1 design branch.
+- Status: **Research-only; no provider selected or provisioned**.
+- Neon is described only as a disposable conformance-test candidate; it is **rejected for production selection** on current evidence.
+- Separate administrator/credential principal, live CAS semantics, durability, independent backup, restart/failover and two-writer race are all UNKNOWN.
+- Production R4 anchor selection remains BLOCKED / UNKNOWN until independent administration, durable CAS behavior and recovery are operationally demonstrated.
+
+### 9.4 Trust-authority isolation ADR is proposed, not an accepted decision
+
+- Source: `security/mbreg1-trust-authority-isolation-adr-20261215`, `docs/security/mbreg1/trust-authority-isolation-adr.v1.md`, blob `7b6b289eab732f78b484680badd83e335324ce43`.
+- Its status is **Proposed security architecture; test/documentation branch only**.
+- It conditionally prefers separate Trust Bundle Authority and Trust Bundle Version-Floor Witness administration, but selects no provider and authorizes no provisioning, runtime, merge, deployment, or Production activation.
+- It explicitly leaves owner decisions open, including TBFW ownership, independent evidence, quorum/monitor membership, and fail-closed availability tolerance.
+- Its own exit checklist still requires owner decisions to be recorded and explicitly approved.
+
+The MBREG1 branch's `docs/DECISIONS.md` blob `bf1771fb23aa62eb61159ec79dad22d8aa7f064b` still contains only DEC-001 and DEC-002. The user-approved R4 protocol text and proposed trust-isolation ADR have not been converted into a broader accepted Decision Register covering Terminalization authority, Artifact Verifier ownership, or cross-repository Production policy.
+
+### 9.5 Cross-repository security-evidence boundary corroboration
+
+- Source: `docs/architecture/2026-12-13-cross-repository-security-evidence-integration-boundary.md` on `docs/security-evidence-integration-boundary-20261213`, blob `cd428371eb24bff067f7ae3cc6ee6e9fbdd2b72f`.
+- The recorded assessment states Rekor operational qualification is NOT QUALIFIED; a single monitor is audit-only and insufficient for split-view-resistant authorization gating; no quorum, operator, witness policy, or monitor infrastructure was selected/tested.
+- The A/B orchestration evidence described there uses test doubles and explicitly does not establish live provider CAS/atomicity, independent administration, restore/PITR resistance, or production anti-rollback.
+- This is corroborating branch evidence, not proof of the current deployment state of any external provider.
+
+### 9.6 Corrected disposition
+
+1. **R4 MBREG1 protocol design:** user-approved/frozen design evidence exists on a non-main branch.
+2. **R4 client/composition code:** partial exact-head code/test evidence exists; runtime Worker wiring remains not evidenced.
+3. **Independent R4 Witness/Anchor operations:** UNKNOWN / BLOCKED; no provider is selected or qualified for Production.
+4. **Trust Bundle authority-isolation ADR:** proposed, not accepted as an owner Decision Register entry.
+5. **A/B Registry Terminalization security design:** still missing from inspected `Master_Brain/main` and inspected branches; MBREG1 R4 documents are not a substitute.
+6. **Terminal Attestor and Artifact Verifier:** still NOT ESTABLISHED by inspected repository evidence.
+
+This update is evidence reconciliation only. It does not merge or promote any branch, approve a provider, provision credentials/resources, wire runtime callers, or authorize Production.
