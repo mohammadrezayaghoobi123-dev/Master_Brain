@@ -257,3 +257,38 @@ This section supersedes earlier branch-head and run-status snapshots above where
 4. Keep terminalization, cross-repository conformance, and Production readiness **BLOCKED / NOT ESTABLISHED** until the independent authorities and exact end-to-end evidence exist.
 
 This rolling update is documentation-only. No Main/Production changes, secret provisioning, resource creation, merge, or deployment were performed.
+
+
+## 12. Rolling exact-head refresh — PR #760 test-harness investigation and protocol refresh (2026-12-20)
+
+This section supersedes earlier snapshots where they conflict. It records the current observed candidate state; it does not authorize merge, deployment, or Production changes.
+
+### 12.1 Chat-gpt PR #760 — current candidate and failed test repair attempts
+
+- Current observed PR #760 head: `0cedd033b8dd932be112dab4be63e418356dc7a0`; base remains `2549e91e2ca7bdc53fcfe9475d0f7e9a2da8541b`. PR remains Draft/open/unmerged.
+- Parent head `82bbdf7428ddbb7147cae87e242c4148d853a43f` Connector CI `50627589583` failed 1 of 511 tests. The failure was `runInDurableObject` rejecting the value from the `TENANT_DIRECTORY` binding as not a `DurableObjectStub` in the real Directory acceptance-boundary test.
+- A shared-fixture refactor at `262c2a8f02c62b784d707a6a692cec483f28b69c` did not fix the issue: CI `50627965016` still failed 1/511, with the stack moving into `prepareDirectory` in `tenant-directory-registry-operation-fixtures.js`. Its Full History Secret Scan `50627965008` was CANCELLED, not PASS.
+- A subsequent test-only import assertion at `50a50b01a297ea7eed521410f36773f821085830` also did not fix the same test. Connector CI `50628132579` failed; the stack still pointed to the same `runInDurableObject` / shared fixture failure. Full History Secret Scan `50628132581` was in progress at last observation.
+- A more isolated test-harness change is now on the current head: commit `51d1cd7481cef43937cd791fe489c348cf8620dd` adds a Miniflare-only Ed25519 test key binding; commit `0cedd033b8dd932be112dab4be63e418356dc7a0` changes the real Directory acceptance-boundary test to use the static test key and direct DO RPC, avoiding `runInDurableObject` for the Directory stub. The Directory remains a real Durable Object; it is not mocked.
+- Exact-head Connector CI for `0cedd033...` was **IN_PROGRESS** at this audit refresh; the Staging post-deploy smoke job was **SKIPPED**. No PASS is claimed. The Full History Secret Scan for this exact head was not yet observed.
+- The underlying test-runtime namespace/stub identity mismatch remains **UNRESOLVED** until the exact-head CI proves the new test harness path works. Do not skip the test or weaken the assertion that a Directory acceptance receipt is not a terminal ACK.
+
+### 12.2 Terminalization protocol document branches
+
+- PR #764 remains Draft/open/unmerged and stale; its original baseline is `eea9f1a...`, and it is not an implementation base.
+- PR #768 is the refreshed documentation-only replacement, head `fc0374dcaab058fe40a38d791ff7077ba4058fca`, based on `262c2a8f02c62b784d707a6a692cec483f28b69c`. It records the exact source pins and the failed fixture refactor. The PR #760 parent branch has since advanced to `0cedd033...`; PR #768 therefore requires a fresh ancestry/source refresh before merge consideration. It remains Draft/open/unmerged.
+- The current source pins in the refreshed protocol are: OrchestratorCore `6fff43bf231273e4cf03d2ad87baf5437ddc9c77`; OrchestratorLedger `1d61700b6796246e0c86afc6ca1f12285da148c1`; TenantDirectory `29364f8c73792138cdf704ac8c3d79baea817dd8`; TenantRegistry `05475e373beb048d92fb42663b09a85532d79e46`; historical reservation assertion verifier `45c8e6d7baeaaa26ba79e22cbafff4a33cd7919b`.
+- Current Directory acceptance receipt still returns `terminal: false` and `sourceLedgerReceiptDigest: null`. TenantRegistry still requires a terminal Directory ACK and matching Ledger digest before releasing its Scope Lock. The positive path remains blocked.
+
+### 12.3 Master_Brain audit branch CI
+
+- PR #55 remains Draft/open/unmerged at head `45f9046e03866ee4c6baf3a6b67eb2405cfc2d31`, based on Main `489d086d38f46165084c7c6b5bf918be83f9fa0a`.
+- Four pull-request workflows completed successfully on this exact head: Runtime Build and Contract CI `50626622181`; Quality Gate `50626622159`; Organization Policy `50626622170`; PR Quality Checks `50626622177`.
+- These checks validate the audit branch only. They do not prove cross-repository runtime integration, Terminal Attestor independence, Artifact Verifier operation, or Production readiness.
+
+### 12.4 Current disposition
+
+- Historical Registry admission proof remains a candidate; terminalization is not implemented.
+- G0 independent Terminal Attestor and G1 independent Artifact Verifier remain UNKNOWN / NOT ESTABLISHED. One Cloudflare account is visible through the connected integration; no second independently administered account has been confirmed.
+- G2 Ledger terminal receipt v4/JTI transaction, G3 Directory ACK transaction/release marker, G4 Registry terminal resolution, G5 cross-DO saga/recovery, and G6 operational qualification remain NOT IMPLEMENTED / NOT PASSED.
+- Preserve fail-closed behavior. No merge, deploy, production mutation, secret provisioning, resource creation, or Main-branch change occurred in this refresh.
