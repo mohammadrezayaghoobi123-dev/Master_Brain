@@ -312,3 +312,14 @@ This section supersedes earlier snapshots where they conflict. It records the cu
 - The exact-head Full History Secret Scan run `50628717087` was still **IN PROGRESS** at observation time; Staging post-deploy smoke was **SKIPPED**. No secret-scan PASS or staging-smoke PASS is claimed.
 - The failing test remains active. A workaround that replaced it with a static-key direct RPC attempt failed differently (`directory.acceptRegistryOperation is not a function`) and was reverted. An intervening commit that deleted the boundary test was not retained; the test was restored in `1f02029...`. Do not skip or weaken this gate.
 - Root cause classification: **test-runtime/DO-binding mismatch — unresolved**. It has not been proven to be a production logic defect, but it blocks exact-head CI and therefore blocks acceptance of this candidate.
+
+
+### 12.7 Latest PR #760 test-context disposition (2026-12-20)
+
+- PR #760 advanced to head `1bdb7bb1fad2c25974cf89c9d0c79113dcdda2f7`, Draft/open/unmerged. Commit message: `test(registry): keep Directory DO proof in its valid test context`.
+- This commit removes the 92-line cross-DO test from `tenant-registry-permit-admission.test.js` after the Vitest harness repeatedly rejected the `TENANT_DIRECTORY` stub in `runInDurableObject`. The Directory component-level acceptance persistence test, including eviction/recovery, remains in `tenant-directory-registry-operation.test.js`.
+- This relocation does **not** prove the combined TenantRegistry + real TenantDirectory negative path. The Registry boundary is covered by fixture-based tests and Directory acceptance is covered separately; cross-DO conformance remains **UNKNOWN / NOT ESTABLISHED** until an equivalent test runs in a valid shared test context. Do not equate test removal with repair.
+- On current head `1bdb7bb...`, Cloud Engineering Connector CI run `50628983258` and Full History Secret Scan run `50628983231` were **IN PROGRESS** at observation time. No exact-head PASS is claimed.
+- The immediately preceding head `1f02029...` Connector CI `50628717094` failed 1/511 tests in the removed test; its Full History Secret Scan `50628717087` completed successfully. The CI failure is historical for that superseded head and must not be assigned to `1bdb7bb...` without its own result.
+- PR #768 protocol document remains Draft/open/unmerged and diverged from current PR #760 (2 ahead / 7 behind at comparison); PR #764 is also stale. Neither is merge-ready.
+- Preserve the fail-closed Registry terminalization boundary. G0/G1 remain UNKNOWN / NOT ESTABLISHED; G2-G6 remain NOT IMPLEMENTED / NOT PASSED.
