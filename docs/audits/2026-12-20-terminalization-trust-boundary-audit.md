@@ -436,3 +436,17 @@ This entry supersedes the source-code observations in §12.16 where the branch h
 - No live deployment, Cloudflare Access policy inspection, custom-hostname routing verification, distinct service-token custody proof, or cross-account live request was available.
 
 **Disposition:** the route implementation and removal of source DO bindings are **provisionally supported by source inspection**. Exact-head test/security gates are **pending**. Edge-enforced Access Service Auth and the operational independent-account trust boundary remain **UNKNOWN / NOT ESTABLISHED**. Do not mark the cross-account integration complete or Production-ready. No merge, deploy, secret provisioning, migration, production mutation, or Main-branch change is authorized by this audit.
+
+
+### 12.18 Exact-head quality gate failure recorded — PR #760 head `b189f18938ff9f70f97e15f98dbc1592bb5c5dad` (2026-12-21)
+
+A further exact-SHA check after §12.17 established:
+
+- SonarCloud Code Analysis for `b189f189...`: **FAILURE** (completed 2026-12-20 23:21:36Z). This is an exact-head failure, not merely an inherited failure from an older revision. The public check link identifies the PR analysis, but the GitHub check payload did not expose the individual Sonar issue list in this audit pass; findings must be retrieved from SonarCloud before making targeted code changes.
+- Connector CI runs `50694043295` and `50694036758`: both still **IN PROGRESS** at the time checked. No test pass is claimed.
+- Full History Secret Scan run `50694043275`: **IN PROGRESS**. No scan pass is claimed.
+- Staging smoke remains **SKIPPED**.
+- PR #760 description has been updated to carry the current exact-head status and the corrected historical route finding.
+- This audit file update is committed on the PR #55 audit branch as a documentation-only change; it does not alter Master_Brain Main or any runtime code.
+
+**Disposition:** current code has source-level evidence for the HTTPS gateway boundary, but exact-head quality gate failure blocks acceptance. Continue by retrieving SonarCloud's precise findings and correcting only confirmed issues; then rerun all checks on one immutable final SHA. Do not merge or deploy.
