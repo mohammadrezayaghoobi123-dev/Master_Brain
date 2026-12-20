@@ -122,3 +122,13 @@ The end-to-end candidates remain Draft and unmerged. Cross-repository caller inv
 - G0 independent Terminal Attestor and G1 independently verifiable Artifact Verifier receipt remain **NOT ESTABLISHED**.
 - Ledger-owned terminal signing, positive Directory terminal ACK, and TenantRegistry terminal resolution remain fail-closed. Do not infer terminalization readiness from the PR #760 historical-proof CI results.
 - No Main/Production mutation, merge, deploy, migration, or secret change was performed.
+
+
+## 2026-12-20 addendum — Security Engine replay and attestation readiness
+
+- Security Engine `main` remains bootstrap-only at `1a4efaf72683c1b3309030e663d79cf22d50a1e8`; its README states scanner code, workflow dispatch, Sigstore signing, and target-object intake are not implemented.
+- Security Engine PR #34 (`88e41dccbbc95dcc6794843480a9c6ac4c218b80`) defines AT-05B independent B-side authentication/replay/attestation, but its own specification labels it **design proposal only; not implemented and not authorized for dispatch**. No exact-head PR workflow run was returned.
+- Security Engine PR #38 (`fac3bf72401e91982f4b11b40f72f498830dfcfd`) adds a fail-closed external Replay Registry consumer. Exact-head Python workflows `50543407954` and `50543407902` passed (99 tests each). This is consumer code only: `docs/replay-registry-contract.md` keeps `anti_replay_status=NOT_IMPLEMENTED`; the Cloudflare Worker is unmerged/undeployed, `REPLAY_REGISTRY_URL` and `REPLAY_REGISTRY_AUTH_TOKEN` are not provisioned, the response is not a signed receipt, no independently authenticated receipt-recovery endpoint exists, and anti-rollback/backup/recovery remain unverified.
+- Security Engine PR #29 (`30ddbd7a1a3a695f09d0f07d11e94796bc59e8ef`) contains an MBREG1 Witness verifier candidate, but its runtime composition requires an injected external CAS anchor and explicitly does not provision or prove an independently operated production anchor. It is not a Terminal Attestor or Artifact Verifier receipt authority.
+
+**Disposition:** these candidates are useful protocol/consumer work but do not establish G0 independent terminal attestation or G1 independent artifact verification. Registry terminalization remains fail-closed until separate issuer/key custody, independent operation, signed result receipt, durable anti-rollback, and tested recovery are evidenced.
