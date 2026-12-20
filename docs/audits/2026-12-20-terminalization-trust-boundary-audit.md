@@ -499,3 +499,32 @@ No merge, deployment, secret provisioning, migration, production mutation, or Ma
 - Commit `612c713b...` adds persisted Attestor assertion digest/signature/claim verification in `registry-terminal-attestor/worker.js`. Its commit diff changes only that Worker file and adds no test diff. Dedicated regression coverage for corrupted persisted assertions, replay/wrong scope, expiry, and key-policy mismatch was not established by this commit's diff. CI green is confirmed but must not be over-interpreted as proof of those individual negative cases.
 - Access edge enforcement, custom hostname, distinct token custody, independently administered Cloudflare account, live cross-account request, and full seeded positive Gateway path remain **UNKNOWN / NOT OPERATIONALLY ESTABLISHED**.
 - Disposition: source change **PROVISIONALLY SUPPORTED**; exact-head Connector CI **PASS**; Full History scan **PENDING**; staging **NOT RUN**; Sonar **UNKNOWN**; live trust boundary **NOT ESTABLISHED**. No merge/deploy, secret provisioning, migration, production mutation, or Main-branch change.
+
+
+
+### 12.20 Exact-head verification closure and Gateway edge-auth boundary — PR #760 `612c713bde3938fb74093367ff88545cce1d9df6` (2026-12-21)
+
+**Exact-head verification results**
+- PR #760 remains Draft/open/unmerged at `612c713bde3938fb74093367ff88545cce1d9df6` (176 commits, 32 changed files).
+- Cloud Engineering Connector CI run `50694390756`: **SUCCESS** on this exact SHA. Test job `156428733490` completed successfully; `Run tests`, JavaScript syntax, and Wrangler configuration checks all succeeded.
+- Full History Secret Scan run `50694390802`: **SUCCESS** on this exact SHA. PR-diff scan, merge-resolution coverage checks, every two-parent merge-resolution diff, and every fetched ref/reachable commit scan completed successfully.
+- Staging post-deploy smoke: **SKIPPED**. These results establish source/CI verification only; they do not prove a deployed cross-account path.
+- No exact-head SonarCloud result or detailed issue list was available from the connected GitHub evidence during this refresh. The earlier Sonar failure is tied to `b189f189...` and cannot be transferred to this SHA or treated as resolved.
+
+**Additional edge-auth inspection**
+- The active root `cloud-engineering-connector/wrangler.toml` sets `workers_dev = true` and contains no Cloudflare Access application/policy declaration for the Evidence Gateway hostname.
+- The Worker route checks that the request is HTTPS, the host exactly matches `REGISTRY_EVIDENCE_GATEWAY_HOST`, and a `cf-access-jwt-assertion` header is present and bounded. It does **not** cryptographically validate that JWT in application code.
+- The source does not prove that the configured hostname is actually behind a Cloudflare Access Service Auth application/policy, nor that the JWT audience/issuer/signature are enforced at the edge. A caller-supplied header-presence check is not authentication.
+- `workers_dev = true` is not by itself proof of a bypass: the Worker also enforces exact host matching. However, without a verified custom-hostname + Access policy and live request test, the effective reachable attack surface and edge enforcement remain **UNKNOWN**.
+- Required next security gate: document the exact Gateway hostname and expected Access AUD; verify the Access application and Service Auth policy in the source account; verify the Attestor service-token principal is the only permitted service identity; verify the JWT assertion is emitted by Access and has the expected AUD/issuer; then perform an authenticated live request and negative requests without/with invalid credentials. Do not rely on Worker header presence alone.
+
+**Current disposition**
+- Exact-head Connector CI: **PASS**.
+- Exact-head Full History Secret Scan: **PASS**.
+- Staging/live smoke: **NOT RUN / SKIPPED**.
+- SonarCloud exact-head gate: **UNKNOWN / NOT OBSERVED**.
+- Gateway application route and Attestor HTTPS source transport: **PROVISIONALLY SUPPORTED BY SOURCE + TESTS**.
+- Cloudflare Access edge enforcement and distinct service-token custody: **UNKNOWN / NOT OPERATIONALLY ESTABLISHED**.
+- Full real-DO positive Gateway path, independent Artifact Verifier, complete Task→Ledger→Directory→Registry terminalization, and Production readiness: **NOT ESTABLISHED / BLOCKED**.
+
+No merge, deployment, secret provisioning, Access-policy mutation, migration, production mutation, or Main-branch change was performed.
