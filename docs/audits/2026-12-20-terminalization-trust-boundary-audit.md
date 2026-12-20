@@ -561,3 +561,37 @@ No merge, deployment, secret provisioning, Access-policy mutation, migration, pr
 - Exact-head Connector CI run `50694683771` is **IN PROGRESS** (npm audit succeeded; test step running). Full History Secret Scan run `50694683783` is **PENDING/QUEUED**. Staging smoke is **SKIPPED**.
 - No GREEN result is claimed until exact-head tests and static/Wrangler checks complete. Sonar exact-head status remains unknown.
 - No merge/deploy, secret provisioning, migration, production mutation, or Main-branch change.
+
+
+
+### 12.23 Fresh PR #760 security and exact-head checkpoint — 2026-12-21
+
+**Repository state**
+- Fresh PR metadata read: PR #760 remains Draft/open/unmerged.
+- Current head observed: `fe8c171f7200ba5fe80cbc7feb2019e5ccfb1939` (178 commits; 32 changed files).
+- Current base is `feature/ledger-validation-idempotency-v33-20261219` at `2549e91e2ca7bdc53fcfe9475d0f7e9a2da8541b`, not `main`. Integration conclusions must be scoped to this base/head pair; this PR does not establish integration into main.
+- PR #55 audit branch current head before this append: `57b6426d9b5f9797efeed077b9e4d85950753bec`.
+
+**Exact-head verification**
+- Connector CI run `50694683771`: **IN PROGRESS** at observation; test job `156429659840` is running; staging smoke job `156429660823` is **SKIPPED**.
+- Full History Secret Scan run `50694683783`: **IN PROGRESS**; job `156429747459` is running.
+- Combined commit-status endpoint returned no status rows.
+- A separate isolated Remote Arc checkout was prepared at the exact SHA `fe8c171f...`; Git HEAD matched and the checkout was clean. Focused Gateway test could not run because dependencies were not installed (`vitest` unavailable). `npm ci` exceeded the 120-second foreground limit; an npm install process remained active on that device at last observation. No local test PASS is claimed.
+
+**Fresh source review**
+- `cloud-engineering-connector/worker.js` still checks only the presence and maximum length of `cf-access-jwt-assertion`; it does not validate JWT signature, issuer, audience, expiry, or not-before claims.
+- The Gateway source also checks HTTPS, exact configured Host, method, media type, bounded body, and strict scope fields. Those controls do not substitute for JWT verification or a verified Cloudflare Access edge policy.
+- Gateway test `cloudflare-test/registry-evidence-gateway.test.js` still uses fake Ledger and Directory objects for its positive response test. Real Durable Object coverage currently includes fail-closed negative cases, not a fully seeded positive path through both real source objects.
+- The Attestor sends Cloudflare Access service-token headers to the Gateway and validates the returned evidence bundle. This is source-level transport evidence only; it does not prove that the receiving Worker authenticated the Access JWT or that the edge policy is configured.
+- The root Gateway Worker configuration and effective custom-hostname/Access policy must be checked together. The prior finding that `workers_dev = true` remains relevant; exact-host matching alone is not proof of an enforced edge boundary.
+
+**Disposition**
+- PR #760 source branch: **OPEN / DRAFT / UNMERGED**.
+- Exact-head Connector CI and Full History scan: **PENDING**.
+- Gateway header-presence check as authentication: **REJECTED** as an adequate security control.
+- Cloudflare Access JWT cryptographic validation in Worker: **MISSING / BLOCKING**.
+- Cloudflare Access app/policy, issuer/AUD, hostname routing, and service-token principal exclusivity: **UNKNOWN / NOT OPERATIONALLY ESTABLISHED**.
+- Full real-DO Gateway positive path: **NOT ESTABLISHED**.
+- Independent Artifact Verifier, complete Task→Ledger→Directory→Registry terminalization, and Production readiness: **NOT ESTABLISHED / BLOCKED**.
+
+No source code, Main branch, deployment, secret, Access policy, migration, or Production resource was changed by this audit append. No merge was performed.
