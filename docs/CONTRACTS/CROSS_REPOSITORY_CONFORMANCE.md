@@ -111,3 +111,16 @@ The conformance manifest adds source ID `chat_gpt_staging_topology_gate`, pinned
 The source pin proves which topology gate and configuration declarations are under review. It does **not** make the live Staging topology conformant. The pinned read-only snapshot remains BLOCKED: four Worker scripts and six Durable Object classes are not observed; two Connector service edges are confirmed absent; two Scheduler service edges are unobservable; connected-account identity is not independently verified. The gate enforces one-day evidence freshness and blocks the manual Staging release workflow before credentialed preflight or deployment.
 
 This is source-pin verification only. The cross-repository workflow does not execute code from the pinned Chat-gpt repository. The private Security Engine read-token preflight remains mandatory; no full cross-repository PASS is claimed until it succeeds.
+
+
+## Canonical MCP Hub runtime reconciliation — 2026-12-21
+
+The current `canonical_hub_runtime` manifest pin is MCP Hub PR #93 exact HEAD `3845d1bbd6199a723007f6ab572ae9663a91c871`. The 14-file snapshot includes the stable per-claim operation-ID derivation, the read-only Backend operation resolver, Store-level atomic receipt reconciliation for memory and SQLite, the operator-only `dedup-admin reconcile --yes` path, targeted `--operation-id` selection independent of the bounded list page, and regression/integration tests.
+
+- Hub PR #93 exact-head CI run `50800802562`: **SUCCESS**.
+- Hub → The-Brain exact-pair contract run `50800802498`: **SUCCESS** against immutable Backend PR #11.
+- Master_Brain PR #52 public-source-pin gate run `50800207602`: **SUCCESS**; all 13 public sources and declared blob/marker pins verified. The cross-repository conformance unit job also passed.
+- PR #52 Runtime Build and Contract CI `50800207502`, Quality Gate `50800207500`, PR Quality Checks `50800207489`, and organization policy `50800207460`: **SUCCESS**.
+- The private Security Engine fixture read preflight still returns HTTP 404; the private checkout and private source verification are skipped. Full 16-source conformance remains **BLOCKED / NOT VERIFIED**. Public-source success does not waive this gate.
+
+This is exact source and CI evidence only. It does not prove deployment, production configuration, independent provider custody, or end-to-end Task→Artifact→Ledger→Scheduler→Executor→Dashboard acceptance. PR #52 remains Draft/open/unmerged; no Main/default or Production mutation, merge, or deployment occurred.
