@@ -177,11 +177,18 @@ jobs:
             echo "::error::CROSS_REPO_READ_TOKEN is missing or empty; configure a fine-grained read-only credential for the private Security Engine repository."
             exit 1
           fi
+          if ! gh api --silent --method GET \
+            "repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/commits/4ac79080344fff75d078b3205f5a05599f29bbda"; then
+            echo "::error::Pinned Security Engine commit is not readable; verify private repository access, Contents: Read permission, and the immutable commit SHA."
+            exit 1
+          fi
+          echo "Pinned Security Engine commit is readable."
+
           if gh api --silent --method GET \
             "repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/contents/tests/fixtures/mbreg1-witness-protocol-v1.json?ref=4ac79080344fff75d078b3205f5a05599f29bbda"; then
-            echo "Pinned Security Engine fixture is readable with the configured credential."
+            echo "Pinned Security Engine fixture is readable at the verified commit."
           else
-            echo "::error::GitHub denied or could not resolve the pinned Security Engine fixture. Check token validity, repository access, Contents: Read permission, and the immutable file pin."
+            echo "::error::Pinned Security Engine fixture path is not readable at the verified commit; reconcile the manifest path and Git blob pin."
             exit 1
           fi
 
