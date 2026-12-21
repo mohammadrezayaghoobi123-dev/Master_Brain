@@ -348,7 +348,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         manifest_path = repository_root / "contracts" / "cross_repository_sources.json"
         workflow_path = repository_root / ".github" / "workflows" / "cross-repository-conformance.yml"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        workflow = workflow_path.read_text(encoding="utf-8").split("  conformance:\\n", 1)[1]
+        workflow = workflow_path.read_text(encoding="utf-8").split("  conformance:\n", 1)[1]
 
         expected = {
             (source["repository"], source["commit"], source["checkout_dir"])
@@ -430,7 +430,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
 
     def test_accepts_crlf_worktree_for_pinned_lf_git_blob(self) -> None:
         target = self.chat_dir / "vectors/protocol.json"
-        target.write_bytes(self.protocol.replace(b"\\n", b"\\r\\n"))
+        target.write_bytes(self.protocol.replace(b"\n", b"\\r\n"))
         result = verify_manifest(self.manifest_path, self.root)
         self.assertTrue(any("mbreg1-witness-v1" in line for line in result))
 
@@ -552,7 +552,7 @@ class PublicSourceProfileCliTests(unittest.TestCase):
         }
         self.policy = {
             "schema_version": 1,
-            "manifest_path": "manifest.json",
+            "manifest_path": str(self.manifest_path),
             "profiles": {
                 "public": {
                     "sources": [
@@ -649,7 +649,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("  public-source-pins:", workflow)
-        public_section = workflow.split("  public-source-pins:\\n", 1)[1].split("  conformance:\\n", 1)[0]
+        public_section = workflow.split("  public-source-pins:\n", 1)[1].split("  conformance:\n", 1)[0]
         self.assertIn("needs: [unit]", public_section)
         self.assertNotIn("needs: [conformance", public_section)
         self.assertNotIn("CROSS_REPO_READ_TOKEN", public_section)
@@ -663,7 +663,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
             encoding="utf-8"
         )
-        full_section = workflow.split("  conformance:\\n", 1)[1]
+        full_section = workflow.split("  conformance:\n", 1)[1]
         self.assertIn("CROSS_REPO_READ_TOKEN", full_section)
         self.assertIn("Verify read access to pinned Security Engine fixture", full_section)
         checkout_blocks = re.split(r"(?m)^      - name: ", full_section)
