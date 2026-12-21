@@ -669,6 +669,28 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertIn("--profile public", public_section)
         self.assertIn("--profile-policy", public_section)
 
+        manifest = json.loads(
+            (repository_root / "contracts" / "cross_repository_sources.json").read_text(encoding="utf-8")
+        )
+        policy = json.loads(
+            (repository_root / "contracts" / "cross_repository_source_profiles.json").read_text(encoding="utf-8")
+        )
+        public_ids = {source["id"] for source in policy["profiles"]["public"]["sources"]}
+        expected = {
+            (source["repository"], source["commit"], "public-gate/" + source["checkout_dir"])
+            for source in manifest["sources"] if source["id"] in public_ids
+        }
+        actual = set()
+        for block in re.split(r"(?m)^      - name: ", public_section):
+            if not block.startswith("Checkout public "):
+                continue
+            repository = re.search(r"(?m)^          repository: (\\S+)\\s*$", block)
+            commit = re.search(r"(?m)^          ref: ([0-9a-f]{40})\\s*$", block)
+            checkout_dir = re.search(r"(?m)^          path: (\\S+)\\s*$", block)
+            if repository and commit and checkout_dir:
+                actual.add((repository.group(1), commit.group(1), checkout_dir.group(1)))
+        self.assertEqual(actual, expected)
+
     def test_full_gate_keeps_private_preflight_and_all_fifteen_source_checkouts(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
