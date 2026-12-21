@@ -377,19 +377,19 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         source_by_id = {source["id"]: source for source in manifest["sources"]}
         self.assertEqual(
             source_by_id["canonical_backend_contract"]["commit"],
-            "b0fc8e1efa85616664beab6b9147fc7b26eff7a0",
+            "86c3a9972fad1c44e30964ebff1ecfebbba34c9c",
         )
         self.assertEqual(
             source_by_id["canonical_backend_runtime"]["commit"],
-            "b0fc8e1efa85616664beab6b9147fc7b26eff7a0",
+            "86c3a9972fad1c44e30964ebff1ecfebbba34c9c",
         )
         self.assertEqual(
             source_by_id["canonical_hub_contract"]["commit"],
-            "379c35c98e9fbdc887b55a8e539393ad8147a89b",
+            "29c6cd86137e5e6a10e80210a130f91c816036fa",
         )
         self.assertEqual(
             source_by_id["canonical_hub_runtime"]["commit"],
-            "379c35c98e9fbdc887b55a8e539393ad8147a89b",
+            "29c6cd86137e5e6a10e80210a130f91c816036fa",
         )
         self.assertEqual(
             source_by_id["replay_registry_worker"]["commit"],
@@ -414,6 +414,14 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         self.assertEqual(
             source_by_id["canonical_hub_contract"]["repository"],
             "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+        )
+        self.assertEqual(
+            source_by_id["registry_terminal_attestor"]["commit"],
+            "9d9798cf2b612db14aecdcf28362fb32f54d3f31",
+        )
+        self.assertEqual(
+            source_by_id["registry_terminal_attestor"]["repository"],
+            "mohammadrezayaghoobi123-dev/Chat-gpt",
         )
 
         security_source = next(source for source in manifest["sources"] if source["id"] == "security_engine")
@@ -710,10 +718,10 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             "legacy_master_brain_postgres_runtime", "canonical_backend_contract",
             "canonical_backend_runtime", "canonical_hub_contract", "canonical_hub_runtime",
             "master_brain_tbfw", "chat_gpt_tbfw", "replay_registry_worker",
-            "chat_gpt_staging_topology_gate",
+            "chat_gpt_staging_topology_gate", "registry_terminal_attestor",
         }
         expected_private = {"security_engine", "security_engine_tbfw", "replay_registry_consumer"}
-        self.assertEqual(len(public), 12)
+        self.assertEqual(len(public), 13)
         self.assertEqual(len(private), 3)
         self.assertEqual(set(public), expected_public)
         self.assertEqual(set(private), expected_private)
@@ -734,7 +742,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertNotIn("needs: [conformance", public_section)
         self.assertNotIn("CROSS_REPO_READ_TOKEN", public_section)
         self.assertNotIn("master-brain-security-engine", public_section)
-        self.assertEqual(public_section.count("repository:"), 12)
+        self.assertEqual(public_section.count("repository:"), 13)
         self.assertIn("--profile public", public_section)
         self.assertIn("--profile-policy", public_section)
         self.assertIn("--report ../public-gate/public-source-pin-report.json", public_section)
@@ -763,7 +771,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
                 actual.add((repository.group(1), commit.group(1), checkout_dir.group(1)))
         self.assertEqual(actual, expected)
 
-    def test_full_gate_keeps_private_preflight_and_all_fifteen_source_checkouts(self) -> None:
+    def test_full_gate_keeps_private_preflight_and_all_sixteen_source_checkouts(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
             encoding="utf-8"
@@ -776,6 +784,6 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             block for block in checkout_blocks
             if block.startswith("Checkout ") and re.search(r"(?m)^          repository: \S+\s*$", block)
         ]
-        self.assertEqual(len(source_checkouts), 15)
+        self.assertEqual(len(source_checkouts), 16)
         self.assertIn("--manifest contracts/cross_repository_sources.json", full_section)
         self.assertNotIn("--profile public", full_section)
