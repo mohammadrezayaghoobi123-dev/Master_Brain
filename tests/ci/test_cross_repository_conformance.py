@@ -348,7 +348,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         manifest_path = repository_root / "contracts" / "cross_repository_sources.json"
         workflow_path = repository_root / ".github" / "workflows" / "cross-repository-conformance.yml"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        workflow = workflow_path.read_text(encoding="utf-8")
+        workflow = workflow_path.read_text(encoding="utf-8").split("  conformance:\\n", 1)[1]
 
         expected = {
             (source["repository"], source["commit"], source["checkout_dir"])
@@ -624,6 +624,25 @@ class PublicSourceProfileCliTests(unittest.TestCase):
 
 
 class PublicSourcePinWorkflowTests(unittest.TestCase):
+    def test_checked_in_policy_exactly_partitions_all_manifest_sources(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        manifest = json.loads(
+            (repository_root / "contracts" / "cross_repository_sources.json").read_text(encoding="utf-8")
+        )
+        policy = json.loads(
+            (repository_root / "contracts" / "cross_repository_source_profiles.json").read_text(encoding="utf-8")
+        )
+        manifest_by_id = {source["id"]: source for source in manifest["sources"]}
+        public = {source["id"]: source for source in policy["profiles"]["public"]["sources"]}
+        private = {source["id"]: source for source in policy["profiles"]["private"]["sources"]}
+        self.assertEqual(len(public), 12)
+        self.assertEqual(len(private), 3)
+        self.assertFalse(set(public) & set(private))
+        self.assertEqual(set(public) | set(private), set(manifest_by_id))
+        for source_id, pin in {**public, **private}.items():
+            self.assertEqual(pin["repository"], manifest_by_id[source_id]["repository"])
+            self.assertEqual(pin["commit"], manifest_by_id[source_id]["commit"])
+
     def test_public_gate_is_independent_and_has_no_private_credential(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
