@@ -680,3 +680,37 @@ No source code, Main branch, deployment, secret, Access policy, migration, or Pr
 - Operational Access configuration and three required Worker variables: **UNKNOWN / NOT PROVISIONED**. Gateway therefore remains fail-closed until these are configured.
 - Full seeded real-DO positive Gateway path, independent Artifact Verifier, complete cross-repository terminalization, and Production readiness: **NOT ESTABLISHED / BLOCKED**.
 - No merge, deploy, secret provisioning, Access-policy mutation, migration, Production mutation, or Main-branch change.
+
+
+
+### 12.28 PR #772 — close TenantRegistry → Attestor JWT boundary and unify verifier — 2026-12-21
+
+**Repository and PR state**
+- PR #771 remains Draft/open/unmerged at `8360575deace0629cdc76695c3c36d381cbfc4da`; its hosted Connector CI run `50697120771` and Full History Secret Scan run `50697120751` completed successfully. Its Staging post-deploy smoke was skipped.
+- New stacked PR #772: `https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/772`.
+- PR #772 current head: `57cebedcfd23ca9e90da2a09f5d3e40a3f6ae55f`; base is PR #771 branch at `8360575deace0629cdc76695c3c36d381cbfc4da`.
+- PR #772 is Draft/open/unmerged. It does not target `main`. No exact-head hosted workflow run was returned at this observation; hosted CI and secret scan are therefore **NOT YET OBSERVED / PENDING**.
+
+**Atomic source repair**
+- Added shared `identity/cloudflare-access-jwt.js` verifier and changed both the Gateway and Attestor to use it, preventing the two ingress boundaries from implementing divergent JWT rules.
+- Attestor now rejects missing/invalid Access assertions before request-body parsing or Evidence Gateway access; unavailable verifier configuration or JWKS fails closed with 503.
+- Both directions pin exact issuer, destination application AUD, RS256 signature/JWKS, token lifetime, and the expected Service Auth principal (`type=app`, empty `sub`, exact `common_name`).
+- Attestor Production and Staging Wrangler files document the required issuer, AUD, and TenantRegistry service-token Client ID. No values were invented or provisioned.
+- RED observed before the repair: a forged `not.a.jwt` assertion was accepted by Attestor with HTTP 200 instead of 401.
+
+**Local verification on PR #772 source**
+- Registry Terminal Attestor Durable Object suite: **9/9 passed**.
+- Attestor Worker suite: **12/12 passed**.
+- Gateway suite after shared-verifier extraction: **16/16 passed**.
+- Node regression suite: **352/352 passed**.
+- `npm run check`: **SUCCESS** after replacing Windows-incompatible inline `node -e` quoting with `test/check-wrangler-config.mjs` and using portable `--env=` for Wrangler's root-environment dry-run.
+- Wrangler dry-runs for Gateway and Attestor Production/Staging configurations: **SUCCESS**; no deployment performed.
+- Full Cloudflare Durable Object suite was not completed locally on this exact head. Do not infer a full local-suite pass from the focused results.
+
+**Operational blockers and disposition**
+- Source-level JWT verification in both directions: **PROVISIONALLY SUPPORTED** by the focused tests and Node regression suite; PR #772 hosted CI remains pending/not observed.
+- Attestor Access application, Service Auth policy, custom hostname/route, expected issuer/AUD, and dedicated TenantRegistry service-token Client ID: **UNKNOWN / NOT PROVISIONED**.
+- Wrangler dry-run confirms the new verifier variables are absent from effective bindings. The Attestor remains `workers_dev = false` and has no configured route/custom domain. It is not operationally reachable and will fail closed until configured.
+- Live Gateway → Attestor → TenantRegistry positive round trip: **NOT ESTABLISHED**.
+- Full seeded real-DO positive Gateway path, independent Artifact Verifier, complete cross-repository terminalization, and Production readiness: **NOT ESTABLISHED / BLOCKED**.
+- No merge, deploy, secret provisioning, Access-policy mutation, migration, Production mutation, or Main-branch change.
