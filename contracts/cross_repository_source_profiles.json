@@ -38,12 +38,12 @@
         {
           "id": "canonical_hub_contract",
           "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-          "commit": "29c6cd86137e5e6a10e80210a130f91c816036fa"
+          "commit": "42820ac9a3ac71164ec867ff684ad77269ecf9e1"
         },
         {
           "id": "canonical_hub_runtime",
           "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-          "commit": "29c6cd86137e5e6a10e80210a130f91c816036fa"
+          "commit": "42820ac9a3ac71164ec867ff684ad77269ecf9e1"
         },
         {
           "id": "master_brain_tbfw",
