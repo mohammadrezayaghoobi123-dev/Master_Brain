@@ -714,3 +714,17 @@ No source code, Main branch, deployment, secret, Access policy, migration, or Pr
 - Live Gateway → Attestor → TenantRegistry positive round trip: **NOT ESTABLISHED**.
 - Full seeded real-DO positive Gateway path, independent Artifact Verifier, complete cross-repository terminalization, and Production readiness: **NOT ESTABLISHED / BLOCKED**.
 - No merge, deploy, secret provisioning, Access-policy mutation, migration, Production mutation, or Main-branch change.
+
+
+
+### 12.29 PR #772 hosted Connector CI result — 2026-12-21
+
+- PR #772 exact head remains `57cebedcfd23ca9e90da2a09f5d3e40a3f6ae55f`, based on PR #771 branch at `8360575deace0629cdc76695c3c36d381cbfc4da`.
+- Cloud Engineering Connector CI run `50698425467`: **SUCCESS** on this exact head. Dependency advisory audit, full `npm test` suite, JavaScript syntax, and Wrangler configuration checks all succeeded.
+- Staging post-deploy smoke: **SKIPPED**; no deployment was performed.
+- Full History Secret Scan run `50698424697`: **IN PROGRESS**. Two-parent merge-resolution scan is running; fetched-ref/reachable-commit scan remains pending.
+- Exact-head SonarCloud Quality Gate: **NOT OBSERVED**.
+- PR #772 remains Draft/open/unmerged. The CI result supports code-level integration but does not establish operational Access configuration, a live Gateway→Attestor round trip, or Production readiness.
+- Required Attestor Access issuer/AUD/service-token Client ID variables remain absent from effective Wrangler bindings. Attestor remains `workers_dev = false` without a configured custom route/domain.
+- Full seeded real-DO positive Gateway path, independent Artifact Verifier, complete cross-repository terminalization, and Production readiness: **NOT ESTABLISHED / BLOCKED**.
+- No merge, deploy, secret provisioning, Access-policy mutation, migration, Production mutation, or Main-branch change.
