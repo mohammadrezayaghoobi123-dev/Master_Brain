@@ -13,9 +13,15 @@ import hashlib
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
 from typing import Any
+
+if __package__:
+    from .cross_repository_source_profiles import SourceProfileError, load_profile_manifest
+else:
+    from cross_repository_source_profiles import SourceProfileError, load_profile_manifest
 
 
 class ConformanceError(ValueError):
@@ -169,7 +175,7 @@ def _validate_sha(value: Any, label: str) -> str:
     return value
 
 
-def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
+def verify_manifest(\n    manifest_path: Path, workspace_root: Path, *, allow_empty_groups: bool = False\n) -> list[str]:
     """Verify every pinned checkout, file object ID, and byte-equivalence group."""
     manifest = _load_json(manifest_path)
     if (
@@ -183,7 +189,7 @@ def verify_manifest(manifest_path: Path, workspace_root: Path) -> list[str]:
     groups = manifest.get("equivalence_groups")
     if not isinstance(sources, list) or not sources:
         raise ConformanceError("manifest sources must be a non-empty list")
-    if not isinstance(groups, list) or not groups:
+    if not isinstance(groups, list) or (not groups and not allow_empty_groups):
         raise ConformanceError("manifest equivalence_groups must be a non-empty list")
 
     root = workspace_root.resolve()
@@ -365,14 +371,46 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--workspace", type=Path, default=Path("."))
+    parser.add_argument("--profile", choices=("public", "private"))
+    parser.add_argument("--profile-policy", type=Path)
     args = parser.parse_args()
+    temporary_manifest: Path | None = None
     try:
-        for line in verify_manifest(args.manifest, args.workspace):
-            print(line)
-    except ConformanceError as exc:
+        if bool(args.profile) != bool(args.profile_policy):
+            raise ConformanceError("--profile and --profile-policy must be supplied together")
+
+        if args.profile:
+            manifest = _load_json(args.manifest)
+            policy = _load_json(args.profile_policy)
+            if not isinstance(policy, dict) or not isinstance(policy.get("manifest_path"), str):
+                raise SourceProfileError("source profile policy requires manifest_path")
+            if Path(policy["manifest_path"]).resolve() != args.manifest.resolve():
+                raise SourceProfileError("source profile policy manifest_path does not match --manifest")
+
+            projected, excluded_groups = load_profile_manifest(manifest, policy, args.profile)
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", suffix=".json", delete=False
+            ) as handle:
+                json.dump(projected, handle, ensure_ascii=False)
+                temporary_manifest = Path(handle.name)
+
+            for line in verify_manifest(
+                temporary_manifest, args.workspace, allow_empty_groups=True
+            ):
+                print(line)
+            for group_id in excluded_groups:
+                print(f"NOT_EVALUATED_PUBLIC_PROFILE {group_id}")
+            print(f"{args.profile.upper()} SOURCE PINS: PASS")
+        else:
+            for line in verify_manifest(args.manifest, args.workspace):
+                print(line)
+            print("CROSS-REPOSITORY CONFORMANCE: PASS")
+    except (ConformanceError, SourceProfileError) as exc:
         print(f"CONFORMANCE FAIL: {exc}", file=sys.stderr)
         return 1
-    print("CROSS-REPOSITORY CONFORMANCE: PASS")
+    finally:
+        if temporary_manifest is not None:
+            temporary_manifest.unlink(missing_ok=True)
     return 0
 
 
