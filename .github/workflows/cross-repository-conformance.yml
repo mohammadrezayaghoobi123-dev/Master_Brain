@@ -142,10 +142,10 @@ jobs:
       - name: Verify public source pins without private credentials
         working-directory: master-brain
         run: |
-          python scripts/ci/check_cross_repository_conformance.py \\
-            --manifest contracts/cross_repository_sources.json \\
-            --workspace ../public-gate \\
-            --profile public \\
+          python scripts/ci/check_cross_repository_conformance.py \
+            --manifest contracts/cross_repository_sources.json \
+            --workspace ../public-gate \
+            --profile public \
             --profile-policy contracts/cross_repository_source_profiles.json
 
   conformance:
