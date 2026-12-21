@@ -452,7 +452,7 @@ def main() -> int:
                 mode="w", encoding="utf-8", suffix=".json", dir=args.report.parent, delete=False
             ) as handle:
                 json.dump(report, handle, ensure_ascii=False, indent=2, sort_keys=True)
-                handle.write("\\n")
+                handle.write("\n")
                 temporary_report = Path(handle.name)
             temporary_report.replace(args.report)
             temporary_report = None
