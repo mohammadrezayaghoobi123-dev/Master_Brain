@@ -1,0 +1,346 @@
+# Public Source Pin Gate — Architecture and Design Specification
+
+**Status:** Approved design; implementation not yet started  
+**Decision:** Split public source-pin verification from full cross-repository conformance  
+**Target:** PR #52 — `feat/cross-repository-conformance-gate-20261215-main`  
+**Design baseline:** Master_Brain HEAD `59d5a825119f74928323f7176c01a0d498809f12`  
+**Manifest baseline:** `contracts/cross_repository_sources.json` blob `bf65c35166dfe0e39fa374aec54624d9b2f9ddce`  
+**Date:** 2026-12-21
+
+---
+
+## 1. Executive decision
+
+Introduce a dedicated **Public Source Pin Gate** job that verifies all explicitly classified public source snapshots without receiving or depending on the private Security Engine credential.
+
+Keep the existing **Full Cross-Repository Conformance Gate** as a separate, authoritative, fail-closed job. It must continue to require access to every pinned private source and must continue to verify the complete manifest, including cross-public/private equivalence groups.
+
+The two jobs share immutable source declarations but have separate execution and evidence boundaries.
+
+A successful Public Source Pin Gate is evidence only for the public-source profile. It is not a full conformance result, does not waive private-source requirements, and cannot turn a failed or blocked full gate into PASS.
+
+This is a structural isolation change, not a credential workaround.
+
+## 2. Problem statement and root cause
+
+At the design baseline, the workflow has a unit job and one full conformance job. The full conformance job performs the private Security Engine fixture access preflight before checking out the other pinned sources and invoking the verifier.
+
+When that private preflight fails, all downstream source checkouts and full verification are skipped. Consequently, a private credential or repository-visibility failure prevents the same workflow run from producing independent evidence about public pins.
+
+The root cause is an execution dependency between two logically separable evidence domains:
+
+- Public repository identity and content integrity.
+- Private repository access and complete cross-repository conformance.
+
+The existing fail-closed behavior is correct for the full gate and must not be weakened. The defect is that public evidence is unnecessarily placed behind the private precondition.
+
+## 3. Goals
+
+1. Verify every source explicitly classified as public, even when the Actions credential for the private Security Engine repository is absent, invalid, expired, or unauthorized.
+2. Verify immutable 40-character commit pins, repository origin, checkout HEAD, declared Git blob object IDs, and required text markers for every selected public source file.
+3. Produce an independently visible result and machine-readable evidence for the public profile.
+4. Preserve the existing full verifier's complete-manifest behavior and private-source preflight.
+5. Prevent partial equivalence groups from being represented as fully verified.
+6. Make source classification explicit, reviewable, deterministic, and fail-closed on drift.
+7. Keep external repository contents data-only: no import, execution, or evaluation of checked-out source code.
+8. Keep the change confined to PR #52; no merge, deployment, production mutation, secret change, or live resource mutation.
+
+## 4. Non-goals
+
+This design does not:
+
+- Repair or replace `CROSS_REPO_READ_TOKEN`.
+- Remove, skip, weaken, or downgrade the private Security Engine preflight in the full gate.
+- Claim full cross-repository conformance when the private gate is blocked.
+- Prove runtime behavioral equivalence, production deployment provenance, or live service topology.
+- Execute code from pinned external repositories.
+- Change the canonical source commits or declared file pins merely to make a check pass.
+- Change Main/default branch, Production, Cloudflare resources, secrets, keys, migrations, or Actor Writes.
+- Convert this workflow into a verified branch-protection requirement; that remains a separate governance decision.
+
+## 5. Baseline source inventory and explicit classification
+
+The baseline manifest contains 15 source IDs. The proposed public profile contains exactly the following 12 IDs; the private profile contains exactly three IDs.
+
+### 5.1 Public profile — 12 source IDs
+
+| Source ID | Repository | Pinned commit |
+|---|---|---|
+| `chat_gpt` | `mohammadrezayaghoobi123-dev/Chat-gpt` | `a7e11826759712d753f36623eeb2dbd3c2fd7aa0` |
+| `mcp_hub_pr76_baseline` | `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub` | `3bfbaff21089b09aa425736c17c3e37ad5b5610d` |
+| `legacy_master_brain_backend_contract` | `mohammadrezayaghoobi123-dev/Master_Brain` | `1e693fca2824b90e64d470b5190321a45710c058` |
+| `legacy_master_brain_postgres_runtime` | `mohammadrezayaghoobi123-dev/Master_Brain` | `489d086d38f46165084c7b6c5bf918be83f9fa0a` |
+| `canonical_backend_contract` | `mohammadrezayaghoobi123-dev/The-Brain` | `b0fc8e1efa85616664beab6b9147fc7b26eff7a0` |
+| `canonical_backend_runtime` | `mohammadrezayaghoobi123-dev/The-Brain` | `b0fc8e1efa85616664beab6b9147fc7b26eff7a0` |
+| `canonical_hub_contract` | `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub` | `379c35c98e9fbdc887b55a8e539393ad8147a89b` |
+| `canonical_hub_runtime` | `mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub` | `379c35c98e9fbdc887b55a8e539393ad8147a89b` |
+| `master_brain_tbfw` | `mohammadrezayaghoobi123-dev/Master_Brain` | `eae5594fabd3e9b0eb7a4a7849a3945ec0cb0349` |
+| `chat_gpt_tbfw` | `mohammadrezayaghoobi123-dev/Chat-gpt` | `6f5d08af511326c8764a3441056a8a2afdd119f6` |
+| `replay_registry_worker` | `mohammadrezayaghoobi123-dev/Chat-gpt` | `576e752ebb132384cdc75c1c7ecfabd707821c07` |
+| `chat_gpt_staging_topology_gate` | `mohammadrezayaghoobi123-dev/Chat-gpt` | `9c9a6df30f476fa8336b2d790888a583c9c1b6a0` |
+
+### 5.2 Private profile — 3 source IDs
+
+| Source ID | Repository | Pinned commit |
+|---|---|---|
+| `security_engine` | `mohammadrezayaghoobi123-dev/master-brain-security-engine` | `4ac79080344fff75d078b3205f5a05599f29bbda` |
+| `security_engine_tbfw` | `mohammadrezayaghoobi123-dev/master-brain-security-engine` | `6502b4f9357b65ea8bca5a3be519f99908a118d9` |
+| `replay_registry_consumer` | `mohammadrezayaghoobi123-dev/master-brain-security-engine` | `fac3bf72401e91982f4b11b40f72f498830dfcfd` |
+
+These classifications are explicit policy declarations, not runtime guesses based on repository naming or whether a checkout happens to succeed.
+
+### 5.3 Classification invariants
+
+The profile policy must satisfy all of the following against the source manifest:
+
+- Public IDs and private IDs are individually unique.
+- The two sets are disjoint.
+- Their union equals the complete set of manifest source IDs exactly.
+- No unknown, missing, duplicate, or unclassified source ID is accepted.
+- Each source ID maps to the same repository and immutable commit declared in the manifest.
+- A newly added manifest source blocks profile validation until it is explicitly classified.
+- Repository visibility is not inferred from an HTTP response or checkout outcome.
+
+The exact inventory above is the baseline. Future pin updates must update the policy and tests through a reviewed change; they must not silently expand the public execution scope.
+
+## 6. Equivalence-group semantics
+
+The baseline manifest contains four equivalence groups:
+
+1. `mbreg1-witness-checkpoint-v1-fixture`
+2. `mbreg1-tbfw-conformance-v1-fixture`
+3. `mbreg1-tbfw-conformance-v1-schema`
+4. `mbreg1-tbfw-conformance-v1-source-manifest`
+
+Every one of these groups contains at least one private source member. Therefore, none is eligible for complete evaluation in the current public profile.
+
+Rules:
+
+- A group is eligible for public-profile equivalence verification only when **all** its member source IDs are in the public profile.
+- If any member is private or otherwise outside the selected profile, the entire group is marked `NOT_EVALUATED_PUBLIC_PROFILE`.
+- A partial subset of a group must never be hashed or reported as proof of full group equivalence.
+- Unknown source IDs or missing group members are policy/manifest errors, not reasons to silently omit the group.
+- The full gate continues to evaluate all four groups against the complete manifest.
+
+This preserves the distinction between verifying a public file's own identity and proving equality across a public/private boundary.
+
+## 7. Proposed architecture
+
+### 7.1 Workflow jobs
+
+The workflow will expose three separately named jobs:
+
+1. **Unit / Policy Tests** — validates the profile policy, projector/verifier behavior, workflow wiring, and regression constraints.
+2. **Public Source Pin Gate** — checks out and verifies only the 12 explicitly classified public source IDs. It must not receive `CROSS_REPO_READ_TOKEN` or any private credential.
+3. **Full Cross-Repository Conformance Gate** — retains the current private access preflight, checks out every source in the complete manifest, and runs full conformance.
+
+The public job must not depend on the full conformance job. It may depend on the unit/policy test job so that unvalidated policy code is never used. The full job continues to depend on the unit/policy test job. The overall workflow remains failed/blocked when the full gate fails, even if the public job passes.
+
+### 7.2 Public profile projection
+
+Introduce a versioned, explicit source-profile policy file, proposed path:
+
+`contracts/cross_repository_source_profiles.json`
+
+It will define:
+
+- A schema/version identifier.
+- The manifest path it applies to.
+- Explicit public source IDs.
+- Explicit private source IDs.
+- A deterministic profile identifier and policy version.
+
+A deterministic projector will validate the exact partition and derive a temporary public-only manifest. It will retain only public source entries and only equivalence groups whose complete membership is public. Excluded groups will be enumerated in the public evidence report with their exclusion reason.
+
+The projector must not mutate the checked-in full manifest. The full conformance job must continue to pass the original full manifest to the existing verifier.
+
+Implementation should reuse the existing verifier for actual commit/origin/blob/marker checks. Do not fork or duplicate its security-sensitive verification logic. If the current verifier cannot consume a projected manifest without changing semantics, add a narrowly scoped profile-selection interface with a default behavior that remains full-manifest verification. The default must not become public-only.
+
+### 7.3 Checkout isolation
+
+- Use a unique checkout directory for every source ID, under a dedicated public-gate workspace root.
+- Checkout exact immutable commit SHAs only.
+- Pin every direct GitHub Action reference to a full commit SHA.
+- Set `persist-credentials: false` for public source checkouts.
+- Do not pass private secrets or tokens into the public job.
+- Do not execute, import, install, or source external repository code.
+- Verify repository origin and exact HEAD independently of the checkout action's success status.
+- Prevent path overlap, path traversal, symlink escape, and inherited parent Git repository ambiguity.
+- Keep the full job's existing checkout paths and private-token handling unchanged unless a separately reviewed change proves a necessary correction.
+
+### 7.4 Evidence output
+
+The Public Source Pin Gate should emit a machine-readable report and a concise CI summary containing:
+
+- Profile ID and policy version.
+- Manifest commit/blob identity used by the run.
+- Selected public source IDs, repositories, commits, and checkout paths.
+- Per-source origin and HEAD result.
+- Per-file expected and observed Git blob IDs.
+- Required-marker result for each declared marker set.
+- Complete public-eligible equivalence-group results.
+- Excluded equivalence groups and explicit reasons.
+- Final public-profile status and verifier version/commit.
+
+Do not place secret values, credential-bearing URLs, or private repository contents in the public artifact.
+
+## 8. Result model and aggregation
+
+Use the following evidence states consistently:
+
+| State | Meaning |
+|---|---|
+| `PASS` | Every control required by the named profile passed. |
+| `BLOCKED` | A required precondition for that profile was unavailable. |
+| `UNKNOWN` | Evidence is insufficient to decide. |
+| `CONTRADICTED` | Observed evidence conflicts with a pinned identity, blob, origin, commit, or required marker. |
+| `NOT_EVALUATED` | A control is outside the profile's declared scope. |
+
+The report must include the profile name with every status. A bare `PASS` without its profile is invalid.
+
+Expected behavior when the public checks pass but the private credential preflight fails:
+
+```text
+PUBLIC_SOURCE_PINS: PASS
+PUBLIC_SOURCES_VERIFIED: 12/12
+PRIVATE_SOURCE_ACCESS: BLOCKED
+FULL_CONFORMANCE: BLOCKED
+EQUIVALENCE_GROUPS_PUBLIC_PROFILE: NOT_EVALUATED (4 groups)
+OVERALL_CONFORMANCE: BLOCKED
+```
+
+This is an illustrative expected result, not an observed CI result.
+
+Aggregation rules:
+
+- Public PASS never implies Full PASS.
+- Full PASS requires every source and every declared equivalence group in the full manifest to pass.
+- Any full-gate private preflight failure keeps full conformance BLOCKED/failed.
+- A contradiction in either profile is reported as a contradiction in that profile; it must not be hidden by another profile's success.
+- `NOT_EVALUATED` must not be converted to PASS or counted as a verified equivalence group.
+- The workflow's overall required conformance outcome remains non-success when Full Conformance is blocked or failed.
+
+## 9. TDD and verification plan
+
+Implementation must follow a recorded red/green/refactor sequence. Tests should exercise the policy and workflow contract, not merely assert that YAML contains a job name.
+
+### 9.1 Public policy and partition tests
+
+1. Exact baseline public set contains 12 IDs.
+2. Exact baseline private set contains 3 IDs.
+3. Public/private sets are disjoint.
+4. Their union equals the manifest source set exactly.
+5. Duplicate IDs fail.
+6. Unknown IDs fail.
+7. An unclassified newly added manifest source fails.
+8. Repository/commit mismatch between policy and manifest fails.
+9. Public Gate never checks out a private source ID.
+10. Private source IDs never enter public-job secret or credential context.
+
+### 9.2 Source integrity tests
+
+11. Every public source checkout is pinned to the exact manifest commit.
+12. Wrong checkout origin fails.
+13. Wrong checkout HEAD fails.
+14. Wrong Git blob ID fails.
+15. Missing pinned file fails.
+16. Missing required marker fails.
+17. Unsafe or overlapping checkout paths fail.
+18. Symlink/path traversal and inherited parent repository cases fail.
+19. Public source content is read as data; external source code is never executed.
+
+### 9.3 Equivalence-group tests
+
+20. A group with all members public is evaluated normally.
+21. A group with one private member is wholly excluded from public equivalence evaluation.
+22. No partial group digest or equivalence PASS is emitted.
+23. Every excluded group appears in the report with a reason.
+24. Unknown group member IDs fail policy validation.
+25. Full-profile equivalence behavior remains unchanged.
+
+### 9.4 Workflow and aggregation tests
+
+26. Public job is independent of the full conformance job.
+27. Public job has no private token/secret reference.
+28. Full job retains the private fixture preflight before private checkout.
+29. Full job still checks out all 15 manifest sources.
+30. Full job still invokes full-manifest verification.
+31. Public PASS cannot satisfy or override Full Conformance.
+32. Full private preflight failure does not suppress the Public Gate job.
+33. The overall conformance result remains non-success when Full Conformance is blocked.
+34. All direct action references remain pinned to full commit SHAs.
+35. Public job does not upload private material or credentials in artifacts.
+
+### 9.5 Regression and exact-head checks
+
+- Existing cross-repository unit tests must remain green without reducing coverage.
+- Existing full verifier tests must remain green.
+- Workflow structure, source/profile inventory, checkout mapping, secret boundary, and action-pin checks must pass.
+- Run `git diff --check` and applicable repository policy checks.
+- Verify exact PR HEAD and exact workflow run SHA after push.
+- Check Quality Gate, Runtime Build and Contract CI, PR Quality Checks, Organization Policy, Cross-Repository Unit, Public Source Pin Gate, Full Conformance Gate, and Full History Secret Scan separately.
+- A successful unit job or Public Gate is not a substitute for Full Conformance.
+
+## 10. Threat model and failure analysis
+
+| Threat / failure | Required control | Failure outcome |
+|---|---|---|
+| Public/private misclassification | Exact disjoint partition of all manifest IDs | Policy validation fails |
+| New source omitted from policy | Exact union invariant | Policy validation fails |
+| Private source checked out by Public Gate | Explicit ID allowlist and workflow mapping tests | Public Gate fails |
+| Credential leaks into public job | No secret mapping; isolated job | Workflow-policy test fails |
+| Mutable branch substituted for commit | Full 40-character SHA pins | Source verification fails |
+| Repository origin spoofed | Verify origin and exact checkout identity | Source verification fails |
+| Blob drift or missing marker | Existing verifier | Source verification fails |
+| Partial equivalence group | Whole-group eligibility rule | Group is NOT_EVALUATED |
+| Public PASS masks private failure | Independent statuses and aggregate rule | Overall remains BLOCKED |
+| External code executes in CI | Data-only inspection contract | Security acceptance fails |
+| Artifact contains private data | Public-only evidence schema and content review | Artifact rejected |
+
+## 11. Rollout and rollback
+
+Rollout is limited to the PR branch:
+
+1. Add this design specification.
+2. Add the source-profile policy and tests in a later implementation commit.
+3. Implement the Public Source Pin Gate as a new independent job.
+4. Preserve the existing full job and compare its behavior before and after the change.
+5. Require exact-head CI evidence before considering the implementation complete.
+
+Rollback is removal/reversion of the new public-profile policy, projector, tests, and Public Gate job. The existing full conformance job and its private preflight must remain intact throughout rollback. No rollback operation may alter Main/default or Production.
+
+## 12. Acceptance criteria
+
+The design is implemented only when all conditions below are evidenced on the same exact PR HEAD:
+
+- [ ] Explicit 12-public / 3-private partition validates exactly against the 15-source manifest.
+- [ ] Public Gate runs without private credentials.
+- [ ] Public Gate verifies every declared public commit, origin, file blob, and required marker.
+- [ ] No private source is checked out or read by the Public Gate.
+- [ ] All four current cross-boundary equivalence groups are explicitly NOT_EVALUATED in the public profile.
+- [ ] Full Gate retains the private preflight and complete 15-source verification path.
+- [ ] Public PASS cannot make Full or Overall Conformance PASS.
+- [ ] TDD red/green evidence and regression tests pass.
+- [ ] Exact-head CI and secret scan results are recorded.
+- [ ] PR remains Draft/Open/Unmerged; no merge or deployment occurs.
+
+## 13. Current evidence boundary
+
+At the design baseline:
+
+- PR #52 is Open, Draft, and Unmerged.
+- The source manifest contains 15 immutable source IDs.
+- The existing workflow checks the private Security Engine fixture before downstream source checkouts.
+- The latest recorded exact-head run for the baseline had a passing 27/27 unit job and a full conformance job blocked at the private credential preflight.
+- The Chat-gpt Staging topology source had independent read-back evidence of 13/13 declared Git blob IDs, but its checkout and verification were skipped in that full workflow run.
+- No full cross-repository conformance PASS is established.
+
+The above statements describe the design baseline, not the result of the future Public Gate.
+
+## 14. Decision record
+
+**Approved direction:** Architecture A — independent Public Source Pin Gate plus unchanged Full Cross-Repository Conformance Gate.
+
+**Implementation authorization boundary:** This document authorizes the design artifact only. Subsequent code, tests, policy, and workflow changes are a separate implementation stage and must preserve every invariant in this specification.
+
+**Explicitly prohibited:** bypassing private-source checks, weakening the full verifier, merging PR #52, changing Main/Production, changing secrets/keys, performing live migrations, deploying, or enabling Actor Writes.
