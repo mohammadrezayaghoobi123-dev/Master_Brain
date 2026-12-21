@@ -491,7 +491,7 @@ class PublicSourceProfileCliTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        self.payload = b'{"fixtureId":"PUBLIC-PROFILE-TEST-V1"}\\n'
+        self.payload = b'{"fixtureId":"PUBLIC-PROFILE-TEST-V1"}\n'
         self.public_one, self.public_one_commit = make_repo(
             self.root, "public-one", "fixtures/one.json", self.payload, "example/public-one"
         )
@@ -649,7 +649,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         checkout_blocks = re.split(r"(?m)^      - name: ", full_section)
         source_checkouts = [
             block for block in checkout_blocks
-            if block.startswith("Checkout ") and re.search(r"(?m)^          repository: \\S+\\s*$", block)
+            if block.startswith("Checkout ") and re.search(r"(?m)^          repository: \S+\s*$", block)
         ]
         self.assertEqual(len(source_checkouts), 15)
         self.assertIn("--manifest contracts/cross_repository_sources.json", full_section)
