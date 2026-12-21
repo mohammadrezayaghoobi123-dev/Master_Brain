@@ -428,7 +428,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             "private-source preflight must use the exact Security Engine manifest commit",
         )
         repository_preflight = re.search(
-            r"repos/mohammadrezayaghoobi123-dev/master-brain-security-engine(?:\\s|\\\")",
+            r'repos/mohammadrezayaghoobi123-dev/master-brain-security-engine(?:\s|")',
             workflow,
         )
         self.assertIsNotNone(
