@@ -1,6 +1,6 @@
 # Public Source Pin Gate — Architecture and Design Specification
 
-**Status:** Approved design; implementation not yet started  
+**Status:** Approved design; implementation in progress — Public Gate verified on PR head `5990801a9b2bad3ce6bdb0f8dde0dafe15b6b44a`; Full Gate remains blocked by private repository visibility  
 **Decision:** Split public source-pin verification from full cross-repository conformance  
 **Target:** PR #52 — `feat/cross-repository-conformance-gate-20261215-main`  
 **Design baseline:** Master_Brain HEAD `59d5a825119f74928323f7176c01a0d498809f12`  
@@ -335,12 +335,77 @@ At the design baseline:
 - The Chat-gpt Staging topology source had independent read-back evidence of 13/13 declared Git blob IDs, but its checkout and verification were skipped in that full workflow run.
 - No full cross-repository conformance PASS is established.
 
-The above statements describe the design baseline, not the result of the future Public Gate.
+The above statements describe the historical design baseline. The implementation evidence below supersedes the future-tense status for the current PR head.
 
 ## 14. Decision record
 
 **Approved direction:** Architecture A — independent Public Source Pin Gate plus unchanged Full Cross-Repository Conformance Gate.
 
-**Implementation authorization boundary:** This document authorizes the design artifact only. Subsequent code, tests, policy, and workflow changes are a separate implementation stage and must preserve every invariant in this specification.
+**Implementation authorization:** The design was approved before implementation. Subsequent continuation instructions authorized execution of the implementation stage. This record now tracks implementation evidence and unresolved gates; it does not authorize merge, deployment, secret changes, or Production mutations.
 
 **Explicitly prohibited:** bypassing private-source checks, weakening the full verifier, merging PR #52, changing Main/Production, changing secrets/keys, performing live migrations, deploying, or enabling Actor Writes.
+
+
+## 15. Implementation evidence — 2026-12-21
+
+**Exact PR head:** `5990801a9b2bad3ce6bdb0f8dde0dafe15b6b44a`  
+**PR:** #52 — Open / Draft / Unmerged  
+**Base:** `main` at `489d086d38f46165084c7b6c5bf918be83f9fa0a`
+
+### 15.1 Public Source Pin Gate — PASS
+
+Workflow run `50753119660`; job `156614475835`; artifact `17416804678` (`public-source-pin-evidence`).
+
+- 12/12 public source IDs verified.
+- 48/48 declared public files verified.
+- 137/137 required text markers verified.
+- Each public checkout's origin and exact HEAD were checked.
+- Each expected Git blob ID matched the observed Git blob ID.
+- 3 private source IDs were explicitly listed as excluded from the public profile.
+- All 4 equivalence groups were `NOT_EVALUATED` because each crosses the public/private boundary; 0 groups were represented as verified.
+- The report records verifier commit, manifest Git blob ID, source checkout paths, origin/HEAD comparisons, expected/observed file blobs, marker outcomes, excluded sources, and the profile scope limitation.
+- The report explicitly states `overall_conformance=NOT_EVALUATED_BY_PUBLIC_PROFILE` and `private_source_access=NOT_EVALUATED_BY_PUBLIC_PROFILE`. Public PASS is not full conformance.
+
+### 15.2 Unit and repository CI — PASS
+
+On the same exact PR head:
+
+- Cross-repository conformance unit suite: 33/33 passed.
+- Runtime build, auth, and PostgreSQL contract CI: PASS.
+- PR Quality Checks: PASS.
+- Quality Gate: PASS; its repository secret scan reported `OK: Secrets scan complete`.
+- Organization Policy: PASS.
+- The standalone legacy `.github/workflows/ci.yml` push event produced no jobs because the feature branch is outside that workflow's configured push branches; it is not treated as a failed test result.
+- No separate Full History Secret Scan result was present in the exact-head check set; do not claim that scan passed.
+
+### 15.3 Full Cross-Repository Conformance — BLOCKED
+
+The full job retains its private preflight and fails closed before private source checkout. The latest exact-head preflight attempted to read the Security Engine repository endpoint using the masked `CROSS_REPO_READ_TOKEN` and received `HTTP 404`.
+
+Observed diagnostic:
+
+```text
+Security Engine repository is not readable; verify CROSS_REPO_READ_TOKEN,
+private repository access, and Contents: Read permission.
+```
+
+This proves that the configured credential cannot currently read the repository endpoint from this workflow. GitHub's 404 response does not distinguish an invalid/unauthorized credential from repository visibility or repository-identity problems. The commit and fixture path therefore remain unverified. No attempt was made to bypass the gate, change the secret, or infer which hidden cause is responsible.
+
+### 15.4 Current acceptance status
+
+| Criterion | Status |
+|---|---|
+| Exact 12-public / 3-private partition | PASS |
+| Public Gate independent of private credentials | PASS |
+| All public commits, origins, files, blobs, and markers | PASS |
+| No private source checkout in Public Gate | PASS |
+| Four cross-boundary groups explicitly excluded | PASS |
+| Full Gate private preflight preserved | PASS |
+| Public PASS cannot override Full Conformance | PASS |
+| TDD red/green and 33/33 unit tests | PASS |
+| Exact-head Runtime / Quality / PR / Organization checks | PASS |
+| Full History Secret Scan on this exact head | NOT OBSERVED |
+| Full private repository access and 15-source conformance | BLOCKED |
+| Full conformance / overall conformance | BLOCKED |
+
+**No merge, deployment, Main/default-branch mutation, Production mutation, secret/key change, migration, or Actor Write occurred.**
