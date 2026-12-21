@@ -389,7 +389,15 @@ Security Engine repository is not readable; verify CROSS_REPO_READ_TOKEN,
 private repository access, and Contents: Read permission.
 ```
 
-This proves that the configured credential cannot currently read the repository endpoint from this workflow. GitHub's 404 response does not distinguish an invalid/unauthorized credential from repository visibility or repository-identity problems. The commit and fixture path therefore remain unverified. No attempt was made to bypass the gate, change the secret, or infer which hidden cause is responsible.
+The connected GitHub account was then independently checked with read-only repository operations:
+
+- Repository metadata confirms `mohammadrezayaghoobi123-dev/master-brain-security-engine` exists, is private, and is visible to the connected account with Admin permission.
+- All three private source IDs were fetched at their exact manifest commits.
+- All 9/9 declared private files were read; all 9 expected Git blob IDs matched the observed blob IDs.
+- All 20 declared required-text markers across those files were present.
+- The Security Engine fixture commit, path, and blob were therefore independently validated; the manifest pins are not the cause of the Actions preflight failure.
+
+This narrows the failing boundary to the credential used by GitHub Actions: `CROSS_REPO_READ_TOKEN` is not presenting the repository access that the linked GitHub account has. The secret value and its grants cannot be inspected from this workflow or this connector. The likely repair is to replace that repository secret with a fine-grained token (or GitHub App token) that is authorized for this exact private repository with `Contents: Read`. This remains a user-side credential operation; no secret was changed and no bypass was introduced.
 
 ### 15.4 Current acceptance status
 
