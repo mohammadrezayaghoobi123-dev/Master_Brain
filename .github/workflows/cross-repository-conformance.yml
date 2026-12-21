@@ -146,7 +146,7 @@ jobs:
             --manifest contracts/cross_repository_sources.json \
             --workspace ../public-gate \
             --profile public \
-            --profile-policy contracts/cross_repository_source_profiles.json \\
+            --profile-policy contracts/cross_repository_source_profiles.json \
             --report ../public-gate/public-source-pin-report.json
 
       - name: Upload public source pin evidence
