@@ -504,6 +504,7 @@ class PublicSourceProfileCliTests(unittest.TestCase):
         )
         self.manifest_path = self.root / "manifest.json"
         self.policy_path = self.root / "profiles.json"
+        self.report_path = self.root / "public-source-pin-report.json"
         self.manifest = {
             "schema_version": 1,
             "sources": [
@@ -587,6 +588,7 @@ class PublicSourceProfileCliTests(unittest.TestCase):
                 "--workspace", str(self.root),
                 "--profile", "public",
                 "--profile-policy", str(self.policy_path),
+                "--report", str(self.report_path),
             ],
             capture_output=True,
             text=True,
@@ -602,6 +604,15 @@ class PublicSourceProfileCliTests(unittest.TestCase):
         self.assertIn("CONFORMANCE PASS public-equivalence", result.stdout)
         self.assertIn("NOT_EVALUATED_PUBLIC_PROFILE cross-boundary-fixture", result.stdout)
         self.assertIn("PUBLIC SOURCE PINS: PASS", result.stdout)
+        report = json.loads(self.report_path.read_text(encoding="utf-8"))
+        self.assertEqual(report["profile"], "public")
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual({source["id"] for source in report["sources"]}, {"public_one", "public_two"})
+        self.assertEqual(report["equivalence_groups"]["verified"], ["public-equivalence"])
+        self.assertEqual(
+            report["equivalence_groups"]["not_evaluated"],
+            [{"id": "cross-boundary-fixture", "reason": "contains source outside selected profile"}],
+        )
 
     def test_public_profile_rejects_unclassified_manifest_source(self) -> None:
         self.manifest["sources"].append({
