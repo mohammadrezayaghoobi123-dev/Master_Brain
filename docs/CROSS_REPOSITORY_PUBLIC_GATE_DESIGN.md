@@ -483,3 +483,25 @@ This is a full local execution of the same checked-in verifier against the same 
 - Overall workflow conformance status: BLOCKED until the Actions credential boundary is repaired and the exact-head workflow succeeds.
 
 The local workstation's GitHub CLI credential was used only for read-only source retrieval. It was not copied into Actions, and no secret was replaced or created. No workflow bypass, merge, Main/default-branch mutation, Production mutation, deployment, migration, key change, or Actor Write occurred.
+
+
+### 16.5 GitHub Actions exact-head checks after the evidence commit
+
+The evidence commit `1600a17df36713fb9117be4add6d6f790be0b3c1` triggered a new pull-request workflow set:
+
+| Check | Run | Result |
+|---|---:|---|
+| PR Quality Checks | 50756668197 | PASS |
+| Organization Policy | 50756668202 | PASS |
+| Quality Gate | 50756668257 | PASS |
+| Runtime Build and Contract CI | 50756668385 | PASS |
+| Full Cross-Repository Conformance Gate | 50756668236 | BLOCKED |
+| Full Gate unit job | 156625838459 | PASS |
+| Public Source Pin Gate | 156626032830 | PASS |
+| Public evidence artifact | 17418578220 | Present |
+
+The Full Gate again failed at `Verify read access to pinned Security Engine fixture` with `gh: Not Found (HTTP 404)`; all downstream private checkouts and the full workflow verifier were skipped. The Public Gate independently checked out all of its declared public sources and uploaded its evidence artifact successfully.
+
+The legacy `.github/workflows/ci.yml` also has a push-event record `50756658711` with conclusion `failure` but **zero jobs**. Its checked-in trigger only includes `main` and `staging`, while this PR head is on `feat/cross-repository-conformance-gate-20261215-main`. This is classified as **NO JOBS / NOT EXECUTED**, not as a test failure or a code-quality result.
+
+At this exact head, the authoritative status remains: public verification PASS; independent local full-manifest verification PASS; GitHub Actions Full Conformance BLOCKED by the private credential preflight. PR #52 remains OPEN / DRAFT / UNMERGED.
