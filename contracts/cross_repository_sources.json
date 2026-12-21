@@ -252,7 +252,7 @@
     {
       "id": "canonical_hub_runtime",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "c9910b21076c9c6cf26688d8f935a42d2fdefce2",
+      "commit": "3845d1bbd6199a723007f6ab572ae9663a91c871",
       "checkout_dir": ".cross-repo/canonical-hub-runtime",
       "files": [
         {
@@ -334,10 +334,11 @@
         },
         {
           "path": "src/cli/dedup-reconcile.ts",
-          "git_blob_sha": "3c467acfe9791f411cc68a98fab369958179ea51",
+          "git_blob_sha": "03ba7e588d0cb8f4932a94a844cd90e664b3abf9",
           "required_text": [
             "brain.resolveOperation(row.operationId)",
             "store.reconcileUnknown(",
+            "target operation",
             "Backend operation receipt reconciliation"
           ]
         },
@@ -351,12 +352,13 @@
         },
         {
           "path": "tests/dedup-operator-resolution.test.ts",
-          "git_blob_sha": "bf4753ae5545708b89a98a7d0f9eb03107526eef",
+          "git_blob_sha": "3861f581828174591f29a7095094df315553020e",
           "required_text": [
             "autoMemoryOperationId(ownerOne)",
             "operationId ${autoMemoryOperationId(owner)}",
             "Backend receipt reconciliation",
-            "receipt_mismatch"
+            "receipt_mismatch",
+            "finds a requested operation ID even when it is beyond the default UNKNOWN listing page"
           ]
         },
         {
