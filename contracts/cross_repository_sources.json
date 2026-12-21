@@ -252,7 +252,7 @@
     {
       "id": "canonical_hub_runtime",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "c7cc0a5f6f4eb54dd8ea05b6541a39f7ac6420b4",
+      "commit": "d17f3a0c066c95b53dd66ad13c542b7d8fe83110",
       "checkout_dir": ".cross-repo/canonical-hub-runtime",
       "files": [
         {
@@ -284,7 +284,7 @@
         },
         {
           "path": "src/lib/dedup-store.ts",
-          "git_blob_sha": "e99da58b2896e2a572ec5fa4223cf8d9261d9b31",
+          "git_blob_sha": "a1216a64e1ab79cfc4fac6e8ef782ebc6cc0d094",
           "required_text": [
             "resolve_not_before",
             "dedup_scope",
@@ -326,10 +326,19 @@
         },
         {
           "path": "src/cli/dedup-admin.ts",
-          "git_blob_sha": "8e92eb502f567aee228ed7961a52351b693f36ee",
+          "git_blob_sha": "a9ecc455a3f68a71c664746b5c56dacecbc68b2f",
           "required_text": [
             "operationId ${row.operationId ?? 'unavailable'}",
             "resolve"
+          ]
+        },
+        {
+          "path": "src/cli/dedup-reconcile.ts",
+          "git_blob_sha": "3c467acfe9791f411cc68a98fab369958179ea51",
+          "required_text": [
+            "brain.resolveOperation(row.operationId)",
+            "store.reconcileUnknown(",
+            "Backend operation receipt reconciliation"
           ]
         },
         {
@@ -342,10 +351,12 @@
         },
         {
           "path": "tests/dedup-operator-resolution.test.ts",
-          "git_blob_sha": "f7d15cdeb7f9f6da0fbf40aaaa6c6620b2d56c0f",
+          "git_blob_sha": "bf4753ae5545708b89a98a7d0f9eb03107526eef",
           "required_text": [
             "autoMemoryOperationId(ownerOne)",
-            "operationId ${autoMemoryOperationId(owner)}"
+            "operationId ${autoMemoryOperationId(owner)}",
+            "Backend receipt reconciliation",
+            "receipt_mismatch"
           ]
         },
         {
