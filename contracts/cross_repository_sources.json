@@ -217,7 +217,7 @@
     {
       "id": "canonical_hub_contract",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "29c6cd86137e5e6a10e80210a130f91c816036fa",
+      "commit": "42820ac9a3ac71164ec867ff684ad77269ecf9e1",
       "checkout_dir": ".cross-repo/canonical-hub-contract",
       "files": [
         {
@@ -252,7 +252,7 @@
     {
       "id": "canonical_hub_runtime",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "29c6cd86137e5e6a10e80210a130f91c816036fa",
+      "commit": "42820ac9a3ac71164ec867ff684ad77269ecf9e1",
       "checkout_dir": ".cross-repo/canonical-hub-runtime",
       "files": [
         {
@@ -293,7 +293,7 @@
         },
         {
           "path": "tests/the-brain-fork.integration.test.ts",
-          "git_blob_sha": "2bb8494a81f9ba0512875cb65873706fcf9768b5",
+          "git_blob_sha": "58ad5be6dfceef37e1f33f0ff54f73f9f46b23b1",
           "required_text": [
             "binds persistent Auto-Memory dedup",
             "client.identity()",
