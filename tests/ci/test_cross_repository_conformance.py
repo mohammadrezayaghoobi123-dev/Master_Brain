@@ -636,8 +636,18 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         manifest_by_id = {source["id"]: source for source in manifest["sources"]}
         public = {source["id"]: source for source in policy["profiles"]["public"]["sources"]}
         private = {source["id"]: source for source in policy["profiles"]["private"]["sources"]}
+        expected_public = {
+            "chat_gpt", "mcp_hub_pr76_baseline", "legacy_master_brain_backend_contract",
+            "legacy_master_brain_postgres_runtime", "canonical_backend_contract",
+            "canonical_backend_runtime", "canonical_hub_contract", "canonical_hub_runtime",
+            "master_brain_tbfw", "chat_gpt_tbfw", "replay_registry_worker",
+            "chat_gpt_staging_topology_gate",
+        }
+        expected_private = {"security_engine", "security_engine_tbfw", "replay_registry_consumer"}
         self.assertEqual(len(public), 12)
         self.assertEqual(len(private), 3)
+        self.assertEqual(set(public), expected_public)
+        self.assertEqual(set(private), expected_private)
         self.assertFalse(set(public) & set(private))
         self.assertEqual(set(public) | set(private), set(manifest_by_id))
         for source_id, pin in {**public, **private}.items():
