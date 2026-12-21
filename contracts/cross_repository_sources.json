@@ -164,8 +164,9 @@
           "git_blob_sha": "fe9769b90ffee033dbfb51b5ad3e8c571f00562f",
           "required_text": [
             "Hub Contract Compatibility v1.2",
-            "identityVersion",
-            "operations/resolve"
+            "one deployment-configured service principal",
+            "idempotency_records",
+            "Semantic and hybrid requests return 501"
           ]
         }
       ]
