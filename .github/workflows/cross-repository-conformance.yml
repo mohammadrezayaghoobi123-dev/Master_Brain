@@ -178,6 +178,13 @@ jobs:
             exit 1
           fi
           if ! gh api --silent --method GET \
+            "repos/mohammadrezayaghoobi123-dev/master-brain-security-engine"; then
+            echo "::error::Security Engine repository is not readable; verify CROSS_REPO_READ_TOKEN, private repository access, and Contents: Read permission."
+            exit 1
+          fi
+          echo "Security Engine repository is readable."
+
+          if ! gh api --silent --method GET \
             "repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/commits/4ac79080344fff75d078b3205f5a05599f29bbda"; then
             echo "::error::Pinned Security Engine commit is not readable; verify private repository access, Contents: Read permission, and the immutable commit SHA."
             exit 1
