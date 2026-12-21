@@ -375,13 +375,19 @@ def main() -> int:
     parser.add_argument("--workspace", type=Path, default=Path("."))
     parser.add_argument("--profile", choices=("public", "private"))
     parser.add_argument("--profile-policy", type=Path)
+    parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     temporary_manifest: Path | None = None
+    temporary_report: Path | None = None
     try:
         if bool(args.profile) != bool(args.profile_policy):
             raise ConformanceError("--profile and --profile-policy must be supplied together")
 
         if args.profile:
+            if args.report is None:
+                raise ConformanceError("--report is required with --profile")
+            if args.report.resolve() in {args.manifest.resolve(), args.profile_policy.resolve()}:
+                raise ConformanceError("--report must not overwrite the manifest or profile policy")
             manifest = _load_json(args.manifest)
             policy = _load_json(args.profile_policy)
             if not isinstance(policy, dict) or not isinstance(policy.get("manifest_path"), str):
@@ -396,12 +402,60 @@ def main() -> int:
                 json.dump(projected, handle, ensure_ascii=False)
                 temporary_manifest = Path(handle.name)
 
-            for line in verify_manifest(
+            verification_lines = verify_manifest(
                 temporary_manifest, args.workspace, allow_empty_groups=True
-            ):
+            )
+            for line in verification_lines:
                 print(line)
             for group_id in excluded_groups:
-                print(f"NOT_EVALUATED_PUBLIC_PROFILE {group_id}")
+                print(f"NOT_EVALUATED_{args.profile.upper()}_PROFILE {group_id}")
+
+            report = {
+                "schema_version": 1,
+                "profile": args.profile,
+                "policy_version": policy["policy_version"],
+                "status": "PASS",
+                "manifest": {
+                    "path": str(args.manifest),
+                    "sha256": hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
+                },
+                "policy": {
+                    "path": str(args.profile_policy),
+                    "sha256": hashlib.sha256(args.profile_policy.read_bytes()).hexdigest(),
+                },
+                "sources": [
+                    {
+                        "id": source["id"],
+                        "repository": source["repository"],
+                        "commit": source["commit"],
+                        "files": [
+                            {"path": item["path"], "git_blob_sha": item["git_blob_sha"]}
+                            for item in source["files"]
+                        ],
+                    }
+                    for source in projected["sources"]
+                ],
+                "equivalence_groups": {
+                    "verified": [group["id"] for group in projected["equivalence_groups"]],
+                    "not_evaluated": [
+                        {
+                            "id": group_id,
+                            "reason": "contains source outside selected profile",
+                        }
+                        for group_id in excluded_groups
+                    ],
+                },
+                "verification_output": verification_lines,
+            }
+            args.report.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", suffix=".json", dir=args.report.parent, delete=False
+            ) as handle:
+                json.dump(report, handle, ensure_ascii=False, indent=2, sort_keys=True)
+                handle.write("\\n")
+                temporary_report = Path(handle.name)
+            temporary_report.replace(args.report)
+            temporary_report = None
             print(f"{args.profile.upper()} SOURCE PINS: PASS")
         else:
             for line in verify_manifest(args.manifest, args.workspace):
@@ -413,6 +467,8 @@ def main() -> int:
     finally:
         if temporary_manifest is not None:
             temporary_manifest.unlink(missing_ok=True)
+        if temporary_report is not None:
+            temporary_report.unlink(missing_ok=True)
     return 0
 
 
