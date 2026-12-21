@@ -175,7 +175,9 @@ def _validate_sha(value: Any, label: str) -> str:
     return value
 
 
-def verify_manifest(\n    manifest_path: Path, workspace_root: Path, *, allow_empty_groups: bool = False\n) -> list[str]:
+def verify_manifest(
+    manifest_path: Path, workspace_root: Path, *, allow_empty_groups: bool = False
+) -> list[str]:
     """Verify every pinned checkout, file object ID, and byte-equivalence group."""
     manifest = _load_json(manifest_path)
     if (
