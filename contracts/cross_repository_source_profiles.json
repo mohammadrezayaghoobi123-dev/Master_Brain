@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "policy_version": "2026-12-21.1",
+  "policy_version": "2026-12-21.2",
   "manifest_path": "contracts/cross_repository_sources.json",
   "profiles": {
     "public": {
@@ -28,22 +28,22 @@
         {
           "id": "canonical_backend_contract",
           "repository": "mohammadrezayaghoobi123-dev/The-Brain",
-          "commit": "b0fc8e1efa85616664beab6b9147fc7b26eff7a0"
+          "commit": "86c3a9972fad1c44e30964ebff1ecfebbba34c9c"
         },
         {
           "id": "canonical_backend_runtime",
           "repository": "mohammadrezayaghoobi123-dev/The-Brain",
-          "commit": "b0fc8e1efa85616664beab6b9147fc7b26eff7a0"
+          "commit": "86c3a9972fad1c44e30964ebff1ecfebbba34c9c"
         },
         {
           "id": "canonical_hub_contract",
           "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-          "commit": "379c35c98e9fbdc887b55a8e539393ad8147a89b"
+          "commit": "29c6cd86137e5e6a10e80210a130f91c816036fa"
         },
         {
           "id": "canonical_hub_runtime",
           "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-          "commit": "379c35c98e9fbdc887b55a8e539393ad8147a89b"
+          "commit": "29c6cd86137e5e6a10e80210a130f91c816036fa"
         },
         {
           "id": "master_brain_tbfw",
@@ -59,6 +59,11 @@
           "id": "replay_registry_worker",
           "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
           "commit": "576e752ebb132384cdc75c1c7ecfabd707821c07"
+        },
+        {
+          "id": "registry_terminal_attestor",
+          "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+          "commit": "9d9798cf2b612db14aecdcf28362fb32f54d3f31"
         },
         {
           "id": "chat_gpt_staging_topology_gate",
