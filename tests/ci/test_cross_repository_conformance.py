@@ -485,3 +485,172 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublicSourceProfileCliTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.payload = b'{"fixtureId":"PUBLIC-PROFILE-TEST-V1"}\\n'
+        self.public_one, self.public_one_commit = make_repo(
+            self.root, "public-one", "fixtures/one.json", self.payload, "example/public-one"
+        )
+        self.public_two, self.public_two_commit = make_repo(
+            self.root, "public-two", "fixtures/two.json", self.payload, "example/public-two"
+        )
+        self.private, self.private_commit = make_repo(
+            self.root, "private", "fixtures/private.json", self.payload, "example/private"
+        )
+        self.manifest_path = self.root / "manifest.json"
+        self.policy_path = self.root / "profiles.json"
+        self.manifest = {
+            "schema_version": 1,
+            "sources": [
+                {
+                    "id": "public_one",
+                    "repository": "example/public-one",
+                    "commit": self.public_one_commit,
+                    "checkout_dir": "public-one",
+                    "files": [{"path": "fixtures/one.json", "git_blob_sha": git_blob_sha(self.payload)}],
+                },
+                {
+                    "id": "public_two",
+                    "repository": "example/public-two",
+                    "commit": self.public_two_commit,
+                    "checkout_dir": "public-two",
+                    "files": [{"path": "fixtures/two.json", "git_blob_sha": git_blob_sha(self.payload)}],
+                },
+                {
+                    "id": "private_fixture",
+                    "repository": "example/private",
+                    "commit": self.private_commit,
+                    "checkout_dir": "private",
+                    "files": [{"path": "fixtures/private.json", "git_blob_sha": git_blob_sha(self.payload)}],
+                },
+            ],
+            "equivalence_groups": [
+                {
+                    "id": "public-equivalence",
+                    "identity_field": "fixtureId",
+                    "identity_value": "PUBLIC-PROFILE-TEST-V1",
+                    "members": [
+                        {"source_id": "public_one", "path": "fixtures/one.json"},
+                        {"source_id": "public_two", "path": "fixtures/two.json"},
+                    ],
+                },
+                {
+                    "id": "cross-boundary-fixture",
+                    "identity_field": "fixtureId",
+                    "identity_value": "PUBLIC-PROFILE-TEST-V1",
+                    "members": [
+                        {"source_id": "public_one", "path": "fixtures/one.json"},
+                        {"source_id": "private_fixture", "path": "fixtures/private.json"},
+                    ],
+                },
+            ],
+        }
+        self.policy = {
+            "schema_version": 1,
+            "manifest_path": "manifest.json",
+            "profiles": {
+                "public": {
+                    "sources": [
+                        {"id": "public_one", "repository": "example/public-one", "commit": self.public_one_commit},
+                        {"id": "public_two", "repository": "example/public-two", "commit": self.public_two_commit},
+                    ]
+                },
+                "private": {
+                    "sources": [
+                        {"id": "private_fixture", "repository": "example/private", "commit": self.private_commit}
+                    ]
+                },
+            },
+        }
+        self.write_inputs()
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def write_inputs(self) -> None:
+        self.manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
+        self.policy_path.write_text(json.dumps(self.policy), encoding="utf-8")
+
+    def run_public_profile(self) -> subprocess.CompletedProcess[str]:
+        repository_root = Path(__file__).resolve().parents[2]
+        return subprocess.run(
+            [
+                sys.executable,
+                str(repository_root / "scripts" / "ci" / "check_cross_repository_conformance.py"),
+                "--manifest", str(self.manifest_path),
+                "--workspace", str(self.root),
+                "--profile", "public",
+                "--profile-policy", str(self.policy_path),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_public_profile_verifies_selected_pins_and_excludes_cross_boundary_groups(self) -> None:
+        result = self.run_public_profile()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PIN PASS public_one", result.stdout)
+        self.assertIn("PIN PASS public_two", result.stdout)
+        self.assertNotIn("PIN PASS private_fixture", result.stdout)
+        self.assertIn("CONFORMANCE PASS public-equivalence", result.stdout)
+        self.assertIn("NOT_EVALUATED_PUBLIC_PROFILE cross-boundary-fixture", result.stdout)
+        self.assertIn("PUBLIC SOURCE PINS: PASS", result.stdout)
+
+    def test_public_profile_rejects_unclassified_manifest_source(self) -> None:
+        self.manifest["sources"].append({
+            "id": "unclassified_source",
+            "repository": "example/unclassified",
+            "commit": "1" * 40,
+            "checkout_dir": "unclassified",
+            "files": [{"path": "missing.json", "git_blob_sha": "2" * 40}],
+        })
+        self.write_inputs()
+        result = self.run_public_profile()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unclassified source IDs", result.stderr)
+
+    def test_public_profile_rejects_policy_repository_or_commit_drift(self) -> None:
+        self.policy["profiles"]["public"]["sources"][0]["repository"] = "attacker/fork"
+        self.write_inputs()
+        result = self.run_public_profile()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("policy mismatch for source public_one", result.stderr)
+
+
+class PublicSourcePinWorkflowTests(unittest.TestCase):
+    def test_public_gate_is_independent_and_has_no_private_credential(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("  public-source-pins:", workflow)
+        public_section = workflow.split("  public-source-pins:\\n", 1)[1].split("  conformance:\\n", 1)[0]
+        self.assertIn("needs: [unit]", public_section)
+        self.assertNotIn("needs: [conformance", public_section)
+        self.assertNotIn("CROSS_REPO_READ_TOKEN", public_section)
+        self.assertNotIn("master-brain-security-engine", public_section)
+        self.assertEqual(public_section.count("repository:"), 12)
+        self.assertIn("--profile public", public_section)
+        self.assertIn("--profile-policy", public_section)
+
+    def test_full_gate_keeps_private_preflight_and_all_fifteen_source_checkouts(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
+            encoding="utf-8"
+        )
+        full_section = workflow.split("  conformance:\\n", 1)[1]
+        self.assertIn("CROSS_REPO_READ_TOKEN", full_section)
+        self.assertIn("Verify read access to pinned Security Engine fixture", full_section)
+        checkout_blocks = re.split(r"(?m)^      - name: ", full_section)
+        source_checkouts = [
+            block for block in checkout_blocks
+            if block.startswith("Checkout ") and re.search(r"(?m)^          repository: \\S+\\s*$", block)
+        ]
+        self.assertEqual(len(source_checkouts), 15)
+        self.assertIn("--manifest contracts/cross_repository_sources.json", full_section)
+        self.assertNotIn("--profile public", full_section)
