@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
+from pathlib import PurePosixPath
 
 
 class SourceProfileError(ValueError):
@@ -115,6 +116,8 @@ def load_profile_manifest(
         if not isinstance(members, list) or len(members) < 2:
             raise SourceProfileError(f"equivalence group {group_id} requires at least two members")
         member_ids: list[str] = []
+        seen_members: set[tuple[str, str]] = set()
+        seen_repositories: set[str] = set()
         for member in members:
             if not isinstance(member, dict):
                 raise SourceProfileError(f"invalid member in equivalence group {group_id}")
@@ -123,7 +126,41 @@ def load_profile_manifest(
                 raise SourceProfileError(f"invalid source_id in equivalence group {group_id}")
             if member_id not in manifest_by_id:
                 raise SourceProfileError(f"unknown source {member_id!r} in equivalence group {group_id}")
+            member_path = member.get("path")
+            if not isinstance(member_path, str) or not member_path:
+                raise SourceProfileError(f"invalid member path in equivalence group {group_id}")
+            relative = PurePosixPath(member_path)
+            if (
+                relative.is_absolute()
+                or relative.as_posix() != member_path
+                or any(part in ("", ".", "..") for part in relative.parts)
+                or "\\\\" in member_path
+                or "\\x00" in member_path
+            ):
+                raise SourceProfileError(f"unsafe member path in equivalence group {group_id}")
+            key = (member_id, member_path)
+            if key in seen_members:
+                raise SourceProfileError(f"duplicate member {member_id}:{member_path} in {group_id}")
+            seen_members.add(key)
+            source = manifest_by_id[member_id]
+            repository_key = str(source.get("repository", "")).casefold()
+            if repository_key in seen_repositories:
+                raise SourceProfileError(f"equivalence group {group_id} must span distinct repositories")
+            seen_repositories.add(repository_key)
+            source_files = source.get("files")
+            if not isinstance(source_files, list) or not any(
+                isinstance(item, dict) and item.get("path") == member_path for item in source_files
+            ):
+                raise SourceProfileError(f"unregistered member file {member_id}:{member_path} in {group_id}")
             member_ids.append(member_id)
+
+        identity_field = group.get("identity_field", "protocol")
+        identity_value = group.get("identity_value", group.get("protocol"))
+        if not isinstance(identity_field, str) or not identity_field.strip():
+            raise SourceProfileError(f"equivalence group {group_id} requires a non-empty identity field")
+        if not isinstance(identity_value, str) or not identity_value.strip():
+            raise SourceProfileError(f"equivalence group {group_id} requires a non-empty identity value")
+
         if all(member_id in selected_ids for member_id in member_ids):
             eligible_groups.append(group)
         else:
