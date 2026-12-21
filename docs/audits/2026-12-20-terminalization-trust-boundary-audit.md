@@ -754,3 +754,32 @@ No source code, Main branch, deployment, secret, Access policy, migration, or Pr
 - A full seeded positive path through the real Ledger and Directory Durable Objects and the complete Gateway → Attestor → TenantRegistry round trip remain **NOT ESTABLISHED**. The independent Artifact Verifier and complete Task → Ledger → Directory → Registry terminalization chain remain **NOT ESTABLISHED / BLOCKED**.
 - No merge, deployment, secret provisioning, Access-policy mutation, migration, Main/Production mutation, or live-data write occurred. All three PRs remain Draft/open/unmerged.
 
+
+
+### 12.31 Root-cause inspection — missing seeded real-Durable-Object positive Gateway path — 2026-12-21
+
+**Observed source facts at Chat-gpt PR #772 HEAD `57cebedcfd23ca9e90da2a09f5d3e40a3f6ae55f`**
+
+| Source | Blob | Observed behavior |
+|---|---|---|
+| `cloud-engineering-connector/cloudflare-test/registry-evidence-gateway.test.js` | `18644101ddc8f53b2690127f5c986700ccffb864` | The positive 200 response test uses `makeEnv()`, which supplies fake Ledger and Directory objects. The two real-DO cases are negative-only: missing Ledger Task (around lines 310–325), and unaccepted Directory operation with a fake Ledger (around lines 327–365). |
+| `cloud-engineering-connector/cloudflare-test/tenant-directory-registry-operation-fixtures.js` | `28714a4722bc271a7fbc191cd6e34fae1d7f1855` | Provides `prepareDirectory` and signed `makeRegistryPermit` helpers for seeding a real Directory Durable Object. |
+| `cloud-engineering-connector/cloudflare-test/tenant-directory-registry-operation.test.js` | `0687b2849d797887b10a8d59cc326876392f3b9d` | Demonstrates real Directory acceptance, persisted receipt read-back, and DO-eviction recovery. |
+| `cloud-engineering-connector/cloudflare-test/orchestrator-ledger-admission.test.js` | `4decb0cf35ae38a595d1745d71a4d53ecba30e5e` | Demonstrates real Ledger historical Registry-proof construction and real Directory reservation verification; the relevant positive proof case around lines 1837–1860 is nonterminal (`terminal: false`). |
+| `cloud-engineering-connector/cloudflare-test/tenant-registry-permit-admission.test.js` | `00a531047ea1fee6d1973856ee4cae3a6dc41414` | Contains synthetic terminal Ledger receipt and proof fixtures, but its `installLedgerReceipt` / `installDirectoryOperationReceipt` helpers substitute fake namespace responses rather than seed both real Durable Objects. |
+
+**Root cause**
+
+The Gateway's HTTP 200 integration path has not been demonstrated against the actual source Ledger and TenantDirectory Durable Objects together. Existing coverage composes fake positive evidence with separate real-DO negative tests; existing real Ledger Registry-proof coverage does not produce a terminal positive receipt. Therefore current CI success cannot be interpreted as proof that the Gateway can retrieve a valid, fully seeded terminal proof bundle from both real DOs.
+
+**Next atomic implementation boundary**
+
+Add one test-first positive integration case in the Gateway's Cloudflare Vitest suite. It must create a genuinely terminal Ledger receipt through the real Ledger lifecycle, seed/accept the matching Directory operation and historical reservation through the real Directory DO, invoke the Gateway with a valid test Access JWT, and assert the exact tenant/project/task/operation/digest-bound bundle. Add narrowly scoped negative mutations for cross-tenant substitution and missing or mismatched Directory evidence. Keep both production Durable Object implementations real; mock only the external Cloudflare Access JWKS fetch. Do not fabricate a terminal receipt by direct SQL mutation or use the existing fake positive namespaces.
+
+**Disposition**
+
+- Full seeded real-DO positive Gateway path: **NOT ESTABLISHED** (confirmed by source/test inspection).
+- Directory real-DO acceptance/read-back fixture: **AVAILABLE**.
+- Ledger real-DO historical proof fixture: **AVAILABLE**, but currently demonstrates a nonterminal proof.
+- Real terminal Ledger lifecycle fixture suitable for Gateway composition: **NOT YET IDENTIFIED**.
+- No production code, runtime config, secret, route, deployment, Main branch, or live data was changed in this inspection.
