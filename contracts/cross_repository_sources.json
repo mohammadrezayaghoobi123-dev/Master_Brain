@@ -487,6 +487,124 @@
           ]
         }
       ]
+    },
+    {
+      "id": "chat_gpt_staging_topology_gate",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "9c9a6df30f476fa8336b2d790888a583c9c1b6a0",
+      "checkout_dir": ".cross-repo/chat-gpt-staging-topology-gate",
+      "files": [
+        {
+          "path": "docs/phase-02/topology_conformance_manifest_2026-12-21.json",
+          "git_blob_sha": "e1fff06daaa8605b0cd6fe9381b57e1a63e4892a",
+          "required_text": [
+            "\"observedAt\": \"2026-12-21\"",
+            "\"expectedWorkerScripts\"",
+            "\"expectedDurableObjectClasses\"",
+            "\"unobservableServiceBindings\"",
+            "\"accountIdentity\": \"NOT_INDEPENDENTLY_VERIFIED\""
+          ]
+        },
+        {
+          "path": "docs/phase-02/topology_conformance_gate_2026-12-21.md",
+          "git_blob_sha": "0821f5fdf852001fc78fe4d16411b510587ca665",
+          "required_text": [
+            "Live Staging topology: **BLOCKED**",
+            "The command is read-only."
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/topology-conformance.js",
+          "git_blob_sha": "9de8a24307284dcadea352759e8d123bb25c03a3",
+          "required_text": [
+            "buildTopologyConformanceReport",
+            "LIVE_INVENTORY_STALE",
+            "MISSING_STAGING_WORKERS",
+            "deploymentAuthorized: false"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/scripts/check-topology-conformance.js",
+          "git_blob_sha": "c5b6a3e7fc497d16e6771d832576bf126077df1c",
+          "required_text": [
+            "buildTopologyConformanceReport",
+            "process.exitCode = 2"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/test/topology-conformance.test.js",
+          "git_blob_sha": "fec9be88971cf6973ee39a4f506ea3424ac93650",
+          "required_text": [
+            "topology release gate blocks on missing live Staging Workers",
+            "topology gate blocks a live inventory snapshot older than its one-day freshness window"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/test/staging-release-workflow.test.js",
+          "git_blob_sha": "b09abfeac44b08d656f7254695e7415a5b64c58c",
+          "required_text": [
+            "topology conformance gate blocks Staging release before credentialed preflight and deployment"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/package.json",
+          "git_blob_sha": "61eed76ac179604459e301f30f99c080a24880c1",
+          "required_text": [
+            "\"check:topology\": \"node scripts/check-topology-conformance.js\""
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/wrangler.toml",
+          "git_blob_sha": "8d222e968bda6a7a2df2f3ec13a27bb6cc2c5d8f",
+          "required_text": [
+            "name = \"chat-gpt111\"",
+            "class_name = \"TenantRegistry\"",
+            "class_name = \"WriteControl\""
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/admission-signer/wrangler.toml",
+          "git_blob_sha": "14a04b0d25130af2a6eaa0c097ccf0295fb91346",
+          "required_text": [
+            "name = \"chat-gpt111-admission-signer\"",
+            "name = \"chat-gpt111-admission-signer-staging\""
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/platform-admission-signer/wrangler.toml",
+          "git_blob_sha": "1193dabead270338d064038503ba0a6bccd277f4",
+          "required_text": [
+            "class_name = \"AdmissionIssuanceRegistry\"",
+            "tag = \"v1\""
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/platform-admission-directory-signer/wrangler.toml",
+          "git_blob_sha": "9cf2d5af2c23c55fb352a38dbe134af38c1c2181",
+          "required_text": [
+            "script_name = \"chat-gpt111\"",
+            "script_name = \"chat-gpt111-staging\"",
+            "class_name = \"TenantRegistry\""
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/platform-admission-scheduler/wrangler.toml",
+          "git_blob_sha": "628ba21f03b3c77b411b7a3daa3f5209aca19a00",
+          "required_text": [
+            "class_name = \"AdmissionIntentQueue\"",
+            "service = \"chat-gpt111-staging-platform-admission-directory-signer\"",
+            "service = \"master-brain-platform-admission-signer-staging\""
+          ]
+        },
+        {
+          "path": ".github/workflows/connector-staging-release.yml",
+          "git_blob_sha": "92a158b5dc66afea65d1dd4d62ebadad3b1d5ad8",
+          "required_text": [
+            "Verify repository and live Staging topology conformance",
+            "run: npm run check:topology"
+          ]
+        }
+      ]
     }
   ],
   "equivalence_groups": [

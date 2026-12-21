@@ -109,3 +109,12 @@ Hub PR #87 pins immutable Backend code commit `d4c20be7fa9410ff08071f09d9e285630
 - Exact-head Hub↔Backend integration run `50520022898`: PASS against immutable Backend code commit `d4c20be7fa9410ff08071f09d9e2856301e4bead`.
 - Exact-head Hub CI run `50520022949`: PENDING with no job records returned. Do not claim full Hub CI PASS.
 - PR #87 now also fails closed in the operator-only Dedup CLI under production/required-binding mode; it refuses list/audit/resolve until an identity-aware operator workflow exists.
+
+
+## 2026-12-21 addendum — Staging topology gate joined to cross-repository manifest
+
+- Chat-gpt PR #751 exact head: `9c9a6df30f476fa8336b2d790888a583c9c1b6a0`; exact-head Cloud Engineering Connector CI run `50698152440` SUCCESS and Full History Secret Scan run `50698152133` SUCCESS. Staging post-deploy smoke remained SKIPPED; no deployment occurred.
+- Master_Brain PR #52 candidate adds source ID `chat_gpt_staging_topology_gate` to `contracts/cross_repository_sources.json`, increasing the manifest from 14 to 15 immutable source pins. The new source pins 13 exact files from the Chat-gpt commit above and adds a public checkout under `.cross-repo/chat-gpt-staging-topology-gate`; no private credential is required for this source.
+- The new source pin is additive; existing Security Engine private-source preflight and all other source pins remain unchanged.
+- The Chat-gpt Staging topology result is **BLOCKED**, not PASS: four required Workers, six required Durable Object classes, and two confirmed Connector service edges are missing from the dated connected-account snapshot; two Scheduler service edges are unobservable. The release workflow blocks before credentialed preflight and deployment.
+- No Main/default branch, merge, live Cloudflare resource, migration, secret/key, or Production state was changed.

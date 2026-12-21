@@ -160,3 +160,14 @@ The current Master_Brain conformance manifest now pins both exact commits and th
 ### Replay Registry source-read verification
 
 The 11 files in the two Replay Registry manifest sources were independently read through the authenticated GitHub connector at their exact immutable commits. All 11 returned Git blob IDs matched the manifest, and every declared required-text marker was present (6/6 Worker files; 5/5 Consumer files). This independently validates the newly added source pins but does not replace the blocked Actions checkout/conformance job or establish a live Worker↔consumer call.
+
+
+## 2026-12-21 addendum — Chat-gpt Staging topology gate source pin
+
+| Boundary | Exact source | Producer → consumer | Evidence | Classification |
+|---|---|---|---|---|
+| Cloudflare Staging topology gate | Chat-gpt PR #751 head `9c9a6df30f476fa8336b2d790888a583c9c1b6a0`; manifest source ID `chat_gpt_staging_topology_gate` | Chat-gpt Wrangler graph → Master_Brain cross-repository conformance gate; Staging release workflow consumes the local gate | 13 exact file blob pins cover the manifest, evaluator, CLI, tests, five Wrangler configs, package command, gate specification, and manual Staging release workflow | Source pin is defined; source conformance is locally verified. Live Staging topology remains **BLOCKED** |
+
+The pinned topology snapshot reports four missing Staging Worker scripts, six missing Durable Object classes, two confirmed missing Connector service edges, and two Scheduler service edges that remain unobservable because the Scheduler Worker is absent. Account identity is not independently verified. The gate blocks the manual Staging release workflow before credentialed Cloudflare preflight and deployment. This is a dated, read-only snapshot, not a live Cloudflare query on each conformance run.
+
+The cross-repository conformance workflow checks out this exact Chat-gpt commit under `.cross-repo/chat-gpt-staging-topology-gate`. It verifies immutable source identities and blob contents; it does not execute code from pinned repositories. The separate private Security Engine `CROSS_REPO_READ_TOKEN` preflight remains mandatory and unresolved. No overall cross-repository PASS is claimed while that preflight fails.

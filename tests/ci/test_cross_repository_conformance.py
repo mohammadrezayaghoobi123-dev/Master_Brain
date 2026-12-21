@@ -443,5 +443,45 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         self.assertTrue(any("mbreg1-witness-v1" in line for line in result))
 
 
+    def test_chat_gpt_staging_topology_gate_is_pinned_and_checked_out(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        manifest_path = repository_root / "contracts" / "cross_repository_sources.json"
+        workflow_path = repository_root / ".github" / "workflows" / "cross-repository-conformance.yml"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        sources = {source["id"]: source for source in manifest["sources"]}
+
+        self.assertIn("chat_gpt_staging_topology_gate", sources)
+        source = sources["chat_gpt_staging_topology_gate"]
+        self.assertEqual(source["repository"], "mohammadrezayaghoobi123-dev/Chat-gpt")
+        self.assertEqual(source["commit"], "9c9a6df30f476fa8336b2d790888a583c9c1b6a0")
+        self.assertEqual(source["checkout_dir"], ".cross-repo/chat-gpt-staging-topology-gate")
+
+        expected_paths = {
+            "docs/phase-02/topology_conformance_manifest_2026-12-21.json",
+            "cloud-engineering-connector/topology-conformance.js",
+            "cloud-engineering-connector/scripts/check-topology-conformance.js",
+            "cloud-engineering-connector/test/topology-conformance.test.js",
+            "cloud-engineering-connector/wrangler.toml",
+            "cloud-engineering-connector/admission-signer/wrangler.toml",
+            "cloud-engineering-connector/platform-admission-signer/wrangler.toml",
+            "cloud-engineering-connector/platform-admission-directory-signer/wrangler.toml",
+            "cloud-engineering-connector/platform-admission-scheduler/wrangler.toml",
+            ".github/workflows/connector-staging-release.yml",
+        }
+        pinned_paths = {item["path"] for item in source["files"]}
+        self.assertTrue(expected_paths.issubset(pinned_paths))
+
+        workflow = workflow_path.read_text(encoding="utf-8")
+        self.assertIn("Checkout Chat-gpt Staging topology gate", workflow)
+        self.assertIn("ref: 9c9a6df30f476fa8336b2d790888a583c9c1b6a0", workflow)
+        self.assertIn("path: master-brain/.cross-repo/chat-gpt-staging-topology-gate", workflow)
+        unit_section, conformance_section = workflow.split("  conformance:\n", 1)
+        self.assertNotIn("Checkout Chat-gpt Staging topology gate", unit_section)
+        self.assertLess(
+            conformance_section.index("Checkout Chat-gpt Staging topology gate"),
+            conformance_section.index("name: Set up Python"),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

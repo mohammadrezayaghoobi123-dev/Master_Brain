@@ -102,3 +102,12 @@ This distinction is required because the MBREG1 witness fixture identifies itsel
 - Verified groups: witness checkpoint fixture (2 repos), TBFW fixture (3 repos), TBFW schema (3 repos), and TBFW source manifest (2 repos).
 - `git diff --check`: PASS.
 - This local result does not override the separate GitHub Actions private-source preflight failure. CI still requires a `CROSS_REPO_READ_TOKEN` authorized for the private Security Engine repository; the configured Actions credential currently receives HTTP 404 even though the exact repository/file/commit was independently verified as present.
+
+
+## Cloudflare Staging topology gate source — 2026-12-21
+
+The conformance manifest adds source ID `chat_gpt_staging_topology_gate`, pinned to Chat-gpt PR #751 exact commit `9c9a6df30f476fa8336b2d790888a583c9c1b6a0`. It pins 13 files, including the machine-readable topology manifest, evaluator, CLI, tests, all five relevant Wrangler configurations, package command, gate specification, and manual Staging release workflow.
+
+The source pin proves which topology gate and configuration declarations are under review. It does **not** make the live Staging topology conformant. The pinned read-only snapshot remains BLOCKED: four Worker scripts and six Durable Object classes are not observed; two Connector service edges are confirmed absent; two Scheduler service edges are unobservable; connected-account identity is not independently verified. The gate enforces one-day evidence freshness and blocks the manual Staging release workflow before credentialed preflight or deployment.
+
+This is source-pin verification only. The cross-repository workflow does not execute code from the pinned Chat-gpt repository. The private Security Engine read-token preflight remains mandatory; no full cross-repository PASS is claimed until it succeeds.

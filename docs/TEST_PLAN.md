@@ -49,6 +49,7 @@
 | Test ID | Kategorie | Beschreibung | Command |
 |---------|-----------|--------------|---------|
 | unit:cross_repository_conformance | unit | Validates exact commit pins, blob IDs, path containment, duplicate IDs and byte equivalence | `python -m unittest discover -s tests/ci -p "test_cross_repository_conformance.py" -v` |
+| unit:chat_gpt_staging_topology_gate_pin | unit | Validates the exact Chat-gpt Staging topology source pin, pinned Wrangler graph files, and checkout mapping | `python -m unittest test_cross_repository_conformance.CrossRepositoryConformanceTests.test_chat_gpt_staging_topology_gate_is_pinned_and_checked_out -v` from `tests/ci` |
 | integration:pinned_repository_vector_conformance | integration | Verifies immutable Chat-gpt, Security Engine, historical Master_Brain PostgreSQL, canonical The-Brain v1.2 and MCP Hub candidate source pins; MBREG1 byte equality; API contract markers; and exact runtime/schema blob identities | `python scripts/ci/check_cross_repository_conformance.py --manifest contracts/cross_repository_sources.json --workspace .` |
 
 ---

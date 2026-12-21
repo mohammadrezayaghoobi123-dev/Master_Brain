@@ -62,3 +62,14 @@ The Hub identity-binding tests deliberately fail closed for a non-empty legacy S
 | Master-Brain-MCP-Hub PR #87 | same | Master Brain MCP Hub CI `50520022949` | PENDING | Workflow has no job records yet; type/unit/build/audit suite is not established on this exact head. |
 
 Latest PR #87 also closes an operator-path bypass: the local Dedup admin CLI refuses production access while it cannot verify and bind the authenticated Backend scope. The previous PR #87 head `68703ad4d025f971ab4b8fc972d35490c7653da2` is superseded for exact-head evidence.
+
+
+## 2026-12-21 Chat-gpt PR #751 Staging topology gate
+
+| Repository / PR | Exact candidate SHA | Workflow / run ID | Result | Evidence / limitation |
+|---|---|---|---|---|
+| Chat-gpt PR #751 | `9c9a6df30f476fa8336b2d790888a583c9c1b6a0` | Cloud Engineering Connector CI `50698152440` | PASS | Exact-head CI completed successfully, including dependency audit, Node test suite, syntax checks, and Wrangler configuration checks. |
+| Chat-gpt PR #751 | same | Full History Secret Scan `50698152133` | PASS | PR diff, every two-parent merge-resolution diff, and every fetched ref/reachable commit scan passed on this exact head. |
+| Chat-gpt PR #751 | same | post-deploy-staging-smoke | SKIPPED | No Staging deployment or live smoke was performed. |
+
+Local verification on the same candidate: Node suite 343/343; topology gate tests 5/5; Staging release workflow contract tests 12/12. The CLI intentionally returns blocking exit code 2 because the live topology snapshot is not conformant. Full local `npm test` did not complete because the isolated worktree lacked Vitest after the local dependency installation exceeded its execution limit; no local Vitest or Wrangler dry-run success is claimed. Exact-head GitHub CI above is the authoritative full CI result.

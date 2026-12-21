@@ -36,7 +36,7 @@ capabilities:
       - integration:full_ci_pipeline
 
   - name: cross_repository_conformance
-    description: "Verifies immutable source pins, byte-identical MBREG1 vectors, legacy PostgreSQL snapshots, and canonical The-Brain v1.2 / MCP Hub candidate contract markers"
+    description: "Verifies immutable source pins, byte-identical MBREG1 vectors, legacy PostgreSQL snapshots, canonical The-Brain v1.2 / MCP Hub candidate contract markers, and the Cloudflare Staging topology gate"
     mode: N/A
     side_effect: false
     criticality: BRAIN
@@ -44,6 +44,7 @@ capabilities:
       - CI
     tests:
       - unit:cross_repository_conformance
+      - unit:chat_gpt_staging_topology_gate_pin
       - integration:pinned_repository_vector_conformance
 
   - name: template_provision
