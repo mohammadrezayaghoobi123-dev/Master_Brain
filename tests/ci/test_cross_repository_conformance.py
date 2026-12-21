@@ -684,9 +684,9 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         for block in re.split(r"(?m)^      - name: ", public_section):
             if not block.startswith("Checkout public "):
                 continue
-            repository = re.search(r"(?m)^          repository: (\\S+)\\s*$", block)
-            commit = re.search(r"(?m)^          ref: ([0-9a-f]{40})\\s*$", block)
-            checkout_dir = re.search(r"(?m)^          path: (\\S+)\\s*$", block)
+            repository = re.search(r"(?m)^          repository: (\S+)\s*$", block)
+            commit = re.search(r"(?m)^          ref: ([0-9a-f]{40})\s*$", block)
+            checkout_dir = re.search(r"(?m)^          path: (\S+)\s*$", block)
             if repository and commit and checkout_dir:
                 actual.add((repository.group(1), commit.group(1), checkout_dir.group(1)))
         self.assertEqual(actual, expected)
