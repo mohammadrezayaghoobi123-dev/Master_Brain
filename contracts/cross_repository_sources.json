@@ -252,7 +252,7 @@
     {
       "id": "canonical_hub_runtime",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "d17f3a0c066c95b53dd66ad13c542b7d8fe83110",
+      "commit": "c9910b21076c9c6cf26688d8f935a42d2fdefce2",
       "checkout_dir": ".cross-repo/canonical-hub-runtime",
       "files": [
         {
@@ -369,7 +369,7 @@
         },
         {
           "path": "docs/operations/auto-memory-dedup-tenant-binding.md",
-          "git_blob_sha": "0688515994fe3de1f7de1b4c0e8ae5389fc9b5fa",
+          "git_blob_sha": "86f55ffc1554529608d5a83fa1f4b08fc54dfbe3",
           "required_text": [
             "Backend operation receipt correlation",
             "operationId",
