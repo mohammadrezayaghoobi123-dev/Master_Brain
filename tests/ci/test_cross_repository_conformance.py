@@ -533,14 +533,14 @@ class PublicSourceProfileCliTests(unittest.TestCase):
                     "repository": "example/public-one",
                     "commit": self.public_one_commit,
                     "checkout_dir": "public-one",
-                    "files": [{"path": "fixtures/one.json", "git_blob_sha": git_blob_sha(self.payload)}],
+                    "files": [{"path": "fixtures/one.json", "git_blob_sha": git_blob_sha(self.payload), "required_text": ["PUBLIC-PROFILE-TEST-V1"]}],
                 },
                 {
                     "id": "public_two",
                     "repository": "example/public-two",
                     "commit": self.public_two_commit,
                     "checkout_dir": "public-two",
-                    "files": [{"path": "fixtures/two.json", "git_blob_sha": git_blob_sha(self.payload)}],
+                    "files": [{"path": "fixtures/two.json", "git_blob_sha": git_blob_sha(self.payload), "required_text": ["PUBLIC-PROFILE-TEST-V1"]}],
                 },
                 {
                     "id": "private_fixture",
@@ -627,8 +627,43 @@ class PublicSourceProfileCliTests(unittest.TestCase):
         report = json.loads(self.report_path.read_text(encoding="utf-8"))
         self.assertEqual(report["profile"], "public")
         self.assertEqual(report["status"], "PASS")
-        self.assertEqual({source["id"] for source in report["sources"]}, {"public_one", "public_two"})
-        self.assertEqual(report["equivalence_groups"]["verified"], ["public-equivalence"])
+        self.assertRegex(report["verifier"]["commit"], r"^[0-9a-f]{40}$")
+        self.assertEqual(report["verifier"]["version"], "1")
+        self.assertEqual(report["manifest"]["commit"], report["verifier"]["commit"])
+        self.assertEqual(report["manifest"]["git_blob_sha"], git_blob_sha(self.manifest_path.read_bytes()))
+        sources = {source["id"]: source for source in report["sources"]}
+        self.assertEqual(set(sources), {"public_one", "public_two"})
+        self.assertEqual(sources["public_one"]["checkout_path"], "public-one")
+        self.assertEqual(
+            sources["public_one"]["origin"],
+            {"expected": "example/public-one", "observed": "example/public-one", "status": "PASS"},
+        )
+        self.assertEqual(
+            sources["public_one"]["head"],
+            {"expected": self.public_one_commit, "observed": self.public_one_commit, "status": "PASS"},
+        )
+        self.assertEqual(
+            sources["public_one"]["files"][0],
+            {
+                "path": "fixtures/one.json",
+                "expected_git_blob_sha": git_blob_sha(self.payload),
+                "observed_git_blob_sha": git_blob_sha(self.payload),
+                "status": "PASS",
+                "required_markers": [{"value": "PUBLIC-PROFILE-TEST-V1", "status": "PASS"}],
+            },
+        )
+        self.assertEqual(
+            report["equivalence_groups"]["verified"][0]["id"], "public-equivalence"
+        )
+        self.assertEqual(
+            report["excluded_sources"],
+            [{
+                "id": "private_fixture",
+                "repository": "example/private",
+                "commit": self.private_commit,
+                "reason": "outside selected profile",
+            }],
+        )
         self.assertEqual(
             report["equivalence_groups"]["not_evaluated"],
             [{"id": "cross-boundary-fixture", "reason": "contains source outside selected profile"}],
