@@ -399,6 +399,23 @@ The connected GitHub account was then independently checked with read-only repos
 
 This narrows the failing boundary to the credential used by GitHub Actions: `CROSS_REPO_READ_TOKEN` is not presenting the repository access that the linked GitHub account has. The secret value and its grants cannot be inspected from this workflow or this connector. The likely repair is to replace that repository secret with a fine-grained token (or GitHub App token) that is authorized for this exact private repository with `Contents: Read`. This remains a user-side credential operation; no secret was changed and no bypass was introduced.
 
+### 15.3.1 Independent private-source and equivalence verification
+
+Using the connected GitHub account (not the Actions secret), the three private source IDs were independently read at their exact manifest commits. All 9/9 files matched their expected Git blob IDs and all 20/20 required markers were present.
+
+The four full-manifest equivalence groups were also fetched member-by-member across the public and private repositories. Results:
+
+| Equivalence group | Members | Blob IDs | Byte equality | Identity |
+|---|---:|---|---|---|
+| `mbreg1-witness-checkpoint-v1-fixture` | 2 | 2/2 match | PASS | PASS |
+| `mbreg1-tbfw-conformance-v1-fixture` | 3 | 3/3 match | PASS | PASS |
+| `mbreg1-tbfw-conformance-v1-schema` | 3 | 3/3 match | PASS | PASS |
+| `mbreg1-tbfw-conformance-v1-source-manifest` | 2 | 2/2 match | PASS | PASS |
+
+Totals: 4/4 groups byte-identical; 10/10 member files matched their manifest blob IDs; all four group identity fields/values matched.
+
+This is independent source-level evidence gathered through the connected GitHub account. It does **not** convert the failed GitHub Actions Full Gate into PASS: the full job still cannot execute its private checkout path using `CROSS_REPO_READ_TOKEN`, and the workflow remains BLOCKED until that credential boundary is repaired.
+
 ### 15.4 Current acceptance status
 
 | Criterion | Status |
@@ -413,7 +430,7 @@ This narrows the failing boundary to the credential used by GitHub Actions: `CRO
 | TDD red/green and 33/33 unit tests | PASS |
 | Exact-head Runtime / Quality / PR / Organization checks | PASS |
 | Full History Secret Scan on this exact head | NOT OBSERVED |
-| Full private repository access and 15-source conformance | BLOCKED |
+| Independent private pins and all 4 equivalence groups | PASS (connected-account read verification) |\n| Credentialed Full Gate execution in GitHub Actions | BLOCKED |
 | Full conformance / overall conformance | BLOCKED |
 
 **No merge, deployment, Main/default-branch mutation, Production mutation, secret/key change, migration, or Actor Write occurred.**
