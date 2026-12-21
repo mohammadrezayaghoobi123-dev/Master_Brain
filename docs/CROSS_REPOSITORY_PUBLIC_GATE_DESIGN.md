@@ -434,3 +434,52 @@ This is independent source-level evidence gathered through the connected GitHub 
 | Full conformance / overall conformance | BLOCKED |
 
 **No merge, deployment, Main/default-branch mutation, Production mutation, secret/key change, migration, or Actor Write occurred.**
+
+
+## 16. Independent exact-head full conformance execution — 2026-12-21
+
+**Master_Brain PR #52 HEAD:** `3c0135ced5428fc927a89b438cd43e55a4543908`  
+**Execution host:** linked Windows 10 workstation through Remote Arc  
+**Scope:** read-only source retrieval and local verification; no repository source or configuration was changed by this execution.
+
+### 16.1 Credential-path diagnosis
+
+- GitHub Actions repository secret inventory confirms that `CROSS_REPO_READ_TOKEN` exists; its recorded update timestamp is `2026-12-18T15:11:58Z`. The secret value is not readable through the available interfaces.
+- The connected workstation's GitHub CLI is authenticated as the repository owner account with `repo` and `workflow` scopes.
+- Read-only GitHub API calls through that CLI successfully resolved the exact private Security Engine commit `4ac79080344fff75d078b3205f5a05599f29bbda` and fixture blob `4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f`.
+- Therefore the repository and pinned fixture are readable through the workstation's authenticated GitHub identity, while the separate Actions secret still fails the workflow's repository preflight with HTTP 404. The secret's actual value/grants remain unobservable; no claim is made about its contents.
+
+### 16.2 Independent full-manifest execution — PASS
+
+All 15 source checkouts were created at their exact immutable manifest commits, including all three private source entries. The original verifier was then executed without modification:
+
+```text
+python scripts/ci/check_cross_repository_conformance.py --manifest contracts/cross_repository_sources.json --workspace .
+```
+
+Observed result:
+
+- 15/15 source IDs: PASS (repository origin and exact HEAD).
+- 57/57 declared files: PASS (Git blob identity and required markers).
+- 4/4 cross-repository equivalence groups: PASS (byte equality and declared identity).
+- Final verifier output: `CROSS-REPOSITORY CONFORMANCE: PASS`.
+- `git diff --check`: PASS.
+
+### 16.3 Exact-head regression suite — PASS
+
+```text
+python -m unittest discover -s tests/ci -p 'test_cross_repository_conformance.py' -v
+```
+
+Observed result: **33 tests passed**. The first attempted discovery path (`tests`) found zero tests; the corrected, repository-tracked path (`tests/ci`) ran the full 33-test suite successfully. The successful result is the latter only.
+
+### 16.4 Interpretation and limits
+
+This is a full local execution of the same checked-in verifier against the same 15 immutable sources. It closes the source-content and equivalence evidence gap independently of the Actions secret. It does **not** change the authoritative GitHub Actions result:
+
+- Public Source Pin Gate: PASS.
+- Local full-manifest verifier: PASS.
+- GitHub Actions Full Conformance job: still BLOCKED at private repository preflight (HTTP 404).
+- Overall workflow conformance status: BLOCKED until the Actions credential boundary is repaired and the exact-head workflow succeeds.
+
+The local workstation's GitHub CLI credential was used only for read-only source retrieval. It was not copied into Actions, and no secret was replaced or created. No workflow bypass, merge, Main/default-branch mutation, Production mutation, deployment, migration, key change, or Actor Write occurred.
