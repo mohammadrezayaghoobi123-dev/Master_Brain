@@ -728,3 +728,29 @@ No source code, Main branch, deployment, secret, Access policy, migration, or Pr
 - Required Attestor Access issuer/AUD/service-token Client ID variables remain absent from effective Wrangler bindings. Attestor remains `workers_dev = false` without a configured custom route/domain.
 - Full seeded real-DO positive Gateway path, independent Artifact Verifier, complete cross-repository terminalization, and Production readiness: **NOT ESTABLISHED / BLOCKED**.
 - No merge, deploy, secret provisioning, Access-policy mutation, migration, Production mutation, or Main-branch change.
+
+
+### 12.30 Exact-head reconciliation — Registry proof and two-way Access verifier chain — 2026-12-21
+
+**Immutable source heads and hosted gates**
+
+| Candidate | Exact head | Connector CI | Full History Secret Scan | Staging smoke |
+|---|---|---|---|---|
+| Chat-gpt PR #760 | `612c713bde3938fb74093367ff88545cce1d9df6` | `50694390756` — **SUCCESS** | `50694390802` — **SUCCESS** | **SKIPPED** |
+| Chat-gpt PR #771 | `8360575deace0629cdc76695c3c36d381cbfc4da` | `50697120771` — **SUCCESS** | `50697120751` — **SUCCESS** | **SKIPPED** |
+| Chat-gpt PR #772 | `57cebedcfd23ca9e90da2a09f5d3e40a3f6ae55f` | `50698425467` — **SUCCESS** | `50698424697` — **SUCCESS** | **SKIPPED** |
+
+- PR #760's current exact-head CI completed the full test job, dependency advisory audit, JavaScript syntax checks, and Wrangler configuration checks. The matching full-history scan completed the PR diff, two-parent merge-resolution, and fetched-ref/reachable-commit stages.
+- PR #771 and #772 are stacked security changes. Their exact-head CI and full-history scans are both green. PR #772's test job ran the full `npm test` script; the full history scan completed every listed stage.
+- An earlier intermediate PR #760 merge-ref run (`50694614366`) failed two Attestor Worker tests at an older candidate merge SHA. It is superseded for current-head disposition by the later exact-head PR #760 runs above; it is retained as historical failure evidence, not silently relabelled as a pass.
+- Exact-head SonarCloud Quality Gate for PR #772 remains **UNKNOWN / NOT OBSERVED**. PR #771's earlier reported Sonar success is not transferable to PR #772.
+- No Staging post-deploy smoke ran for these candidates. Hosted CI and secret-scan success are source-level verification only.
+
+**Integration and operational disposition**
+
+- PR #760 remains the historical-proof / Gateway integration candidate; PR #771 adds cryptographic Cloudflare Access JWT verification for the Gateway ingress; PR #772 extracts a shared verifier and applies it to TenantRegistry → Attestor ingress.
+- Code-level JWT verification in both directions is **PROVISIONALLY SUPPORTED** by exact-head tests, CI and full-history scan evidence.
+- Cloudflare Access applications/policies, actual independent-account ownership/custody, verified custom hostnames/routes, effective issuer/AUD/Client-ID runtime values, and live positive/negative cross-account requests remain **UNKNOWN / NOT OPERATIONALLY ESTABLISHED**.
+- A full seeded positive path through the real Ledger and Directory Durable Objects and the complete Gateway → Attestor → TenantRegistry round trip remain **NOT ESTABLISHED**. The independent Artifact Verifier and complete Task → Ledger → Directory → Registry terminalization chain remain **NOT ESTABLISHED / BLOCKED**.
+- No merge, deployment, secret provisioning, Access-policy mutation, migration, Main/Production mutation, or live-data write occurred. All three PRs remain Draft/open/unmerged.
+
