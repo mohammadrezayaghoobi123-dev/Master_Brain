@@ -24,6 +24,9 @@ else:
     from cross_repository_source_profiles import SourceProfileError, load_profile_manifest
 
 
+VERIFIER_VERSION = "1"
+
+
 class ConformanceError(ValueError):
     """Raised when a pinned source or conformance group is invalid."""
 
@@ -176,7 +179,12 @@ def _validate_sha(value: Any, label: str) -> str:
 
 
 def verify_manifest(
-    manifest_path: Path, workspace_root: Path, *, allow_empty_groups: bool = False
+    manifest_path: Path,
+    workspace_root: Path,
+    *,
+    allow_empty_groups: bool = False,
+    source_evidence: list[dict[str, Any]] | None = None,
+    group_evidence: list[dict[str, Any]] | None = None,
 ) -> list[str]:
     """Verify every pinned checkout, file object ID, and byte-equivalence group."""
     manifest = _load_json(manifest_path)
@@ -240,6 +248,7 @@ def verify_manifest(
                 f"commit mismatch for {source_id}: expected {expected_commit}, got {actual_commit}"
             )
 
+        file_evidence: list[dict[str, Any]] = []
         files = source.get("files")
         if not isinstance(files, list) or not files:
             raise ConformanceError(f"source {source_id} files must be a non-empty list")
@@ -283,9 +292,35 @@ def verify_manifest(
                             f"required text marker missing for {source_id}:{relative_text}: {marker!r}"
                         )
 
+            marker_evidence = [{"value": marker, "status": "PASS"} for marker in required_text]
+            file_evidence.append({
+                "path": relative_text,
+                "expected_git_blob_sha": expected_blob,
+                "observed_git_blob_sha": actual_blob,
+                "status": "PASS",
+                "required_markers": marker_evidence,
+            })
             file_bytes[(source_id, relative_text)] = content
 
         source_by_id[source_id] = source
+        if source_evidence is not None:
+            source_evidence.append({
+                "id": source_id,
+                "repository": repository,
+                "checkout_path": checkout_relative.as_posix(),
+                "origin": {
+                    "expected": repository,
+                    "observed": actual_repository,
+                    "status": "PASS",
+                },
+                "head": {
+                    "expected": expected_commit,
+                    "observed": actual_commit,
+                    "status": "PASS",
+                },
+                "status": "PASS",
+                "files": file_evidence,
+            })
         output.append(f"PIN PASS {source_id} {repository}@{actual_commit}")
 
     group_ids: set[str] = set()
@@ -364,6 +399,17 @@ def verify_manifest(
             raise ConformanceError(message)
 
         digest = hashlib.sha256(reference).hexdigest()
+        if group_evidence is not None:
+            group_evidence.append({
+                "id": group_id,
+                "status": "PASS",
+                "sha256": digest,
+                "member_count": len(resolved_members),
+                "members": [
+                    {"source_id": member["source_id"], "path": member["path"]}
+                    for member in members
+                ],
+            })
         output.append(f"CONFORMANCE PASS {group_id} sha256={digest} members={len(resolved_members)}")
 
     return output
@@ -402,41 +448,59 @@ def main() -> int:
                 json.dump(projected, handle, ensure_ascii=False)
                 temporary_manifest = Path(handle.name)
 
+            verified_sources: list[dict[str, Any]] = []
+            verified_groups: list[dict[str, Any]] = []
             verification_lines = verify_manifest(
-                temporary_manifest, args.workspace, allow_empty_groups=True
+                temporary_manifest,
+                args.workspace,
+                allow_empty_groups=True,
+                source_evidence=verified_sources,
+                group_evidence=verified_groups,
             )
             for line in verification_lines:
                 print(line)
             for group_id in excluded_groups:
                 print(f"NOT_EVALUATED_{args.profile.upper()}_PROFILE {group_id}")
 
+            verifier_commit = _git_head(Path(__file__).resolve().parents[2])
+            manifest_bytes = args.manifest.read_bytes()
+            selected_source_ids = {source["id"] for source in projected["sources"]}
+            excluded_sources = [
+                {
+                    "id": source["id"],
+                    "repository": source["repository"],
+                    "commit": source["commit"],
+                    "reason": "outside selected profile",
+                }
+                for source in manifest["sources"]
+                if source["id"] not in selected_source_ids
+            ]
             report = {
                 "schema_version": 1,
                 "profile": args.profile,
                 "policy_version": policy["policy_version"],
                 "status": "PASS",
+                "scope_note": "Public profile only; this report does not establish full cross-repository conformance.",
+                "overall_conformance": "NOT_EVALUATED_BY_PUBLIC_PROFILE",
+                "private_source_access": "NOT_EVALUATED_BY_PUBLIC_PROFILE",
+                "verifier": {
+                    "version": VERIFIER_VERSION,
+                    "commit": verifier_commit,
+                },
                 "manifest": {
                     "path": str(args.manifest),
-                    "sha256": hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
+                    "commit": verifier_commit,
+                    "git_blob_sha": _git_blob_sha(manifest_bytes),
+                    "sha256": hashlib.sha256(manifest_bytes).hexdigest(),
                 },
                 "policy": {
                     "path": str(args.profile_policy),
                     "sha256": hashlib.sha256(args.profile_policy.read_bytes()).hexdigest(),
                 },
-                "sources": [
-                    {
-                        "id": source["id"],
-                        "repository": source["repository"],
-                        "commit": source["commit"],
-                        "files": [
-                            {"path": item["path"], "git_blob_sha": item["git_blob_sha"]}
-                            for item in source["files"]
-                        ],
-                    }
-                    for source in projected["sources"]
-                ],
+                "sources": verified_sources,
+                "excluded_sources": excluded_sources,
                 "equivalence_groups": {
-                    "verified": [group["id"] for group in projected["equivalence_groups"]],
+                    "verified": verified_groups,
                     "not_evaluated": [
                         {
                             "id": group_id,
