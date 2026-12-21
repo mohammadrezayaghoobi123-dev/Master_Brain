@@ -134,8 +134,8 @@ def load_profile_manifest(
                 relative.is_absolute()
                 or relative.as_posix() != member_path
                 or any(part in ("", ".", "..") for part in relative.parts)
-                or "\\\\" in member_path
-                or "\\x00" in member_path
+                or "\\" in member_path
+                or "\x00" in member_path
             ):
                 raise SourceProfileError(f"unsafe member path in equivalence group {group_id}")
             key = (member_id, member_path)
