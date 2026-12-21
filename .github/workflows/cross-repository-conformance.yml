@@ -74,7 +74,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/The-Brain
-          ref: b0fc8e1efa85616664beab6b9147fc7b26eff7a0
+          ref: 86c3a9972fad1c44e30964ebff1ecfebbba34c9c
           path: public-gate/.cross-repo/canonical-backend-contract
           persist-credentials: false
 
@@ -82,7 +82,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/The-Brain
-          ref: b0fc8e1efa85616664beab6b9147fc7b26eff7a0
+          ref: 86c3a9972fad1c44e30964ebff1ecfebbba34c9c
           path: public-gate/.cross-repo/canonical-backend-runtime
           persist-credentials: false
 
@@ -90,7 +90,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
-          ref: 379c35c98e9fbdc887b55a8e539393ad8147a89b
+          ref: 29c6cd86137e5e6a10e80210a130f91c816036fa
           path: public-gate/.cross-repo/canonical-hub-contract
           persist-credentials: false
 
@@ -98,7 +98,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
-          ref: 379c35c98e9fbdc887b55a8e539393ad8147a89b
+          ref: 29c6cd86137e5e6a10e80210a130f91c816036fa
           path: public-gate/.cross-repo/canonical-hub-runtime
           persist-credentials: false
 
@@ -132,6 +132,14 @@ jobs:
           repository: mohammadrezayaghoobi123-dev/Chat-gpt
           ref: 9c9a6df30f476fa8336b2d790888a583c9c1b6a0
           path: public-gate/.cross-repo/chat-gpt-staging-topology-gate
+          persist-credentials: false
+
+      - name: Checkout public Registry Terminal Attestor candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Chat-gpt
+          ref: 9d9798cf2b612db14aecdcf28362fb32f54d3f31
+          path: public-gate/.cross-repo/registry-terminal-attestor
           persist-credentials: false
 
       - name: Set up Python
@@ -235,7 +243,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/The-Brain
-          ref: b0fc8e1efa85616664beab6b9147fc7b26eff7a0
+          ref: 86c3a9972fad1c44e30964ebff1ecfebbba34c9c
           path: master-brain/.cross-repo/canonical-backend-contract
           persist-credentials: false
 
@@ -243,7 +251,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/The-Brain
-          ref: b0fc8e1efa85616664beab6b9147fc7b26eff7a0
+          ref: 86c3a9972fad1c44e30964ebff1ecfebbba34c9c
           path: master-brain/.cross-repo/canonical-backend-runtime
           persist-credentials: false
 
@@ -251,7 +259,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
-          ref: 379c35c98e9fbdc887b55a8e539393ad8147a89b
+          ref: 29c6cd86137e5e6a10e80210a130f91c816036fa
           path: master-brain/.cross-repo/canonical-hub-contract
           persist-credentials: false
 
@@ -259,8 +267,16 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
-          ref: 379c35c98e9fbdc887b55a8e539393ad8147a89b
+          ref: 29c6cd86137e5e6a10e80210a130f91c816036fa
           path: master-brain/.cross-repo/canonical-hub-runtime
+          persist-credentials: false
+
+      - name: Checkout pinned Registry Terminal Attestor candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Chat-gpt
+          ref: 9d9798cf2b612db14aecdcf28362fb32f54d3f31
+          path: master-brain/.cross-repo/registry-terminal-attestor
           persist-credentials: false
 
       - name: Checkout pinned Security Engine source
