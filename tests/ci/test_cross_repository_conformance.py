@@ -427,6 +427,15 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             security_source["commit"],
             "private-source preflight must use the exact Security Engine manifest commit",
         )
+        repository_preflight = re.search(
+            r"repos/mohammadrezayaghoobi123-dev/master-brain-security-engine(?:\\s|\\\")",
+            workflow,
+        )
+        self.assertIsNotNone(
+            repository_preflight,
+            "private-source preflight must verify repository visibility before checking the pinned commit",
+        )
+        self.assertIn("Security Engine repository is not readable", workflow)
         commit_preflight = re.search(
             r"repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/commits/([0-9a-f]{40})",
             workflow,
