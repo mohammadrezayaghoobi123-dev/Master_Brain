@@ -416,6 +416,10 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
         )
         self.assertEqual(
+            source_by_id["canonical_hub_runtime"]["commit"],
+            "c7cc0a5f6f4eb54dd8ea05b6541a39f7ac6420b4",
+        )
+        self.assertEqual(
             source_by_id["registry_terminal_attestor"]["commit"],
             "9d9798cf2b612db14aecdcf28362fb32f54d3f31",
         )
