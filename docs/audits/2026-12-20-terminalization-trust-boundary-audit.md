@@ -783,3 +783,49 @@ Add one test-first positive integration case in the Gateway's Cloudflare Vitest 
 - Ledger real-DO historical proof fixture: **AVAILABLE**, but currently demonstrates a nonterminal proof.
 - Real terminal Ledger lifecycle fixture suitable for Gateway composition: **NOT YET IDENTIFIED**.
 - No production code, runtime config, secret, route, deployment, Main branch, or live data was changed in this inspection.
+
+
+### 12.32 Route 1 execution — real Task completion is blocked by two missing trust primitives and a terminalization cycle — 2026-12-21
+
+**Exact source revision inspected:** Chat-gpt PR #772 head `57cebedcfd23ca9e90da2a09f5d3e40a3f6ae55f`.
+
+| Evidence | Blob | Source location | Finding |
+|---|---|---|---|
+| Ledger transition gate | `1d61700b6796246e0c86afc6ca1f12285da148c1` | `orchestrator-ledger.js:5146–5150` | Production code explicitly states no Ledger-owned Artifact Verifier receipt store/API exists and rejects every `RUNNING → VERIFYING` transition with `ARTIFACT_VERIFICATION_UNAVAILABLE`. |
+| Registry-bound review gate | `1d61700b6796246e0c86afc6ca1f12285da148c1` | `orchestrator-ledger.js:4576–4586` | A completion-review vote is not accepted as Terminal Attestation; when a Registry binding exists, the Task remains nonterminal and submission returns `REGISTRY_TERMINALIZATION_NOT_READY`. |
+| Existing regression for Artifact Verifier absence | `4decb0cf35ae38a595d1745d71a4d53ecba30e5e` | `orchestrator-ledger-admission.test.js:1600–1651` | Real Ledger Task can reach RUNNING; transition to VERIFYING is rejected and Task/Lease remain unchanged. |
+| Existing regression for Registry-bound review gate | `761a834c80b039024198c7b975e569ac427b1062` | `orchestrator-ledger-review-submission.test.js:378–410` | A Registry-bound Task's supported review submission is rejected; Task remains REVIEW_PENDING and the review request remains IN_PROGRESS. |
+| TenantRegistry terminal-resolution sequence | `48886a7744dd764efbf88d50ef8242d26151d710` | `tenant-registry.js:1763–1797, 1853–1916` | TenantRegistry first requires a valid terminal COMPLETED Ledger receipt, then calls the Attestor. |
+| Attestor input contract | `f8a497845eec870b58f1517963b8f544cc9cf215` | `registry-terminal-attestor/worker.js:209–215` | Attestor rejects any Gateway bundle unless Ledger receipt is version 3, `terminal=true`, and `state=COMPLETED`. |
+
+**Fresh local verification on the exact PR #772 checkout**
+
+| Command | Result | Meaning |
+|---|---|---|
+| `npm run test:do -- cloudflare-test/orchestrator-ledger-admission.test.js -t "fails closed on RUNNING to VERIFYING without a Ledger-owned Artifact Verifier receipt"` | Exit 0; 1 passed, 43 skipped | Confirms the fail-closed Artifact Verifier gate; does not prove a successful verification path. |
+| `npm run test:do -- cloudflare-test/orchestrator-ledger-admission.test.js -t "verifies the historical reservation through a real TenantDirectory Durable Object"` | Exit 0; 1 passed, 43 skipped | Confirms real Directory acceptance/reservation can be read by Ledger; its assertion is explicitly `terminal=false`. |
+| `npm run test:do -- cloudflare-test/orchestrator-ledger-review-submission.test.js -t "blocks Registry-bound completion through ordinary review submission without terminal attestation"` | Exit 0; 1 passed, 22 skipped | Confirms the Registry-bound completion gate; this is a denial test. |
+| `npm run test:registry-evidence-gateway` | Exit 0; 16/16 passed | Confirms Gateway suite health. Its two real-DO cases are negative-only; the HTTP 200 positive case still uses fake namespaces. |
+
+**Critical circular dependency (confirmed by both sides of the contract)**
+
+1. Ledger cannot move a Task into VERIFYING because there is no authoritative Artifact Verifier receipt store/API.
+2. Even after review, Ledger refuses to make a Registry-bound Task terminal until independent Terminal Attestation is available.
+3. TenantRegistry requests that Attestation only after obtaining a terminal COMPLETED Ledger receipt.
+4. The Attestor itself obtains the Gateway bundle and rejects nonterminal/non-COMPLETED Ledger evidence.
+
+Therefore the current Registry-bound completion sequence is cyclic: Ledger completion waits for Attestation, while Attestation waits for Ledger completion. The current code has no pre-terminal candidate/intent contract that breaks this cycle. This is not a test-fixture problem and cannot be repaired by seeding SQL or substituting a fake namespace.
+
+**Engineering disposition**
+
+- Route 1's positive real-Ledger + real-Directory + real-terminal-receipt Gateway test: **BLOCKED / NOT IMPLEMENTABLE ON THIS HEAD WITHOUT A TRUST-PROTOCOL CHANGE**.
+- Real Ledger + real Directory historical reservation read path: **PROVISIONALLY SUPPORTED** by the focused passing test; its proof remains nonterminal.
+- Artifact Verifier: **NOT ESTABLISHED**; source explicitly confirms the missing receipt store/API.
+- Registry Terminal Attestation completion handshake: **CONTRADICTORY / CYCLIC** as currently sequenced.
+- Gateway positive real-DO path: **NOT ESTABLISHED**; no successful assertion is claimed.
+- No production code, SQL schema, runtime binding, secret, route, deployment, Main branch, or live data was changed. The only fresh work in this execution was source inspection, focused test execution, and this audit update.
+- No merge or deploy occurred.
+
+**Required next atomic prerequisite before retrying Route 1**
+
+Design and test a two-phase terminalization protocol that removes the cycle: Ledger must issue a nonterminal, immutable completion-candidate/intent bound to the accepted review, Artifact Verifier receipt, Task/Admission digests and Registry linkage; an independent Attestor must attest that candidate (not a receipt that already claims COMPLETED); then a Ledger-owned atomic finalize operation must verify the attestation and commit the terminal Task receipt/outbox/Lease release. In parallel, a real Artifact Verifier receipt API/store and immutable artifact reference contract must be specified and implemented. Only after these prerequisites exist can Route 1's positive Gateway integration test be meaningful. Preserve fail-closed behavior until then.
