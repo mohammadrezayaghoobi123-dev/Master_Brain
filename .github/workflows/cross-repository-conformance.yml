@@ -146,7 +146,16 @@ jobs:
             --manifest contracts/cross_repository_sources.json \
             --workspace ../public-gate \
             --profile public \
-            --profile-policy contracts/cross_repository_source_profiles.json
+            --profile-policy contracts/cross_repository_source_profiles.json \\
+            --report ../public-gate/public-source-pin-report.json
+
+      - name: Upload public source pin evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: public-source-pin-evidence
+          path: public-gate/public-source-pin-report.json
+          if-no-files-found: error
+          retention-days: 30
 
   conformance:
     name: cross-repository-conformance
