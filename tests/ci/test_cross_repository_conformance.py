@@ -679,6 +679,9 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertEqual(public_section.count("repository:"), 12)
         self.assertIn("--profile public", public_section)
         self.assertIn("--profile-policy", public_section)
+        self.assertIn("--report ../public-gate/public-source-pin-report.json", public_section)
+        self.assertIn("uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", public_section)
+        self.assertIn("path: public-gate/public-source-pin-report.json", public_section)
 
         manifest = json.loads(
             (repository_root / "contracts" / "cross_repository_sources.json").read_text(encoding="utf-8")
