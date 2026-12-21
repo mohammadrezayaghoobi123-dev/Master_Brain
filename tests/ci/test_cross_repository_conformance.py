@@ -552,6 +552,7 @@ class PublicSourceProfileCliTests(unittest.TestCase):
         }
         self.policy = {
             "schema_version": 1,
+            "policy_version": "test-profile-v1",
             "manifest_path": str(self.manifest_path),
             "profiles": {
                 "public": {
