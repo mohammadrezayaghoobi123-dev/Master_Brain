@@ -427,6 +427,17 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
             security_source["commit"],
             "private-source preflight must use the exact Security Engine manifest commit",
         )
+        commit_preflight = re.search(
+            r"repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/commits/([0-9a-f]{40})",
+            workflow,
+        )
+        self.assertIsNotNone(
+            commit_preflight,
+            "private-source preflight must verify the pinned commit before checking the fixture path",
+        )
+        self.assertEqual(commit_preflight.group(1), security_source["commit"])
+        self.assertIn("Pinned Security Engine commit is not readable", workflow)
+        self.assertIn("Pinned Security Engine fixture path is not readable at the verified commit", workflow)
 
     def test_accepts_crlf_worktree_for_pinned_lf_git_blob(self) -> None:
         target = self.chat_dir / "vectors/protocol.json"
