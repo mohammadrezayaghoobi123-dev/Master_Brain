@@ -217,7 +217,7 @@
     {
       "id": "canonical_hub_contract",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "42820ac9a3ac71164ec867ff684ad77269ecf9e1",
+      "commit": "e7c16cc036de5e9034f5bae0280135fe0474b47c",
       "checkout_dir": ".cross-repo/canonical-hub-contract",
       "files": [
         {
@@ -230,7 +230,7 @@
         },
         {
           "path": "CONTRACTS/api_contract.md",
-          "git_blob_sha": "c671c8f4f0731a43c2ec4c0c31f90571828b95b2",
+          "git_blob_sha": "606b7e3a566ad3a10002a1b5715145b26df57d1a",
           "required_text": [
             "**Version:** 1.2.0",
             "GET /api/brain/identity",
@@ -336,10 +336,12 @@
         },
         {
           "path": "src/cli/dedup-admin.ts",
-          "git_blob_sha": "a9ecc455a3f68a71c664746b5c56dacecbc68b2f",
+          "git_blob_sha": "3f5e4fbe3aff3f561531f07e58ec547dda30e88d",
           "required_text": [
             "operationId ${row.operationId ?? 'unavailable'}",
-            "resolve"
+            "resolve",
+            "runResolveCli",
+            "Backend tenant identity could not be verified or did not match the persistent dedup scope"
           ]
         },
         {
@@ -364,7 +366,7 @@
         },
         {
           "path": "tests/dedup-operator-resolution.test.ts",
-          "git_blob_sha": "086b9380e2d6a4eb4d070d870c2111a3a5f5780f",
+          "git_blob_sha": "9026fc6a3ecfd879d7dcc7d27ad28026ec63f705",
           "required_text": [
             "autoMemoryOperationId(ownerOne)",
             "operationId ${autoMemoryOperationId(owner)}",
@@ -372,7 +374,9 @@
             "receipt_mismatch",
             "finds a requested operation ID even when it is beyond the default UNKNOWN listing page",
             "refuses reconciliation when the authenticated Backend tenant differs from the persisted SQLite scope",
-            "expect(resolverCalls).toBe(0)"
+            "expect(resolverCalls).toBe(0)",
+            "refuses manual UNKNOWN resolution when Backend identity differs from persisted SQLite scope",
+            "runResolveCli"
           ]
         },
         {
