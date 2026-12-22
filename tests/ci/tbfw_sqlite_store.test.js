@@ -218,6 +218,10 @@ test("Security Engine protocol preserves full pending proof, event, and durable 
     invalidSignatureStore.close();
   }
   const pending = store.load(PARTITION);
+  assert.equal(pending.requests["protocol-request"].status, "COMMITTED_UNWITNESSED");
+  assert.deepEqual(pending.requests["protocol-request"].receipt, {
+    receiptId: ev.eventDigest, event: ev, status: "COMMITTED_UNWITNESSED"
+  });
   assert.equal(pending.checkpointProofDigest, PROOF);
   assert.deepEqual(pending.pending.event, ev);
   assert.deepEqual(pending.pending.expectedHead, GENESIS);
