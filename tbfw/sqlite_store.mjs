@@ -87,7 +87,7 @@ function validateProtocolEvent(event, partition) {
   if (!signature || typeof signature !== "object" || Array.isArray(signature) ||
       Object.keys(signature).sort().join("|") !== ["algorithm", "keyId", "signature"].sort().join("|") ||
       signature.keyId !== event.tbfwKeyId || signature.algorithm !== "Ed25519" ||
-      typeof signature.signature !== "string" || !/^[A-Za-z0-9_-]{86}(?![\\s\\S])/.test(signature.signature)) {
+      typeof signature.signature !== "string" || !/^[A-Za-z0-9_-]{86}(?![\s\S])/.test(signature.signature)) {
     throw new TBFWStoreError("INVALID_EVENT_SIGNATURE_METADATA");
   }
 }
