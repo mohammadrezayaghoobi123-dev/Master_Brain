@@ -124,3 +124,19 @@ Only the exact SHA listed in each row is covered. Draft/open status and operatio
 | Chat-gpt PR #706 | `7056dd9e89dfe9ecaede3a01445f0951bd360676` | Cloud Engineering Connector CI `50506482158`; Gitleaks Allowlist Integrity `50506482147`; Full History Secret Scan `50506482192` | PASS | All three exact-head workflows passed; this supersedes older PR #706 SHA rows for current-head status. |
 
 No CI result above establishes live deployment, production configuration, key custody, anti-rollback, or end-to-end Task → Artifact → Ledger → Scheduler → Executor → Dashboard behavior. UNKNOWN and SKIPPED remain non-PASS.
+
+## 2026-12-22 latest exact-head CI and Staging evidence
+
+| Repository / PR | Exact candidate SHA | Workflow / evidence | Result | Boundary |
+|---|---|---|---|---|
+| Chat-gpt PR #755 | `2548daf3adacb4a3954c12e57fea2e2bf72dd26b` | Cloud Agent CI `51068025044`; Full History Secret Scan `51068025113`; SonarQube Cloud PR analysis | PASS | 0 new issues, 0.0% duplication on new code. Refactor is not deployed to Staging. |
+| Security Engine PR #38 | `f5063745f264d6533b78dc2dd919a8a4851cfc3d` | Python Unit Tests `51060677820`; Pin Validator Unit Tests `51060677874` | PASS | Python 3.11 and 3.13. No live authenticated POST. |
+| Master_Brain PR #52 | `20bf79ddb88cdf80ed41420f6355f546fcddea63` | Cross-Repository Conformance `51067394968` | PARTIAL / BLOCKED | Unit and public source-pin jobs PASS; private Security Engine read preflight fails HTTP 404 via `CROSS_REPO_READ_TOKEN`. |
+| MCP Hub PR #93 | `e7c16cc036de5e9034f5bae0280135fe0474b47c` | Hub CI `51031208003`; Hub → The-Brain exact-pair `51031208267` | PASS | Candidate CI and pair integration only; no production deployment evidence. |
+
+### Staging deployment source identity
+- Worker: `master-brain-cloud-agent-replay-staging`; deployment `8366458e-db1f-40ce-adc8-18f6c8901c47`; active version `118a5312-8d64-4b77-b194-4dbb2002193a`; Durable Object `REPLAY_REGISTRY` → `ReplayRegistry`; migration tag `v1`.
+- Deployed module Git blob hashes match source commit `c69f6451a763a9c39d2d782c602b14499b4ae94b`: `core.js` `1705374d055c061eca58509ad3021e2f692005b5`; `replay-registry.js` `e1bb17400a2816144cc1db6d1b3e0005aeb4d721`; `replay-registry-staging.js` `b4cac30bdd01f3f894ea1be4f830e0bd1ca825d3`.
+- PR #755 HEAD `2548daf` contains a shared-handler refactor that has passed CI and Sonar, but it is not yet deployed; the Staging Worker remains on the byte-verified source above.
+- No authenticated POST, `CONSUMED` response, replay/conflict/concurrency/failure matrix, or Staging secret provisioning has been verified. Production is unchanged. Keep `anti_replay_status=NOT_IMPLEMENTED`; UNKNOWN and SKIPPED are not PASS.
+

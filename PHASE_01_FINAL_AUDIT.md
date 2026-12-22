@@ -420,3 +420,23 @@ Exact-head Gitleaks Allowlist Integrity run `50414828152`: SUCCESS, including po
 ### Disposition
 
 Candidate-level source and CI integrity has improved, but end-to-end system integration remains **NOT PROVEN**. The private cross-repository gate is BLOCKED; Replay Registry live operation, anti-replay/anti-rollback, production topology, durable Task-linked Artifact persistence, and full Task → Artifact → Ledger → Scheduler → Executor → Dashboard acceptance remain UNKNOWN unless separately evidenced. No Main/default branch, Production, secret, deployment, or merge was changed by this audit.
+
+## 2026-12-22 Replay Registry Staging and cross-repository refresh
+
+### Verified deployment and source identity
+- An isolated Cloudflare Staging Worker is active: `master-brain-cloud-agent-replay-staging`, endpoint `https://master-brain-cloud-agent-replay-staging.mohammadrezayaghoobi123.workers.dev/internal/replay-registry/consume`.
+- Deployment `8366458e-db1f-40ce-adc8-18f6c8901c47`; active version `118a5312-8d64-4b77-b194-4dbb2002193a`; `REPLAY_REGISTRY` Durable Object binding to `ReplayRegistry`; Staging migration tag `v1`.
+- Cloudflare module bytes were independently read back and matched Git blob IDs at deployed source commit `c69f6451a763a9c39d2d782c602b14499b4ae94b`: `src/core.js` = `1705374d055c061eca58509ad3021e2f692005b5`, `src/replay-registry.js` = `e1bb17400a2816144cc1db6d1b3e0005aeb4d721`, and `src/replay-registry-staging.js` = `b4cac30bdd01f3f894ea1be4f830e0bd1ca825d3`.
+- This proves byte identity for the deployed Staging modules, not secret availability or successful authenticated consumption. No secret value was read. No authenticated live POST or replay/concurrency matrix has been executed.
+
+### Exact candidate heads and CI
+- Chat-gpt PR #755 HEAD `2548daf3adacb4a3954c12e57fea2e2bf72dd26b`: Cloud Agent CI `51068025044` PASS; Full History Secret Scan `51068025113` PASS; SonarQube Quality Gate PASS with 0 new issues and 0.0% duplication on new code. The shared consume-handler refactor is candidate-only and is not deployed; live Staging remains on the byte-verified `c69f6451` modules.
+- Security Engine PR #38 HEAD `f5063745f264d6533b78dc2dd919a8a4851cfc3d`: Python Unit Tests `51060677820` and Pin Validator Unit Tests `51060677874` PASS on Python 3.11 and 3.13. The workflow pins the Staging endpoint, but no live authenticated POST is verified.
+- Master_Brain PR #52 HEAD `20bf79ddb88cdf80ed41420f6355f546fcddea63`: focused conformance unit and public-source-pin gate PASS in run `51067394968`; private cross-repository job FAIL CLOSED because Actions receives HTTP 404 when reading the private Security Engine repository with `CROSS_REPO_READ_TOKEN`. This is an authorization blocker, not a public source-pin failure.
+- MCP Hub PR #93 HEAD `e7c16cc036de5e9034f5bae0280135fe0474b47c`: Hub CI `51031208003` and exact-pair integration `51031208267` PASS.
+
+### Disposition
+- PRs #52, #755, #38, and #93 remain Draft/open/unmerged.
+- Keep `anti_replay_status=NOT_IMPLEMENTED`. Staging secret provisioning, HTTP 201 `CONSUMED`, live replay/conflict/concurrency/failure behavior, backup/restore, anti-rollback, receipt recovery, key custody, and Production deployment remain UNKNOWN.
+- No Main/default branch or Production mutation, merge, secret change, or live-data operation was performed.
+
