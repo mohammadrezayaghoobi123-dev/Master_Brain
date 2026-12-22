@@ -208,6 +208,15 @@ test("Security Engine protocol preserves full pending proof, event, and durable 
   assert.equal(store.compareAndSwap(
     PARTITION, GENESIS, PROOF, ev, "protocol-request", requestDigest
   ), true);
+  const invalidSignatureStore = new SQLiteTBFWStore(":memory:");
+  try {
+    const malformed = { ...ev, tbfwSignature: { ...ev.tbfwSignature, signature: ev.tbfwSignature.signature + "X" } };
+    assert.throws(() => invalidSignatureStore.compareAndSwap(
+      PARTITION, GENESIS, PROOF, malformed, "protocol-request", requestDigest
+    ), error => error.code === "INVALID_EVENT_SIGNATURE_METADATA");
+  } finally {
+    invalidSignatureStore.close();
+  }
   const pending = store.load(PARTITION);
   assert.equal(pending.checkpointProofDigest, PROOF);
   assert.deepEqual(pending.pending.event, ev);
