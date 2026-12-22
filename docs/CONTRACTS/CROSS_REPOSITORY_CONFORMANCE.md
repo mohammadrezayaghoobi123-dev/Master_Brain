@@ -150,3 +150,15 @@ This section supersedes the prior canonical Hub runtime pin refresh. The manifes
 - Master_Brain PR #52 pre-refresh head `99ceedc1af163cfd95f358dbee6ff73ecbe74a8a`: Quality Gate, PR Quality, Runtime Build/Contract CI, organization policy, conformance unit tests and the 13-source public pin gate all **SUCCESS**. The private full-conformance job remained **FAIL-CLOSED / NOT VERIFIED** at the Security Engine repository-access preflight (HTTP 404); private checkouts and final conformance verification were skipped.
 - The private Security Engine fixture remains independently verified at its pinned commit and blob, but this does not substitute for the GitHub Actions credential preflight.
 - This refresh changes only the PR #52 feature-branch manifest, policy profile, workflow pins, unit assertions and conformance documentation. Main/default, Production, repository secrets and deployments are untouched. PR #52 remains Draft/open/unmerged.
+
+
+## Canonical Hub API-contract and receipt-guard snapshot refresh — 2026-12-22
+
+This section supersedes the prior 15-file summary. The canonical Hub runtime candidate remains pinned to PR #93 exact HEAD `8a7271ed06d19f74b9f38a317b50e04fff97ffe6`; its immutable snapshot now contains 16 files.
+
+- Added `CONTRACTS/api_contract.md` at blob `606b7e3a566ad3a10002a1b5715145b26df57d1a`. It pins the exact legacy idempotency-key canonicalization contract (including JavaScript UTF-16 key ordering and the domain-separated SHA-256 input) and the non-empty/empty `lastUpdated` rules.
+- Refreshed `tests/brain-client.test.ts` to blob `550e0c655b63232a77bb2bae4b1581b22317cc85`, including the resolver HTTP 200-only regression and the exact legacy SHA-256 golden vector.
+- Refreshed `src/cli/dedup-reconcile.ts` and `tests/dedup-operator-resolution.test.ts` to pin the Backend tenant-identity check before receipt lookup. A tenant mismatch refuses reconciliation, leaves UNKNOWN untouched, and does not call the resolver.
+- Hub PR #93 CI run `51029671762`: **SUCCESS**. Hub → The-Brain exact-pair run `51029671781`: **SUCCESS**.
+- The previous PR #52 head `777b6b4302c17817ded5b30895f474b4b2a8c4ad` passed Quality Gate, PR Quality, Runtime Build/Contract CI and organization policy. The conformance unit job passed, but the public-source pin job failed on the newly added `tests/brain-client.test.ts` blob pin; this refresh corrects that pin. The private Security Engine preflight also remained **FAIL-CLOSED / NOT VERIFIED** with HTTP 404.
+- This refresh changes only the PR #52 feature-branch manifest, workflow/profile pins, conformance unit assertions and documentation. Main/default, Production, repository secrets and deployments are untouched. PR #52 remains Draft/open/unmerged.

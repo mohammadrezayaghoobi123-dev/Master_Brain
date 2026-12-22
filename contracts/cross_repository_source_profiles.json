@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "policy_version": "2026-12-22.2",
+  "policy_version": "2026-12-22.3",
   "manifest_path": "contracts/cross_repository_sources.json",
   "profiles": {
     "public": {

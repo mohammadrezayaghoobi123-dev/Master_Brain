@@ -256,6 +256,16 @@
       "checkout_dir": ".cross-repo/canonical-hub-runtime",
       "files": [
         {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "606b7e3a566ad3a10002a1b5715145b26df57d1a",
+          "required_text": [
+            "When `operationId` is omitted, the Hub MUST retain its exact legacy fallback",
+            "object keys whose values are not `undefined` are sorted using JavaScript's default UTF-16 code-unit ordering",
+            "brain-entry-request-v1",
+            "For `GET /api/brain/stats`, `lastUpdated` MUST be an ISO-8601 timestamp string when at least one entry exists"
+          ]
+        },
+        {
           "path": "src/brain/client.ts",
           "git_blob_sha": "3a7261c2d43e875843cf7f4f98327e190861481b",
           "required_text": [
@@ -384,10 +394,12 @@
         },
         {
           "path": "tests/brain-client.test.ts",
-          "git_blob_sha": "818cc71e416555df4d2a03caf009e8c9e204c1b7",
+          "git_blob_sha": "550e0c655b63232a77bb2bae4b1581b22317cc85",
           "required_text": [
             "rejects HTTP 201 with found:false because only HTTP 200 proves no receipt",
-            "accepts HTTP 200 resolver response when the original create status was 201"
+            "accepts HTTP 200 resolver response when the original create status was 201",
+            "matches the v1 legacy fallback SHA-256 golden vector",
+            "8d1233ffdbb480b7b8e719921a6b3349546dfe0c174b756349c5266ca3233462"
           ]
         }
       ]
