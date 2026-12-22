@@ -324,6 +324,11 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             PARTITION, GENESIS, PROOF, event, "protocol-request", digest("protocol-request")
         ))
         pending_state = self.store.load(PARTITION)
+        self.assertEqual("COMMITTED_UNWITNESSED", pending_state["requests"]["protocol-request"]["status"])
+        self.assertEqual(
+            {"receiptId": digest("protocol-event"), "event": event, "status": "COMMITTED_UNWITNESSED"},
+            pending_state["requests"]["protocol-request"]["receipt"],
+        )
         self.assertEqual(PROOF, pending_state["checkpointProofDigest"])
         self.assertEqual(event, pending_state["pending"]["event"])
         self.assertEqual(GENESIS, pending_state["pending"]["expectedHead"])
