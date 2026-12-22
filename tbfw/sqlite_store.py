@@ -68,6 +68,38 @@ def _validate_event(event: dict[str, Any]) -> None:
     _digest(event.get("eventDigest"), "event_digest")
 
 
+
+def _validate_protocol_event(event: dict[str, Any], partition: dict[str, Any]) -> None:
+    fields = {
+        "partition", "version", "payloadDigest", "sequence", "predecessorEventDigest",
+        "requestId", "requestDigest", "tbaKeyId", "tbaSignatureDigest", "tbfwKeyId",
+        "eventDigest", "tbfwSignature",
+    }
+    if not isinstance(event, dict) or set(event) != fields:
+        raise StoreError("INVALID_EVENT_SHAPE")
+    if event.get("partition") != partition:
+        raise StoreError("HEAD_PARTITION_MISMATCH")
+    if not _is_safe_int(event.get("sequence")) or event["sequence"] < 1:
+        raise StoreError("INVALID_NEXT_SEQUENCE")
+    if not _is_safe_int(event.get("version")) or event["version"] < 1:
+        raise StoreError("INVALID_NEXT_VERSION")
+    for field in ("payloadDigest", "predecessorEventDigest", "requestDigest",
+                  "tbaSignatureDigest", "eventDigest"):
+        _digest(event.get(field), field)
+    for field in ("requestId", "tbaKeyId", "tbfwKeyId"):
+        value = event.get(field)
+        if not isinstance(value, str) or not value or value != value.strip():
+            raise StoreError("INVALID_EVENT_IDENTITY")
+    signature = event.get("tbfwSignature")
+    if (not isinstance(signature, dict) or
+            set(signature) != {"keyId", "algorithm", "signature"} or
+            signature.get("keyId") != event["tbfwKeyId"] or
+            signature.get("algorithm") != "Ed25519" or
+            not isinstance(signature.get("signature"), str) or
+            not re.fullmatch(r"[A-Za-z0-9_-]{86}", signature["signature"])):
+        raise StoreError("INVALID_EVENT_SIGNATURE_METADATA")
+
+
 def _digest(value: str, field: str) -> None:
     if not isinstance(value, str) or not _DIGEST.fullmatch(value):
         raise StoreError("INVALID_" + field.upper())
@@ -107,6 +139,15 @@ class SQLiteTBFWStore:
                 request_digest TEXT NOT NULL,
                 receipt_json TEXT NOT NULL,
                 PRIMARY KEY(partition_key, request_id)
+            );
+            CREATE TABLE IF NOT EXISTS tbfw_pending (
+                partition_key TEXT PRIMARY KEY,
+                pending_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS tbfw_partition_state (
+                partition_key TEXT PRIMARY KEY,
+                frozen INTEGER NOT NULL CHECK(frozen IN (0,1)),
+                freeze_reason TEXT
             );
             """
         )
@@ -229,8 +270,8 @@ class SQLiteTBFWStore:
                 "event": event,
             }
             db.execute(
-                "UPDATE tbfw_heads SET head_json=?,state='COMMITTED_UNWITNESSED',"
-                "checkpoint_proof_digest=NULL WHERE partition_key=?",
+                "UPDATE tbfw_heads SET head_json=?,state='COMMITTED_UNWITNESSED' "
+                "WHERE partition_key=?",
                 (event_json, key),
             )
             db.execute(
@@ -275,3 +316,220 @@ class SQLiteTBFWStore:
             if db.in_transaction:
                 db.execute("ROLLBACK")
             raise
+
+    def load(self, partition: dict[str, Any]) -> dict[str, Any]:
+        """Return the complete Security Engine TbfwStore snapshot.
+
+        A pending head is exposed only as recovery state; read_head() continues
+        to hide it from callers requiring a witnessed head.
+        """
+        key = _partition_key(partition)
+        row = self._connection.execute(
+            "SELECT head_json,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?",
+            (key,),
+        ).fetchone()
+        if row is None:
+            raise StoreError("FLOOR_UNAVAILABLE")
+        if not isinstance(row["checkpoint_proof_digest"], str) or not _DIGEST.fullmatch(row["checkpoint_proof_digest"]):
+            raise StoreError("CHECKPOINT_PROOF_DIGEST_UNAVAILABLE")
+        requests: dict[str, Any] = {}
+        for item in self._connection.execute(
+            "SELECT request_id,request_digest,receipt_json FROM tbfw_requests WHERE partition_key=?",
+            (key,),
+        ).fetchall():
+            receipt = json.loads(item["receipt_json"])
+            requests[item["request_id"]] = {
+                "requestDigest": item["request_digest"],
+                "status": receipt.get("status"),
+                "receipt": receipt,
+            }
+        pending_row = self._connection.execute(
+            "SELECT pending_json FROM tbfw_pending WHERE partition_key=?", (key,)
+        ).fetchone()
+        state_row = self._connection.execute(
+            "SELECT frozen,freeze_reason FROM tbfw_partition_state WHERE partition_key=?",
+            (key,),
+        ).fetchone()
+        pending = json.loads(pending_row["pending_json"]) if pending_row else None
+        return {
+            "head": json.loads(row["head_json"]),
+            "checkpointProofDigest": row["checkpoint_proof_digest"],
+            "requests": requests,
+            "pending": pending,
+            "frozen": bool(state_row["frozen"]) if state_row else False,
+            "freezeReason": state_row["freeze_reason"] if state_row else None,
+        }
+
+    def compare_and_swap(
+        self, partition: dict[str, Any], expected_head: dict[str, Any],
+        expected_proof_digest: str, event: dict[str, Any],
+        request_id: str, request_digest: str,
+    ) -> bool:
+        """Implement the Security Engine TbfwStore atomic reservation contract."""
+        if not isinstance(partition, dict) or not isinstance(expected_head, dict) or not isinstance(event, dict):
+            raise StoreError("INVALID_OBJECT_INPUT")
+        if not isinstance(request_id, str) or not request_id or request_id != request_id.strip():
+            raise StoreError("INVALID_REQUEST_ID")
+        _digest(request_digest, "request_digest")
+        _digest(expected_proof_digest, "checkpoint_proof_digest")
+        key = _partition_key(partition)
+        _validate_full_head(partition, expected_head)
+        _validate_protocol_event(event, partition)
+        if event["requestId"] != request_id or event["requestDigest"] != request_digest:
+            raise StoreError("EVENT_REQUEST_BINDING_MISMATCH")
+        db = self._connection
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            prior = db.execute(
+                "SELECT request_digest FROM tbfw_requests WHERE partition_key=? AND request_id=?",
+                (key, request_id),
+            ).fetchone()
+            if prior is not None:
+                if prior["request_digest"] != request_digest:
+                    raise StoreError("REQUEST_ID_COLLISION")
+                db.execute("COMMIT")
+                return False
+            current = db.execute(
+                "SELECT head_json,state,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?",
+                (key,),
+            ).fetchone()
+            if current is None or current["state"] != "WITNESSED":
+                raise StoreError("FLOOR_UNAVAILABLE")
+            if current["head_json"] != _canonical(expected_head) or current["checkpoint_proof_digest"] != expected_proof_digest:
+                raise StoreError("CAS_CONFLICT")
+            frozen = db.execute(
+                "SELECT frozen FROM tbfw_partition_state WHERE partition_key=?", (key,)
+            ).fetchone()
+            if frozen is not None and frozen["frozen"]:
+                raise StoreError("PARTITION_FROZEN")
+            current_head = json.loads(current["head_json"])
+            if event["sequence"] != current_head["sequence"] + 1:
+                raise StoreError("INVALID_NEXT_SEQUENCE")
+            if event["version"] <= current_head["version"]:
+                raise StoreError("INVALID_NEXT_VERSION")
+            if event["predecessorEventDigest"] != current_head["eventDigest"]:
+                raise StoreError("INVALID_PREDECESSOR")
+            head = {
+                **partition,
+                "version": event["version"],
+                "payloadDigest": event["payloadDigest"],
+                "sequence": event["sequence"],
+                "predecessorEventDigest": event["predecessorEventDigest"],
+                "eventDigest": event["eventDigest"],
+            }
+            receipt = {
+                "receiptId": event["eventDigest"],
+                "event": event,
+                "status": "COMMITTED_UNWITNESSED",
+            }
+            pending = {
+                "event": event,
+                "requestId": request_id,
+                "requestDigest": request_digest,
+                "expectedHead": expected_head,
+                "expectedCheckpointProofDigest": expected_proof_digest,
+                "status": "COMMITTED_UNWITNESSED",
+                "receipt": receipt,
+            }
+            db.execute(
+                "UPDATE tbfw_heads SET head_json=?,state='COMMITTED_UNWITNESSED' WHERE partition_key=?",
+                (_canonical(head), key),
+            )
+            db.execute(
+                "INSERT INTO tbfw_requests VALUES (?, ?, ?, ?)",
+                (key, request_id, request_digest, _canonical({
+                    "requestId": request_id, "requestDigest": request_digest,
+                    "status": "COMMITTED_UNWITNESSED", "receipt": receipt,
+                    "event": event,
+                })),
+            )
+            db.execute(
+                "INSERT INTO tbfw_pending VALUES (?, ?)",
+                (key, _canonical(pending)),
+            )
+            db.execute("COMMIT")
+            return True
+        except Exception:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+
+    def mark_witnessed(
+        self, partition: dict[str, Any], request_id: str,
+        event_digest: str, proof: dict[str, Any],
+    ) -> bool:
+        """Atomically attach the verified proof and finalize the pending request."""
+        if not isinstance(request_id, str) or not request_id:
+            raise StoreError("INVALID_REQUEST_ID")
+        _digest(event_digest, "event_digest")
+        if not isinstance(proof, dict):
+            raise StoreError("INVALID_MONITOR_PROOF")
+        proof_digest = proof.get("proofDigest")
+        _digest(proof_digest, "monitor_proof_digest")
+        key = _partition_key(partition)
+        db = self._connection
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            row = db.execute(
+                "SELECT head_json,state FROM tbfw_heads WHERE partition_key=?", (key,)
+            ).fetchone()
+            pending_row = db.execute(
+                "SELECT pending_json FROM tbfw_pending WHERE partition_key=?", (key,)
+            ).fetchone()
+            if row is None or row["state"] != "COMMITTED_UNWITNESSED" or pending_row is None:
+                raise StoreError("NO_PENDING_EVENT")
+            pending = json.loads(pending_row["pending_json"])
+            event = pending["event"]
+            if pending["requestId"] != request_id or event["eventDigest"] != event_digest:
+                raise StoreError("PENDING_EVENT_MISMATCH")
+            if (proof.get("eventDigest") != event_digest or
+                    proof.get("sequence") != event["sequence"] or
+                    proof.get("partition") != partition):
+                raise StoreError("MONITOR_PROOF_BINDING_MISMATCH")
+            head = json.loads(row["head_json"])
+            if head["eventDigest"] != event_digest:
+                raise StoreError("PENDING_EVENT_MISMATCH")
+            request_row = db.execute(
+                "SELECT request_digest,receipt_json FROM tbfw_requests WHERE partition_key=? AND request_id=?",
+                (key, request_id),
+            ).fetchone()
+            if request_row is None or request_row["request_digest"] != pending["requestDigest"]:
+                raise StoreError("PENDING_REQUEST_RECORD_MISSING")
+            stored = json.loads(request_row["receipt_json"])
+            receipt = stored.get("receipt")
+            if not isinstance(receipt, dict) or receipt.get("event") != event:
+                raise StoreError("PENDING_RECEIPT_MISMATCH")
+            receipt = {**receipt, "status": "WITNESSED", "monitorProof": proof}
+            stored.update({"status": "WITNESSED", "receipt": receipt})
+            db.execute(
+                "UPDATE tbfw_heads SET state='WITNESSED',checkpoint_proof_digest=? WHERE partition_key=?",
+                (proof_digest, key),
+            )
+            db.execute(
+                "UPDATE tbfw_requests SET receipt_json=? WHERE partition_key=? AND request_id=?",
+                (_canonical(stored), key, request_id),
+            )
+            db.execute("DELETE FROM tbfw_pending WHERE partition_key=?", (key,))
+            db.execute(
+                "INSERT INTO tbfw_partition_state(partition_key,frozen,freeze_reason) VALUES (?,0,NULL) "
+                "ON CONFLICT(partition_key) DO UPDATE SET frozen=0,freeze_reason=NULL",
+                (key,),
+            )
+            db.execute("COMMIT")
+            return True
+        except Exception:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+
+    def freeze(self, partition: dict[str, Any], reason: str) -> None:
+        """Persist a fail-closed partition freeze and its diagnostic reason."""
+        key = _partition_key(partition)
+        if not isinstance(reason, str) or not reason or reason != reason.strip():
+            raise StoreError("INVALID_FREEZE_REASON")
+        with self._connection:
+            self._connection.execute(
+                "INSERT INTO tbfw_partition_state(partition_key,frozen,freeze_reason) VALUES (?,1,?) "
+                "ON CONFLICT(partition_key) DO UPDATE SET frozen=1,freeze_reason=excluded.freeze_reason",
+                (key, reason),
+            )
