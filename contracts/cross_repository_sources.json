@@ -252,12 +252,12 @@
     {
       "id": "canonical_hub_runtime",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "3845d1bbd6199a723007f6ab572ae9663a91c871",
+      "commit": "983cf3916066183d0747d1f9d5f39f8234cbde68",
       "checkout_dir": ".cross-repo/canonical-hub-runtime",
       "files": [
         {
           "path": "src/brain/client.ts",
-          "git_blob_sha": "49b46e98b35feebf3c260074309b40ce59d5d683",
+          "git_blob_sha": "3a7261c2d43e875843cf7f4f98327e190861481b",
           "required_text": [
             "identityVersion: 1",
             "resolveOperation(operationId",
@@ -352,7 +352,7 @@
         },
         {
           "path": "tests/dedup-operator-resolution.test.ts",
-          "git_blob_sha": "3861f581828174591f29a7095094df315553020e",
+          "git_blob_sha": "79dada126ab1831dacb58a41472a20919be0503b",
           "required_text": [
             "autoMemoryOperationId(ownerOne)",
             "operationId ${autoMemoryOperationId(owner)}",
@@ -376,6 +376,14 @@
             "Backend operation receipt correlation",
             "operationId",
             "raw owner token"
+          ]
+        },
+        {
+          "path": "tests/brain-client.test.ts",
+          "git_blob_sha": "818cc71e416555df4d2a03caf009e8c9e204c1b7",
+          "required_text": [
+            "rejects HTTP 201 with found:false because only HTTP 200 proves no receipt",
+            "accepts HTTP 200 resolver response when the original create status was 201"
           ]
         }
       ]

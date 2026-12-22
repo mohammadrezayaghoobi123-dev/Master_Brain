@@ -124,3 +124,16 @@ The current `canonical_hub_runtime` manifest pin is MCP Hub PR #93 exact HEAD `3
 - The private Security Engine fixture read preflight still returns HTTP 404; the private checkout and private source verification are skipped. Full 16-source conformance remains **BLOCKED / NOT VERIFIED**. Public-source success does not waive this gate.
 
 This is exact source and CI evidence only. It does not prove deployment, production configuration, independent provider custody, or end-to-end Task→Artifact→Ledger→Scheduler→Executor→Dashboard acceptance. PR #52 remains Draft/open/unmerged; no Main/default or Production mutation, merge, or deployment occurred.
+
+
+## Canonical MCP Hub runtime pin refresh — 2026-12-22
+
+This section supersedes the earlier `canonical_hub_runtime` pin summary above. The conformance manifest and both workflow checkout profiles now pin MCP Hub PR #93 exact HEAD `983cf3916066183d0747d1f9d5f39f8234cbde68`.
+
+- The immutable runtime snapshot now covers 15 files. It refreshes the Git blob pins for `src/brain/client.ts` and `tests/dedup-operator-resolution.test.ts`, and adds `tests/brain-client.test.ts`.
+- The BrainClient resolver now accepts only HTTP 200 at the resolver transport boundary. Regression tests reject HTTP 201 with `found: false` and accept HTTP 200 when the receipt records the original create status as 201.
+- Hub PR #93 exact-head CI run `50849030557`: **SUCCESS** across Node.js 22, 24 and 26, plus the dependency audit.
+- Hub → The-Brain exact-pair contract run `50849030538`: **SUCCESS** on the same Hub commit.
+- Before this pin refresh, Master_Brain PR #52 exact-head checks for `d1a5d6f4b6d7bbae8470a70bb44b10b5a3a591bc` passed PR Quality, Quality Gate, organization policy, Runtime Build/Contract CI and the 13-source public pin gate. The full private conformance job remained **FAIL-CLOSED / NOT VERIFIED** at the Security Engine repository-access preflight; private checkouts and final conformance verification were skipped.
+- The private Security Engine fixture itself was independently read at its manifest-pinned commit `4ac79080344fff75d078b3205f5a05599f29bbda`; its Git blob is `4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f`, matching the manifest. This independent read does not substitute for the Actions credential preflight.
+- This pin refresh changes only the PR #52 feature branch manifest, workflow references and conformance documentation. It does not modify Main/default, Production, secrets, or deployments. PR #52 remains Draft/open/unmerged.
