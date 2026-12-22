@@ -252,7 +252,7 @@
     {
       "id": "canonical_hub_runtime",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "983cf3916066183d0747d1f9d5f39f8234cbde68",
+      "commit": "8a7271ed06d19f74b9f38a317b50e04fff97ffe6",
       "checkout_dir": ".cross-repo/canonical-hub-runtime",
       "files": [
         {
@@ -334,12 +334,14 @@
         },
         {
           "path": "src/cli/dedup-reconcile.ts",
-          "git_blob_sha": "03ba7e588d0cb8f4932a94a844cd90e664b3abf9",
+          "git_blob_sha": "ee06115aebfbfbfca73fae7790313971995be9d9",
           "required_text": [
             "brain.resolveOperation(row.operationId)",
             "store.reconcileUnknown(",
             "target operation",
-            "Backend operation receipt reconciliation"
+            "Backend operation receipt reconciliation",
+            "store.bindTenant(identity.orgId, identity.projectId)",
+            "Backend tenant identity could not be verified or did not match the persistent dedup scope"
           ]
         },
         {
@@ -352,13 +354,15 @@
         },
         {
           "path": "tests/dedup-operator-resolution.test.ts",
-          "git_blob_sha": "79dada126ab1831dacb58a41472a20919be0503b",
+          "git_blob_sha": "086b9380e2d6a4eb4d070d870c2111a3a5f5780f",
           "required_text": [
             "autoMemoryOperationId(ownerOne)",
             "operationId ${autoMemoryOperationId(owner)}",
             "Backend receipt reconciliation",
             "receipt_mismatch",
-            "finds a requested operation ID even when it is beyond the default UNKNOWN listing page"
+            "finds a requested operation ID even when it is beyond the default UNKNOWN listing page",
+            "refuses reconciliation when the authenticated Backend tenant differs from the persisted SQLite scope",
+            "expect(resolverCalls).toBe(0)"
           ]
         },
         {

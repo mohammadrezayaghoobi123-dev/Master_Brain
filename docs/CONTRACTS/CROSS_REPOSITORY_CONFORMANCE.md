@@ -137,3 +137,16 @@ This section supersedes the earlier `canonical_hub_runtime` pin summary above. T
 - Before this pin refresh, Master_Brain PR #52 exact-head checks for `d1a5d6f4b6d7bbae8470a70bb44b10b5a3a591bc` passed PR Quality, Quality Gate, organization policy, Runtime Build/Contract CI and the 13-source public pin gate. The full private conformance job remained **FAIL-CLOSED / NOT VERIFIED** at the Security Engine repository-access preflight; private checkouts and final conformance verification were skipped.
 - The private Security Engine fixture itself was independently read at its manifest-pinned commit `4ac79080344fff75d078b3205f5a05599f29bbda`; its Git blob is `4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f`, matching the manifest. This independent read does not substitute for the Actions credential preflight.
 - This pin refresh changes only the PR #52 feature branch manifest, workflow references and conformance documentation. It does not modify Main/default, Production, secrets, or deployments. PR #52 remains Draft/open/unmerged.
+
+
+## Canonical Hub tenant-boundary reconciliation refresh — 2026-12-22
+
+This section supersedes the prior canonical Hub runtime pin refresh. The manifest, public-source profile, both workflow checkout paths and conformance unit assertions now pin MCP Hub PR #93 exact HEAD `8a7271ed06d19f74b9f38a317b50e04fff97ffe6`.
+
+- The 15-file runtime snapshot refreshes the blob pins for `src/cli/dedup-reconcile.ts` and `tests/dedup-operator-resolution.test.ts`. The source pin now explicitly requires authenticated Backend identity verification and immutable SQLite tenant-scope binding before any UNKNOWN receipt lookup.
+- The regression test proves that a mismatched authenticated Backend tenant returns refusal, does not call the operation resolver, preserves the UNKNOWN row, and writes no resolution audit record.
+- Hub PR #93 CI run `51029671762`: **SUCCESS** across Node.js 22, 24 and 26, with lint, typecheck, unit tests, native SQLite smoke, build and dependency audit.
+- Hub → The-Brain exact-pair run `51029671781`: **SUCCESS** against the immutable Backend PR #11 commit.
+- Master_Brain PR #52 pre-refresh head `99ceedc1af163cfd95f358dbee6ff73ecbe74a8a`: Quality Gate, PR Quality, Runtime Build/Contract CI, organization policy, conformance unit tests and the 13-source public pin gate all **SUCCESS**. The private full-conformance job remained **FAIL-CLOSED / NOT VERIFIED** at the Security Engine repository-access preflight (HTTP 404); private checkouts and final conformance verification were skipped.
+- The private Security Engine fixture remains independently verified at its pinned commit and blob, but this does not substitute for the GitHub Actions credential preflight.
+- This refresh changes only the PR #52 feature-branch manifest, policy profile, workflow pins, unit assertions and conformance documentation. Main/default, Production, repository secrets and deployments are untouched. PR #52 remains Draft/open/unmerged.

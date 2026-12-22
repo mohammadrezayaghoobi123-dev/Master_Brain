@@ -389,7 +389,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         )
         self.assertEqual(
             source_by_id["canonical_hub_runtime"]["commit"],
-            "983cf3916066183d0747d1f9d5f39f8234cbde68",
+            "8a7271ed06d19f74b9f38a317b50e04fff97ffe6",
         )
         self.assertEqual(
             source_by_id["replay_registry_worker"]["commit"],
@@ -417,7 +417,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         )
         self.assertEqual(
             source_by_id["canonical_hub_runtime"]["commit"],
-            "983cf3916066183d0747d1f9d5f39f8234cbde68",
+            "8a7271ed06d19f74b9f38a317b50e04fff97ffe6",
         )
         self.assertEqual(
             source_by_id["registry_terminal_attestor"]["commit"],
