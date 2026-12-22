@@ -116,6 +116,7 @@ def _execute_vector(vector: dict, model_case: dict) -> dict:
         }
         final_state = second["state"]
         extras.update({
+            "after_commit_status": first.get("after_commit_status"),
             "winner_count": int(first["outcome"] == "ACCEPTED"),
             "loser_outcome": second["outcome"],
             "winner_candidate": "candidate" if first["outcome"] == "ACCEPTED" else "competingCandidate",
