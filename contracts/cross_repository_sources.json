@@ -488,7 +488,7 @@
     {
       "id": "replay_registry_worker",
       "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
-      "commit": "576e752ebb132384cdc75c1c7ecfabd707821c07",
+      "commit": "a73e322fd168015a99ab0826c9bc5862162df106",
       "checkout_dir": ".cross-repo/replay-registry-worker",
       "files": [
         {
@@ -512,7 +512,7 @@
         },
         {
           "path": "cloud-agent/test/replay-registry.runtime.test.js",
-          "git_blob_sha": "c04981cd9ec50b39190aceeb38d46906e12c3b8c",
+          "git_blob_sha": "0e37ac93a06ae2d5540b3335cd414f68ea3a0421",
           "required_text": [
             "compacts 1000 replay and 1000 conflict attempts into one summary row",
             "expect(summaries[0].replay_count).toBe(1000)",
@@ -530,12 +530,11 @@
         },
         {
           "path": "cloud-agent/docs/replay-registry.md",
-          "git_blob_sha": "0b2d9704f0707a538ad9b19555bfc2a8990fe28d",
+          "git_blob_sha": "fb7cbc82cc3aacf9a859637233c664f9c8bd14b3",
           "required_text": [
-            "POST /internal/replay-registry/consume",
-            "replay_audit_summary",
+            "An isolated Staging Worker was deployed on 2026-12-22",
             "anti_replay_status=NOT_IMPLEMENTED",
-            "No Cloudflare deployment"
+            "Production has not been deployed or changed"
           ]
         },
         {
@@ -546,18 +545,45 @@
             "npm test",
             "./node_modules/.bin/wrangler deploy --dry-run --config wrangler.toml"
           ]
+        },
+        {
+          "path": "cloud-agent/src/core.js",
+          "git_blob_sha": "1705374d055c061eca58509ad3021e2f692005b5",
+          "required_text": [
+            "export function isAuthorized",
+            "export async function readTextBounded"
+          ]
+        },
+        {
+          "path": "cloud-agent/src/replay-registry-staging.js",
+          "git_blob_sha": "b4cac30bdd01f3f894ea1be4f830e0bd1ca825d3",
+          "required_text": [
+            "const ENDPOINT_PATH = \"/internal/replay-registry/consume\"",
+            "REPLAY_REGISTRY_AUTH_TOKEN",
+            "export { ReplayRegistry }"
+          ]
+        },
+        {
+          "path": "cloud-agent/wrangler.staging.toml",
+          "git_blob_sha": "b1feca00204544f0d95941611d04264f5bb952d2",
+          "required_text": [
+            "name = \"master-brain-cloud-agent-replay-staging\"",
+            "main = \"src/replay-registry-staging.js\"",
+            "class_name = \"ReplayRegistry\"",
+            "tag = \"v1\""
+          ]
         }
       ]
     },
     {
       "id": "replay_registry_consumer",
       "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
-      "commit": "fac3bf72401e91982f4b11b40f72f498830dfcfd",
+      "commit": "f5063745f264d6533b78dc2dd919a8a4851cfc3d",
       "checkout_dir": ".cross-repo/replay-registry-consumer",
       "files": [
         {
           "path": "tools/consume_replay_registry.py",
-          "git_blob_sha": "558790f57853c5dd9e8c6fc62cd4a8c696db7ed0",
+          "git_blob_sha": "d11392d0718843dc26a0a6d47e1186b911cb36e2",
           "required_text": [
             "ENDPOINT_PATH = \"/internal/replay-registry/consume\"",
             "status == 201 and result.get(\"status\") == \"CONSUMED\"",
@@ -566,7 +592,7 @@
         },
         {
           "path": "tests/test_consume_replay_registry.py",
-          "git_blob_sha": "113e1d726f2578dd3d837ee632c617f32cb6c4a3",
+          "git_blob_sha": "61b690434bca7b6a767a4753e1ac2dd84e85e408",
           "required_text": [
             "test_redirect_is_not_followed",
             "test_oversized_response_fails_closed",
@@ -575,11 +601,12 @@
         },
         {
           "path": ".github/workflows/trusted-candidate-source-fetch.yml",
-          "git_blob_sha": "a1bc0490da1d568636b56826fd75f6214c001ba4",
+          "git_blob_sha": "32736e81aa2340e07e9b26ca67f6c6db26db4635",
           "required_text": [
-            "REPLAY_REGISTRY_URL: ${{ vars.REPLAY_REGISTRY_URL }}",
+            "REPLAY_REGISTRY_URL: https://master-brain-cloud-agent-replay-staging.mohammadrezayaghoobi123.workers.dev/internal/replay-registry/consume",
             "REPLAY_REGISTRY_AUTH_TOKEN: ${{ secrets.REPLAY_REGISTRY_AUTH_TOKEN }}",
-            "python -m tools.consume_replay_registry"
+            "python -m tools.consume_replay_registry",
+            "environment: staging"
           ]
         },
         {
@@ -593,7 +620,7 @@
         },
         {
           "path": "tests/test_trusted_workflow_contract.py",
-          "git_blob_sha": "73aff79eda5be143adbc4b5886f05d5b24d7f8ba",
+          "git_blob_sha": "a8a744e3e45aecb51121ffc715017ead20844d39",
           "required_text": [
             "REPLAY_REGISTRY_AUTH_TOKEN",
             "self.assertNotIn",

@@ -58,7 +58,7 @@
         {
           "id": "replay_registry_worker",
           "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
-          "commit": "576e752ebb132384cdc75c1c7ecfabd707821c07"
+          "commit": "a73e322fd168015a99ab0826c9bc5862162df106"
         },
         {
           "id": "registry_terminal_attestor",
@@ -87,7 +87,7 @@
         {
           "id": "replay_registry_consumer",
           "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
-          "commit": "fac3bf72401e91982f4b11b40f72f498830dfcfd"
+          "commit": "f5063745f264d6533b78dc2dd919a8a4851cfc3d"
         }
       ]
     }

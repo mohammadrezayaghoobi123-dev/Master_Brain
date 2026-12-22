@@ -122,7 +122,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Chat-gpt
-          ref: 576e752ebb132384cdc75c1c7ecfabd707821c07
+          ref: a73e322fd168015a99ab0826c9bc5862162df106
           path: public-gate/.cross-repo/replay-registry-worker
           persist-credentials: false
 
@@ -291,7 +291,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Chat-gpt
-          ref: 576e752ebb132384cdc75c1c7ecfabd707821c07
+          ref: a73e322fd168015a99ab0826c9bc5862162df106
           path: master-brain/.cross-repo/replay-registry-worker
           persist-credentials: false
 
@@ -299,7 +299,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/master-brain-security-engine
-          ref: fac3bf72401e91982f4b11b40f72f498830dfcfd
+          ref: f5063745f264d6533b78dc2dd919a8a4851cfc3d
           token: ${{ secrets.CROSS_REPO_READ_TOKEN }}
           path: master-brain/.cross-repo/replay-registry-consumer
           persist-credentials: false
