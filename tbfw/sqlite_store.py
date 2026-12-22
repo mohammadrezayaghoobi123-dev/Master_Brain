@@ -337,11 +337,12 @@ class SQLiteTBFWStore:
             "SELECT request_id,request_digest,receipt_json FROM tbfw_requests WHERE partition_key=?",
             (key,),
         ).fetchall():
-            receipt = json.loads(item["receipt_json"])
+            stored = json.loads(item["receipt_json"])
+            logical_receipt = stored.get("receipt") if isinstance(stored.get("receipt"), dict) else stored
             requests[item["request_id"]] = {
                 "requestDigest": item["request_digest"],
-                "status": receipt.get("status"),
-                "receipt": receipt,
+                "status": stored.get("status"),
+                "receipt": logical_receipt,
             }
         pending_row = self._connection.execute(
             "SELECT pending_json FROM tbfw_pending WHERE partition_key=?", (key,)
