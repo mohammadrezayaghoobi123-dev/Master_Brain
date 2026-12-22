@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "policy_version": "2026-12-21.2",
+  "policy_version": "2026-12-22.1",
   "manifest_path": "contracts/cross_repository_sources.json",
   "profiles": {
     "public": {
@@ -43,7 +43,7 @@
         {
           "id": "canonical_hub_runtime",
           "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-          "commit": "3845d1bbd6199a723007f6ab572ae9663a91c871"
+          "commit": "983cf3916066183d0747d1f9d5f39f8234cbde68"
         },
         {
           "id": "master_brain_tbfw",
