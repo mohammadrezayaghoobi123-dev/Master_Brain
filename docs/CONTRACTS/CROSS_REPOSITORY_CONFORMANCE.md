@@ -162,3 +162,13 @@ This section supersedes the prior 15-file summary. The canonical Hub runtime can
 - Hub PR #93 CI run `51029671762`: **SUCCESS**. Hub → The-Brain exact-pair run `51029671781`: **SUCCESS**.
 - The previous PR #52 head `777b6b4302c17817ded5b30895f474b4b2a8c4ad` passed Quality Gate, PR Quality, Runtime Build/Contract CI and organization policy. The conformance unit job passed, but the public-source pin job failed on the newly added `tests/brain-client.test.ts` blob pin; this refresh corrects that pin. The private Security Engine preflight also remained **FAIL-CLOSED / NOT VERIFIED** with HTTP 404.
 - This refresh changes only the PR #52 feature-branch manifest, workflow/profile pins, conformance unit assertions and documentation. Main/default, Production, repository secrets and deployments are untouched. PR #52 remains Draft/open/unmerged.
+
+
+## Operator CLI tenant-boundary documentation snapshot — 2026-12-22
+
+This refresh advances the canonical Hub runtime pin to PR #93 exact HEAD `e7c16cc036de5e9034f5bae0280135fe0474b47c` and updates the operator guide blob in the 16-file manifest. The guide now explicitly states that both `dedup-admin resolve` and `dedup-admin reconcile` authenticate the configured Backend identity and verify the persistent SQLite tenant binding before any UNKNOWN mutation or receipt lookup. An unavailable or mismatched identity aborts without changing the quarantine or audit history.
+
+- Hub PR #93 CI run `51031208003`: **SUCCESS**.
+- Hub → The-Brain exact-pair run `51031208267` was still running when this pin was prepared; its terminal result must be checked before promotion.
+- The previous PR #52 head `5d7ae5a4e621eb628b8456e7833da8c4c555bc04` passed Quality Gate, PR Quality, Runtime Build/Contract CI, organization policy, conformance unit tests and all 13 public source pins. Full private conformance remained **BLOCKED / NOT VERIFIED** at the Security Engine repository-access preflight (HTTP 404).
+- This refresh changes only PR #52's feature-branch manifest, workflow/profile pins, conformance unit assertions and documentation. Main/default, Production, repository secrets and deployments remain untouched. PR #52 remains Draft/open/unmerged.
