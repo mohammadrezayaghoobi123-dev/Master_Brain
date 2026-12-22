@@ -56,6 +56,42 @@ function validateEvent(event) {
   requireDigest(event.eventDigest, "event_digest");
 }
 
+
+function validateProtocolEvent(event, partition) {
+  requireObject(event);
+  const fields = [
+    "partition", "version", "payloadDigest", "sequence", "predecessorEventDigest",
+    "requestId", "requestDigest", "tbaKeyId", "tbaSignatureDigest", "tbfwKeyId",
+    "eventDigest", "tbfwSignature"
+  ].sort();
+  if (Object.keys(event).sort().join("|") !== fields.join("|")) {
+    throw new TBFWStoreError("INVALID_EVENT_SHAPE");
+  }
+  if (canonical(event.partition) !== canonical(partition)) {
+    throw new TBFWStoreError("HEAD_PARTITION_MISMATCH");
+  }
+  if (!safeInteger(event.sequence) || event.sequence < 1) {
+    throw new TBFWStoreError("INVALID_NEXT_SEQUENCE");
+  }
+  if (!safeInteger(event.version) || event.version < 1) {
+    throw new TBFWStoreError("INVALID_NEXT_VERSION");
+  }
+  for (const field of ["payloadDigest", "predecessorEventDigest", "requestDigest",
+    "tbaSignatureDigest", "eventDigest"]) requireDigest(event[field], field);
+  for (const field of ["requestId", "tbaKeyId", "tbfwKeyId"]) {
+    if (typeof event[field] !== "string" || !event[field] || event[field].trim() !== event[field]) {
+      throw new TBFWStoreError("INVALID_EVENT_IDENTITY");
+    }
+  }
+  const signature = event.tbfwSignature;
+  if (!signature || typeof signature !== "object" || Array.isArray(signature) ||
+      Object.keys(signature).sort().join("|") !== ["algorithm", "keyId", "signature"].sort().join("|") ||
+      signature.keyId !== event.tbfwKeyId || signature.algorithm !== "Ed25519" ||
+      typeof signature.signature !== "string" || !/^[A-Za-z0-9_-]{86}(?![\\s\\S])/.test(signature.signature)) {
+    throw new TBFWStoreError("INVALID_EVENT_SIGNATURE_METADATA");
+  }
+}
+
 export class SQLiteTBFWStore {
   constructor(database) {
     this.database = database;
@@ -78,6 +114,15 @@ export class SQLiteTBFWStore {
         request_digest TEXT NOT NULL,
         receipt_json TEXT NOT NULL,
         PRIMARY KEY(partition_key, request_id)
+      );
+      CREATE TABLE IF NOT EXISTS tbfw_pending (
+        partition_key TEXT PRIMARY KEY,
+        pending_json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS tbfw_partition_state (
+        partition_key TEXT PRIMARY KEY,
+        frozen INTEGER NOT NULL CHECK(frozen IN (0,1)),
+        freeze_reason TEXT
       );
     `);
   }
@@ -175,7 +220,7 @@ export class SQLiteTBFWStore {
         status: "COMMITTED_UNWITNESSED", requestId, requestDigest, event
       };
       this.db.prepare(
-        "UPDATE tbfw_heads SET head_json=?,state='COMMITTED_UNWITNESSED',checkpoint_proof_digest=NULL WHERE partition_key=?"
+        "UPDATE tbfw_heads SET head_json=?,state='COMMITTED_UNWITNESSED' WHERE partition_key=?"
       ).run(eventJson, key);
       this.db.prepare("INSERT INTO tbfw_requests VALUES (?, ?, ?, ?)").run(
         key, requestId, requestDigest, canonical(receipt)
@@ -209,5 +254,187 @@ export class SQLiteTBFWStore {
       if (this.db.isTransaction) this.db.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  load(partition) {
+    const key = partitionKey(partition);
+    const row = this.db.prepare(
+      "SELECT head_json,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?"
+    ).get(key);
+    if (!row) throw new TBFWStoreError("FLOOR_UNAVAILABLE");
+    requireDigest(row.checkpoint_proof_digest, "checkpoint_proof_digest");
+    const requests = {};
+    for (const item of this.db.prepare(
+      "SELECT request_id,request_digest,receipt_json FROM tbfw_requests WHERE partition_key=?"
+    ).all(key)) {
+      const receipt = JSON.parse(item.receipt_json);
+      requests[item.request_id] = {
+        requestDigest: item.request_digest,
+        status: receipt.status,
+        receipt
+      };
+    }
+    const pendingRow = this.db.prepare(
+      "SELECT pending_json FROM tbfw_pending WHERE partition_key=?"
+    ).get(key);
+    const stateRow = this.db.prepare(
+      "SELECT frozen,freeze_reason FROM tbfw_partition_state WHERE partition_key=?"
+    ).get(key);
+    return {
+      head: JSON.parse(row.head_json),
+      checkpointProofDigest: row.checkpoint_proof_digest,
+      requests,
+      pending: pendingRow ? JSON.parse(pendingRow.pending_json) : null,
+      frozen: stateRow ? stateRow.frozen === 1 : false,
+      freezeReason: stateRow ? stateRow.freeze_reason : null
+    };
+  }
+
+  compareAndSwap(partition, expectedHead, expectedProofDigest, event, requestId, requestDigest) {
+    requireObject(partition); requireObject(expectedHead); requireObject(event);
+    if (typeof requestId !== "string" || !requestId || requestId.trim() !== requestId) {
+      throw new TBFWStoreError("INVALID_REQUEST_ID");
+    }
+    requireDigest(requestDigest, "request_digest");
+    requireDigest(expectedProofDigest, "checkpoint_proof_digest");
+    const key = partitionKey(partition);
+    validateFullHead(partition, expectedHead);
+    validateProtocolEvent(event, partition);
+    if (event.requestId !== requestId || event.requestDigest !== requestDigest) {
+      throw new TBFWStoreError("EVENT_REQUEST_BINDING_MISMATCH");
+    }
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const prior = this.db.prepare(
+        "SELECT request_digest FROM tbfw_requests WHERE partition_key=? AND request_id=?"
+      ).get(key, requestId);
+      if (prior) {
+        if (prior.request_digest !== requestDigest) throw new TBFWStoreError("REQUEST_ID_COLLISION");
+        this.db.exec("COMMIT");
+        return false;
+      }
+      const current = this.db.prepare(
+        "SELECT head_json,state,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?"
+      ).get(key);
+      if (!current || current.state !== "WITNESSED") throw new TBFWStoreError("FLOOR_UNAVAILABLE");
+      if (current.head_json !== canonical(expectedHead) ||
+          current.checkpoint_proof_digest !== expectedProofDigest) {
+        throw new TBFWStoreError("CAS_CONFLICT");
+      }
+      const frozen = this.db.prepare(
+        "SELECT frozen FROM tbfw_partition_state WHERE partition_key=?"
+      ).get(key);
+      if (frozen?.frozen === 1) throw new TBFWStoreError("PARTITION_FROZEN");
+      const currentHead = JSON.parse(current.head_json);
+      if (event.sequence !== currentHead.sequence + 1) {
+        throw new TBFWStoreError("INVALID_NEXT_SEQUENCE");
+      }
+      if (event.version <= currentHead.version) {
+        throw new TBFWStoreError("INVALID_NEXT_VERSION");
+      }
+      if (event.predecessorEventDigest !== currentHead.eventDigest) {
+        throw new TBFWStoreError("INVALID_PREDECESSOR");
+      }
+      const head = {
+        ...partition,
+        version: event.version,
+        payloadDigest: event.payloadDigest,
+        sequence: event.sequence,
+        predecessorEventDigest: event.predecessorEventDigest,
+        eventDigest: event.eventDigest
+      };
+      const receipt = { receiptId: event.eventDigest, event, status: "COMMITTED_UNWITNESSED" };
+      const pending = {
+        event, requestId, requestDigest, expectedHead,
+        expectedCheckpointProofDigest: expectedProofDigest,
+        status: "COMMITTED_UNWITNESSED", receipt
+      };
+      this.db.prepare(
+        "UPDATE tbfw_heads SET head_json=?,state='COMMITTED_UNWITNESSED' WHERE partition_key=?"
+      ).run(canonical(head), key);
+      this.db.prepare("INSERT INTO tbfw_requests VALUES (?, ?, ?, ?)").run(
+        key, requestId, requestDigest, canonical({
+          requestId, requestDigest, status: "COMMITTED_UNWITNESSED", receipt, event
+        })
+      );
+      this.db.prepare("INSERT INTO tbfw_pending VALUES (?, ?)").run(key, canonical(pending));
+      this.db.exec("COMMIT");
+      return true;
+    } catch (error) {
+      if (this.db.isTransaction) this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  markWitnessed(partition, requestId, eventDigest, proof) {
+    if (typeof requestId !== "string" || !requestId) throw new TBFWStoreError("INVALID_REQUEST_ID");
+    requireDigest(eventDigest, "event_digest");
+    requireObject(proof);
+    const proofDigest = proof.proofDigest;
+    requireDigest(proofDigest, "monitor_proof_digest");
+    const key = partitionKey(partition);
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const row = this.db.prepare(
+        "SELECT head_json,state FROM tbfw_heads WHERE partition_key=?"
+      ).get(key);
+      const pendingRow = this.db.prepare(
+        "SELECT pending_json FROM tbfw_pending WHERE partition_key=?"
+      ).get(key);
+      if (!row || row.state !== "COMMITTED_UNWITNESSED" || !pendingRow) {
+        throw new TBFWStoreError("NO_PENDING_EVENT");
+      }
+      const pending = JSON.parse(pendingRow.pending_json);
+      const event = pending.event;
+      if (pending.requestId !== requestId || event.eventDigest !== eventDigest) {
+        throw new TBFWStoreError("PENDING_EVENT_MISMATCH");
+      }
+      if (proof.eventDigest !== eventDigest || proof.sequence !== event.sequence ||
+          canonical(proof.partition) !== canonical(partition)) {
+        throw new TBFWStoreError("MONITOR_PROOF_BINDING_MISMATCH");
+      }
+      const head = JSON.parse(row.head_json);
+      if (head.eventDigest !== eventDigest) throw new TBFWStoreError("PENDING_EVENT_MISMATCH");
+      const requestRow = this.db.prepare(
+        "SELECT request_digest,receipt_json FROM tbfw_requests WHERE partition_key=? AND request_id=?"
+      ).get(key, requestId);
+      if (!requestRow || requestRow.request_digest !== pending.requestDigest) {
+        throw new TBFWStoreError("PENDING_REQUEST_RECORD_MISSING");
+      }
+      const stored = JSON.parse(requestRow.receipt_json);
+      if (!stored.receipt || canonical(stored.receipt.event) !== canonical(event)) {
+        throw new TBFWStoreError("PENDING_RECEIPT_MISMATCH");
+      }
+      const receipt = { ...stored.receipt, status: "WITNESSED", monitorProof: proof };
+      stored.status = "WITNESSED";
+      stored.receipt = receipt;
+      this.db.prepare(
+        "UPDATE tbfw_heads SET state='WITNESSED',checkpoint_proof_digest=? WHERE partition_key=?"
+      ).run(proofDigest, key);
+      this.db.prepare(
+        "UPDATE tbfw_requests SET receipt_json=? WHERE partition_key=? AND request_id=?"
+      ).run(canonical(stored), key, requestId);
+      this.db.prepare("DELETE FROM tbfw_pending WHERE partition_key=?").run(key);
+      this.db.prepare(
+        "INSERT INTO tbfw_partition_state(partition_key,frozen,freeze_reason) VALUES (?,0,NULL) " +
+        "ON CONFLICT(partition_key) DO UPDATE SET frozen=0,freeze_reason=NULL"
+      ).run(key);
+      this.db.exec("COMMIT");
+      return true;
+    } catch (error) {
+      if (this.db.isTransaction) this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  freeze(partition, reason) {
+    const key = partitionKey(partition);
+    if (typeof reason !== "string" || !reason || reason.trim() !== reason) {
+      throw new TBFWStoreError("INVALID_FREEZE_REASON");
+    }
+    this.db.prepare(
+      "INSERT INTO tbfw_partition_state(partition_key,frozen,freeze_reason) VALUES (?,1,?) " +
+      "ON CONFLICT(partition_key) DO UPDATE SET frozen=1,freeze_reason=excluded.freeze_reason"
+    ).run(key, reason);
   }
 }
