@@ -360,7 +360,15 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             self.assertIsNone(witnessed_state["freezeReason"])
             self.assertEqual(proof["proofDigest"], witnessed_state["checkpointProofDigest"])
             self.assertEqual("WITNESSED", witnessed_state["requests"]["protocol-request"]["status"])
-            self.assertEqual(event, witnessed_state["requests"]["protocol-request"]["receipt"]["event"])
+            self.assertEqual(
+            {
+                "receiptId": digest("protocol-event"),
+                "event": event,
+                "status": "WITNESSED",
+                "monitorProof": proof,
+            },
+            witnessed_state["requests"]["protocol-request"]["receipt"],
+        )
         finally:
             reopened.close()
 
