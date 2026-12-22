@@ -257,3 +257,28 @@ Global invariants:
 - **T7 — Provider qualification:** only after owner decisions and independently witnessed restore drills. Provider choice remains outside this contract.
 
 Any failed, skipped, deferred, or unknown vector blocks the claim of full conformance. No provider provisioning, deployment, merge, or Production activation is authorized by this document.
+
+## 10. Execution evidence qualification
+
+A fixture MUST remain `SPECIFIED_NOT_EXECUTED` or `PARTIALLY_EXECUTED` until the same exact 24-vector corpus has been executed by all three independent implementations:
+
+1. A provider-neutral reference oracle implementing the normative TBFW state machine.
+2. The Python adapter.
+3. The JavaScript adapter.
+
+The reference oracle MUST be independently implemented: it MUST NOT import, invoke, or delegate decision logic to either adapter. Adapter tests against SQLite primitives are not a substitute for the reference oracle. A cryptographic single-envelope check is not a substitute for 24-vector state-machine execution.
+
+A fixture may claim `EXECUTED` only when its `executionEvidence` binds:
+- `adapterCommit`: exact source commit for the adapter implementations;
+- `pythonResultDigest` and `javascriptResultDigest`: SHA-256 digests of the canonical per-vector result ledgers;
+- `differentialResultDigest`: SHA-256 digest of the canonical Python/JavaScript comparison ledger;
+- `executedVectorCount=24`;
+- `referenceOracleCommit`: exact source commit of the independent reference oracle;
+- `referenceOracleResultDigest`: SHA-256 digest of the canonical reference-oracle result ledger;
+- `oracleExecutedVectorCount=24`.
+
+Each result ledger MUST contain exactly one entry for every fixture vector, ordered by vector ID, and bind the input request digest, outcome classification, logical mutation count, before/after state digest, write-freeze state, and authorization decision. Canonical serialization MUST use the protocol's defined canonical JSON profile. Missing, duplicate, skipped, unknown, or errored vectors MUST prevent `EXECUTED`.
+
+The reference-oracle result and both adapter result ledgers MUST agree with the fixture's expected outcomes and state transitions. The differential ledger MUST show zero mismatches. A digest is only an integrity reference to an artifact; it does not by itself establish independence, correctness, or successful execution. Reviewers MUST inspect the referenced commit and result artifacts before qualifying this evidence.
+
+Provider-level monitor quorum, restore/anti-rollback drills, key custody, and operational independence remain separate proof obligations. Passing the deterministic reference-oracle and adapter suite does not satisfy those operational gates.

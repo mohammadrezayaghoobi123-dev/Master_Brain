@@ -2045,7 +2045,7 @@
         "requestDigest": "SYMBOLIC_REQUEST_DIGEST_ISO-007",
         "tbaSignature": "SYMBOLIC_VALID_SIGNATURE",
         "expectedHeadProof": "SYMBOLIC_VALID_HEAD_PROOF",
-        "expectedCheckpointProofDigest": "aef4e9dadafbdc1a042d11ffecefe86e21c23476701efedb22ddcfdff350897d",
+        "expectedCheckpointProofDigest": "f8ac7f4532498b9ec1cc82a5af84adb4b245c1ab21dd89036decf5eb5e067a84",
         "independentCheckpoint": "SYMBOLIC_CURRENT_CHECKPOINT",
         "operation": "ADVANCE_OR_VERIFY",
         "expectedHead": {
@@ -2054,11 +2054,11 @@
           "registryId": "registry-alpha",
           "trustDomain": "production-trust",
           "policyId": "policy-v1",
-          "version": 9,
-          "payloadDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-          "sequence": 14,
-          "predecessorEventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-          "eventDigest": "9999999999999999999999999999999999999999999999999999999999999999"
+          "version": 7,
+          "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sequence": 12,
+          "predecessorEventDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         },
         "priorRequest": {
           "requestId": "iso-007-request",
@@ -2082,6 +2082,21 @@
           }
         },
         "expectedCheckpointProof": {
+          "schemaVersion": 1,
+          "monitorPolicyVersion": "monitor-policy-v1",
+          "source": "INDEPENDENT_MONITOR_QUORUM",
+          "partition": {
+            "authorityId": "tba-main-v1",
+            "protocol": "MBREG1",
+            "registryId": "registry-alpha",
+            "trustDomain": "production-trust",
+            "policyId": "policy-v1"
+          },
+          "sequence": 12,
+          "eventDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "proofDigest": "f8ac7f4532498b9ec1cc82a5af84adb4b245c1ab21dd89036decf5eb5e067a84"
+        },
+        "observedCurrentCheckpointProof": {
           "schemaVersion": 1,
           "monitorPolicyVersion": "monitor-policy-v1",
           "source": "INDEPENDENT_MONITOR_QUORUM",

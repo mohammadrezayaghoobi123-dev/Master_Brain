@@ -1,0 +1,443 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "MBREG1-TBFW-REFERENCE-MODEL-EVIDENCE-V1",
+  "sourceFixture": "docs/security/mbreg1/tbfw-conformance-v1.json",
+  "classification": "ABSTRACT_REFERENCE_MODEL_ONLY_NOT_CRYPTO_OR_ADAPTER_EVIDENCE",
+  "vectorCount": 24,
+  "expectedResultDigest": null,
+  "vectors": [
+    {
+      "id": "ISO-001",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-002",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": false,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-003",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": false,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-004",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-005",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-006",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      },
+      "competingRequestId": "iso-006-competing-request"
+    },
+    {
+      "id": "ISO-007",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": false,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-008",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": true,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-009",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": true,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-010",
+      "evidence": {
+        "independence_ok": false,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-011",
+      "evidence": {
+        "independence_ok": false,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-012",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": true,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-013",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": false,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-014",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": false,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-015",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": true,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-016",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-017",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": true,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-018",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-019",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": true,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-020",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": false,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-021",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": false,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-022",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": true
+      }
+    },
+    {
+      "id": "ISO-023",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    },
+    {
+      "id": "ISO-024",
+      "evidence": {
+        "independence_ok": true,
+        "authority_pinned": true,
+        "signature_valid": true,
+        "scope_policy_match": true,
+        "floor_available": true,
+        "freshness_proven": true,
+        "divergence": false,
+        "rollback_detected": false,
+        "revoked_key": false,
+        "monitor_available": true,
+        "monitor_proof_valid": true,
+        "monitor_proof_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "head_witnessed": false
+      }
+    }
+  ]
+}
