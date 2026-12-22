@@ -28,7 +28,27 @@ Only results tied to the exact SHA shown are listed as evidence. UNKNOWN and SKI
 - Security Engine PR #30 parity is not evidence for the current Chat-gpt PR #701 head.
 - A skipped staging smoke, skipped benchmark, or skipped private checkout is not a successful check.
 - Master_Brain PR #52 conformance verifier did not run at the final candidate because credential preflight failed.
-\n\n## 2026-12-19 rolling exact-head revalidation\n\nHistorical rows above remain evidence only for their recorded SHAs. They are not current-head evidence.\n\n| Repository / PR | Exact candidate SHA | Workflow / run ID | Result | Evidence / limitation |\n|---|---|---|---|---|\n| The-Brain PR #6 | `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc` | The-Brain CI `50407643100` | PASS | Node 22 and Node 24 build, tests, and dependency audit passed. Candidate remains Draft/unmerged. |\n| Hub PR #83 | `d8408cb250e9f1476484b511534317df989e8ec9` | Master Brain MCP Hub CI `50413525309` | PASS | Node 22.14.0, Node 24, Node 26, SQLite smoke, unit tests, type checks, builds, and npm audit passed. |\n| Hub PR #83 | same | Hub↔Backend integration `50413525322` | PASS | Real Hub client integration passed against verified immutable Backend PR #6 SHA; includes response-loss/restart and operation-ID conflict assertions. One real integration test passed, not skipped. |\n| Chat-gpt PR #706 | previous head `e65ecf5560aa79889631bde30cc711e2bcab49c1` | Connector CI `50414828179` | PASS | Test and dependency-audit job passed; staging smoke SKIPPED. |\n| Chat-gpt PR #706 | same | Gitleaks Allowlist Integrity `50414828152` | PASS | 49 allowlists and 32 exact historical exceptions validated. |\n| Chat-gpt PR #706 | same | Full History Secret Scan `50414828112` | IN PROGRESS at last check | No clean full-history result established. |\n| Chat-gpt PR #706 | latest head `efec25f4e024fb963d9cefd9fe95d34c42a8f25b` | Gitleaks Allowlist Integrity `50415178968` | PASS | Allowlist integrity passes on the latest head. |\n| Chat-gpt PR #706 | same | Cloud Engineering Connector CI `50415179131` | IN PROGRESS | Test step running; includes new cross-tenant reservation-proof replay regression. |\n| Chat-gpt PR #706 | same | Full History Secret Scan `50415179087` | IN PROGRESS | Merge-resolution and fetched-ref scan still running. |\n| Chat-gpt PR #706 | same | post-deploy-staging-smoke | SKIPPED | No staging deployment or smoke was performed. |\n\nNo row above authorizes merge, deployment, migration, or Production mutation. A later commit invalidates earlier exact-head checks.\n
+
+
+## 2026-12-19 rolling exact-head revalidation
+
+Historical rows above remain evidence only for their recorded SHAs. They are not current-head evidence.
+
+| Repository / PR | Exact candidate SHA | Workflow / run ID | Result | Evidence / limitation |
+|---|---|---|---|---|
+| The-Brain PR #6 | `2b61bf9175fad2bb43a9e2be680affc3e33bd2bc` | The-Brain CI `50407643100` | PASS | Node 22 and Node 24 build, tests, and dependency audit passed. Candidate remains Draft/unmerged. |
+| Hub PR #83 | `d8408cb250e9f1476484b511534317df989e8ec9` | Master Brain MCP Hub CI `50413525309` | PASS | Node 22.14.0, Node 24, Node 26, SQLite smoke, unit tests, type checks, builds, and npm audit passed. |
+| Hub PR #83 | same | Hub↔Backend integration `50413525322` | PASS | Real Hub client integration passed against verified immutable Backend PR #6 SHA; includes response-loss/restart and operation-ID conflict assertions. One real integration test passed, not skipped. |
+| Chat-gpt PR #706 | previous head `e65ecf5560aa79889631bde30cc711e2bcab49c1` | Connector CI `50414828179` | PASS | Test and dependency-audit job passed; staging smoke SKIPPED. |
+| Chat-gpt PR #706 | same | Gitleaks Allowlist Integrity `50414828152` | PASS | 49 allowlists and 32 exact historical exceptions validated. |
+| Chat-gpt PR #706 | same | Full History Secret Scan `50414828112` | IN PROGRESS at last check | No clean full-history result established. |
+| Chat-gpt PR #706 | latest head `efec25f4e024fb963d9cefd9fe95d34c42a8f25b` | Gitleaks Allowlist Integrity `50415178968` | PASS | Allowlist integrity passes on the latest head. |
+| Chat-gpt PR #706 | same | Cloud Engineering Connector CI `50415179131` | IN PROGRESS | Test step running; includes new cross-tenant reservation-proof replay regression. |
+| Chat-gpt PR #706 | same | Full History Secret Scan `50415179087` | IN PROGRESS | Merge-resolution and fetched-ref scan still running. |
+| Chat-gpt PR #706 | same | post-deploy-staging-smoke | SKIPPED | No staging deployment or smoke was performed. |
+
+No row above authorizes merge, deployment, migration, or Production mutation. A later commit invalidates earlier exact-head checks.
+
 
 ## 2026-12-19 AutoMemory caller-operation-ID propagation
 
@@ -87,3 +107,20 @@ Local verification on the same candidate: Node suite 343/343; topology gate test
 - **Security boundary:** The private-read failure must not be bypassed by weakening the conformance job or replacing private evidence with a public duplicate. A read-only credential restricted to Contents:Read on `master-brain-security-engine` is required as the Actions secret `CROSS_REPO_READ_TOKEN`. No secret value was read or changed.
 
 No Main/Production merge, migration, secret change, Worker deployment, or live external call was performed. These exact-head results do not authorize release.
+
+
+## 2026-12-22 rolling exact-head revalidation
+
+Only the exact SHA listed in each row is covered. Draft/open status and operational limitations remain separate from CI results.
+
+| Repository / PR | Exact candidate SHA | Workflow / run ID | Result | Evidence / limitation |
+|---|---|---|---|---|
+| Master_Brain PR #52 | `fa56d9b42c95e121ad1cef5597b21f358b7f308c` | Cross-Repository Conformance Gate `51032938929` | FAIL / BLOCKED | Unit job PASS; public-source-pin job PASS; private Security Engine read preflight fails with HTTP 404. Full private conformance verifier and private checkouts did not run. |
+| Master_Brain PR #52 | same | Runtime Build and Contract CI `51032938861`; Quality Gate `51032939005`; PR Quality Checks `51032939768`; org-policy-enforce `51032939040` | PASS | Independent checks passed; they do not override the private conformance failure. |
+| MCP Hub PR #93 | `e7c16cc036de5e9034f5bae0280135fe0474b47c` | Hub CI `51031208003`; Hub → The-Brain exact-pair `51031208267` | PASS | Exact-head CI and pair integration passed; no production deployment evidence. |
+| Chat-gpt PR #749 | `48e8491a65acea217d2980411bfc312265c69a58` | Gitleaks Allowlist Integrity `50402308119`; Full History Secret Scan `50402308264` | PASS | Exact-head security checks passed. |
+| Chat-gpt PR #755 | `576e752ebb132384cdc75c1c7ecfabd707821c07` | Cloud Agent CI `50539461517`; Full History Secret Scan `50539461472` | PASS | Runtime and secret-scan checks passed; PR is stacked on PR #749 and remains unmerged. |
+| Security Engine PR #38 | `fac3bf72401e91982f4b11b40f72f498830dfcfd` | Python Unit Tests `50543407902`; Pin Validator Unit Tests `50543407954` | PASS | Python 3.11/3.13 and pin-validator jobs passed; no live consumer deployment. |
+| Chat-gpt PR #706 | `7056dd9e89dfe9ecaede3a01445f0951bd360676` | Cloud Engineering Connector CI `50506482158`; Gitleaks Allowlist Integrity `50506482147`; Full History Secret Scan `50506482192` | PASS | All three exact-head workflows passed; this supersedes older PR #706 SHA rows for current-head status. |
+
+No CI result above establishes live deployment, production configuration, key custody, anti-rollback, or end-to-end Task → Artifact → Ledger → Scheduler → Executor → Dashboard behavior. UNKNOWN and SKIPPED remain non-PASS.
