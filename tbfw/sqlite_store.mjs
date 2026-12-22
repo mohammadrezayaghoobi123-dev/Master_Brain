@@ -267,11 +267,12 @@ export class SQLiteTBFWStore {
     for (const item of this.db.prepare(
       "SELECT request_id,request_digest,receipt_json FROM tbfw_requests WHERE partition_key=?"
     ).all(key)) {
-      const receipt = JSON.parse(item.receipt_json);
+      const stored = JSON.parse(item.receipt_json);
+      const logicalReceipt = stored.receipt && typeof stored.receipt === "object" ? stored.receipt : stored;
       requests[item.request_id] = {
         requestDigest: item.request_digest,
-        status: receipt.status,
-        receipt
+        status: stored.status,
+        receipt: logicalReceipt
       };
     }
     const pendingRow = this.db.prepare(
