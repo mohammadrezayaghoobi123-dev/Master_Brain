@@ -183,6 +183,69 @@ test("invalid predecessor and non-exact partition are rejected", t => {
     e => e.code === "INVALID_PARTITION");
 });
 
+
+test("Security Engine protocol preserves full pending proof, event, and durable freeze across restart", t => {
+  const { store, path } = fixture(t);
+  const requestDigest = digest("protocol-request");
+  const ev = {
+    partition: { ...PARTITION },
+    version: 2,
+    payloadDigest: digest("protocol-payload"),
+    sequence: 1,
+    predecessorEventDigest: GENESIS.eventDigest,
+    requestId: "protocol-request",
+    requestDigest,
+    tbaKeyId: "tba-test-key",
+    tbaSignatureDigest: digest("tba-signature"),
+    tbfwKeyId: "tbfw-test-key",
+    eventDigest: digest("protocol-event"),
+    tbfwSignature: {
+      keyId: "tbfw-test-key",
+      algorithm: "Ed25519",
+      signature: "A".repeat(86)
+    }
+  };
+  assert.equal(store.compareAndSwap(
+    PARTITION, GENESIS, PROOF, ev, "protocol-request", requestDigest
+  ), true);
+  const pending = store.load(PARTITION);
+  assert.equal(pending.checkpointProofDigest, PROOF);
+  assert.deepEqual(pending.pending.event, ev);
+  assert.deepEqual(pending.pending.expectedHead, GENESIS);
+  assert.equal(pending.pending.expectedCheckpointProofDigest, PROOF);
+  assert.equal(pending.pending.status, "COMMITTED_UNWITNESSED");
+
+  store.freeze(PARTITION, "monitor quorum unavailable");
+  store.close();
+  const reopened = new SQLiteTBFWStore(path);
+  try {
+    const frozen = reopened.load(PARTITION);
+    assert.equal(frozen.frozen, true);
+    assert.equal(frozen.freezeReason, "monitor quorum unavailable");
+    assert.equal(frozen.checkpointProofDigest, PROOF);
+    assert.deepEqual(frozen.pending.event, ev);
+    const proof = {
+      eventDigest: ev.eventDigest,
+      sequence: ev.sequence,
+      partition: { ...PARTITION },
+      proofDigest: digest("protocol-monitor-proof")
+    };
+    assert.equal(reopened.markWitnessed(
+      PARTITION, "protocol-request", ev.eventDigest, proof
+    ), true);
+    const witnessed = reopened.load(PARTITION);
+    assert.equal(witnessed.pending, null);
+    assert.equal(witnessed.frozen, false);
+    assert.equal(witnessed.freezeReason, null);
+    assert.equal(witnessed.checkpointProofDigest, proof.proofDigest);
+    assert.equal(witnessed.requests["protocol-request"].status, "WITNESSED");
+    assert.deepEqual(witnessed.requests["protocol-request"].receipt.event, ev);
+  } finally {
+    reopened.close();
+  }
+});
+
+
 test("concurrent writers contend on one SQLite write lock across worker threads", async t => {
   const { store, path } = fixture(t);
   const gate = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
