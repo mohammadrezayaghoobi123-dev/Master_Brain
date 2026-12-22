@@ -213,7 +213,8 @@ def advance(state: dict, request: dict, evidence: dict) -> dict:
         next_state["write_frozen"] = True
         return _result(next_state, "COMMITTED_UNWITNESSED", 1,
                        after_commit_status="COMMITTED_UNWITNESSED",
-                       partition_write_frozen=True, verified_current_head=False)
+                       partition_write_frozen=True, verified_current_head=False,
+                       fail_closed=True)
 
     proof_digest = evidence.get("monitor_proof_digest")
     if not evidence.get("monitor_proof_valid", False) or not (
