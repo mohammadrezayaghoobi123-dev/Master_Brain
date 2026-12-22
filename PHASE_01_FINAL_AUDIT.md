@@ -358,7 +358,15 @@ Read-only triage of all four exact coordinates established:
 
 Four allowlists were added in Chat-gpt PR #706 current head `e65ecf5560aa79889631bde30cc711e2bcab49c1`, each constrained to exactly one commit, file path, full-line expression, and `generic-api-key` rule. The validator's expected inventory is now 49 total allowlists / 32 exact historical line exceptions. No global rule disablement, path-wide exception, or commit-range suppression was added.
 
-Exact-head Gitleaks Allowlist Integrity run `50414828152`: SUCCESS, including policy validation. Exact-head Cloud Engineering Connector CI run `50414828179` and Full History Secret Scan run `50414828112` were still running at the last check. Therefore the exact historical exceptions are policy-validated, but a clean full-history scan is not yet established.\n\n## 2026-12-19 rolling integration update\n\n- The canonical Backend service is `Activi-AI/The-Brain`, not the historical `Master_Brain` contract/runtime repository. Personal fork PR #6 (`2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`) contains the transactional tombstone replay guard and exact-head CI passed on Node 22/24.\n- Hub PR #83 (`d8408cb250e9f1476484b511534317df989e8ec9`) includes PR #82 ancestry (13 commits ahead / 0 behind) and adds optional caller-stable `operationId`. Exact-head Hub CI `50413525309` and real Hub↔Backend integration `50413525322` passed against the immutable Backend PR #6 pin. AutoMemory's two direct save paths are not yet migrated to caller IDs; do not claim every caller uses the new contract.\n- Chat-gpt PR #706 now consumes historical Directory reservation proof in the TenantRegistry resolver. The new cross-tenant replay test is on head `efec25f4e024fb963d9cefd9fe95d34c42a8f25b`; Gitleaks allowlist integrity passed (`50415178968`), while Connector CI (`50415179131`) and Full History Secret Scan (`50415179087`) remain in progress. Staging smoke is skipped.\n- All candidates remain Draft/unmerged. No Main/Production change, deployment, migration, secret mutation, or live-data operation was performed.\n
+Exact-head Gitleaks Allowlist Integrity run `50414828152`: SUCCESS, including policy validation. Exact-head Cloud Engineering Connector CI run `50414828179` and Full History Secret Scan run `50414828112` were still running at the last check. Therefore the exact historical exceptions are policy-validated, but a clean full-history scan is not yet established.
+
+## 2026-12-19 rolling integration update
+
+- The canonical Backend service is `Activi-AI/The-Brain`, not the historical `Master_Brain` contract/runtime repository. Personal fork PR #6 (`2b61bf9175fad2bb43a9e2be680affc3e33bd2bc`) contains the transactional tombstone replay guard and exact-head CI passed on Node 22/24.
+- Hub PR #83 (`d8408cb250e9f1476484b511534317df989e8ec9`) includes PR #82 ancestry (13 commits ahead / 0 behind) and adds optional caller-stable `operationId`. Exact-head Hub CI `50413525309` and real Hub↔Backend integration `50413525322` passed against the immutable Backend PR #6 pin. AutoMemory's two direct save paths are not yet migrated to caller IDs; do not claim every caller uses the new contract.
+- Chat-gpt PR #706 now consumes historical Directory reservation proof in the TenantRegistry resolver. The new cross-tenant replay test is on head `efec25f4e024fb963d9cefd9fe95d34c42a8f25b`; Gitleaks allowlist integrity passed (`50415178968`), while Connector CI (`50415179131`) and Full History Secret Scan (`50415179087`) remain in progress. Staging smoke is skipped.
+- All candidates remain Draft/unmerged. No Main/Production change, deployment, migration, secret mutation, or live-data operation was performed.
+
 
 ## 2026-12-19 AutoMemory producer idempotency follow-up
 
@@ -399,3 +407,16 @@ Exact-head Gitleaks Allowlist Integrity run `50414828152`: SUCCESS, including po
 - Exact-head real Hub↔Backend integration run `50520022898`: PASS against Backend code pin `d4c20be7fa9410ff08071f09d9e2856301e4bead`.
 - Exact-head full Hub CI run `50520022949`: PENDING, no job records returned. The full unit/type/build/audit result remains UNKNOWN.
 - PR #87 remains Draft/open/unmerged. The protected Hub API contract approval phrase has not been supplied; no protected contract file was modified.
+
+
+## 2026-12-22 hostile revalidation — integration candidate status
+
+- Master_Brain PR #52 remains Draft/open at `fa56d9b42c95e121ad1cef5597b21f358b7f308c`. Unit tests and all public source pins pass. The private Security Engine preflight still fails at repository read with HTTP 404 using `CROSS_REPO_READ_TOKEN`; the exact private commit and fixture had previously been independently verified through connected GitHub access. This isolates the blocker to Actions credential effectiveness/authorization, not evidence that the pinned fixture is absent. Do not bypass this gate or claim full conformance.
+- MCP Hub PR #93 remains Draft/open at `e7c16cc036de5e9034f5bae0280135fe0474b47c`; Hub CI `51031208003` and exact-pair integration `51031208267` pass.
+- Chat-gpt PR #749 remains the base dependency for PR #755. Its exact-head Gitleaks and full-history checks pass. PR #755 exact-head Cloud Agent CI and Full History Secret Scan also pass; it must not be accepted independently of its base chain.
+- Security Engine PR #38 exact-head Python and pin-validator CI pass. Its consumer contract remains candidate-level; no live Worker URL, auth secret provisioning, durable namespace, or external replay call has been verified.
+- Chat-gpt PR #706 advanced to `7056dd9e89dfe9ecaede3a01445f0951bd360676` on base `1ef7988f0866fea30a052002975aaa01251db4dc`; Connector CI, Gitleaks Allowlist Integrity, and Full History Secret Scan all pass on that exact head. Earlier exact-head evidence must not be substituted for this head.
+
+### Disposition
+
+Candidate-level source and CI integrity has improved, but end-to-end system integration remains **NOT PROVEN**. The private cross-repository gate is BLOCKED; Replay Registry live operation, anti-replay/anti-rollback, production topology, durable Task-linked Artifact persistence, and full Task → Artifact → Ledger → Scheduler → Executor → Dashboard acceptance remain UNKNOWN unless separately evidenced. No Main/default branch, Production, secret, deployment, or merge was changed by this audit.
