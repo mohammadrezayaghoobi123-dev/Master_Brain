@@ -5,6 +5,7 @@ on:
   # authoritative check run per head SHA (no duplicate push + PR checks).
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
