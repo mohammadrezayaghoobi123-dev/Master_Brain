@@ -300,5 +300,66 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
         self.assertEqual(1, results.count("FLOOR_UNAVAILABLE") + results.count("CAS_CONFLICT"))
 
 
+
+    def test_security_engine_protocol_round_trip_preserves_pending_proof_full_event_and_freeze(self):
+        event = {
+            "partition": dict(PARTITION),
+            "version": 2,
+            "payloadDigest": digest("protocol-payload"),
+            "sequence": 1,
+            "predecessorEventDigest": GENESIS["eventDigest"],
+            "requestId": "protocol-request",
+            "requestDigest": digest("protocol-request"),
+            "tbaKeyId": "tba-test-key",
+            "tbaSignatureDigest": digest("tba-signature"),
+            "tbfwKeyId": "tbfw-test-key",
+            "eventDigest": digest("protocol-event"),
+            "tbfwSignature": {
+                "keyId": "tbfw-test-key",
+                "algorithm": "Ed25519",
+                "signature": "A" * 86,
+            },
+        }
+        self.assertTrue(self.store.compare_and_swap(
+            PARTITION, GENESIS, PROOF, event, "protocol-request", digest("protocol-request")
+        ))
+        pending_state = self.store.load(PARTITION)
+        self.assertEqual(PROOF, pending_state["checkpointProofDigest"])
+        self.assertEqual(event, pending_state["pending"]["event"])
+        self.assertEqual(GENESIS, pending_state["pending"]["expectedHead"])
+        self.assertEqual(PROOF, pending_state["pending"]["expectedCheckpointProofDigest"])
+        self.assertEqual("COMMITTED_UNWITNESSED", pending_state["pending"]["status"])
+
+        self.store.freeze(PARTITION, "monitor quorum unavailable")
+        self.store.close()
+        reopened = SQLiteTBFWStore(self.path)
+        try:
+            frozen_state = reopened.load(PARTITION)
+            self.assertTrue(frozen_state["frozen"])
+            self.assertEqual("monitor quorum unavailable", frozen_state["freezeReason"])
+            self.assertEqual(PROOF, frozen_state["checkpointProofDigest"])
+            self.assertEqual(event, frozen_state["pending"]["event"])
+
+            proof = {
+                "eventDigest": event["eventDigest"],
+                "sequence": event["sequence"],
+                "partition": dict(PARTITION),
+                "proofDigest": digest("protocol-monitor-proof"),
+            }
+            self.assertTrue(reopened.mark_witnessed(
+                PARTITION, "protocol-request", event["eventDigest"], proof
+            ))
+            witnessed_state = reopened.load(PARTITION)
+            self.assertIsNone(witnessed_state["pending"])
+            self.assertFalse(witnessed_state["frozen"])
+            self.assertIsNone(witnessed_state["freezeReason"])
+            self.assertEqual(proof["proofDigest"], witnessed_state["checkpointProofDigest"])
+            self.assertEqual("WITNESSED", witnessed_state["requests"]["protocol-request"]["status"])
+            self.assertEqual(event, witnessed_state["requests"]["protocol-request"]["receipt"]["event"])
+        finally:
+            reopened.close()
+
+
+
 if __name__ == "__main__":
     unittest.main()
