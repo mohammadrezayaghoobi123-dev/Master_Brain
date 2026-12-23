@@ -120,7 +120,12 @@ node scripts/verify-tbfw-engine-context.js
 ```
 
 The script reads only the two TBFW pin values from `.env`, verifies `git rev-parse HEAD`, requires a clean checkout, and checks that the required runtime source files are present. The Compose image tag and OCI revision label carry the same expected SHA.
-4. Create a random service-token file outside both repositories. It must contain at least 32 visible ASCII bytes and no whitespace or trailing newline. Do not print it or commit it.
+4. Create a random service-token file outside both repositories. It must contain at least 32 visible ASCII bytes and no whitespace or trailing newline. Do not print it or commit it. For example:
+
+```sh
+python -c "import pathlib,secrets; pathlib.Path('/absolute/path/tbfw-service-token').write_bytes(secrets.token_urlsafe(48).encode('ascii'))"
+```
+
 5. Set `TBFW_SERVICE_SECRET_FILE` to the absolute path of that file.
 6. From this directory, start the opt-in overlay:
 
