@@ -1,5 +1,8 @@
 services:
   brain-api:
+    networks:
+      - default
+      - tbfw_internal
     environment:
       TBFW_SERVICE_URL: http://tbfw-service:8787
       TBFW_SERVICE_SECRET_PATH: /run/secrets/tbfw_service_token
@@ -11,6 +14,8 @@ services:
       - tbfw_service_token
 
   tbfw-service:
+    networks:
+      - tbfw_internal
     image: mbreg1-tbfw-sidecar:${TBFW_ENGINE_EXPECTED_SHA:?TBFW_ENGINE_EXPECTED_SHA must be a reviewed commit SHA}
     labels:
       org.opencontainers.image.revision: ${TBFW_ENGINE_EXPECTED_SHA:?TBFW_ENGINE_EXPECTED_SHA must be a reviewed commit SHA}
@@ -34,6 +39,10 @@ services:
 
 volumes:
   tbfw_data: {}
+
+networks:
+  tbfw_internal:
+    internal: true
 
 secrets:
   tbfw_service_token:
