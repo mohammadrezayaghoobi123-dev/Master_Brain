@@ -352,3 +352,60 @@ Object storage and the Ledger cannot participate in one shared ACID transaction.
 **NO-GO** for production, contract/schema mutation, deployment, or declaring integration complete until all tests in 14.7 pass on an exact commit and the recovery/retention evidence is attached.
 
 **Current decision result:** R2 = PREFERRED CANDIDATE / NOT ENABLED / NOT PROVISIONED. Artifact runtime = NOT IMPLEMENTED / NOT VERIFIED. No resource, secret, billing setting, API/data contract, schema, Worker, Main, or Production change was made by this ADR.
+
+
+## 15. Runtime activation and identity bridge — exact source audit (2026-12-24)
+
+This section refines Section 13's Worker/identity diagnosis. The earlier statement that the inspected Worker path did not call Task create/claim or Ledger reconciliation remains true; however, the broader system has more scaffolding than that statement alone captured.
+
+### 15.1 Entrypoint and Durable Object wiring
+
+Exact source pins fetched from `mohammadrezayaghoobi123-dev/Chat-gpt` default branch:
+
+| File | Blob SHA | Verified fact |
+|---|---|---|
+| `cloud-engineering-connector/wrangler.toml` | `29017471a2589d8dfae43318df1dc39418c57d9a` | `main = "index.js"`; both default and Staging config declare `ORCHESTRATOR_LEDGER` and `TENANT_DIRECTORY` Durable Object bindings and SQLite exports. |
+| `cloud-engineering-connector/index.js` | `4685b218fad92f8fe5b913c7e710a1067458d3b5` | Exports `OrchestratorLedger` and `TenantDirectory` classes, then exports the default Worker imported from `worker.js`. |
+| `cloud-engineering-connector/worker.js` | `8911b4fc7df279ecbea7689506e0f814b2414dff` | The default MCP Worker handles read-only project tools and `create_change_pr`; it does not reference `env.ORCHESTRATOR_LEDGER`, `createTask`, `claimTask`, or Task reconciliation. |
+| `cloud-engineering-connector/orchestrator-ledger.js` | `35662c3f39440e5bf3bcde0e7066100b5babc25d` | The Durable Object implements `createTask`, `claimTask`, `transitionTask`, and Outbox operations. Each write path validates scoped, signed worker assertions. |
+| `cloud-engineering-connector/orchestrator-admission.js` | `7fb085205b1d6ed39208e855b94e800ab7d74670` | Defines canonical Task normalization/digest and Ed25519 Task Admission grant creation/verification, bound to tenant, project, task digest, membership version, policy decision, and policy scope epoch. |
+| `cloud-engineering-connector/orchestrator-worker-identity.js` | `fc3adc086a0ae596a1df0c2c651ffe6a604b6743` | Defines short-lived HMAC worker assertion verification and minting helpers for agent and scheduled principals. |
+| `cloud-engineering-connector/identity/tenant-context.js` | `e37f6db402505f028f367f15294b72d4ccc876f9` | Authenticates a principal through a trusted server-side authenticator, resolves active Tenant membership from the authoritative membership store, and validates project policy decisions. |
+| `cloud-engineering-connector/identity/tenant-directory.js` | `2551e635a9189702dd5dfadabef62e783ee15571` | Implements TenantDirectory membership/policy state and append-only directory audit events. |
+
+### 15.2 Corrected identity finding
+
+The project does **not** lack all identity machinery. It has a real TenantDirectory and a verified tenant-context/policy module. The present MCP Worker, however, authenticates the incoming bearer as the single shared service principal `service:shared-mcp-bearer`. Its existing `create_change_pr` path resolves active membership and authorizes the specific action `project.create_pr`. This is not equivalent to a distinct authenticated agent identity or authorization for Task operations.
+
+The Ledger's independent write boundary is stronger and different:
+- `createTask` requires a signed assertion for subject `orchestrator-scheduler`, role `system`, operation `createTask`.
+- `claimTask` requires a signed assertion for the named worker, role `agent`, operation `claimTask`, and exact tenant/project/task scope.
+- `transitionTask` requires a signed assertion for the same worker, role `agent`, operation `transitionTask`, plus a valid lease generation and matching assignment.
+- The Ledger consumes assertion JTIs to prevent replay and enforces a short assertion lifetime.
+
+The helper modules contain the cryptographic grant/assertion logic, but the inspected default Worker does not import or call `createTaskAdmissionGrant`, `verifyTaskAdmissionGrant`, `createAgentWorkerAssertion`, or `createScheduledWorkerAssertion`; the Ledger imports the worker-assertion verifier, not the Task Admission grant verifier. No end-to-end route was found connecting the MCP principal + TenantDirectory decision to these scoped Ledger assertions. A declared Durable Object binding/export is not proof that the Worker invokes it.
+
+### 15.3 Revised root-cause statement
+
+The runtime gap is now stated precisely:
+
+1. **Binding/export exists in source configuration:** `ORCHESTRATOR_LEDGER` and `TENANT_DIRECTORY` are declared in Wrangler config and the Durable Object classes are exported.
+2. **Ledger business operations exist:** Task creation, claim, transition, lease, and Outbox logic are implemented behind signed assertions.
+3. **Admission and assertion primitives exist:** Task Admission grants and worker assertions have standalone cryptographic implementations.
+4. **Missing integration seam:** the deployed Worker entry path has not been shown to invoke the Ledger, verify/use a Task Admission grant, derive a Task-specific authorization decision, mint the exact scoped worker assertion, or reconcile the Task/Artifact Outbox. The current MCP shared-bearer identity is not itself a Ledger agent capability.
+
+Therefore the correct status is **COMPONENTS PRESENT / END-TO-END TASK RUNTIME WIRING NOT PROVEN** — not “Ledger absent” and not “identity system absent.”
+
+### 15.4 Next implementation boundary (design only)
+
+Before coding a runtime adapter, define a dedicated server-side command path with these invariants:
+
+- authenticate the caller using the configured trusted authenticator; do not infer a human/agent identity from the shared MCP bearer;
+- resolve active membership and authorize the exact Task action (`task.create`, `task.claim`, `task.transition`, `artifact.write`, `artifact.read`) against TenantDirectory, binding policy decision, membership version, resource digest, and policy scope epoch;
+- for admission, create and verify the existing Ed25519 Task Admission grant only through the trusted TenantDirectory authority; the Ledger must verify the grant before create, not merely receive untrusted claims;
+- mint short-lived worker assertions only after the relevant authorization/lease decision; bind subject, operation, tenant, project, and task; keep signing keys inside the trusted Worker secret boundary;
+- call the Durable Object through the declared `ORCHESTRATOR_LEDGER` binding and pass no client-supplied actor role, assertion, lease generation, or tenant scope as trusted facts;
+- use the existing Outbox for durable asynchronous work and a separate idempotent reconciler for recovery;
+- never let the Artifact provider write path change Task state directly.
+
+No Worker route, identity claim, grant, key, secret, Durable Object schema, API/data contract, deployed binding, or production resource was changed by this audit.
