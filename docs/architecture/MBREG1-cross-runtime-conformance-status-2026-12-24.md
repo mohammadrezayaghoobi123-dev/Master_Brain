@@ -127,3 +127,45 @@ Therefore, the five findings can be correctly classified as source-level false p
 - Do not report the gate PASS until both exact necessity and residual full-history cleanliness are demonstrated.
 
 No Gitleaks configuration, ignore file, allowlist, workflow, or source history was modified in this step. This is a verified design blocker, not a completed repair.
+
+
+## Addendum — exact-line historical Gitleaks remediation verified
+
+The five previously adjudicated source-level false positives were added to the existing commit/path/line-scoped policy on the PR #690 base branch. No broad rule suppression was introduced.
+
+### Exact source identity additions
+
+- `1614dc26851bcf39385309d4883f990a44d75fcd` — OIDC execution ledger, line 155.
+- `a0eacc025682d4f5dc174a8f1344e3bb67974d23` — historical orchestration test, line 315.
+- `fb79e2eb4ca471356b41a4e605149bc906b7d47f` — historical orchestration test, line 315.
+- `8d00c96d0817be5aa6437be9cf10cc05c7314575` — historical orchestration test, line 315.
+- `6cb32e784ead2c2e7604093a8490e4d2cede46c0` — allowlist validator, line 458.
+
+Each exception is bound to the exact full commit, repository-relative path, source line, and `generic-api-key` rule. The validator derives and verifies the literal line regex from the pinned historical Git object. The total policy inventory is now 49 entries, including 32 pinned line exceptions; existing 15 baseline entries and 2 synthetic fixtures remain intact.
+
+### Exact-head evidence
+
+| PR | Head | Run | Result |
+|---|---|---:|---|
+| Chat-gpt #690 | `8ec7a87a2cd2316f8975cd61a56167be6d48019f` | `51457151061` Allowlist Integrity | SUCCESS |
+| Chat-gpt #690 | same | `51457151128` Connector CI | SUCCESS — 214 tests across 27 files; staging smoke SKIPPED |
+| Chat-gpt #690 | same | `51457151082` Full History Secret Scan | SUCCESS |
+| Chat-gpt #691 | `468dc80b5b4c3ea8d2b1a3f66975dda01d7bcec0` | `51457321767` Allowlist Integrity | SUCCESS |
+| Chat-gpt #691 | same | `51457321684` Connector CI | SUCCESS — 214 tests across 27 files; staging smoke SKIPPED |
+| Chat-gpt #691 | same | `51457321673` Full History Secret Scan | SUCCESS |
+
+Both full-history jobs completed the PR diff scan, merge-resolution coverage checks, Git object inventory audit, merge-resolution scan, and fetched-ref/reachable-commit scan. The full-history baseline report was a valid empty JSON array after the exact exceptions.
+
+### Remaining limitation — necessity proof is still UNKNOWN
+
+Both successful full-history logs explicitly retain:
+
+`NECESSITY_NOT_RUN: UNKNOWN`
+
+The independent full-coordinate oracle and reviewed 16-scan legacy allowlist necessity matrix are not implemented. Therefore:
+- Full-history secret detection is now clean at the two exact tested PR heads.
+- Exact-line policy integrity is tested and passed.
+- A complete necessity proof for all 32 historical line exceptions is NOT established.
+- No production provider, live staging smoke, or Cloudflare behavior is qualified by these CI results.
+
+Both PRs remain OPEN / DRAFT / UNMERGED. No merge, deployment, Main/Production mutation, secret read/write, or provider operation occurred.
