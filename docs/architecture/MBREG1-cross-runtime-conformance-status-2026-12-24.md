@@ -272,3 +272,32 @@ The exact-head Full History Secret Scan for Chat-gpt PR #690 has now completed s
 - Production provider qualification and live Staging behavior.
 
 The earlier pending status is superseded by this result. PR #690 remains OPEN / DRAFT / UNMERGED. No merge, deployment, Main/Production mutation, or secret operation occurred.
+
+
+## Addendum — legacy allowlist entry-level causal runner implemented; exact-head scan pending
+
+After the 32/32 line-exception causal proof, PR #690 adds a second runner for the 15 trusted legacy allowlist entries.
+
+### Implementation
+
+- `build_single_legacy_allowlist_necessity_config` removes exactly one legacy entry and preserves the other 48 policy entries.
+- `verify_legacy_allowlist_necessity_report` requires one or more valid findings, all from the exact scanned commit and within that entry's rule and anchored path scope; duplicate identities and out-of-scope findings fail.
+- `security/run_gitleaks_legacy_necessity.py` derives one exact-commit scan for each commit scope present in the 15 legacy entries. It removes one entry at a time, invokes the pinned Gitleaks engine, records only safe full-coordinate identities, and fails closed if any commit scope yields no attributable finding or produces an out-of-scope finding.
+- The full-history shell gate invokes the legacy runner only after the 32 line-exception runner succeeds.
+- No fixed scan count is embedded; executions derive from the current policy's entry/commit inventory.
+- This is entry/commit-scope necessity evidence, not proof that every individual regex alternative within a multi-regex entry is necessary.
+
+### Exact-head test evidence
+
+- PR #690 HEAD: `f7c8d0235312a6983fdf11f973aaec366966f63f`.
+- Allowlist Integrity run `51461963979`: SUCCESS; 102 tests, 10 skipped.
+- Connector CI run `51461963993`: test suites SUCCESS — 309 Node tests, 214 Vitest tests across 27 files, zero npm audit vulnerabilities, syntax/Wrangler checks successful; Staging smoke SKIPPED.
+- Full History Secret Scan run `51461963986`: IN_PROGRESS at `Scan every two-parent merge resolution diff`; neither causal runner has yet been observed in this run.
+
+### Evidence boundary
+
+The prior 32/32 line-exception result at HEAD `c59ddfc75ab35ab6cac563cc4503ae0bc7aa19b0` remains valid for that exact tested HEAD. It does not automatically transfer to the newer HEAD containing the legacy runner. The new full-history run must revalidate the entire history and execute both runners before any new PASS is claimed.
+
+If successful, the legacy runner will establish necessity for each of the 15 legacy entries' individual commit scopes. The following remain separate UNKNOWN claims: individual regex-alternative necessity within multi-regex entries; independent full-coordinate oracle for all seven fields; production provider qualification; live Staging behavior.
+
+PR #690 remains OPEN / DRAFT / UNMERGED. No merge, deployment, Main/Production mutation, or secret operation occurred.
