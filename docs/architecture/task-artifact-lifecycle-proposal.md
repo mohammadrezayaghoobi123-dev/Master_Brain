@@ -409,3 +409,35 @@ Before coding a runtime adapter, define a dedicated server-side command path wit
 - never let the Artifact provider write path change Task state directly.
 
 No Worker route, identity claim, grant, key, secret, Durable Object schema, API/data contract, deployed binding, or production resource was changed by this audit.
+
+
+## 15.5 Candidate Runtime policy revalidation — PR #781 source update (2026-12-24)
+
+The private Orchestrator Runtime candidate now includes a point-of-admission Tenant Directory recheck. This narrows the earlier Directory-to-Ledger integration gap, but does not establish a deployed or end-to-end Task runtime.
+
+**Exact candidate source pins** in mohammadrezayaghoobi123-dev/Chat-gpt:
+
+| File | Blob SHA | Candidate behavior |
+|---|---|---|
+| cloud-engineering-connector/orchestrator-runtime/worker.js | 3f96ae0ddaeb56ea8f8923b0030aa77060004024 | Verifies the signed Task Admission grant, then calls the tenant-scoped TenantDirectory.authorizeProjectAction for fixed action task.create using the canonical Task digest and grant membership version. It requires the live decision to match principal, tenant, project, action, resource digest, membership ID/version, policy scope epoch, policy rule version, and policy decision ID before minting the Orchestrator Ledger assertion. |
+| cloud-engineering-connector/orchestrator-runtime/wrangler.toml | d43c961f2fd1da35d519f47fac15f7fb1bf93ba2 | Adds a private Runtime cross-script TENANT_DIRECTORY Durable Object binding to the existing Staging script chat-gpt111-staging; this is source configuration only, not a deployed binding. |
+| cloud-engineering-connector/cloudflare-test/orchestrator-runtime-worker.test.js | 163612fb27c764376f51e3e5e1aec9768b3eb09a | Covers current-policy denial before Ledger mutation and the valid Task Admission path. |
+
+**Verification at candidate HEAD** 3595c820a6969ccc5f30251548821309724883b7:
+- Cloud Engineering Connector CI: run 51461919091 — success.
+- Gitleaks Allowlist Integrity: run 51461919241 — success.
+- Full History Secret Scan: run 51461919521 — success; 11,530 reachable commits, all 263 Merge revisions covered, 11,150 Gitleaks-scanned commits, zero unclassified binary-only commits, zero findings.
+- SonarCloud Quality Gate — success after consolidating the duplicated Task Admission test fixture.
+- Staging post-deploy smoke — skipped; no deployment was performed.
+
+**Important trust and consistency limits:**
+
+1. task.create is a new fixed policy action at this Runtime boundary. TenantDirectory remains default-deny; the action must be provisioned through its authorized policy process before a real Task create can succeed. The CI fixture uses a deterministic test Directory response; it is not evidence that a live TenantDirectory policy has been provisioned.
+2. Directory revalidation occurs immediately before the Ledger call, but TenantDirectory and OrchestratorLedger are separate Durable Objects. There is no cross-DO atomic transaction. A policy or membership mutation after the Directory decision but before the Ledger commit remains a narrow, uneliminated race. Do not describe this as strict immediate revocation.
+3. The Task Admission grant JTI is still not separately consumed atomically with first Task insertion, and the admission decision receipt is not yet persisted as Ledger evidence. The existing Task idempotency barrier prevents duplicate Task creation but is not equivalent to one-time grant consumption.
+4. The default MCP Worker still has no verified call path into this private Runtime. No Scheduler-to-Runtime-to-Ledger end-to-end invocation has been demonstrated. Agent identity provider and Owner proof provider remain unavailable and fail closed.
+5. The Runtime binding is candidate source configuration only. No Worker deployment, secret provisioning, key rotation, Durable Object migration, Main change, Production change, or live invocation was performed.
+
+**Revised status:** SIGNED_TASK_ADMISSION_VERIFICATION_PRESENT / CURRENT_DIRECTORY_POLICY_RECHECK_PRESENT_IN_PRIVATE_RUNTIME_CANDIDATE / CROSS_DO_ATOMICITY_NOT_PROVIDED / ADMISSION_JTI_ATOMIC_CONSUMPTION_NOT_IMPLEMENTED / PUBLIC_WORKER_TO_RUNTIME_PATH_NOT_PROVEN / STAGING_NOT_DEPLOYED.
+
+This section supersedes only the earlier statement in Section 15.4 that a Runtime-side current-policy recheck had not yet been implemented. It does not supersede the end-to-end wiring, replay-consumption, deployment, or artifact lifecycle gaps.
