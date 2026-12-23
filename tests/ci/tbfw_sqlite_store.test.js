@@ -231,7 +231,7 @@ test("protocol compareAndSwap returns false for stale witnessed and unwitnessed 
   assert.equal(pendingStore.compareAndSwap(
     PARTITION, GENESIS, PROOF, secondEvent, "second-request", secondDigest
   ), false);
-  assert.equal(pendingStore.readHead(PARTITION).head.eventDigest, firstEvent.eventDigest);
+  assert.equal(pendingStore.readPending(PARTITION).head.eventDigest, firstEvent.eventDigest);
 
   assert.equal(witnessedStore.compareAndSwap(
     PARTITION, GENESIS, PROOF, firstEvent, "first-request", firstDigest
