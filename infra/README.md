@@ -134,7 +134,7 @@ docker compose --env-file .env -f docker-compose.yml -f docker-compose.tbfw.yml 
 docker compose --env-file .env -f docker-compose.yml -f docker-compose.tbfw.yml ps
 ```
 
-The overlay adds `tbfw-service` on the Compose network with internal port 8787 only; it has no host-published port. The Node API receives the secret file read-only and calls the fixed internal URL `http://tbfw-service:8787`. The dedicated `tbfw_data` volume is mounted only in the Python sidecar; the Node container never mounts or opens the TBFW SQLite store.
+The overlay adds `tbfw-service` on a dedicated `tbfw_internal` network marked `internal: true`; only `brain-api` and the sidecar join that network. The sidecar is not attached to the default network shared with PostgreSQL, has internal port 8787 only, and has no host-published port. The Node API remains on the default network for PostgreSQL and also joins `tbfw_internal`; it receives the secret file read-only and calls the fixed internal URL `http://tbfw-service:8787`. The dedicated `tbfw_data` volume is mounted only in the Python sidecar; the Node container never mounts or opens the TBFW SQLite store.
 
 ### Current readiness limitation
 
