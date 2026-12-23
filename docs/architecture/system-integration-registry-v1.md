@@ -311,3 +311,23 @@ GitHub metadata rechecked on 2026-12-24 reports the PRs above as OPEN / DRAFT / 
 ### 11.7 Change-control boundary
 
 This refresh changes only this evidence registry on the PR #63 feature branch. It does not modify any runtime source, API, schema, credentials, Worker bindings, secrets, database, Main, Production, or deployment. It does not authorize merging PR #63 or any other PR. All OPEN / DRAFT / UNMERGED and BLOCKED / UNKNOWN classifications remain in force until new exact-revision evidence is observed.
+
+
+### 11.8 Contract-scope audit — refinement of G2
+
+A direct read of the four current contract documents shows that the version difference recorded in Section 10.3 is not, by itself, evidence of incompatible runtime contracts:
+
+| Document | Exact ref / blob | Declared scope | Finding |
+|---|---|---|---|
+| MCP Hub API contract | Hub PR #97 head `e5a6f3741e9a479e2defb6cbfa27fea27926d1a5`; blob `2961450618e930b93346137d93c94ae4c3a1ba1f` | Explicitly titled “API Contract — Master Brain Backend”; states it defines the expected Hub↔Backend interface | This is the normative consumer-side interface contract for the Hub. It explicitly says it does not prove that a deployed Backend endpoint conforms. |
+| MCP Hub data contract | Hub PR #97 head `e5a6f3741e9a479e2defb6cbfa27fea27926d1a5`; blob `aae9b4b9aec6be9589326a09f463fef20efbc926` | Memory domain and Hub-local dedup persistence; explicitly excludes the external Brain Backend SQLite/storage schema | This governs Hub-local data/domain semantics, not the Backend database schema. Version 1.2.1 is not a competing version of the API contract. |
+| Master_Brain API contract | Main `489d086d38f46165084c7b6c5bf918be83f9fa0a`; blob `4ba9d50b2426a434c3677f23cf750f607dcc8c89` | Generic governance template; contains `[ENDPOINT_NAME]` and placeholder paths | Version 1.0.0 is a template baseline, not an evidenced Hub↔Backend runtime contract. |
+| Master_Brain data contract | Main `489d086d38f46165084c7b6c5bf918be83f9fa0a`; blob `b88f506fb16e809030c5bd32d9b3e5af3691a3f3` | Generic database-design template; contains `[YOUR_TABLE]` and example schemas | Version 1.0.0 is a governance template, not the Hub's Memory data contract or the Backend's live schema. |
+
+**Corrected G2 interpretation:**
+- Do not treat the Hub API v1.2.0, Hub data v1.2.1, and Master_Brain template v1.0.0 as three competing versions of one contract. Their declared scopes differ.
+- The Hub API contract is the current consumer-side specification for Hub↔Backend calls. Its own warning is binding: a specification is not proof of deployed Backend conformance.
+- The exact-pair test run `51449031881` supplies candidate-level integration evidence for three terminalization scenarios between Hub PR #97 and the isolated Backend schema-v7 candidate. It does not establish that all Hub endpoints, all Memory fields, or any live deployment conform.
+- Remaining G2 work is to pin the Backend-owned implementation revision and its route/schema evidence to each consumer contract, identify the accountable contract owner, and extend exact-pair tests to every consumed endpoint and relevant error/recovery path. No contract version is changed by this audit.
+- This is a scope clarification, not authorization to edit either Hub contract or either Master_Brain template.
+
