@@ -105,3 +105,34 @@ Runtime CI also launches a separate Node.js process, sends SIGTERM while a delay
 ## Browser-origin policy
 
 Cross-origin browser access is disabled by default. When browser access is required, set BRAIN_CORS_ORIGIN in the local Compose .env file to a comma-separated allowlist of exact origins (scheme and host, with port when non-default). Do not use a wildcard in a production deployment. The API advertises only GET, POST, and DELETE methods.
+
+
+## Private Security Engine TBFW sidecar (opt-in)
+
+The default Runtime Compose stack remains unchanged. To add the private TBFW transport boundary, use the additional `docker-compose.tbfw.yml` overlay.
+
+1. Clone the Security Engine repository into a separate local checkout. Pin that checkout to the exact reviewed commit SHA recorded in Security Engine PR #32; do not build from a mutable branch.
+2. Copy `.env.example` to `.env` and set the existing Brain secrets. Set `TBFW_ENGINE_CONTEXT` to the absolute path of that Security Engine checkout.
+3. Create a random service-token file outside both repositories. It must contain at least 32 visible ASCII bytes and no whitespace or trailing newline. Do not print it or commit it.
+4. Set `TBFW_SERVICE_SECRET_FILE` to the absolute path of that file.
+5. From this directory, start the opt-in overlay:
+
+```sh
+docker compose --env-file .env -f docker-compose.yml -f docker-compose.tbfw.yml up --build -d
+docker compose --env-file .env -f docker-compose.yml -f docker-compose.tbfw.yml ps
+```
+
+The overlay adds `tbfw-service` on the Compose network with internal port 8787 only; it has no host-published port. The Node API receives the secret file read-only and calls the fixed internal URL `http://tbfw-service:8787`. The dedicated `tbfw_data` volume is mounted only in the Python sidecar; the Node container never mounts or opens the TBFW SQLite store.
+
+### Current readiness limitation
+
+The sidecar image is deliberately liveness-only. Its `/healthz` endpoint reports process liveness, not a verified floor or quorum. The production entry point does not load the deterministic CI monitor and no independently qualified production monitor/signing provider is currently wired in. Consequently, authenticated `POST /v1/read-head` and `POST /v1/advance-head` calls return `503 TBFW_RUNTIME_NOT_READY`.
+
+The Master Brain API proxy endpoints are:
+
+- `POST /api/tbfw/read-head`
+- `POST /api/tbfw/advance-head`
+
+Both require the existing `BRAIN_API_TOKEN`. Sidecar network failures, timeouts, malformed responses, and non-2xx responses become `TBFW_SERVICE_UNAVAILABLE` with `mutationCount: null`; the API does not automatically retry an ambiguous write. The original JSON bytes are forwarded so the Security Engine can reject duplicate JSON members. No TBFW result authorizes root rotation.
+
+This overlay proves the private transport boundary and fail-closed behavior only. It does not prove production monitor independence, key custody, host-independent anti-rollback, backup/restore resistance, Registry revocation, or root-rotation readiness. Do not treat it as production trust-floor activation.
