@@ -809,3 +809,29 @@ This is an additive source and CI recheck against PR #781 HEAD 3595c820a6969ccc5
 TASK_ADMISSION_SIGNATURE_AND_SCOPE_VERIFICATION_PRESENT / CURRENT_DIRECTORY_MEMBERSHIP_AND_POLICY_RECHECK_PRESENT_IN_PRIVATE_RUNTIME_CANDIDATE / CROSS_DO_ATOMICITY_NOT_PROVIDED / ADMISSION_JTI_ATOMIC_CONSUMPTION_NOT_IMPLEMENTED / PUBLIC_WORKER_TO_RUNTIME_PATH_NOT_PROVEN / STAGING_NOT_DEPLOYED / END_TO_END_ACCEPTANCE_NOT_MET.
 
 The earlier Section 11.21 claim that a membership/policy revocation after grant issuance remains unchecked is superseded for the private Runtime candidate only. The admission-JTI, audit-evidence, and end-to-end wiring findings remain open.
+
+### 11.23 Atomic Task Admission JTI consumption and durable evidence — design proposal PR #65
+
+A follow-up engineering proposal was created after re-reading the exact current PR #781 source head `3595c820a6969ccc5f30251548821309724883b7`. The proposal is tracked separately in [PR #65](https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/pull/65), file `docs/architecture/task-admission-one-time-consumption-proposal-v1.md`, commit `7958482e1f62e0117a479479bb2ad2433cb60a98`.
+
+**Revalidated source facts**
+- Runtime validates the signed Admission grant and performs current TenantDirectory revalidation for the exact `task.create` scope.
+- `ledgerInputFor(createTask)` strips the raw Admission token and principal. No bounded signed Admission evidence object replaces them.
+- The Runtime capability currently binds Task scope but not the Admission JTI, grant digest, or full policy-decision evidence.
+- Ledger consumes the Orchestrator capability JTI inside `transactionSync`; this is not the Admission grant JTI. The Admission JTI is not separately consumed or persisted.
+- The signed grant's Task/principal/tenant/project/digest/idempotency/input bindings and existing Ledger idempotency remain effective duplicate-creation barriers. The finding is not evidence that the same grant can create an arbitrary different Task.
+
+**Proposed atomic invariant**
+For an accepted Task creation, the issuer-scoped Admission JTI consumption, immutable Admission receipt, Task row, and initial audit evidence must commit or roll back together inside the OrchestratorLedger transaction. Exact retries with the same grant must return the original result; altered bindings must fail closed. New grants presented against an already-created Task must not silently inherit replay semantics.
+
+**Adversarial design coverage**
+PR #65 defines 20 acceptance cases covering concurrent replay, fresh caller assertion with reused Admission JTI, scope/digest substitution, idempotency conflict, expiry at transaction time, failure injection and rollback, lost responses, legacy rows, key rotation, tenant isolation, and impossible receipt/Task pairs.
+
+**Non-claims and authorization**
+- This is a documentation-only proposal. It does not change the internal capability contract, SQL schema, migration chain, Runtime, Ledger, keys, bindings, Workers, Main, Production, or deployment.
+- Capability v4 and Ledger transaction changes require separate explicit approval.
+- TenantDirectory recheck and Ledger commit remain separate Durable Object operations; the revocation race is not eliminated.
+- Public MCP Worker → Runtime → Ledger wiring, trusted grant issuer, live key provisioning, and deployed Runtime topology remain unproven.
+
+**Current classification**
+`CURRENT_DIRECTORY_RECHECK_PRESENT_IN_PRIVATE_RUNTIME_CANDIDATE / ADMISSION_JTI_ATOMIC_CONSUMPTION_NOT_IMPLEMENTED / ADMISSION_RECEIPT_NOT_PERSISTED / DESIGN_PROPOSAL_PR65_OPEN_DRAFT / CAPABILITY_V4_IMPLEMENTATION_NOT_AUTHORIZED / CROSS_DO_REVOCATION_RACE_REMAINS / LIVE_END_TO_END_ENFORCEMENT_UNKNOWN`.
