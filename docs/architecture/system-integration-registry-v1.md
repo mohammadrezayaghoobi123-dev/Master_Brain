@@ -835,3 +835,35 @@ PR #65 defines 20 acceptance cases covering concurrent replay, fresh caller asse
 
 **Current classification**
 `CURRENT_DIRECTORY_RECHECK_PRESENT_IN_PRIVATE_RUNTIME_CANDIDATE / ADMISSION_JTI_ATOMIC_CONSUMPTION_NOT_IMPLEMENTED / ADMISSION_RECEIPT_NOT_PERSISTED / DESIGN_PROPOSAL_PR65_OPEN_DRAFT / CAPABILITY_V4_IMPLEMENTATION_NOT_AUTHORIZED / CROSS_DO_REVOCATION_RACE_REMAINS / LIVE_END_TO_END_ENFORCEMENT_UNKNOWN`.
+
+
+### 11.24 Chat-gpt security CI is not enforced by the Main merge policy; stacked PR lineage remains open
+
+A read-only governance and ancestry audit of `mohammadrezayaghoobi123-dev/Chat-gpt` found that successful security workflows on a candidate branch are not currently proven to be mandatory merge prerequisites on `main`.
+
+**Main protection and repository Ruleset evidence**
+- The GitHub Branch API response for `main` reports `protected=true`, but `protection.required_status_checks.enforcement_level=off`, with empty `contexts` and `checks`. This is explicit evidence that required status checks are not enforced by the branch-protection response; it is not merely an inability to read the endpoint.
+- Active repository Ruleset `26740429` named `main`, last updated `2026-12-02T03:04:59.924+03:30`, targets only `refs/heads/main`. Its rules are deletion protection, non-fast-forward protection, and pull-request requirement. The pull-request rule has `required_approving_review_count=0`, no required reviewers, and no required status-check rule.
+- The Ruleset reports `current_user_can_bypass=never` and no bypass actors. This does not compensate for the absence of required CI checks.
+- Direct branch-protection detail endpoint returned HTTP 403 to the connected GitHub integration; however, the branch listing response itself included the protection summary above. No settings write was attempted.
+
+**Exact PR lineage**
+- PR #741 is OPEN / DRAFT / UNMERGED. Its head is `bbb4bb5c68bda009c6cb433d0d9e725986ea98aa`; its base is temporary integration branch `ci-base/reconciled-public-boundary-semver-20261218` at `81bbe3d29465a473381d33354bd37607cf447b07`.
+- PR #749 is OPEN / DRAFT / UNMERGED. Its head is `6fd525a0cd5ff8d222caa51b24f030979ffe1652`; its base is PR #741's head branch `fix/tenant-policy-gated-repository-reads-clean-20261218` at `bbb4bb5c68bda009c6cb433d0d9e725986ea98aa`.
+- The temporary CI base is itself 35 commits ahead of Main; PR #741's current head is 35 commits ahead of Main; PR #749's current head is 48 commits ahead of Main. The stacked base relationship is intentional evidence of dependency ordering, not evidence that either PR is independently ready to merge to Main.
+- PR #749 exact-head Full History Secret Scan run `51057130958` and Gitleaks Allowlist Integrity run `51057130954` both completed successfully on `6fd525a...`. This proves candidate-branch execution only; because Main's required-check enforcement is off, it does not prove a merge-time gate.
+
+**Root-cause interpretation**
+The repository has CI workflows and a branch-protection/Ruleset PR requirement, but no verified policy edge connecting the two security checks to permission to merge into Main. Therefore a green scan can be advisory rather than an enforced merge condition. This is a governance/control-plane gap, not a Gitleaks code failure.
+
+**Required repair boundary**
+1. Add exact required status-check contexts for Full History Secret Scan and Gitleaks Allowlist Integrity to the Main protection policy (or an equivalent active Ruleset required-status-check rule).
+2. Confirm the contexts are stable and reported for the intended PR event, including reruns and renamed jobs.
+3. Prove negative behavior with a controlled candidate: a missing, pending, or failed security check must block merge; successful checks permit the policy gate to pass.
+4. Preserve PR review/thread-resolution rules and zero-bypass policy; do not lower existing protections.
+5. Keep PR #741 → PR #749 stack ordering explicit and reconcile the complete 48-commit candidate lineage before any Main merge consideration.
+
+No available GitHub connector write action for branch protection or repository Rulesets was exposed in this session. No API write was attempted. The required settings change therefore remains BLOCKED pending an authorized administrative configuration path.
+
+**Current classification**
+`MAIN_BRANCH_PROTECTED_FLAG_PRESENT / REQUIRED_STATUS_CHECK_ENFORCEMENT_OFF / ACTIVE_RULESET_HAS_NO_STATUS_CHECK_RULE / SECURITY_CI_NOT_PROVEN_AS_MERGE_PREREQUISITE / PR741_AND_PR749_STACKED_DRAFTS / MAIN_SETTINGS_WRITE_NOT_AVAILABLE / NO_MERGE_OR_DEPLOY`.
