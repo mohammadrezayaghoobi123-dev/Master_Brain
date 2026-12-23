@@ -615,3 +615,48 @@ The audit does not establish whether the Worker is intentionally a legacy read-o
 `REPOSITORY_DECLARED_DO_AND_KV_DEPENDENCIES_PRESENT / ACTIVE_WORKER_VERSION_35_DO_AND_KV_BINDINGS_ABSENT / WORKER_SOURCE_TO_DEPLOYMENT_DRIFT_CONFIRMED / TENANT_DIRECTORY_MUTATION_PATH_NOT_PROVEN_OPERATIONAL / INTENDED_RUNTIME_ROLE_UNKNOWN / NO_LIVE_REPAIR_AUTHORIZED`.
 
 Scope: all Cloudflare calls in this section were GET/read-only. No Worker upload, binding mutation, migration, secret read, secret write, KV/DO operation, request that changes application state, Main change, Production change, merge or deployment was performed.
+
+
+### 11.19 Active Worker lineage and tenant-write authorization drift — current main is not the deployed runtime
+
+A further read-only audit enumerated every Worker script in the Cloudflare account, inspected active production/Staging module content, inspected version metadata, and compared the deployed bundle with the current `Chat-gpt/main` source. This resolves part of the ambiguity recorded in 11.18 and identifies a security-relevant gap in the active production-named Worker.
+
+**Cloudflare Worker inventory (account-level list, fetched 2026-12-24):**
+- `chat-gpt111`: active deployment `8ba62286-395e-4082-9d69-29e40c4e9f09`, version `b4667a11-aa74-49ca-8d29-2f7b62608de0` (version 35), 100% allocation.
+- `chat-gpt111-staging`: active deployment `ea057836-238f-49e1-87e0-455fe01f0913`, version `2a3283f0-f443-4d51-885c-e30e4ff7434a` (version 32), 100% allocation.
+- `master-brain-cloud-agent`: active version `b5a8f54d-e2bc-4e3f-8a4b-b2172b739e2c` (version 5), 100% allocation.
+- `master-brain-cloud-agent-replay-staging`: active version `24c0cda9-3b28-46a7-8466-ccd7926c9b03`, 100% allocation.
+
+**Deployed code-content inspection (Cloudflare GET script content, no request execution):**
+- Production-named `chat-gpt111` bundle contains `create_change_pr` and `createChangePr(args, env)`, and contains the old `feature/cloud-engineering-connector` base-branch constant.
+- Its deployed `createChangePr` implementation validates the allowed base branch, path safety, duplicate paths and size limits, then proceeds through GitHub operations. The inspected function signature and body contain no `tenant_id`, `project_id`, TenantDirectory adapter, `resolveTenantContext`, or `authorizeProjectAction` call.
+- The deployed production-named bundle contains no `TENANT_DIRECTORY`, `ORCHESTRATOR_LEDGER`, `KnowledgeStore`, `createTask`, or `createTenantDirectoryAdapters` symbols. Its current non-secret binding inventory contains only `MCP_RATE_LIMITER`; no explicit `PUBLIC_READ_ONLY` or `SERVICE_MODE` plain-text binding was returned.
+- Staging `chat-gpt111-staging` bundle contains `create_change_pr`, `architecture_analyze`, and `WriteControl`, but no `TENANT_DIRECTORY`, `ORCHESTRATOR_LEDGER`, `KnowledgeStore`, `createTask`, or `createTenantDirectoryAdapters` symbols. Its active settings bind `WRITE_CONTROL`, but do not bind the three newer classes.
+- These are deployed-bundle observations, not live write attempts. No MCP write tool was invoked and no GitHub write was attempted.
+
+**Current repository source baseline:**
+- `Chat-gpt/main` currently resolves to commit `c17d5385a62d2d1ea3be7ff7577b52be7ffafb8b`.
+- `cloud-engineering-connector/index.js`, blob `4685b218fad92f8fe5b913c7e710a1067458d3b5`, imports the Worker and exports `KnowledgeStore`, `OrchestratorLedger`, `TenantDirectory`, and `WriteControl`.
+- `cloud-engineering-connector/worker.js`, blob `8911b4fc7df279ecbea7689506e0f814b2414dff`, imports `authorizeProjectAction`, `resolvePrincipal`, `resolveTenantContext`, and `createTenantDirectoryAdapters`; its current `createChangePr` path resolves active membership and project authorization before the first GitHub API request.
+- `cloud-engineering-connector/wrangler.toml`, blob `29017471a2589d8dfae43318df1dc39418c57d9a`, declares `OAUTH_KV`, `KNOWLEDGE_STORE`, `ORCHESTRATOR_LEDGER`, and `TENANT_DIRECTORY` for the default Worker; the Staging environment also declares `WRITE_CONTROL`.
+- Historical PR #126, which carried the architecture analyzer/console and WriteControl candidate, is **closed and unmerged** (head `647cf07f50d5a770f87706f6cf7df887047631e9`). It is not a valid source of authority for current `main`, and its old Staging lineage must not be mistaken for the current main runtime.
+
+**Security and integration impact:**
+
+The active production-named Worker is not running the current `main` authorization implementation. Its deployed write-capable `create_change_pr` path has no tenant/project authorization visible in the inspected bundle. The old path still has repository allowlisting, path validation, payload limits and bearer authentication elsewhere in the Worker, but those controls do not establish tenant membership or project-policy enforcement. Therefore tenant-isolated write authorization is **not proven in the active production-named Worker**. This is a high-priority security/configuration drift finding; it is not evidence that an unauthorized party has successfully written anything.
+
+The Staging Worker is also not a valid conformance target for the current `main` runtime: its active bundle contains the older analyzer/console/WriteControl code path and lacks the newer Ledger/TenantDirectory/KnowledgeStore bindings and implementation symbols. The Staging label alone does not establish that it is testing the current main source.
+
+**Root-cause classification:**
+`CLOUDFLARE_WORKER_INVENTORY_COMPLETE_FOR_ACCOUNT / ACTIVE_PRODUCTION_NAMED_WORKER_SOURCE_DRIFT_CONFIRMED / DEPLOYED_WRITE_TOOL_WITHOUT_TENANT_PROJECT_AUTHORIZATION_CONFIRMED_BY_BUNDLE_INSPECTION / CURRENT_MAIN_TENANT_AUTHORIZATION_PRESENT_IN_SOURCE_ONLY / STAGING_RUNTIME_IS_LEGACY_CANDIDATE / PR_126_CLOSED_UNMERGED / CANONICAL_DEPLOYMENT_PROVENANCE_AND_RELEASE_LINEAGE_UNRESOLVED`.
+
+**Required atomic repair sequence (design only):**
+1. Treat the current production-named write path as a release blocker for tenant-isolated operation; do not make further write-capable feature additions against it.
+2. Establish the canonical source commit, Worker name, environment, deployment owner, and required runtime bindings as an explicit signed/reviewed release manifest.
+3. Build a new isolated Staging candidate from an approved current-main commit, not from closed PR #126 or the old feature branch.
+4. Require the candidate's deployed bundle to prove tenant membership and project-policy checks before any GitHub write; require absent TenantDirectory, missing policy, stale membership and cross-tenant inputs to fail closed.
+5. Add a deployment conformance gate comparing exact commit identity, module digest, exported DO classes, binding names/namespace IDs, compatibility flags and migration tag against the release manifest. A green source CI must not certify a different active bundle.
+6. Verify Staging namespace identity and migration state without deleting, recreating, renaming or transferring any existing namespace.
+7. Run authenticated positive/negative acceptance and recovery tests on the isolated candidate. Only then prepare a separately reviewed Production release; no Production deployment is implied or authorized by this registry finding.
+
+Scope: Cloudflare inventory, Worker diagrams, settings, version metadata and active script content were read via GET. GitHub source and PR metadata were read only. No Worker request invoking application behavior, secret value, write tool, deployment, binding mutation, DO migration, namespace operation, KV operation, Main change, Production change, merge or deployment was performed.
