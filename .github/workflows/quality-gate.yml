@@ -17,6 +17,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Test Quality Gate CI file selection
+        run: python3 -m unittest scripts.tests.test_quality_gate_ci -v
+
       - name: Run Quality Gate
         run: |
           echo "============================================================"
