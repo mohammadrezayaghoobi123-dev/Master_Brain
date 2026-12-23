@@ -534,3 +534,46 @@ Current classification:
 `ADMISSION_CRYPTO_PRIMITIVES_PRESENT / TENANT_DIRECTORY_GRANT_ISSUANCE_ABSENT / LEDGER_GRANT_VERIFICATION_ABSENT / WORKER_TASK_ROUTE_ABSENT / HUMAN_IDENTITY_UNREACHABLE / END_TO_END_TASK_ADMISSION_NOT_PROVEN`.
 
 This is a source-level finding against the inspected default-branch blobs, not a live deployment assertion. No runtime source, secrets, Cloudflare resources, Main, Production, merge, or deployment were changed by this audit.
+
+
+### 11.17 Task → Artifact persistence boundary — task state is durable, artifact custody is not evidenced
+
+A separate read-only source audit inspected the current `mohammadrezayaghoobi123-dev/Chat-gpt` default-branch implementation and configuration. It distinguishes durable Task orchestration records from durable storage and verifiable custody of Task outputs.
+
+Exact source evidence:
+
+| Component | Exact source blob | Observed behavior |
+|---|---|---|
+| Orchestrator Ledger schema and Task creation/transition | `cloud-engineering-connector/orchestrator-ledger.js`, `35662c3f39440e5bf3bcde0e7066100b5babc25d` | `orchestrator_tasks` stores a bounded JSON Task projection in `task_json`, with state, version, timestamps, tenant/project scope and idempotency/input hashes. `createTask` persists the Task projection; `transitionTask` updates that projection and may enqueue an Outbox event in the same transaction. No artifact manifest, artifact reference, content-addressed object locator, or artifact retrieval API is present in this inspected Ledger module. |
+| Task Admission normalization | `cloud-engineering-connector/orchestrator-admission.js`, `7fb085205b1d6ed39208e855b94e800ab7d74670` | Admission canonicalizes and hashes the Task projection, rejects secret-like fields, and imposes a 32 KiB Task bound. This proves a Task digest primitive, not persistence or custody of external output bytes. |
+| Worker entrypoint and tool inventory | `cloud-engineering-connector/worker.js`, `8911b4fc7df279ecbea7689506e0f814b2414dff` | The inspected tool inventory exposes project inspection, file reads, engineering/architecture review and `create_change_pr`; it does not expose a Task artifact upload, commit, fetch, or verify route. The Worker does not invoke Ledger Task creation in this revision. |
+| KnowledgeStore document-reference subsystem | `cloud-engineering-connector/knowledge-store.js`, `aad5d80356e02ecff973c9359e71d4f824e3c01c` | `knowledge_document_refs_v4` records tenant/project-scoped GitHub document identity, repository/path, Git commit SHA and content SHA-256. It enforces immutable mapping of a Git revision to its content digest and supports derived document indexing. This is a Git-backed knowledge-document reference/index, not evidence of a general Task-output artifact store or immutable artifact object lifecycle. |
+| Worker resource configuration | `cloud-engineering-connector/wrangler.toml`, `29017471a2589d8dfae43318df1dc39418c57d9a` | Declares KV and Durable Object bindings for OAuth, KnowledgeStore, OrchestratorLedger and TenantDirectory. The inspected configuration declares no R2/object-storage bucket binding for Task artifacts. |
+| Cloud-agent resource configuration | `cloud-agent/wrangler.toml`, `60f5cb322f4849531cb05f7a9abc93c6799fe78a` | Declares AI and Durable Object bindings for agent sessions/budget; no artifact object-storage binding is declared in this inspected file. |
+
+The Ledger Outbox must not be misclassified as artifact storage: its `payload_json` transports bounded event envelopes, and its receipt table stores event type, schema version, envelope digest, consumer identity, receipt time and lease generation. These records establish delivery/processing evidence; they do not establish durable retention, retrieval, authorization, integrity verification or lifecycle management for the actual Task output bytes.
+
+The KnowledgeStore must also not be misclassified as a Task artifact store. Its Git document references are useful immutable revision pointers for repository documents, but the inspected API does not provide a general artifact namespace bound to Task ID, Task version, output role, producer identity, media type, byte length, digest, retention policy and retrieval authorization.
+
+**Root cause / missing integration contract:**
+
+1. Task state and execution transitions are persisted, but no proven Task completion path atomically registers one or more output artifacts against the exact terminal Task version.
+2. No inspected Worker route uploads output bytes to a durable object store and returns an immutable content-addressed reference.
+3. No artifact manifest schema was found binding `tenantId`, `projectId`, `taskId`, terminal Task version/digest, producer identity, artifact role, media type, byte length, SHA-256, storage locator, creation time and retention/expiry policy.
+4. No verified read path was found enforcing tenant/project/Task authorization before artifact retrieval and recomputing the content digest.
+5. No proven atomic protocol links Task terminalization, artifact manifest registration, Outbox publication and consumer receipt. A Task marked complete while its output is absent, or an artifact stored but never referenced by the Task, remains an unresolved split-brain failure mode.
+6. No evidence currently establishes artifact backup/restore, deletion/retention semantics, legal hold, orphan reconciliation, size limits, malware/content validation, or anti-substitution controls.
+
+**Required atomic repair sequence (design boundary only; no implementation authorization inferred):**
+
+- Define the artifact manifest and canonical digest contract before choosing a storage provider. Keep object bytes outside the Task JSON projection; Task JSON should carry only bounded, validated immutable artifact references.
+- Define a two-phase completion protocol with an explicit non-terminal/pending-artifact state or equivalent durable intent: reserve output intent; upload to a non-public immutable object key; independently verify byte length and digest; register the manifest under tenant/project/Task/version; then atomically commit terminal Task state plus Outbox event/receipt intent. Recovery must distinguish missing object, unregistered object, committed manifest with non-terminal Task, and terminal Task with missing artifact.
+- Require idempotent upload/registration keyed by Task ID, terminal version and artifact role; reject digest/metadata substitution and cross-tenant/project references.
+- Add negative tests for partial upload, timeout after object write, duplicate upload, digest mismatch, stale Task version, cross-tenant read, missing object, object replacement, manifest replay, Outbox failure and crash/restart recovery.
+- Add independent retention, deletion, backup/restore, orphan-sweep and audit-provenance tests before any artifact capability is marked production-ready.
+- Only after the contract is agreed should an isolated candidate implement the storage adapter and Task/Outbox integration. Do not silently add an R2 bucket, public URL, credential, binding, or production storage resource.
+
+**Current classification:**
+`TASK_STATE_PERSISTENCE_PRESENT / KNOWLEDGE_GIT_DOCUMENT_REFERENCES_PRESENT / TASK_ARTIFACT_OBJECT_STORE_NOT_EVIDENCED_IN_INSPECTED_SOURCE_AND_CONFIG / TASK_ARTIFACT_MANIFEST_ABSENT / TASK_TO_ARTIFACT_ATOMIC_COMMIT_NOT_PROVEN / ARTIFACT_RECOVERY_AND_RETENTION_UNKNOWN`.
+
+Scope: this is a source/configuration audit of the named Chat-gpt default-branch blobs and inspected Wrangler configurations. It does not prove that no external artifact store exists elsewhere in the wider system, nor does it test live object storage. No code, Worker binding, bucket, secret, cloud resource, Main, Production, merge or deployment was changed.
