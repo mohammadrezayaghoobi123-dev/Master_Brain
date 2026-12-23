@@ -81,6 +81,12 @@ advance(
 
 All fields are bound into a canonical, domain-separated request digest. `requestId` is a stable idempotency key derived from the full canonical request digest, including identity, root key ID, revision, payload digest, policy, and expected predecessor; it is not a random new identifier on retry.
 
+The cross-language derivation is normative:
+
+`requestId = "mbreg1-" + lowercase_hex(SHA-256(UTF8(JCS(transaction_tuple))))`
+
+where `transaction_tuple` contains exactly `protocol`, `registryId`, `trustDomain`, `revision`, `payloadDigest`, `predecessorCheckpointDigest`, `predecessorWitnessSequence`, `rootKeyId`, and `policyId`. The `protocol` value is the fixed domain discriminator `MBREG1`. JCS uses UTF-16 code-unit ordering for object keys, compact JSON with no insignificant whitespace, UTF-8 encoding, and interoperable safe integers only. `requestId` is excluded from its own preimage. Genesis uses a null predecessor digest and sequence zero. A retry MUST preserve every tuple field and therefore the same ID; a verified rebase to a new predecessor MUST produce a different ID. Caller-selected or random request IDs MUST be rejected before either store is mutated.
+
 Witness state is keyed only by the immutable partition key `(protocol, registryId, trustDomain)`. Root key ID and policy ID are stored and verified as checkpoint attributes but MUST NOT partition the revision floor. A valid, explicitly authorized root-key rotation preserves the same floor and checkpoint chain. The comparison and update MUST occur in one serialized, durable transaction.
 
 | Witness condition | Witness result | Overall verifier action |
