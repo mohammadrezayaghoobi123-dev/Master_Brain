@@ -73,12 +73,12 @@
         {
           "id": "candidate_hub_terminalization_pr97",
           "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-          "commit": "a562a6e6ed51c538628862bb5ea00f83e759e633"
+          "commit": "0ac17378216df6351bf0216ce2fae195c17ecada"
         },
         {
           "id": "candidate_backend_terminalization_pr12",
           "repository": "mohammadrezayaghoobi123-dev/The-Brain",
-          "commit": "fdb9553758b3e05fced5a19f9d6fbe69c1f45600"
+          "commit": "59a560cee65f95ff2ab93205a358f4ca3c2e6e21"
         }
       ]
     },

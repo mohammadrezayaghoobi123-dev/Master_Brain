@@ -752,7 +752,7 @@
     {
       "id": "candidate_hub_terminalization_pr97",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "a562a6e6ed51c538628862bb5ea00f83e759e633",
+      "commit": "0ac17378216df6351bf0216ce2fae195c17ecada",
       "checkout_dir": ".cross-repo/candidate-hub-terminalization",
       "evidence_state": "PROPOSED_UNAUTHORIZED_CONTRACT_CHANGE",
       "governance_note": "Draft PR candidate only. Its API-contract addition is pinned for inspection, not approved as canonical; the only prior explicit contract approval covered Data Contract v1.2.1 / resolve_not_before.",
@@ -813,10 +813,10 @@
         },
         {
           "path": ".github/workflows/the-brain-terminalization-integration.yml",
-          "git_blob_sha": "37fab0eb9046d2ec1ae315c1f25525f1b96dc0c7",
+          "git_blob_sha": "d1253d8fab4ea6b8ca2022ff3952d295ffb34377",
           "required_text": [
-            "ref: fdb9553758b3e05fced5a19f9d6fbe69c1f45600",
-            "fix/reconcile-unknown-age-guard-20261224"
+            "fix/reconcile-unknown-age-guard-20261224",
+            "ref: 59a560cee65f95ff2ab93205a358f4ca3c2e6e21"
           ]
         }
       ]
@@ -824,7 +824,7 @@
     {
       "id": "candidate_backend_terminalization_pr12",
       "repository": "mohammadrezayaghoobi123-dev/The-Brain",
-      "commit": "fdb9553758b3e05fced5a19f9d6fbe69c1f45600",
+      "commit": "59a560cee65f95ff2ab93205a358f4ca3c2e6e21",
       "checkout_dir": ".cross-repo/candidate-backend-terminalization",
       "evidence_state": "PROPOSED",
       "governance_note": "Draft PR candidate only; not merged, deployed, or canonical.",
@@ -870,10 +870,11 @@
         },
         {
           "path": "src/db.test.ts",
-          "git_blob_sha": "b7d4da7e31fe3a40059f64d2227e21c3d690f677",
+          "git_blob_sha": "965d4d6cbafa0855c37eed62b262b703708edfc2",
           "required_text": [
             "operation fences are tenant-scoped, append-only, and block late idempotency receipts",
-            "version-six migration fails closed"
+            "version-six migration fails closed",
+            "restart must not weaken the permanent terminalization fence"
           ]
         }
       ]
