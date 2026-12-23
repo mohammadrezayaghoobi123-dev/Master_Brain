@@ -384,3 +384,30 @@ The previous section described the missing runtime bridge. This audit narrows th
 - Until that contract is implemented and tested against the actual Durable Object RPC path, Task admission remains `NOT_INTEGRATED`; Task→Artifact work must not be treated as unblocked.
 
 This is a source-level call-site finding. No runtime code, API contract, data schema, secret, Durable Object binding, Worker deployment, Main, or Production resource was changed by this registry update.
+
+
+### 11.11 Human OAuth authentication is scaffolded but deliberately unavailable
+
+A follow-up source audit found the missing identity-provider boundary is more specific than the generic phrase “OAuth not wired”:
+
+| Component | Exact source blob | Verified behavior |
+|---|---|---|
+| OAuth provider wrapper | `a05ae52df029e3d4e6644a4c21e1470086248ec7` | Constructs `OAuthProvider` for `/mcp`, metadata, token and revocation routes, but its `defaultHandler` returns HTTP 503 for `/authorize` with “Interactive sign-in is not configured yet.” |
+| Tenant principal resolver | `e37f6db402505f028f367f15294b72d4ccc876f9` | Already supports a trusted authenticator returning validated OIDC issuer, subject, email and `emailVerified: true`, then derives an opaque principal from issuer + subject. This is a reusable primitive, not an OIDC verifier or an authentication provider. |
+| Worker MCP ingress | `8911b4fc7df279ecbea7689506e0f814b2414dff` | Still authenticates the MCP resource using `MCP_AUTH_TOKEN` and creates only `service:shared-mcp-bearer`. It does not delegate resource authentication to the OAuth provider. |
+| OAuth provider tests | `f13e5f0da3fe748633762825d788a365a27b7528` | Verify discovery metadata, invalid bearer rejection, and fail-closed behavior when OAuth KV is absent. They do not prove interactive authorization, upstream OIDC validation, or a human MCP session. |
+| OAuth design | `21ec52a8be34112460e6b079f619b452d2567320` | Proposes Cloudflare Access for SaaS email OTP upstream, stable OIDC `iss + sub`, explicit consent, and independent Tenant Directory authorization. Document status is proposed for review, not live implementation. |
+
+**Correction and exact boundary:**
+- `resolvePrincipal` already contains the OIDC-claim normalization path. Do not duplicate or rewrite it merely to “add OIDC support.”
+- The absent pieces are the trusted upstream Access OIDC authorization-code handler, cryptographic ID-token/JWKS validation and nonce/state/PKCE binding, provider-to-MCP resource wiring, and provider-validated identity propagation into `resolvePrincipal`.
+- OAuth metadata and token endpoint scaffolding are not evidence of an operational sign-in flow. The current `/authorize` handler explicitly returns 503.
+- The current shared bearer must remain a service principal. It must not be reinterpreted as a human, and there must be no fallback from a failed OAuth login to the shared bearer for human Task creation.
+- The OAuth provider wrapper's existing `OAUTH_KV` guard only proves fail-closed behavior when storage is absent. It does not prove a provisioned production/staging KV namespace or a completed grant lifecycle.
+- The existing email-OTP design identifies Cloudflare Access for SaaS as the intended upstream IdP, but its own status is proposed. Implementation must first verify the exact provider package API and the Access OIDC issuer, audience, JWKS and claim contract; no unverified JWT parser or caller-supplied identity may be introduced.
+- Therefore the correct dependency chain is: Access OIDC + OAuth authorization handler → provider-validated MCP token context → existing `resolvePrincipal` OIDC normalization → TenantDirectory membership/policy → Task Admission Grant issuance → Ledger atomic verification/consumption → Task→Artifact evidence.
+- The first code-bearing increment should be an isolated, test-first OAuth authorization-handler integration. It must fail closed on missing Access configuration, invalid signature/issuer/audience/nonce, callback replay, invalid PKCE/state, missing verified identity, and absent OAuth storage. Only after that identity boundary is exercised may Task Admission issuance and Ledger consumption be implemented.
+
+**Status:** `OAUTH_SCAFFOLD_PRESENT / INTERACTIVE_IDENTITY_UNAVAILABLE / HUMAN_TASK_ADMISSION_BLOCKED`.
+
+This update is source/design evidence only. No Worker code, package lock, OAuth KV, Access application, OIDC secret, binding, deployment, Main, or Production resource was changed.
