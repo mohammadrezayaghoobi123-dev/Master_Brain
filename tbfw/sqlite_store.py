@@ -318,48 +318,55 @@ class SQLiteTBFWStore:
             raise
 
     def load(self, partition: dict[str, Any]) -> dict[str, Any]:
-        """Return the complete Security Engine TbfwStore snapshot.
+        """Return one transactionally consistent Security Engine store snapshot.
 
-        A pending head is exposed only as recovery state; read_head() continues
-        to hide it from callers requiring a witnessed head.
+        Head, request ledger, pending recovery data, and freeze state must all
+        describe the same database instant, even while another connection
+        finalizes a witness receipt.
         """
         key = _partition_key(partition)
-        row = self._connection.execute(
-            "SELECT head_json,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?",
-            (key,),
-        ).fetchone()
-        if row is None:
-            raise StoreError("FLOOR_UNAVAILABLE")
-        if not isinstance(row["checkpoint_proof_digest"], str) or not _DIGEST.fullmatch(row["checkpoint_proof_digest"]):
-            raise StoreError("CHECKPOINT_PROOF_DIGEST_UNAVAILABLE")
-        requests: dict[str, Any] = {}
-        for item in self._connection.execute(
-            "SELECT request_id,request_digest,receipt_json FROM tbfw_requests WHERE partition_key=?",
-            (key,),
-        ).fetchall():
-            stored = json.loads(item["receipt_json"])
-            logical_receipt = stored.get("receipt") if isinstance(stored.get("receipt"), dict) else stored
-            requests[item["request_id"]] = {
-                "requestDigest": item["request_digest"],
-                "status": stored.get("status"),
-                "receipt": logical_receipt,
+        self._connection.execute("BEGIN")
+        try:
+            row = self._connection.execute(
+                "SELECT head_json,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?",
+                (key,),
+            ).fetchone()
+            if row is None:
+                raise StoreError("FLOOR_UNAVAILABLE")
+            _digest(row["checkpoint_proof_digest"], "checkpoint_proof_digest")
+            requests: dict[str, Any] = {}
+            for item in self._connection.execute(
+                "SELECT request_id,request_digest,receipt_json FROM tbfw_requests WHERE partition_key=?",
+                (key,),
+            ).fetchall():
+                stored = json.loads(item["receipt_json"])
+                logical_receipt = stored.get("receipt") if isinstance(stored.get("receipt"), dict) else stored
+                requests[item["request_id"]] = {
+                    "requestDigest": item["request_digest"],
+                    "status": stored.get("status"),
+                    "receipt": logical_receipt,
+                }
+            pending_row = self._connection.execute(
+                "SELECT pending_json FROM tbfw_pending WHERE partition_key=?", (key,)
+            ).fetchone()
+            state_row = self._connection.execute(
+                "SELECT frozen,freeze_reason FROM tbfw_partition_state WHERE partition_key=?",
+                (key,),
+            ).fetchone()
+            snapshot = {
+                "head": json.loads(row["head_json"]),
+                "checkpointProofDigest": row["checkpoint_proof_digest"],
+                "requests": requests,
+                "pending": json.loads(pending_row["pending_json"]) if pending_row else None,
+                "frozen": bool(state_row["frozen"]) if state_row else False,
+                "freezeReason": state_row["freeze_reason"] if state_row else None,
             }
-        pending_row = self._connection.execute(
-            "SELECT pending_json FROM tbfw_pending WHERE partition_key=?", (key,)
-        ).fetchone()
-        state_row = self._connection.execute(
-            "SELECT frozen,freeze_reason FROM tbfw_partition_state WHERE partition_key=?",
-            (key,),
-        ).fetchone()
-        pending = json.loads(pending_row["pending_json"]) if pending_row else None
-        return {
-            "head": json.loads(row["head_json"]),
-            "checkpointProofDigest": row["checkpoint_proof_digest"],
-            "requests": requests,
-            "pending": pending,
-            "frozen": bool(state_row["frozen"]) if state_row else False,
-            "freezeReason": state_row["freeze_reason"] if state_row else None,
-        }
+            self._connection.execute("COMMIT")
+            return snapshot
+        except Exception:
+            if self._connection.in_transaction:
+                self._connection.execute("ROLLBACK")
+            raise
 
     def compare_and_swap(
         self, partition: dict[str, Any], expected_head: dict[str, Any],
