@@ -206,3 +206,20 @@ These are three separate blockers, not one storage toggle: (1) runtime Task admi
 A fresh read of Master_Brain PR #52 through the connected GitHub session returned 404. This means the current connection could not retrieve that private PR; it is not evidence that the PR was deleted, closed, or merged. Retain private source conformance as BLOCKED/UNKNOWN until authorized read access and exact-head evidence are available.
 
 No API/data contract, SQL schema, Main/Production branch, Cloudflare setting, secret, R2 subscription, Worker binding, deployment, merge, or data migration was changed by this refresh.
+
+
+### 10.10 Artifact provider ADR and atomic write protocol — 2026-12-24
+
+The Task–Artifact proposal branch now contains ADR-001 at commit `b95733124f0da43e728d798c062694e138a554cf` (PR #62 remains OPEN / Draft / Unmerged). The ADR identifies Cloudflare R2 Standard as the preferred **staging candidate only**, behind a provider-neutral ArtifactStore adapter. It does not authorize enabling R2 or attaching billing.
+
+Evidence basis:
+- Current inspected Cloudflare account still has R2 disabled (account bucket-list API returned error `10042`).
+- R2 publishes a 10 GB-month / 1M Class A / 10M Class B monthly free allocation and zero egress fees; paid usage applies beyond the free allocation. The published Standard storage rate changes for new subscriptions on 2027-01-01. Pricing source: https://developers.cloudflare.com/r2/pricing/
+- R2 documents strong read-after-write consistency: https://developers.cloudflare.com/r2/reference/consistency/
+- R2 documents atomic conditional writes with `If-None-Match: *`, and explicitly warns that a `HeadObject 404` during an ambiguous in-flight write does not prove that the write failed: https://developers.cloudflare.com/r2/api/s3/conditional-operations/
+- R2 bucket-lock rules can protect objects from overwrite/delete for configured periods: https://developers.cloudflare.com/r2/buckets/bucket-locks/
+- Supabase Free publishes 1 GB file storage and 5 GB egress, and free projects pause after inactivity; it remains a prototype alternative, not the selected default: https://supabase.com/pricing
+
+The ADR's key correctness decision is to keep an ambiguous object write `UNKNOWN/PENDING_RECONCILIATION` until the same `write_id` is positively resolved or quarantined. No single negative read, timeout, or connection reset may release an in-flight key or mark the Artifact failed. Artifact bytes remain provider-owned; Task state and references remain Ledger-owned; Audit remains append-only.
+
+**Current gate:** R2 = PREFERRED CANDIDATE / NOT ENABLED / NOT PROVISIONED. No Worker path, bucket, secret, billing setting, schema, API/data contract, deployment, merge, or Production resource was changed. A staging implementation is blocked until provider activation/cost approval, retention selection, and authenticated Ledger runtime wiring are evidenced.
