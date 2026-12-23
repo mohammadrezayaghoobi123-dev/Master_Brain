@@ -112,7 +112,7 @@ A source read of Chat-gpt `security/run_full_history_secret_scan.sh` and `securi
 1. The script runs Gitleaks against all fetched refs first.
 2. Any non-zero baseline result immediately emits redacted coordinates and exits.
 3. The baseline validator and all downstream necessity analysis are unreachable when findings exist.
-4. The script itself states `NECESSITY_NOT_RUN: UNKNOWN` and explicitly says the reviewed 16-scan legacy allowlist matrix is not implemented.
+4. The script itself states `NECESSITY_NOT_RUN: UNKNOWN` and explicitly says the claim-evidence-derived necessity plan is not implemented.
 
 Therefore, the five findings can be correctly classified as source-level false positives while the gate remains mechanically red. The present design has no complete, executable path that proves exact exceptions are necessary and that all non-exempt findings remain rejected.
 
@@ -162,7 +162,7 @@ Both successful full-history logs explicitly retain:
 
 `NECESSITY_NOT_RUN: UNKNOWN`
 
-The independent full-coordinate oracle and reviewed 16-scan legacy allowlist necessity matrix are not implemented. Therefore:
+The independently reconstructed full-coordinate manifest and claim-evidence-derived necessity plan are not implemented. Therefore:
 - Full-history secret detection is now clean at the two exact tested PR heads.
 - Exact-line policy integrity is tested and passed.
 - A complete necessity proof for all 32 historical line exceptions is NOT established.
@@ -177,7 +177,7 @@ A clarification to the earlier control-flow analysis: the baseline script's imme
 
 The actual blocker for the five reviewed matches was that their exact historical source identities were not present in the approved line-exception inventory. Adding five narrow, source-verified exceptions made the baseline report empty; the existing fail-fast behavior was preserved unchanged. No scanner control-flow bypass or suppression was introduced.
 
-The separate necessity-proof limitation remains real: the reviewed 16-scan legacy matrix and independent full-coordinate oracle are not implemented, so necessity remains UNKNOWN.
+The separate necessity-proof limitation remains real: the claim-evidence-derived necessity plan and independently reconstructed full-coordinate manifest are not implemented, so necessity remains UNKNOWN.
 
 ## Master_Brain PR #57 exact-head revalidation after evidence update
 
@@ -188,3 +188,21 @@ The evidence-ledger update at exact HEAD `60b14b49b5463b4bfcf5157091b3b335997c77
 - MBREG1 TBFW Conformance run `51457777975`: schema, reference model, Python/JavaScript SQLite adapter validation SUCCESS. The 24-vector abstract reference-model execution is not adapter conformance by itself.
 
 PR #57 remains OPEN / DRAFT / UNMERGED. These are repository CI and test-container results only; they do not qualify a production provider or authorize deployment.
+
+
+## Correction — necessity work must be derived from claims, not a preset scan count
+
+A fixed “16-scan matrix” is not an approved acceptance definition. An earlier fixed-count proposal was rejected because it did not derive its executions from the claims being proved. The scan count must be generated from the claim-evidence model and the current active exception inventory; no preset count is to be assumed.
+
+The current proof obligations are separated as follows:
+
+1. **32 historical line exceptions:** independently reconstruct the full seven-field Gitleaks identities (Commit, File, RuleID, StartLine, StartColumn, EndLine, EndColumn) from trusted Git history and independently sourced raw-scan evidence. Reject duplicates, omissions, moved coordinates, invalid commits, changed paths/rules, and tampered manifests.
+2. **15 legacy allowlists:** establish causal necessity one exception at a time. Each in-scope removal must reproduce its attributable finding under the same fixed history and scan configuration; an exception that produces no attributable finding is redundant or UNKNOWN pending adjudication. Do not treat aggregate scans as proof of individual necessity.
+3. **2 synthetic fixtures:** establish independent positive and negative controls for each fixture; demonstrate that the exact approved fixture is suppressed and a minimally mutated or unrelated value is still detected.
+4. **Clean baseline and replication:** run the complete fixed-history scan with the approved policy and require zero residual findings; repeat the evidence generation in an independent clean workspace and compare the complete seven-field identities.
+
+The runner must not accept a user-supplied manifest as its own reference truth. The reference manifest must be independently reconstructed, versioned, and integrity-checked; the observed raw Gitleaks report must be a separate input. All malformed, missing, extra, duplicate, relocated, or tampered evidence must fail closed.
+
+Evidence statuses are limited to `PROVEN`, `DISPROVEN`, `CONTRADICTED`, and `UNKNOWN`. A clean baseline alone does not prove necessity. No fixed number of scans, a green aggregate run, or an ordinal-derived coordinate list can substitute for claim-level causal evidence.
+
+No necessity-matrix implementation is claimed by this correction. The current successful Full History Secret Scan remains valid for residual cleanliness at the tested PR heads; necessity for the active allowlists remains UNKNOWN.
