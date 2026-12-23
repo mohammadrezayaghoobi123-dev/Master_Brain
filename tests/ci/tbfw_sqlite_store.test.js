@@ -184,6 +184,73 @@ test("invalid predecessor and non-exact partition are rejected", t => {
 });
 
 
+test("protocol compareAndSwap returns false for stale witnessed and unwitnessed heads", t => {
+  const dir = mkdtempSync(join(tmpdir(), "tbfw-protocol-cas-"));
+  const makeStore = name => {
+    const store = new SQLiteTBFWStore(join(dir, name));
+    store.installVerifiedGenesis(PARTITION, GENESIS, PROOF);
+    return store;
+  };
+  const makeProtocolEvent = (requestId, requestDigest, version, sequence, predecessor, label) => ({
+    partition: { ...PARTITION },
+    version,
+    payloadDigest: digest(label + "-payload"),
+    sequence,
+    predecessorEventDigest: predecessor,
+    requestId,
+    requestDigest,
+    tbaKeyId: "tba-test-key",
+    tbaSignatureDigest: digest(label + "-tba-signature"),
+    tbfwKeyId: "tbfw-test-key",
+    eventDigest: digest(label + "-event"),
+    tbfwSignature: {
+      keyId: "tbfw-test-key",
+      algorithm: "Ed25519",
+      signature: "A".repeat(86)
+    }
+  });
+  const pendingStore = makeStore("pending.sqlite");
+  const witnessedStore = makeStore("witnessed.sqlite");
+  t.after(() => {
+    pendingStore.close();
+    witnessedStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const firstDigest = digest("first-request");
+  const firstEvent = makeProtocolEvent(
+    "first-request", firstDigest, 2, 1, GENESIS.eventDigest, "first"
+  );
+  assert.equal(pendingStore.compareAndSwap(
+    PARTITION, GENESIS, PROOF, firstEvent, "first-request", firstDigest
+  ), true);
+  const secondDigest = digest("second-request");
+  const secondEvent = makeProtocolEvent(
+    "second-request", secondDigest, 3, 2, firstEvent.eventDigest, "second"
+  );
+  assert.equal(pendingStore.compareAndSwap(
+    PARTITION, GENESIS, PROOF, secondEvent, "second-request", secondDigest
+  ), false);
+  assert.equal(pendingStore.readHead(PARTITION).head.eventDigest, firstEvent.eventDigest);
+
+  assert.equal(witnessedStore.compareAndSwap(
+    PARTITION, GENESIS, PROOF, firstEvent, "first-request", firstDigest
+  ), true);
+  const proof = {
+    partition: { ...PARTITION },
+    sequence: 1,
+    eventDigest: firstEvent.eventDigest,
+    proofDigest: digest("first-proof")
+  };
+  assert.equal(witnessedStore.markWitnessed(
+    PARTITION, "first-request", firstEvent.eventDigest, proof
+  ), true);
+  assert.equal(witnessedStore.compareAndSwap(
+    PARTITION, GENESIS, PROOF, secondEvent, "second-request", secondDigest
+  ), false);
+  assert.equal(witnessedStore.readHead(PARTITION).head.eventDigest, firstEvent.eventDigest);
+});
+
 test("Security Engine protocol preserves full pending proof, event, and durable freeze across restart", t => {
   const { store, path } = fixture(t);
   const requestDigest = digest("protocol-request");
