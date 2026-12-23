@@ -301,3 +301,26 @@ The prior 32/32 line-exception result at HEAD `c59ddfc75ab35ab6cac563cc4503ae0bc
 If successful, the legacy runner will establish necessity for each of the 15 legacy entries' individual commit scopes. The following remain separate UNKNOWN claims: individual regex-alternative necessity within multi-regex entries; independent full-coordinate oracle for all seven fields; production provider qualification; live Staging behavior.
 
 PR #690 remains OPEN / DRAFT / UNMERGED. No merge, deployment, Main/Production mutation, or secret operation occurred.
+
+
+## Addendum — redundant legacy allowlist retired; source-predicate verification strengthened
+
+The first real legacy necessity execution exposed a policy defect rather than a scanner defect. At PR #690 HEAD `f7c8d0235312a6983fdf11f973aaec366966f63f`, the 32/32 historical line-exception scans passed, but legacy scan 14/16 returned Gitleaks exit 0 after removal of the exact `apiKey` negative-test allowlist at commit `916436f86dc076916bc5588a61b92e710a6680f9`. The removed entry produced no attributable finding and was therefore not necessary under the pinned Gitleaks policy.
+
+### Atomic policy correction
+
+- Retired only the exact `apiKey` allowlist entry at the pinned commit and path; no other allowlist or rule was broadened.
+- Added an immutable-baseline retirement record binding its exact commit, path, target rule, line regex, and description.
+- Validator now requires the current policy to equal the immutable 15-entry legacy baseline minus this one reviewed retirement, plus the 32 separately pinned line exceptions and two synthetic fixtures.
+- Active legacy inventory is now 14 entries spanning 15 commit scopes; total active allowlist inventory is 48 (14 legacy + 2 fixtures + 32 line exceptions). The immutable historical baseline remains 17 entries and was not rewritten.
+- Strengthened `verify_legacy_allowlist_necessity_report`: a finding must now match the exact commit, normalized safe path, rule, one source line, and at least one literal line-regex predicate from the removed allowlist. Merely sharing a file and rule is no longer sufficient causal evidence.
+- Added regression coverage for source-line predicate matching and mismatched-line rejection.
+
+### Exact-head evidence
+
+- PR #690 HEAD: `d4c37c6db57de669c7b73b7eccdecc56efe4fdbc`.
+- Gitleaks Allowlist Integrity run `51465801324`: SUCCESS; 103 tests, 10 skipped.
+- Connector CI run `51465801327`: SUCCESS — 309 Node tests, 214 Vitest tests across 27 files, npm audit reports zero vulnerabilities, syntax and Wrangler dry-run checks passed; Staging smoke SKIPPED.
+- Full History Secret Scan run `51465801315`: IN PROGRESS at `Scan every two-parent merge resolution diff`. No full-history PASS is claimed until both causal runners and all remaining history scans complete.
+
+The 32/32 line-exception causal scans are still not an independent full-coordinate oracle: exact seven-field independent identity reconstruction remains UNKNOWN. Legacy regex-alternative necessity also remains UNKNOWN even if the entry/commit-scope runner succeeds. PR #690 remains OPEN / DRAFT / UNMERGED; no merge, deployment, Main/Production mutation, or secret operation occurred.
