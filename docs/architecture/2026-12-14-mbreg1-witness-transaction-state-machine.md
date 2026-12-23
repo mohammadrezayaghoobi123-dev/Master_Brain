@@ -356,3 +356,8 @@ The transitive `semver` dependency was updated from 7.8.5 to 7.8.6 in the Cloud 
 - The witness protocol's production anti-rollback status therefore remains **NOT ESTABLISHED**.
 
 All implementation changes described above remain on Draft/Open/Unmerged PRs. No production resource, secret, namespace, deployment, merge, or Main mutation was performed.
+
+
+### Supply-chain scan disposition
+
+Cloud Connector PR #690 Gitleaks run `51449099259` passed the PR change-range scan and merge-resolution scan, but the full-history fetched-ref scan failed because five historical `generic-api-key` findings were reported in older commits. Initial inspection found commit-hash strings in a historical execution ledger and scanner/test fixture material in the other findings. These have not yet been formally dispositioned as false positives; no allowlist or scanner-policy relaxation was made. Treat the full-history secret-scan gate as **FAILED / UNRESOLVED**, not as clean. The current PR diff scan itself passed.
