@@ -440,3 +440,28 @@ Candidate-level source and CI integrity has improved, but end-to-end system inte
 - Keep `anti_replay_status=NOT_IMPLEMENTED`. Staging secret provisioning, HTTP 201 `CONSUMED`, live replay/conflict/concurrency/failure behavior, backup/restore, anti-rollback, receipt recovery, key custody, and Production deployment remain UNKNOWN.
 - No Main/default branch or Production mutation, merge, secret change, or live-data operation was performed.
 
+ 
+## 2026-12-23 authoritative Replay Registry Staging and conformance refresh
+
+This addendum supersedes the 2026-12-22 Staging deployment/version and source-provenance statements above.
+
+### Live Staging deployment and exact source identity
+- Read-only Cloudflare API observation at 2026-12-23 18:05 UTC: Worker `master-brain-cloud-agent-replay-staging`, active deployment `69106c40-5497-4408-8171-63f0fb512a67`, active version `24c0cda9-3b28-46a7-8466-ccd7926c9b03` at 100% traffic.
+- The active version reports the `REPLAY_REGISTRY` Durable Object binding to class `ReplayRegistry`, migration tag `v1`, namespace `05beeb56b0694524b93b9827c1d8e61a`.
+- Cloudflare's read-back of deployed module bytes was hashed using Git blob SHA-1 framing and matched all three files at Chat-gpt PR #755 HEAD `2548daf3adacb4a3954c12e57fea2e2bf72dd26b`:
+  - `cloud-agent/src/core.js`: `1705374d055c061eca58509ad3021e2f692005b5`
+  - `cloud-agent/src/replay-registry.js`: `5d5c4db5dda8508e242edc3e84dd30db054a2da6`
+  - `cloud-agent/src/replay-registry-staging.js`: `0299e9eb2d90190b77fe5fac640fe6fa6085ebea`
+- The PR #52 manifest and public source profile now pin that exact deployed candidate commit. The workflow's public and full-gate checkouts and the regression test's expected immutable SHA were updated together. Required markers were moved to the files that actually own the shared authentication/consume boundary.
+
+### Exact-head PR #52 evidence
+- Exact current PR #52 head for this evidence: `173485409d2317436d7a16a1318bd3aace8d904b`.
+- Cross-Repository Conformance Gate run `51404061156`: unit suite **PASS (33/33)**; public-source-pin gate **PASS**; private conformance job **FAIL-CLOSED** at the credential authentication preflight.
+- The private job reports `CROSS_REPO_READ_TOKEN could not authenticate to GitHub API`. Private source checkout and the downstream full verifier were skipped. This is not a private-source conformance result.
+- Runtime Build and Contract CI `51404061192`: **PASS**. Quality Gate `51404061147`: **PASS**. PR Quality Checks `51404061179`: **PASS**. Organization Policy `51404061161`: **PASS**.
+
+### Remaining operational blocker and safety boundary
+- A read-only Cloudflare secret-binding inventory returned an empty list for the Staging Worker. No secret values were read. The pinned handler returns HTTP 503 when `REPLAY_REGISTRY_AUTH_TOKEN` is absent or invalid; therefore authenticated Staging consumption is not currently usable.
+- No authenticated POST was issued. No `CONSUMED` receipt, live replay/conflict/concurrency/timeout matrix, backup/restore, anti-rollback, signed receipt, or recovery proof is established.
+- `anti_replay_status=NOT_IMPLEMENTED` remains the correct status. This deployment is Staging only; Production remains untouched.
+- No secret was created or changed, no merge occurred, and no Main/default-branch or Production mutation was performed.
