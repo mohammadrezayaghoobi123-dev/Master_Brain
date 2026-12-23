@@ -185,6 +185,10 @@ def advance(state: dict, request: dict, evidence: dict) -> dict:
         "requestId": request_id,
         "requestDigest": request_digest,
     }
+    # Deliberately non-normative model identity. The real adapter uses
+    # MBREG1-TBFW-EVENT-V1 over its full signed event base. This oracle's
+    # REFERENCE-EVENT domain must never be treated as a protocol digest or
+    # used for byte-for-byte adapter parity; it isolates transition semantics.
     event_digest = _digest("MBREG1-TBFW-REFERENCE-EVENT-V1", event)
     new_head = {
         **request["partition"],
