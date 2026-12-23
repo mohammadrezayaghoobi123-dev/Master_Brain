@@ -743,7 +743,7 @@ Do not replace this with a global `generic-api-key` ignore, a broad test-directo
 Scope: workflow metadata and logs, allowlist config, validator and test sources were read only. No secret value was emitted in this registry, no credential was changed, no history rewrite/force push was performed, and no Main/Production, merge or deployment was changed.
 
 
-### 11.20 Task Admission grant replay evidence is verified but not atomically consumed — PR #781 source audit
+### 11.21 Task Admission grant replay evidence is verified but not atomically consumed — PR #781 source audit
 
 A focused source audit of PR #781 head \`ce93831d8f16c68b40c1ddf6bcd1b890ba00089b\` found a remaining distinction between cryptographic grant verification and durable one-time grant consumption.
 
