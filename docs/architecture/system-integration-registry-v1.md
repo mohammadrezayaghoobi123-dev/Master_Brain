@@ -660,3 +660,47 @@ The Staging Worker is also not a valid conformance target for the current `main`
 7. Run authenticated positive/negative acceptance and recovery tests on the isolated candidate. Only then prepare a separately reviewed Production release; no Production deployment is implied or authorized by this registry finding.
 
 Scope: Cloudflare inventory, Worker diagrams, settings, version metadata and active script content were read via GET. GitHub source and PR metadata were read only. No Worker request invoking application behavior, secret value, write tool, deployment, binding mutation, DO migration, namespace operation, KV operation, Main change, Production change, merge or deployment was performed.
+
+
+### 11.19 PR #781 private Runtime candidate versus deployed Cloudflare topology — 2026-12-24
+
+This section reconciles the new private Orchestrator Runtime source candidate with the actual Worker topology visible through the connected Cloudflare account. It supersedes any reading of Sections 11.9–11.18 that would imply either that no Runtime adapter code exists anywhere, or that the adapter is already deployed.
+
+**Candidate source evidence — Chat-gpt PR #781**
+
+- PR #781 exact candidate head: \`ce93831d8f16c68b40c1ddf6bcd1b890ba00089b\`, OPEN / DRAFT / UNMERGED.
+- \`cloud-engineering-connector/orchestrator-runtime/worker.js\`, blob \`8810189a225428fb8111d246e071987ca8a98ade\`: a private Runtime adapter verifies a role/operation/request-digest-bound caller assertion, verifies the Ed25519 Task Admission grant for \`createTask\`, mints an Ed25519 v4 Orchestrator capability, and invokes the Ledger Durable Object through its cross-script binding.
+- \`cloud-engineering-connector/orchestrator-runtime/caller-identity.js\`, blob \`6e827640f38fbbf6229c4b58025653e7c78bfcfc\`: HMAC caller assertions bind principal, role, operation, canonical request digest, expiry, and JTI. Runtime authorization also requires the expected fixed principal and key ID for each system role.
+- \`cloud-engineering-connector/orchestrator-runtime/wrangler.toml\`, blob \`795ef5666a447d1d487cb23dd186aa48bbbb79ba\`: source declares a Staging-only Worker with \`workers_dev = false\`, \`preview_urls = false\`, and a cross-script Ledger binding to \`chat-gpt111-staging\`. Required caller keys, Ledger private signing keys, and Task Admission public keys are documented as required configuration, not supplied values.
+- \`cloud-engineering-connector/wrangler.toml\`, blob \`3704642f1bb1a381e0f7e248d42ff89558d41494\`: source declares the Staging \`ORCHESTRATOR_RUNTIME\` Service Binding. This is source configuration, not proof of a deployed binding.
+- The default MCP entrypoint \`cloud-engineering-connector/worker.js\`, blob \`8911b4fc7df279ecbea7689506e0f814b2414dff\`, still does not call \`env.ORCHESTRATOR_RUNTIME\`, mint a Runtime caller assertion, issue a Task Admission grant, or invoke the Ledger. It authenticates the shared bearer as \`service:shared-mcp-bearer\` and uses TenantDirectory for the separate \`project.create_pr\` path. Therefore the private adapter exists in the candidate branch, but no ingress-to-Runtime call path is proven.
+- The Runtime intentionally returns HTTP 503 before Ledger mutation for all eight Agent operations and for Owner commands. Its test file, blob \`dc7431d4b6dc79fd56642b64ba246ae5e44b5707\`, now verifies all eight Agent operations fail closed with zero Ledger calls and that a validly signed Task Admission grant cannot be reused against a different Task.
+- The Cloud Agent Worker is a separate user/session service. Its deployed user principal and session capability are not an independently verified per-Agent execution identity; do not connect them by equating user ID, session ID, and Ledger worker ID.
+
+**Live Cloudflare metadata — read-only cross-check**
+
+The connected Cloudflare account was queried directly for the three relevant deployed Workers. The discovery reported complete deployed-binding coverage for each selected Worker:
+
+- \`chat-gpt111-staging\`: active deployment \`ea057836-238f-49e1-87e0-455fe01f0913\`, created 2026-11-02. The discovered deployed relationships contain \`WRITE_CONTROL\`, \`MCP_RATE_LIMITER\`, and its workers.dev endpoint. No deployed \`ORCHESTRATOR_RUNTIME\` Service Binding, \`ORCHESTRATOR_LEDGER\`, or \`TENANT_DIRECTORY\` relationship was returned.
+- \`chat-gpt111\`: active deployment \`8ba62286-395e-4082-9d69-29e40c4e9f09\`, created 2026-11-03. The discovered deployed relationships contain the rate limiter, workers.dev, and a preview version; no Durable Object or Runtime Service Binding relationship was returned.
+- \`master-brain-cloud-agent\`: active deployment \`d77d0b5e-08b6-4e30-ade0-8f5ea5de142a\`, created 2026-11-03. The discovered relationships contain Workers AI, \`AgentBudget\`, \`AgentSession\`, and its rate limiter; no Runtime Service Binding relationship was returned.
+- A direct lookup for \`chat-gpt111-orchestrator-runtime-staging\` returned “No Worker with that name was found in the account this sign-in can read.” This is scoped to the connected account identity; it does not prove that no such Worker exists in another Cloudflare account.
+
+The live topology therefore confirms a source-to-deployment gap: the private Runtime and Staging Service Binding are declared in PR #781 source, but are not present in the inspected active Cloudflare deployment. The Staging deployment also predates the candidate source. Do not treat Wrangler dry-run output as deployed binding evidence.
+
+**Exact-head verification — PR #781**
+
+On candidate head \`ce93831d8f16c68b40c1ddf6bcd1b890ba00089b\`:
+
+- Cloud Engineering Connector CI run \`51458891031\`: SUCCESS; 31 test files / 230 tests passed; npm audit reported 0 vulnerabilities; JavaScript syntax checks and Wrangler dry-runs passed.
+- Full History Secret Scan run \`51458891051\`: SUCCESS; 11,506 reachable commits; 263 merge revisions; all 263 merge revisions covered (262 two-parent scans plus one conservative octopus scan); Gitleaks count reconciled exactly at 11,126; no leaks found.
+- Gitleaks Allowlist Integrity run \`51458891055\`: SUCCESS.
+- SonarCloud Code Analysis: SUCCESS.
+- \`post-deploy-staging-smoke\`: SKIPPED. No deployment or live Runtime invocation is evidenced by this check.
+- Allowlist necessity remains \`UNKNOWN / NOT RUN\`; a clean baseline under the current allowlists does not prove that each historical exception is necessary.
+
+**Corrected classification**
+
+\`PRIVATE_RUNTIME_ADAPTER_SOURCE_PRESENT / TASK_ADMISSION_GRANT_VERIFICATION_PRESENT / AGENT_AND_OWNER_CALLERS_FAIL_CLOSED / DEFAULT_MCP_INGRESS_NOT_CONNECTED / TENANTDIRECTORY_GRANT_ISSUER_NOT_PROVEN / PRIVATE_RUNTIME_NOT_FOUND_IN_INSPECTED_ACCOUNT / LIVE_STAGING_BINDING_ABSENT / NOT_DEPLOYED / NOT_END_TO_END_READY\`.
+
+The next safe code boundary is not to expose the shared MCP bearer as Scheduler or Agent authority. It is to implement and test a trusted Task Admission issuer from a separately authenticated principal and current TenantDirectory membership/policy decision, then connect a dedicated trusted caller to the private Runtime. Agent execution identity and Owner proof require their own independent credential/proof providers. Only after key custody, provider ownership, revocation/rotation, and exact Staging bindings are proven may a Staging deployment be proposed. No Worker deployment, secret/key provisioning, binding mutation, API/data contract change, schema migration, merge, Main, or Production change was performed by this audit.
