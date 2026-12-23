@@ -150,3 +150,25 @@ The Master Brain API proxy endpoints are:
 Both require the existing `BRAIN_API_TOKEN`. Sidecar network failures, timeouts, malformed responses, and non-2xx responses become `TBFW_SERVICE_UNAVAILABLE` with `mutationCount: null`; the API does not automatically retry an ambiguous write. The original JSON bytes are forwarded so the Security Engine can reject duplicate JSON members. No TBFW result authorizes root rotation.
 
 This overlay proves the private transport boundary and fail-closed behavior only. It does not prove production monitor independence, key custody, host-independent anti-rollback, backup/restore resistance, Registry revocation, or root-rotation readiness. Do not treat it as production trust-floor activation.
+
+### SQLite store ownership and lifecycle boundary
+
+The trusted SQLite implementation is owned by the Security Engine package
+`mbreg1-tbfw-store`. The Master Brain files `tbfw/sqlite_store.py` and
+`tbfw/sqlite_store.mjs` are CI-only conformance mirrors used to test Python /
+JavaScript behavior; they are not runtime authorities and must not be wired into
+the API container. The API remains a transport proxy, and the private sidecar is
+the only intended future owner of the `tbfw_data` volume.
+
+The package is installed in the candidate sidecar image, but the current
+production entry point deliberately creates no adapter and does not open the
+SQLite database. The volume mount therefore does not imply an initialized or
+active TBFW database. Provider qualification must precede any adapter bootstrap.
+
+The current store schema has no explicit schema-version or migration framework.
+It is a transactional state store, not an append-only audit ledger: head and
+request rows are updated in place and pending rows are deleted during
+finalization. Do not claim immutable event history, schema-upgrade safety, or
+backup/restore qualification from the current SQLite tests. Those require
+separate versioned-migration, append-only evidence, and adversarial recovery
+acceptance gates before persistent production use.
