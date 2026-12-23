@@ -324,3 +324,22 @@ The first real legacy necessity execution exposed a policy defect rather than a 
 - Full History Secret Scan run `51465801315`: IN PROGRESS at `Scan every two-parent merge resolution diff`. No full-history PASS is claimed until both causal runners and all remaining history scans complete.
 
 The 32/32 line-exception causal scans are still not an independent full-coordinate oracle: exact seven-field independent identity reconstruction remains UNKNOWN. Legacy regex-alternative necessity also remains UNKNOWN even if the entry/commit-scope runner succeeds. PR #690 remains OPEN / DRAFT / UNMERGED; no merge, deployment, Main/Production mutation, or secret operation occurred.
+
+
+## Final revalidation — PR #690 exact-head Full History Secret Scan SUCCESS
+
+The previously in-progress scan at PR #690 HEAD `d4c37c6db57de669c7b73b7eccdecc56efe4fdbc` has now completed successfully.
+
+- Full History Secret Scan run `51465801315`: SUCCESS.
+- Pull-request change-range scan: SUCCESS.
+- Every two-parent merge-resolution diff scan: SUCCESS.
+- Every fetched Git ref and reachable-commit scan: SUCCESS.
+- Full-history baseline: PASS (valid empty redacted report).
+- Historical line-exception causal necessity: `CAUSAL_NECESSITY_PASS total=32`.
+- Active legacy allowlist entry/commit-scope necessity: PASS — 14 entries, 15 commit scopes; every reported finding was checked against the exact historical source line and at least one configured line-regex predicate.
+- Independent full-coordinate oracle: UNKNOWN.
+- Individual legacy regex-alternative necessity: UNKNOWN.
+
+This is stronger than the previous state: the exact redundant legacy `apiKey` entry was removed, the remaining 14 active legacy entries passed entry/commit-scope causal scans, and the complete reachable-history and merge-resolution scan passed. It does not prove that every alternative regex within multi-regex entries is necessary, nor independently reconstruct all seven Gitleaks coordinates.
+
+PR #690 remains OPEN / DRAFT / UNMERGED. Connector CI at the same head also passed (309 Node tests, 214 Vitest tests, zero npm audit vulnerabilities; Staging smoke SKIPPED). No merge, deployment, Main/Production mutation, secret operation, or live provider qualification occurred.
