@@ -258,37 +258,45 @@ export class SQLiteTBFWStore {
 
   load(partition) {
     const key = partitionKey(partition);
-    const row = this.db.prepare(
-      "SELECT head_json,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?"
-    ).get(key);
-    if (!row) throw new TBFWStoreError("FLOOR_UNAVAILABLE");
-    requireDigest(row.checkpoint_proof_digest, "checkpoint_proof_digest");
-    const requests = {};
-    for (const item of this.db.prepare(
-      "SELECT request_id,request_digest,receipt_json FROM tbfw_requests WHERE partition_key=?"
-    ).all(key)) {
-      const stored = JSON.parse(item.receipt_json);
-      const logicalReceipt = stored.receipt && typeof stored.receipt === "object" ? stored.receipt : stored;
-      requests[item.request_id] = {
-        requestDigest: item.request_digest,
-        status: stored.status,
-        receipt: logicalReceipt
+    this.db.exec("BEGIN");
+    try {
+      const row = this.db.prepare(
+        "SELECT head_json,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?"
+      ).get(key);
+      if (!row) throw new TBFWStoreError("FLOOR_UNAVAILABLE");
+      requireDigest(row.checkpoint_proof_digest, "checkpoint_proof_digest");
+      const requests = {};
+      for (const item of this.db.prepare(
+        "SELECT request_id,request_digest,receipt_json FROM tbfw_requests WHERE partition_key=?"
+      ).all(key)) {
+        const stored = JSON.parse(item.receipt_json);
+        const logicalReceipt = stored.receipt && typeof stored.receipt === "object" ? stored.receipt : stored;
+        requests[item.request_id] = {
+          requestDigest: item.request_digest,
+          status: stored.status,
+          receipt: logicalReceipt
+        };
+      }
+      const pendingRow = this.db.prepare(
+        "SELECT pending_json FROM tbfw_pending WHERE partition_key=?"
+      ).get(key);
+      const stateRow = this.db.prepare(
+        "SELECT frozen,freeze_reason FROM tbfw_partition_state WHERE partition_key=?"
+      ).get(key);
+      const snapshot = {
+        head: JSON.parse(row.head_json),
+        checkpointProofDigest: row.checkpoint_proof_digest,
+        requests,
+        pending: pendingRow ? JSON.parse(pendingRow.pending_json) : null,
+        frozen: stateRow ? stateRow.frozen === 1 : false,
+        freezeReason: stateRow ? stateRow.freeze_reason : null
       };
+      this.db.exec("COMMIT");
+      return snapshot;
+    } catch (error) {
+      if (this.db.isTransaction) this.db.exec("ROLLBACK");
+      throw error;
     }
-    const pendingRow = this.db.prepare(
-      "SELECT pending_json FROM tbfw_pending WHERE partition_key=?"
-    ).get(key);
-    const stateRow = this.db.prepare(
-      "SELECT frozen,freeze_reason FROM tbfw_partition_state WHERE partition_key=?"
-    ).get(key);
-    return {
-      head: JSON.parse(row.head_json),
-      checkpointProofDigest: row.checkpoint_proof_digest,
-      requests,
-      pending: pendingRow ? JSON.parse(pendingRow.pending_json) : null,
-      frozen: stateRow ? stateRow.frozen === 1 : false,
-      freezeReason: stateRow ? stateRow.freeze_reason : null
-    };
   }
 
   compareAndSwap(partition, expectedHead, expectedProofDigest, event, requestId, requestDigest) {
