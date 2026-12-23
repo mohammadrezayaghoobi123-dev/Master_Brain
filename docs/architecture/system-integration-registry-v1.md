@@ -243,3 +243,71 @@ The MCP Worker currently maps the incoming bearer to the shared service principa
 **Corrected classification:** Ledger component PRESENT; TenantDirectory/identity component PRESENT; admission/assertion primitives PRESENT; end-to-end Task runtime wiring NOT PROVEN. Do not describe the Ledger or identity subsystem as absent. The next code boundary is a trusted server-side runtime adapter that authorizes each Task action, verifies Task Admission grants, mints scoped short-lived worker assertions, calls the Ledger Durable Object, and uses its Outbox for recovery. No such adapter was implemented in this evidence update.
 
 This refinement supersedes any broader wording in Sections 10.9–10.10 that could be read as saying no identity system or no Ledger binding exists. A Wrangler declaration is source configuration evidence, not proof that the binding is live in a deployed Worker. No code, secret, key, API/data contract, schema, binding, deployment, merge, or Production resource was changed.
+
+
+## 11. Exact-head and blocker reconciliation — 2026-12-24
+
+This section supersedes earlier PR-head, CI-run, and current-state references in Sections 3 and 10 where they conflict. Earlier entries remain historical evidence only. All PRs below remain proposals until merged through the repository's normal governance; CI does not authorize merge or deployment.
+
+### 11.1 Current exact source and CI pins
+
+| Component / candidate | Current exact source pin | Exact-head CI / integration evidence | Current state |
+|---|---|---|---|
+| Brain Backend PR #12 | `The-Brain` PR #12: `c7f1228c32015e8b0194279d7ea47d7ceb30fdf8` | `51443685655` The-Brain CI SUCCESS; `51443685707` Backend CI SUCCESS | OPEN / DRAFT / UNMERGED; live endpoint UNKNOWN |
+| MCP Hub PR #96 | PR #96: `0928c5005e5422b5b899cc4898c95fdde2655a91` | `51447579488` Hub CI SUCCESS | OPEN / DRAFT / UNMERGED |
+| MCP Hub PR #97 | PR #97: `e5a6f3741e9a479e2defb6cbfa27fea27926d1a5` | `51449042505` Hub CI SUCCESS | OPEN / DRAFT / UNMERGED |
+| Backend–Hub terminalization pair | Hub PR #97 `e5a6f3741e9a479e2defb6cbfa27fea27926d1a5` + Backend schema-v7 code candidate `80d29754c0e44e5f0a1703d7f280de2b15603015` | `51449031881` exact-pair contract validation SUCCESS; 3 real Hub-to-Backend terminalization contract tests passed | Validation branch only; not a PR merge or deployment |
+| Backend schema-v7 tenant-identity candidate | Code-bearing merge `80d29754c0e44e5f0a1703d7f280de2b15603015`; final docs-only branch tip `b8a74ca3b915528205b91fd6c3d3d9bf867c5e1a` | `51445605521` SUCCESS on the code-bearing merge; later tip changes only two design/plan documents and was not separately CI-run | Isolated candidate; no PR created, no merge/deploy |
+| Master_Brain TBFW consumer / local adapters PR #57 | `be6a1f361f6165f254f3459298211060efecaf8b` | `51449866220` MBREG1 TBFW Conformance Validation SUCCESS | OPEN / DRAFT / UNMERGED; local adapters and opt-in proxy/Compose integration only |
+| Master_Brain Task–Artifact proposal PR #62 | `67abf0c6d4a477e8c87cb06054f9eeb65841da04` | `51450591095` Quality Gate SUCCESS; `51450591118` Runtime Build and Contract CI SUCCESS; `51450591086` PR Quality Checks SUCCESS; `51450591165` org-policy SUCCESS | OPEN / DRAFT / UNMERGED; documentation proposal only |
+| Master_Brain integration registry PR #63 | `a2fb10c1f57805a5c4aca4125a3fd0c6067d2921` | `51450622219` Quality Gate SUCCESS; `51450622241` org-policy SUCCESS; `51450622112` PR Quality Checks SUCCESS; `51450622179` Runtime Build and Contract CI SUCCESS | OPEN / DRAFT / UNMERGED; documentation registry only |
+| Security Engine TBFW adapter PR #39 | `88f7c84fcc6a3bb7338bdabaf7015a969ab6c9c2` | `51450901878` Security Engine CI SUCCESS (Python 3.11/3.13, sidecar image smoke, wheel reproducibility) | OPEN / DRAFT / UNMERGED |
+| Security Engine Replay Registry consumer PR #38 | `6dd63fd18d02def6dd0d9f21e1e16b6538a6db68` | `51450566331` Python Unit Tests SUCCESS; `51450566281` Pin Validator Unit Tests SUCCESS | OPEN / DRAFT / UNMERGED |
+| Cloudflare Replay Registry Worker PR #755 | Documentation-updated PR head `58d4d75d9c0c372869d55934ffd3f1ebba0df5f6`; Worker code source head `2548daf3adacb4a3954c12e57fea2e2bf72dd26b` | `51450712520` Cloud Agent CI SUCCESS; `51450712534` Full History Secret Scan SUCCESS on documentation-updated head | OPEN / DRAFT / UNMERGED; Staging Worker code bytes were independently matched to the code source head |
+
+GitHub metadata rechecked on 2026-12-24 reports the PRs above as OPEN / DRAFT / UNMERGED and mergeable. Mergeability is a GitHub branch property, not an approval or readiness judgment.
+
+### 11.2 Cross-repository conformance gate — PR #52
+
+- Master_Brain PR #52 remains at exact head `2e32a181012530a104f2fc872acb59f5708a5680`, OPEN / DRAFT / UNMERGED.
+- Exact workflow run `51444113085`: the independent unit job and public-source-pin gate passed; the private conformance job failed at its initial repository-read preflight.
+- The fetched job log shows `gh: Bad credentials (HTTP 401)` while checking read access to `mohammadrezayaghoobi123-dev/master-brain-security-engine`. The workflow did not reach the pinned commit or fixture-content checks. This is an authentication/read-access blocker, not evidence that the pinned source file is absent or invalid.
+- Required permission is read-only Contents access to the private Security Engine repository. Keep the gate fail-closed. Do not skip the private job, convert its failure to success, or weaken its credential check.
+- No secret value was read, printed, changed, or requested in this registry update.
+
+### 11.3 TBFW implementation versus runtime authority
+
+- PR #57 now contains a Node client and authenticated Express proxy endpoints for `POST /api/tbfw/read-head` and `POST /api/tbfw/advance-head`, plus an opt-in Docker Compose sidecar overlay. The sidecar has no published host port, uses an isolated internal network and a Docker secret file, and is pinned to a reviewed Security Engine source revision.
+- This is transport/proxy integration and local adapter conformance. The sidecar has no qualified production monitor/provider and deliberately returns fail-closed `503 TBFW_RUNTIME_NOT_READY` for operations. The overlay has not been activated on a live host.
+- The canonical 24-vector corpus remains `SPECIFIED_NOT_EXECUTED` against the complete real adapter. The abstract reference model and local SQLite adapters do not satisfy that gate. Independent monitor quorum, signer/key custody, provider independence, restore and anti-rollback remain UNKNOWN.
+- Therefore do not classify the TBFW runtime as operationally integrated or production-ready.
+
+### 11.4 Task-to-Artifact remains the largest application-level integration gap
+
+- PR #62 is now at `67abf0c6d4a477e8c87cb06054f9eeb65841da04`; its only changed file is `docs/architecture/task-artifact-lifecycle-proposal.md`. Its four exact-head PR workflows passed, but the proposal is not an approved API/data contract and contains no runtime implementation.
+- The inspected Ledger source has Task/lease/Outbox state but no durable Artifact reference boundary. The inspected Worker dispatch path does not call Task create/claim/transition operations. The existing completion gate's Task commit binding is not an immutable Artifact read-back and digest-verification chain.
+- The inspected Cloudflare account did not expose an enabled R2 Artifact provider; a direct R2 bucket-list request returned HTTP 403 / error 10042 indicating R2 must be enabled in the Dashboard. This observation is account-scoped and does not prove that no Artifact provider exists in another account.
+- G4 remains `UNKNOWN / NOT READY`: no end-to-end Task → immutable Artifact version → independently recomputed digest → verification evidence → append-only Audit/Ledger chain is proven.
+- Do not enable R2, add bindings, change schemas, or implement an unapproved Task/Artifact API from this proposal alone.
+
+### 11.5 Cloudflare Replay Registry Staging remains blocked
+
+- Staging Worker `master-brain-cloud-agent-replay-staging` remains observed at deployment `69106c40-5497-4408-8171-63f0fb512a67`, active version `24c0cda9-3b28-46a7-8466-ccd7926c9b03`, with 100% traffic and Durable Object binding `REPLAY_REGISTRY` to class `ReplayRegistry`.
+- The live secret inventory remains empty; `REPLAY_REGISTRY_AUTH_TOKEN` is absent. The handler therefore fails closed before accessing the Durable Object. No authenticated POST or state-changing consume was attempted.
+- PR #755 source/CI evidence does not establish a successful authenticated consume, Durable Object migration execution, persistence, replay rejection, concurrency behavior, or anti-rollback. Keep anti-replay status `NOT_IMPLEMENTED` until those live tests and recovery controls pass.
+- No secret was provisioned and no Worker was changed or deployed.
+
+### 11.6 Remaining integration gates
+
+| Gate | Current evidence | Classification |
+|---|---|---|
+| G1 — Complete repository / ownership census | Visible-repository census exists but is scoped to the connected GitHub identity; ownership and all runtime repositories are not fully established | INCOMPLETE |
+| G2 — Contract authority and producer/consumer map | Hub contract versions 1.2.0 / 1.2.1 differ from Master_Brain's 1.0.0 documents; authority relationship is not proven | BLOCKED / UNKNOWN |
+| G3 — Runtime binding parity | Source declarations and inspected live Cloudflare Worker bindings disagree; live runtime calls are not proven | BLOCKED / UNKNOWN |
+| G4 — Task-to-Artifact lifecycle | PR #62 is proposal-only; no immutable Artifact read-back/digest/audit chain | UNKNOWN / NOT READY |
+| G5 — Security Engine / TBFW | PR #52 private read preflight is HTTP 401; production monitor/provider/key custody and full 24-vector adapter execution remain unproven | BLOCKED / UNKNOWN |
+| G6 — Recovery and anti-rollback | Backend fence backup/restore is test-covered; live restore drills, durable provider recovery, anti-rollback and long-term fence retention are not proven | PARTIAL / NOT PROVEN |
+
+### 11.7 Change-control boundary
+
+This refresh changes only this evidence registry on the PR #63 feature branch. It does not modify any runtime source, API, schema, credentials, Worker bindings, secrets, database, Main, Production, or deployment. It does not authorize merging PR #63 or any other PR. All OPEN / DRAFT / UNMERGED and BLOCKED / UNKNOWN classifications remain in force until new exact-revision evidence is observed.
