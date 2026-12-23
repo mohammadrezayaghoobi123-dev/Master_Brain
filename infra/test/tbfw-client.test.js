@@ -195,6 +195,17 @@ test('missing or malformed secret files fail closed without contacting the sidec
   assert.equal(result.failClosed, true);
 });
 
+test('loopback URLs are rejected unless explicitly enabled by a test harness', () => {
+  assert.throws(() => createTbfwClient({
+    baseUrl: 'http://127.0.0.1:18087',
+    tokenFile: '/tmp/test-token'
+  }), /private TBFW service URL/);
+  assert.throws(() => createTbfwClient({
+    baseUrl: 'http://localhost:18087',
+    tokenFile: '/tmp/test-token'
+  }), /private TBFW service URL/);
+});
+
 test('production URL is pinned to the private Compose service and rejects external destinations', () => {
   assert.throws(() => createTbfwClient({
     baseUrl: 'https://attacker.example',
