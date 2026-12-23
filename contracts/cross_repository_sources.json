@@ -752,7 +752,7 @@
     {
       "id": "candidate_hub_terminalization_pr97",
       "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
-      "commit": "bff8a4a70a033f3146d3537fa0303b83f922e5d5",
+      "commit": "3ac3ffe65733cfbf502039a7c1cb9cc59684b6cc",
       "checkout_dir": ".cross-repo/candidate-hub-terminalization",
       "evidence_state": "PROPOSED_UNAUTHORIZED_CONTRACT_CHANGE",
       "governance_note": "Draft PR candidate only. Its API-contract addition is pinned for inspection, not approved as canonical; the only prior explicit contract approval covered Data Contract v1.2.1 / resolve_not_before.",
@@ -778,7 +778,7 @@
         },
         {
           "path": "src/lib/dedup-store.ts",
-          "git_blob_sha": "d6af37a985268ee37e8a0bad3c5734ab01c4aa04",
+          "git_blob_sha": "36716e48fb0fded282e34d007170ad1ae0b4a8e9",
           "required_text": [
             "checkReconcileEligibility",
             "resolve_not_before",
@@ -801,6 +801,14 @@
           "required_text": [
             "serializes a create-versus-terminalize race into exactly one valid terminal state",
             "atomically fences an absent operation"
+          ]
+        },
+        {
+          "path": "tests/dedup-operator-resolution.test.ts",
+          "git_blob_sha": "57ccb7fbde2c2cd99c9daec3372c276d3a98addb",
+          "required_text": [
+            "backendOperationId: operationId",
+            "commits UNKNOWN only when the Backend receipt content hash exactly matches the quarantined claim"
           ]
         }
       ]

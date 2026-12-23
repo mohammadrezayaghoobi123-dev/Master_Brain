@@ -747,6 +747,24 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             self.assertEqual(pin["repository"], manifest_by_id[source_id]["repository"])
             self.assertEqual(pin["commit"], manifest_by_id[source_id]["commit"])
 
+    def test_terminalization_candidates_remain_proposed_and_separate_from_canonical(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        manifest = json.loads(
+            (repository_root / "contracts" / "cross_repository_sources.json").read_text(encoding="utf-8")
+        )
+        sources = {source["id"]: source for source in manifest["sources"]}
+        hub = sources["candidate_hub_terminalization_pr97"]
+        backend = sources["candidate_backend_terminalization_pr12"]
+
+        self.assertEqual(hub["evidence_state"], "PROPOSED_UNAUTHORIZED_CONTRACT_CHANGE")
+        self.assertIn("not approved as canonical", hub["governance_note"])
+        self.assertEqual(backend["evidence_state"], "PROPOSED")
+        self.assertEqual(sources["canonical_hub_contract"]["commit"], "e7c16cc036de5e9034f5bae0280135fe0474b47c")
+        self.assertEqual(sources["canonical_backend_contract"]["commit"], "86c3a9972fad1c44e30964ebff1ecfebbba34c9c")
+        self.assertNotEqual(hub["commit"], sources["canonical_hub_contract"]["commit"])
+        self.assertNotEqual(backend["commit"], sources["canonical_backend_runtime"]["commit"])
+        self.assertIn("tests/dedup-operator-resolution.test.ts", {item["path"] for item in hub["files"]})
+
     def test_public_gate_is_independent_and_has_no_private_credential(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
