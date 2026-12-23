@@ -118,7 +118,9 @@ const tbfwClient = tbfwServiceUrl
   ? createTbfwClient({
       baseUrl: tbfwServiceUrl,
       tokenFile: tbfwServiceSecretPath,
-      timeoutMs: tbfwServiceTimeoutMs
+      timeoutMs: tbfwServiceTimeoutMs,
+      // Loopback is permitted only for the isolated Node test harness.
+      allowLoopbackForTests: process.env.NODE_ENV === 'test'
     })
   : null;
 
