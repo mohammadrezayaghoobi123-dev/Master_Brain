@@ -488,12 +488,12 @@
     {
       "id": "replay_registry_worker",
       "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
-      "commit": "a73e322fd168015a99ab0826c9bc5862162df106",
+      "commit": "2548daf3adacb4a3954c12e57fea2e2bf72dd26b",
       "checkout_dir": ".cross-repo/replay-registry-worker",
       "files": [
         {
           "path": "cloud-agent/src/replay-registry.js",
-          "git_blob_sha": "e1bb17400a2816144cc1db6d1b3e0005aeb4d721",
+          "git_blob_sha": "5d5c4db5dda8508e242edc3e84dd30db054a2da6",
           "required_text": [
             "class ReplayRegistry",
             "replay_audit_summary",
@@ -503,7 +503,7 @@
         },
         {
           "path": "cloud-agent/src/worker.js",
-          "git_blob_sha": "8aa4c73cfa56d6df00ebf8655e1bf3292550a025",
+          "git_blob_sha": "4d14e1d2c504b2af180631fd434ff1bafea81751",
           "required_text": [
             "internal/replay-registry/consume",
             "REPLAY_REGISTRY_AUTH_TOKEN",
@@ -556,7 +556,7 @@
         },
         {
           "path": "cloud-agent/src/replay-registry-staging.js",
-          "git_blob_sha": "b4cac30bdd01f3f894ea1be4f830e0bd1ca825d3",
+          "git_blob_sha": "0299e9eb2d90190b77fe5fac640fe6fa6085ebea",
           "required_text": [
             "const ENDPOINT_PATH = \"/internal/replay-registry/consume\"",
             "REPLAY_REGISTRY_AUTH_TOKEN",
