@@ -102,3 +102,46 @@ Any later implementation must be a separate atomic PR with explicit scope, red-t
 - Every unverified or stale pin is explicitly replaced or retained as UNKNOWN.
 - A machine-readable schema and validator are added only after the row model is accepted.
 - The registry is not treated as authoritative until required branch protection and update ownership are established.
+
+
+## 10. Evidence refresh — 2026-12-24
+
+This section supersedes earlier pins and classifications above where they conflict. It records source/CI observations only; it does not change any component contract or release boundary.
+
+### 10.1 Backend terminalization and schema-v7 hardening
+
+- Backend PR #12 remains OPEN / Draft / Unmerged at head `59a560cee65f95ff2ab93205a358f4ca3c2e6e21`. Its exact-head CI runs `51442569149` and `51442569319` both completed successfully.
+- A separate follow-up branch, `fix/operation-fence-tenant-identity-guards-20261224`, contains schema-v7 parent-identity guards at exact head `ab0426e5e1d573f7e502cbfe36aef5bcae881d43`. CI run `51442852818` passed on Node 22 and Node 24; each runtime reported 69 tests passed, zero failed, zero skipped, and dependency audit reported zero vulnerabilities.
+- The schema-v7 branch is not Backend PR #12's current head and has not been merged or deployed. Classify it as `VERIFIED_SOURCE` and `VERIFIED_CI` for that exact branch only; do not promote the current PR #12 row to schema-v7.
+- Backend live endpoint and live database migration remain `UNKNOWN`.
+
+### 10.2 Hub consumer and exact-pair integration evidence
+
+- Hub PR #96 remains OPEN / Draft / Unmerged at head `d033342c45cee0178f34970418cfcbf4c1eb0a84`; age-guard PR #97 remains OPEN / Draft / Unmerged at head `0ac17378216df6351bf0216ce2fae195c17ecada`.
+- Historical integration run `51434499360` passed, but its workflow pins Backend commit `8710e723f46204cffce197eecf4c5f61b836d41d`. That is not the current PR #12 head and is not the schema-v7 candidate; retain it as historical exact-pair evidence only.
+- A separate Hub validation branch `test/backend-schema-v7-integration-20261224` pins Hub head `d033342c45cee0178f34970418cfcbf4c1eb0a84` and Backend schema-v7 candidate `ab0426e5e1d573f7e502cbfe36aef5bcae881d43`. Workflow run `51443741596` is the current cross-repository validation attempt; its result must remain `UNKNOWN` until the run completes successfully. This validation branch is not a PR and is not a merge/deploy authorization.
+- The Hub contract consumer validates exact `operationId`, positive receipt content hash, and negative terminalization proof (`fenceId` and timestamp). These source-level checks do not prove that the configured live Backend endpoint is deployed.
+
+### 10.3 Contract authority and version discrepancy
+
+- The Hub's `CONTRACTS/api_contract.md` is version `1.2.0`; its `CONTRACTS/data_contract.md` is version `1.2.1`.
+- The Master_Brain governance repository's own `CONTRACTS/api_contract.md` and `CONTRACTS/data_contract.md` on main are both version `1.0.0`.
+- The documents are in different repositories and their authority/consumer relationship has not been proven. Record this as a G2 contract-authority/version reconciliation blocker, not as permission to edit either contract. The explicit approval previously granted for the Hub data-contract 1.2.1 change does not authorize an API-contract change or a Master_Brain contract change.
+
+### 10.4 Replay Registry Staging refresh
+
+- Cloudflare read-only API observation confirms Worker deployment `69106c40-5497-4408-8171-63f0fb512a67` with active Version `24c0cda9-3b28-46a7-8466-ccd7926c9b03` (version number 3), created 2026-12-22.
+- The current Worker settings inventory contains no secret binding named `REPLAY_REGISTRY_AUTH_TOKEN`. The candidate handler is documented to fail closed with HTTP 503 when that binding is absent. No authenticated POST was issued; authenticated consume behavior remains `BLOCKED/UNKNOWN`.
+- Chat-gpt PR #755 remains OPEN / Draft / Unmerged at head `2548daf3adacb4a3954c12e57fea2e2bf72dd26b`. Its PR description records that the active Staging deployment's module bytes match this head; the absence of the required secret binding still prevents an authenticated runtime proof. Production remains untouched.
+
+### 10.5 Task-to-Artifact lifecycle gap — refreshed source evidence
+
+- Master_Brain PR #62 remains OPEN / Draft / Unmerged at head `bbcfe1bf8a1a9a7bea1dfc08f4edcc41e7ab52b2`; its Task–Artifact lifecycle document is a proposal, not an approved API/data contract.
+- Current `Chat-gpt/main` source pins inspected: `orchestrator-ledger.js` blob `35662c3f39440e5bf3bcde0e7066100b5babc25d`, `orchestrator-core.js` blob `6fff43bf231273e4cf03d2ad87baf5437ddc9c77`, and `worker.js` blob `8911b4fc7df279ecbea7689506e0f814b2414dff`. The inspected Ledger source has Task/lease/Outbox state but no Artifact persistence/reference boundary; the inspected Worker path contains no Task create/claim calls. The existing completion gate binds independent approval to the exact Task commit SHA but does not establish immutable Artifact read-back/digest verification.
+- Therefore G4 remains `UNKNOWN / NOT READY`: no end-to-end Task → immutable Artifact → independently recomputed digest → verification evidence → Audit/Ledger chain is proven.
+
+### 10.6 Governance inventory and CI
+
+- `Master_Brain/main` `capabilities.yml` still declares only `policy_enforcement` and `template_provision`; it is not a complete runtime capability inventory.
+- PR #63 remains OPEN / Draft / Unmerged at head `743fe23dbe43664887e8be61d128a484a1870e98`. Its four observed PR workflows (`51437450997`, `51437450926`, `51437450956`, `51437450989`) completed successfully. This validates the current documentation-only candidate's CI, not registry completeness or runtime integration.
+- The registry remains non-authoritative and incomplete. G1, G2, G4, G5 and G6 are not satisfied by this refresh.
