@@ -688,6 +688,8 @@ The connected Cloudflare account was queried directly for the three relevant dep
 
 The live topology therefore confirms a source-to-deployment gap: the private Runtime and Staging Service Binding are declared in PR #781 source, but are not present in the inspected active Cloudflare deployment. The Staging deployment also predates the candidate source. Do not treat Wrangler dry-run output as deployed binding evidence.
 
+A fresh read-only R2 bucket-list request to the same inspected account returned HTTP 403 / Cloudflare error `10042`: “Please enable R2 through the Cloudflare Dashboard.” Bucket inventory is therefore unavailable in this account because R2 is not enabled. This does not establish whether an Artifact Store exists in another account or provider. No R2 subscription, bucket, billing setting, or credential was created or changed.
+
 **Exact-head verification — PR #781**
 
 On candidate head \`ce93831d8f16c68b40c1ddf6bcd1b890ba00089b\`:
