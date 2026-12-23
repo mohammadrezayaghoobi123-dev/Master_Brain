@@ -51,3 +51,21 @@ The policy-mismatch path has a separate JavaScript verifier regression test, but
 ## Exit criteria
 
 Do not claim cross-runtime conformance until both language implementations run the same complete fixture set, compare canonical bytes and resulting state, and pass the adversarial restore tests against a separately administered monotonic witness or equivalent independently controlled floor.
+
+## Addendum — CI revalidation after ledger commit
+
+This addendum records a later re-read of exact PR heads and workflow jobs.
+
+| Surface | Exact head | Workflow evidence | Updated assessment |
+|---|---|---|---|
+| Master_Brain PR #57 | `3420e9aebd3b5bc67d38ea288695a2bae0602e3e` | Runtime Build and Contract CI run `51454988203`: SUCCESS; CI run `51454988296`: all required jobs SUCCESS; MBREG1 Conformance run `51454994656`: SUCCESS | The evidence-ledger change passes its repository checks and the closed schema/reference-model/SQLite-adapter validation. Production Gate was SKIPPED, not passed. |
+| Chat-gpt PR #703 | `6f5d08af511326c8764a3441056a8a2afdd119f6` | Connector CI run `49620882182`: SUCCESS; 330 passed, 5 skipped, 0 failed. Full History Secret Scan run `49620882192`: SUCCESS | This JavaScript adapter path has a clean observed full-history scan at that exact head. It is not proof of Python/JavaScript parity or live Cloudflare behavior. |
+| Chat-gpt PR #690 | `dd82794b6a53efe3dd43455a3fc84c1e65c79279` | Connector CI run `51453087596`: SUCCESS; Full History Secret Scan run `51453087557`: FAILURE | Keep blocked pending exact finding adjudication. |
+| Chat-gpt PR #691 | `a3a843763936ff51f09b7f1abc4920383b9f37fd` | Connector CI run `51452342514`: SUCCESS; Full History Secret Scan run `51452342504`: FAILURE | Keep blocked pending exact finding adjudication. Seven fixture scenarios are executable; five remain deferred. |
+| Master_Brain PR #52 | `2e32a181012530a104f2fc872acb59f5708a5680` | Cross-Repository Conformance run `51444113085`: FAILURE; public quality/runtime/org-policy checks SUCCESS | Private checkout remains blocked by HTTP 401; no private fixture validation was completed. |
+
+### Interpretation
+
+The new Master_Brain ledger commit is validated by its required CI and conformance jobs. This does not close the system-level integration gaps. PR #703's clean history scan is specific to its own exact commit and does not clear the independent failures on PRs #690 and #691. The five deferred restore/rotation/policy scenarios remain deferred; no status promotion is justified.
+
+No PR was merged, no deployment was performed, no Main/Production state was changed, and no secret or credential was read or modified during this revalidation.
