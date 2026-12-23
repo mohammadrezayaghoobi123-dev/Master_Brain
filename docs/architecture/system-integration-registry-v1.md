@@ -361,3 +361,26 @@ Exact source files on the Chat-gpt default branch were fetched and inspected on 
 8. Keep Task→Artifact as a separate subsequent boundary. Do not permit a Task to reach `COMPLETED` for artifact-producing work until immutable Artifact read-back, independently recomputed digest, verification evidence, and append-only Audit/Ledger references are proven.
 
 **Current classification:** `COMPONENTS PRESENT / TASK RUNTIME BRIDGE NOT PROVEN / NOT READY`. This is a source-level finding, not evidence that the DO namespace is live, configured with usable signing keys, or exercised in Staging. No code, API/data contract, schema, secret, Worker binding, deployment, Main, or Production resource was changed by this registry entry.
+
+
+### 11.10 Admission call-site audit — precise enforcement gap
+
+The previous section described the missing runtime bridge. This audit narrows the finding to the exact current call-site boundary, using the default-branch source revisions observed on 2026-12-24:
+
+| Component | Exact source blob | Observed public/runtime surface |
+|---|---|---|
+| Admission crypto module | `7fb085205b1d6ed39208e855b94e800ab7d74670` | Exports `createTaskAdmissionGrant`, `verifyTaskAdmissionGrant`, `taskAdmissionDigest`, and digest helpers. These are library functions; the module does not itself establish a principal, membership, policy decision, or persistent grant issuance record. |
+| TenantDirectory DO | `2551e635a9189702dd5dfadabef62e783ee15571` | Public RPC methods include `getActiveMembership`, `upsertMembership`, `revokeMembership`, `upsertProjectPolicy`, and `authorizeProjectAction`. No Task Admission grant issuance method is present in this class. |
+| Orchestrator Ledger DO | `35662c3f39440e5bf3bcde0e7066100b5babc25d` | `createTask` accepts `{ task, idempotencyKey, inputHash, now, workerId, workerAssertion }`. It verifies a fixed `orchestrator-scheduler` system assertion. Its input signature contains no Task Admission grant and this method does not call `verifyTaskAdmissionGrant`. |
+| Worker MCP ingress | `8911b4fc7df279ecbea7689506e0f814b2414dff` | The current authenticated MCP credential resolves to the fixed service principal `service:shared-mcp-bearer`. The advertised tools do not expose Task creation or claim/transition operations. |
+| Admission tests | `a67d99b2f8170553295b648ed3a0bd04a60fd17e` | The standalone admission test file is present. Passing unit tests for the cryptographic module would not prove issuance by TenantDirectory or enforcement by Ledger. |
+
+**Corrected implementation status:**
+- The Ed25519 admission primitives exist, but no runtime issuance route in TenantDirectory was observed.
+- The Ledger's current `createTask` boundary does not accept or verify an admission grant. The existing scheduler HMAC assertion is a distinct service authorization mechanism and must not be relabeled as tenant admission.
+- The shared MCP bearer does not identify a tenant member. Passing `tenant_id` and `project_id` in a request cannot upgrade that service credential into a human or agent principal.
+- Consequently, no authenticated human/agent Task creation path is established by the current source. The existing scheduled/system path is a separate capability and remains subject to its own policy and audit requirements.
+- The next code change must not simply add an optional grant parameter or bypass the fixed scheduler assertion. It requires a separately authenticated principal boundary, a TenantDirectory-owned issuance decision bound to the canonical Task and current membership/policy versions, and a Ledger verifier that atomically consumes grant JTI and creates the Task under the same idempotency/tenant scope.
+- Until that contract is implemented and tested against the actual Durable Object RPC path, Task admission remains `NOT_INTEGRATED`; Task→Artifact work must not be treated as unblocked.
+
+This is a source-level call-site finding. No runtime code, API contract, data schema, secret, Durable Object binding, Worker deployment, Main, or Production resource was changed by this registry update.
