@@ -494,3 +494,13 @@ PR #64 remains OPEN / Draft / Unmerged. These are CI and source-level proofs for
 On exact PR #64 head `516e78ccc1804222be1975daeabe52883125dc3c`, GitHub Actions also reported a separate push-event run `51456587791` for `.github/workflows/ci.yml` as `completed / failure`. The run metadata identifies branch `fix/quality-gate-ci-diff-scope-20261224`, while the inspected workflow declares push triggers only for `main` and `staging`. The GitHub workflow-jobs endpoint returned an empty job list for this run.
 
 This observation is not used to invalidate the four successful PR-event workflows, nor is its cause guessed. It remains `UNKNOWN` pending an independently retrievable run/event explanation. Do not claim that the push workflow passed or that its failure was caused by the Quality Gate change.
+
+
+A second independent observation reproduced the same empty-job pattern on PR #63's documentation-only head `424310e56d062b1cea73525f81da4834f802cb05`:
+
+- Push-event run: `51456816834`, workflow path `.github/workflows/ci.yml`, conclusion `failure`.
+- Event metadata identifies the pushed branch as `docs/system-integration-registry-v1-20261224`.
+- The inspected workflow declares `push.branches: [main, staging]`, so this feature branch does not match the declared push filter.
+- The GitHub Actions jobs endpoint again returned an empty job list.
+
+This repeated evidence supports classifying the run as a workflow/event/check-suite anomaly rather than a failed executable job. Its exact platform-level cause remains unknown because there is no job log or returned job record. It does not justify changing branch filters or broadening legacy CI triggers; do not make a speculative workflow edit.
