@@ -498,7 +498,10 @@
             "class ReplayRegistry",
             "replay_audit_summary",
             "transactionSync",
-            "IDENTITY_CONFLICT"
+            "IDENTITY_CONFLICT",
+            "REPLAY_REGISTRY_AUTH_TOKEN",
+            "replayRegistryObjectName",
+            "handleReplayRegistryConsume"
           ]
         },
         {
@@ -506,8 +509,7 @@
           "git_blob_sha": "4d14e1d2c504b2af180631fd434ff1bafea81751",
           "required_text": [
             "internal/replay-registry/consume",
-            "REPLAY_REGISTRY_AUTH_TOKEN",
-            "replayRegistryObjectName"
+            "handleReplayRegistryConsume"
           ]
         },
         {
@@ -559,7 +561,7 @@
           "git_blob_sha": "0299e9eb2d90190b77fe5fac640fe6fa6085ebea",
           "required_text": [
             "const ENDPOINT_PATH = \"/internal/replay-registry/consume\"",
-            "REPLAY_REGISTRY_AUTH_TOKEN",
+            "handleReplayRegistryConsume",
             "export { ReplayRegistry }"
           ]
         },
