@@ -103,3 +103,27 @@ These five observed matches are source-level false positives: one Git commit ide
 No secret value was copied into this ledger. No broad rule suppression, fingerprint allowlist, or source-history rewrite was added. The Full History Secret Scan remains mechanically red until the scanner's policy is updated or its matching behavior is changed. Any future exception must bind to the exact finding identity and independently verified source semantics; a blanket `generic-api-key` exception is prohibited.
 
 This triage does not establish that the repository contains no other secrets, and it does not replace credential hygiene or a clean full-history scan.
+
+
+## Addendum — root cause in Full History Secret Scan control flow
+
+A source read of Chat-gpt `security/run_full_history_secret_scan.sh` and `security/validate_gitleaks_allowlists.py` identified a control-flow gap beyond the five adjudicated matches:
+
+1. The script runs Gitleaks against all fetched refs first.
+2. Any non-zero baseline result immediately emits redacted coordinates and exits.
+3. The baseline validator and all downstream necessity analysis are unreachable when findings exist.
+4. The script itself states `NECESSITY_NOT_RUN: UNKNOWN` and explicitly says the reviewed 16-scan legacy allowlist matrix is not implemented.
+
+Therefore, the five findings can be correctly classified as source-level false positives while the gate remains mechanically red. The present design has no complete, executable path that proves exact exceptions are necessary and that all non-exempt findings remain rejected.
+
+### Required atomic remediation design (not yet implemented)
+
+- Keep the raw Gitleaks report private; never print Secret, Match, Line, author, or commit-message fields.
+- Normalize each finding to a strict identity: full commit SHA, normalized repository-relative path, rule ID, start/end line and column.
+- Compare the complete observed finding multiset against a version-controlled, reviewed manifest. Reject malformed, duplicate, missing, stale, or extra identities.
+- For each exception, run the prescribed necessity matrix against the exact historical object and neighboring non-matching controls; prove the exception removes only that one reviewed finding.
+- Independently run a full-history scan after applying only those exact exceptions and fail on every unlisted finding.
+- Add TDD coverage for duplicate findings, moved lines, changed commit IDs, path traversal, rule changes, new unlisted findings, missing matrix runs, and secret-material non-disclosure.
+- Do not report the gate PASS until both exact necessity and residual full-history cleanliness are demonstrated.
+
+No Gitleaks configuration, ignore file, allowlist, workflow, or source history was modified in this step. This is a verified design blocker, not a completed repair.
