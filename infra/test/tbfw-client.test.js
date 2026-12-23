@@ -38,6 +38,7 @@ test('readHead sends the file-backed bearer token and preserves the verified ada
   let captured;
   const client = createTbfwClient({
     baseUrl: 'http://127.0.0.1:18087',
+    allowLoopbackForTests: true,
     tokenFile: file,
     timeoutMs: 1500,
     fetchImpl: async (url, options) => {
@@ -63,6 +64,7 @@ test('advanceHeadRaw forwards the exact original bytes so duplicate JSON members
   let captured;
   const client = createTbfwClient({
     baseUrl: 'http://127.0.0.1:18087',
+    allowLoopbackForTests: true,
     tokenFile: file,
     fetchImpl: async (_url, options) => {
       captured = options.body;
@@ -93,6 +95,7 @@ test('advanceHead serializes one request and returns the sidecar outcome unchang
   let captured;
   const client = createTbfwClient({
     baseUrl: 'http://127.0.0.1:18087',
+    allowLoopbackForTests: true,
     tokenFile: file,
     fetchImpl: async (_url, options) => {
       captured = options.body;
@@ -108,6 +111,7 @@ test('503 not-ready responses map to an explicit fail-closed unavailable result'
   const file = tokenFile(t);
   const client = createTbfwClient({
     baseUrl: 'http://127.0.0.1:18087',
+    allowLoopbackForTests: true,
     tokenFile: file,
     fetchImpl: async () => response({ error: 'TBFW_RUNTIME_NOT_READY', failClosed: true }, 503)
   });
@@ -124,6 +128,7 @@ test('network failure is fail-closed and never triggers an automatic retry', asy
   let calls = 0;
   const client = createTbfwClient({
     baseUrl: 'http://127.0.0.1:18087',
+    allowLoopbackForTests: true,
     tokenFile: file,
     fetchImpl: async () => {
       calls += 1;
@@ -144,6 +149,7 @@ test('timeout is classified separately and never retries an ambiguous write', as
   let calls = 0;
   const client = createTbfwClient({
     baseUrl: 'http://127.0.0.1:18087',
+    allowLoopbackForTests: true,
     tokenFile: file,
     fetchImpl: async () => {
       calls += 1;
@@ -162,6 +168,7 @@ test('malformed success response fails closed rather than inventing acceptance',
   const file = tokenFile(t);
   const client = createTbfwClient({
     baseUrl: 'http://127.0.0.1:18087',
+    allowLoopbackForTests: true,
     tokenFile: file,
     fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ outcome: 'ACCEPTED' }) })
   });
@@ -181,6 +188,7 @@ test('missing or malformed secret files fail closed without contacting the sidec
   let calls = 0;
   const client = createTbfwClient({
     baseUrl: 'http://127.0.0.1:18087',
+    allowLoopbackForTests: true,
     tokenFile: shortFile,
     fetchImpl: async () => {
       calls += 1;
@@ -204,6 +212,11 @@ test('loopback URLs are rejected unless explicitly enabled by a test harness', (
     baseUrl: 'http://localhost:18087',
     tokenFile: '/tmp/test-token'
   }), /private TBFW service URL/);
+  assert.doesNotThrow(() => createTbfwClient({
+    baseUrl: 'http://127.0.0.1:18087',
+    allowLoopbackForTests: true,
+    tokenFile: '/tmp/test-token'
+  }));
 });
 
 test('production URL is pinned to the private Compose service and rejects external destinations', () => {
