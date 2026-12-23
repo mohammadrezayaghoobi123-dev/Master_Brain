@@ -11,6 +11,9 @@ services:
       - tbfw_service_token
 
   tbfw-service:
+    image: mbreg1-tbfw-sidecar:${TBFW_ENGINE_EXPECTED_SHA:?TBFW_ENGINE_EXPECTED_SHA must be a reviewed commit SHA}
+    labels:
+      org.opencontainers.image.revision: ${TBFW_ENGINE_EXPECTED_SHA:?TBFW_ENGINE_EXPECTED_SHA must be a reviewed commit SHA}
     build:
       context: ${TBFW_ENGINE_CONTEXT:?TBFW_ENGINE_CONTEXT must point to the Security Engine checkout}
       dockerfile: deploy/tbfw-service/Dockerfile
