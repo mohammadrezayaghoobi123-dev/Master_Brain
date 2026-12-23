@@ -58,7 +58,7 @@
         {
           "id": "replay_registry_worker",
           "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
-          "commit": "a73e322fd168015a99ab0826c9bc5862162df106"
+          "commit": "2548daf3adacb4a3954c12e57fea2e2bf72dd26b"
         },
         {
           "id": "registry_terminal_attestor",
