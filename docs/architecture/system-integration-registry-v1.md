@@ -662,7 +662,7 @@ The Staging Worker is also not a valid conformance target for the current `main`
 Scope: Cloudflare inventory, Worker diagrams, settings, version metadata and active script content were read via GET. GitHub source and PR metadata were read only. No Worker request invoking application behavior, secret value, write tool, deployment, binding mutation, DO migration, namespace operation, KV operation, Main change, Production change, merge or deployment was performed.
 
 
-### 11.19 PR #781 private Runtime candidate versus deployed Cloudflare topology — 2026-12-24
+### 11.22 PR #781 private Runtime candidate versus deployed Cloudflare topology — 2026-12-24
 
 This section reconciles the new private Orchestrator Runtime source candidate with the actual Worker topology visible through the connected Cloudflare account. It supersedes any reading of Sections 11.9–11.18 that would imply either that no Runtime adapter code exists anywhere, or that the adapter is already deployed.
 
