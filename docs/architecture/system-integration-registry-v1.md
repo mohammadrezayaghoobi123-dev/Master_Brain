@@ -741,3 +741,31 @@ Do not replace this with a global `generic-api-key` ignore, a broad test-directo
 `GITLEAKS_FULL_HISTORY_SCAN_FAILED / 17_GENERIC_API_KEY_FINDINGS / ALL_17_CONTEXTS_REVIEWED_AS_NON_OPERATIONAL_FIXTURES_OR_IDENTIFIERS / NO_LIVE_CREDENTIAL_CONFIRMED_IN_REVIEWED_CONTEXT / EXACT_ALLOWLIST_INVENTORY_INCOMPLETE / SECURITY_GATE_NOT_GREEN`.
 
 Scope: workflow metadata and logs, allowlist config, validator and test sources were read only. No secret value was emitted in this registry, no credential was changed, no history rewrite/force push was performed, and no Main/Production, merge or deployment was changed.
+
+
+### 11.20 Task Admission grant replay evidence is verified but not atomically consumed — PR #781 source audit
+
+A focused source audit of PR #781 head \`ce93831d8f16c68b40c1ddf6bcd1b890ba00089b\` found a remaining distinction between cryptographic grant verification and durable one-time grant consumption.
+
+**Observed source path**
+
+- \`orchestrator-runtime/worker.js\`, blob \`8810189a225428fb8111d246e071987ca8a98ade\`, lines 149–200: \`validateTaskAdmission\` verifies the signed grant, principal, tenant/project/Task, Task digest, idempotency-key digest, input hash, membership version, policy epoch/rule, decision ID, admission ID, JTI, and grant timestamps. Immediately afterward it removes \`admissionGrant\` and \`principalId\` from the input and returns only \`{ ...ledgerInput, task }\`. The verified grant JTI and admission decision evidence are not forwarded.
+- \`orchestrator-worker-identity.js\`, blob \`7a734588e7eb952e6378c0be4944996cd6b2c216\`: the v4 Orchestrator capability claim set contains the ordinary Orchestrator scope and actor ID; it has no Task Admission replay-coordinate claim.
+- \`orchestrator-ledger.js\`, blob \`d32d478b34e76c207298c56adcf712d702db2cc9\`, lines 921–930 and 951–981: Ledger verifies and consumes the Orchestrator capability JTI inside the immediate transaction. It then applies tenant/project-scoped idempotency: an existing identical Task/input returns \`replay\`; a mismatch returns \`IDEMPOTENCY_CONFLICT\`; a new Task is inserted. It does not separately consume the Task Admission grant JTI or persist \`admissionId\` / \`policyDecisionId\` as Task/Audit evidence.
+- \`orchestrator-admission.js\`, blob \`24d04d590a551fb23ceff966be25327ea5b2a0da\`: the signed grant contains \`jti\`, \`admissionId\`, membership and policy evidence. Maximum grant lifetime is 300 seconds.
+
+**Security interpretation**
+
+This is not evidence that a different Task can be created by replaying the same grant: the grant is bound to the exact principal, tenant, project, Task ID, canonical Task digest, idempotency-key digest, and input hash; Ledger idempotency returns the same Task or a conflict. That provides a strong duplicate-creation barrier while the Runtime continues to verify the grant.
+
+However, this does **not** satisfy the earlier design requirement that the Task Admission JTI be consumed atomically with the first Task insertion, nor does it preserve the admission/policy decision receipt in Ledger/Audit. A grant can be cryptographically re-verified during its validity window, and the system cannot currently prove from Ledger state that the grant JTI was consumed exactly once. A membership/policy revocation occurring after grant issuance may also remain bounded by the grant's remaining lifetime unless a revocation check is added.
+
+**Required decision and safe repair boundary**
+
+- Preferred repair recommendation: carry a minimal, signed \`admissionReplay\` claim in the internal Orchestrator capability for \`createTask\` (grant JTI, issuer/subject, admission ID, issued-at, expires-at, and Task/idempotency binding digests); verify its exact shape in the Ledger; then consume the namespaced grant JTI inside the same \`transactionSync\` as first Task insertion. Check existing idempotency first so a retry of an already-created identical Task can return the same receipt without creating a second Task. The existing \`orchestrator_consumed_assertions\` table may be reusable, avoiding a new table, but this must be proven against its uniqueness, clock-domain, retention, and audit semantics.
+- Persist a compact immutable admission receipt reference/digest in the existing Task/Audit evidence model, or explicitly document why the signed capability and existing Task record are sufficient. Do not silently drop \`admissionId\` and \`policyDecisionId\`.
+- This changes the internal signed capability v4 claim contract and Ledger mutation semantics. No such change was made here because the required contract change has not been separately authorized. No database schema, API/data contract, migration, key, Worker, Main, or Production change was made.
+
+**Current classification**
+
+\`TASK_ADMISSION_SIGNATURE_AND_SCOPE_VERIFICATION_PRESENT / TASK_IDEMPOTENCY_REPLAY_BARRIER_PRESENT / ADMISSION_JTI_ATOMIC_CONSUMPTION_NOT_IMPLEMENTED / ADMISSION_DECISION_EVIDENCE_NOT_PERSISTED / INTERNAL_CAPABILITY_CONTRACT_CHANGE_REQUIRED / NOT_END_TO_END_ACCEPTANCE_COMPLETE\`.
