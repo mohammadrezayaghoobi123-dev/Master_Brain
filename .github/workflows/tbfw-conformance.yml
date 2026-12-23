@@ -1,13 +1,16 @@
 name: MBREG1 TBFW Conformance Validation
+
 on:
   pull_request:
     paths:
       - "docs/security/mbreg1/tbfw-provider-neutral-contract.v1.md"
       - "docs/security/mbreg1/tbfw-conformance-v1.json"
       - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
+      - "docs/security/mbreg1/tbfw-reference-model-evidence.v1.json"
       - "tests/ci/test_tbfw_conformance_artifacts.py"
       - "tests/ci/tbfw_reference_transition_model.py"
       - "tests/ci/test_tbfw_reference_oracle.py"
+      - "tests/ci/test_tbfw_fixture_reference_oracle.py"
       - "tbfw/sqlite_store.py"
       - "tbfw/sqlite_store.mjs"
       - "tests/ci/test_tbfw_sqlite_store.py"
@@ -24,7 +27,11 @@ on:
       - "docs/security/mbreg1/tbfw-provider-neutral-contract.v1.md"
       - "docs/security/mbreg1/tbfw-conformance-v1.json"
       - "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
+      - "docs/security/mbreg1/tbfw-reference-model-evidence.v1.json"
       - "tests/ci/test_tbfw_conformance_artifacts.py"
+      - "tests/ci/tbfw_reference_transition_model.py"
+      - "tests/ci/test_tbfw_reference_oracle.py"
+      - "tests/ci/test_tbfw_fixture_reference_oracle.py"
       - "tbfw/sqlite_store.py"
       - "tbfw/sqlite_store.mjs"
       - "tests/ci/test_tbfw_sqlite_store.py"
@@ -32,8 +39,10 @@ on:
       - "tests/ci/tbfw_sqlite_store.test.js"
       - "tests/ci/tbfw_sqlite_writer.worker.mjs"
       - ".github/workflows/tbfw-conformance.yml"
+
 permissions:
   contents: read
+
 jobs:
   validate:
     name: Validate closed TBFW schema, reference model, and SQLite adapters
@@ -67,6 +76,8 @@ jobs:
         run: python -m unittest tests.ci.test_tbfw_conformance_artifacts -v
       - name: Run independent reference transition model tests
         run: python -m unittest tests.ci.test_tbfw_reference_oracle -v
+      - name: Execute 24-vector abstract reference model (not adapter conformance)
+        run: python -m unittest tests.ci.test_tbfw_fixture_reference_oracle -v
       - name: Run Python SQLite adapter tests
         run: python -m unittest tests.ci.test_tbfw_sqlite_store -v
       - name: Run Python and JavaScript SQLite adapter parity tests
