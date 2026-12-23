@@ -166,9 +166,14 @@ SQLite database. The volume mount therefore does not imply an initialized or
 active TBFW database. Provider qualification must precede any adapter bootstrap.
 
 The Security Engine Draft candidate advances SQLite storage to schema version 2 via `PRAGMA user_version`. It validates the known v1 layout and migrates it transactionally, recording one `LEGACY_STATE_SNAPSHOT` baseline per existing partition before enabling the append-only, per-partition event chain. The baseline explicitly carries `NO_PRE_V2_EVENT_HISTORY`; it does not fabricate earlier state transitions. Witness finalization does not clear a prior freeze: the trusted adapter must independently re-read and verify the current external checkpoint, after which a separate atomic `unfreeze_after_verified_checkpoint` transition checks the exact witnessed-head and proof digests. SQLite triggers and digest-chain validation provide local integrity controls only, not host-independent anti-rollback or tamper-proof storage. This is a reviewed v1-to-v2 migration, not a general forward-migration framework; future schema changes require separately reviewed migrations.
-It is a transactional state store, not an append-only audit ledger: head and
-request rows are updated in place and pending rows are deleted during
-finalization. Do not claim immutable event history, schema-upgrade safety, or
-backup/restore qualification from the current SQLite tests. Those require
-separate versioned-migration, append-only evidence, and adversarial recovery
-acceptance gates before persistent production use.
+The event-history table is append-only under ordinary SQL operations and its
+per-partition digest chain is revalidated on reads. This is a local database
+integrity control, not a tamper-proof ledger: an actor with database-file or DDL
+authority can replace the file, remove triggers, rewrite the chain, or restore
+an older internally valid snapshot. The adapter can classify a local head that
+is behind an authenticated external checkpoint, but provider-backed checkpoint
+custody, independent rollback floor, restore authorization, and adversarial
+backup/restore qualification remain UNKNOWN. The six external evidence vectors
+(ISO-010–012 and ISO-016–018) remain UNKNOWN and must not be inferred from local
+tests. The v1-to-v2 migration is specifically tested; it is not a general
+forward-migration framework.
