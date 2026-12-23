@@ -44,6 +44,14 @@ class QualityGateChangedFilesTests(unittest.TestCase):
         self.assertNotEqual(quality_gate.main(), 0)
         staged.assert_not_called()
 
+    @patch("scripts.quality_gate.read_file_content", return_value=None)
+    def test_all_quality_checks_accept_the_selected_changed_file_list(self, read_file):
+        changed = ["README.md"]
+        self.assertEqual(quality_gate.check_frontmatter(changed), [])
+        self.assertEqual(quality_gate.check_secrets(changed), [])
+        self.assertEqual(quality_gate.check_run_reports(changed), [])
+        self.assertEqual(quality_gate.check_vendor_mixing(changed), [])
+
     def test_ci_diff_rejects_missing_base_ref(self):
         with self.assertRaisesRegex(ValueError, "base"):
             quality_gate.get_ci_changed_files("")
