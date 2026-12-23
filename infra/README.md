@@ -140,6 +140,8 @@ The overlay adds `tbfw-service` on a dedicated `tbfw_internal` network marked `i
 
 The sidecar image is deliberately liveness-only. Its `/healthz` endpoint reports process liveness, not a verified floor or quorum. The production entry point does not load the deterministic CI monitor and no independently qualified production monitor/signing provider is currently wired in. Consequently, authenticated `POST /v1/read-head` and `POST /v1/advance-head` calls return `503 TBFW_RUNTIME_NOT_READY`.
 
+The Node client accepts only the fixed private Compose destination `http://tbfw-service:8787` during normal execution. Loopback destinations (`127.0.0.1` and `localhost`) are rejected by default and are permitted only when the process is explicitly running with `NODE_ENV=test`; the application does not expose a production environment switch to relax this destination policy.
+
 The Master Brain API proxy endpoints are:
 
 - `POST /api/tbfw/read-head`
