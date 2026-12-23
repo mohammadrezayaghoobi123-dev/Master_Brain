@@ -312,6 +312,140 @@ try {
         self.assertIsNone(python_results["headAtSafeBoundary"])
 
     @unittest.skipUnless(node_26_available(), "Node.js 26 is required for SQLite parity")
+    def test_python_and_javascript_protocol_cas_conflicts_are_false_for_pending_and_witnessed_heads(self):
+        def protocol_event(request_id, request_digest, version, sequence, predecessor, label):
+            return {
+                "partition": dict(PARTITION),
+                "version": version,
+                "payloadDigest": digest(label + "-payload"),
+                "sequence": sequence,
+                "predecessorEventDigest": predecessor,
+                "requestId": request_id,
+                "requestDigest": request_digest,
+                "tbaKeyId": "tba-test-key",
+                "tbaSignatureDigest": digest(label + "-tba-signature"),
+                "tbfwKeyId": "tbfw-test-key",
+                "eventDigest": digest(label + "-event"),
+                "tbfwSignature": {
+                    "keyId": "tbfw-test-key",
+                    "algorithm": "Ed25519",
+                    "signature": "A" * 86,
+                },
+            }
+
+        def python_scenario(witnessed):
+            with tempfile.TemporaryDirectory() as directory:
+                store = SQLiteTBFWStore(Path(directory) / "protocol.sqlite")
+                try:
+                    store.install_verified_genesis(PARTITION, GENESIS, PROOF)
+                    first_digest = digest("first-request")
+                    first_event = protocol_event(
+                        "first-request", first_digest, 2, 1, GENESIS["eventDigest"], "first"
+                    )
+                    self.assertTrue(store.compare_and_swap(
+                        PARTITION, GENESIS, PROOF, first_event, "first-request", first_digest
+                    ))
+                    if witnessed:
+                        proof = {
+                            "partition": dict(PARTITION),
+                            "sequence": 1,
+                            "eventDigest": first_event["eventDigest"],
+                            "proofDigest": digest("first-proof"),
+                        }
+                        self.assertTrue(store.mark_witnessed(
+                            PARTITION, "first-request", first_event["eventDigest"], proof
+                        ))
+                    second_digest = digest("second-request")
+                    second_event = protocol_event(
+                        "second-request", second_digest, 3, 2, first_event["eventDigest"], "second"
+                    )
+                    try:
+                        return store.compare_and_swap(
+                            PARTITION, GENESIS, PROOF, second_event,
+                            "second-request", second_digest,
+                        )
+                    except StoreError as error:
+                        return error.code
+                finally:
+                    store.close()
+
+        python_results = {
+            "staleAfterPending": python_scenario(False),
+            "staleAfterWitness": python_scenario(True),
+        }
+        node_script = r"""
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { SQLiteTBFWStore } from "./tbfw/sqlite_store.mjs";
+const dir = mkdtempSync(join(tmpdir(), "tbfw-protocol-cas-parity-"));
+const hash = value => createHash("sha256").update(value).digest("hex");
+const partition = {
+  authorityId: "test-authority", protocol: "MBREG1",
+  registryId: "test-registry", trustDomain: "test-domain", policyId: "test-policy"
+};
+const genesis = {
+  ...partition, version: 1, sequence: 0, payloadDigest: "1".repeat(64),
+  predecessorEventDigest: "0".repeat(64), eventDigest: "2".repeat(64)
+};
+const proofDigest = "3".repeat(64);
+const protocolEvent = (requestId, requestDigest, version, sequence, predecessor, label) => ({
+  partition: { ...partition }, version, payloadDigest: hash(label + "-payload"),
+  sequence, predecessorEventDigest: predecessor, requestId, requestDigest,
+  tbaKeyId: "tba-test-key", tbaSignatureDigest: hash(label + "-tba-signature"),
+  tbfwKeyId: "tbfw-test-key", eventDigest: hash(label + "-event"),
+  tbfwSignature: { keyId: "tbfw-test-key", algorithm: "Ed25519", signature: "A".repeat(86) }
+});
+function scenario(witnessed) {
+  const store = new SQLiteTBFWStore(join(dir, witnessed ? "witnessed.sqlite" : "pending.sqlite"));
+  try {
+    store.installVerifiedGenesis(partition, genesis, proofDigest);
+    const firstDigest = hash("first-request");
+    const firstEvent = protocolEvent("first-request", firstDigest, 2, 1, genesis.eventDigest, "first");
+    if (store.compareAndSwap(partition, genesis, proofDigest, firstEvent, "first-request", firstDigest) !== true) {
+      throw new Error("first protocol CAS did not commit");
+    }
+    if (witnessed) {
+      const proof = {
+        partition: { ...partition }, sequence: 1,
+        eventDigest: firstEvent.eventDigest, proofDigest: hash("first-proof")
+      };
+      if (store.markWitnessed(partition, "first-request", firstEvent.eventDigest, proof) !== true) {
+        throw new Error("witness finalization failed");
+      }
+    }
+    const secondDigest = hash("second-request");
+    const secondEvent = protocolEvent(
+      "second-request", secondDigest, 3, 2, firstEvent.eventDigest, "second"
+    );
+    try {
+      return store.compareAndSwap(
+        partition, genesis, proofDigest, secondEvent, "second-request", secondDigest
+      );
+    } catch (error) {
+      return error.code;
+    }
+  } finally { store.close(); }
+}
+try {
+  process.stdout.write(JSON.stringify({
+    staleAfterPending: scenario(false),
+    staleAfterWitness: scenario(true)
+  }));
+} finally { rmSync(dir, { recursive: true, force: true }); }
+"""
+        result = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script],
+            cwd=ROOT, check=True, text=True, capture_output=True, timeout=30
+        )
+        javascript_results = json.loads(result.stdout)
+        expected = {"staleAfterPending": False, "staleAfterWitness": False}
+        self.assertEqual(expected, python_results)
+        self.assertEqual(expected, javascript_results)
+        self.assertEqual(python_results, javascript_results)
+
+    @unittest.skipUnless(node_26_available(), "Node.js 26 is required for SQLite parity")
     def test_python_and_javascript_adapters_return_identical_receipts_and_state(self):
         with tempfile.TemporaryDirectory() as directory:
             store = SQLiteTBFWStore(Path(directory) / "python.sqlite")
