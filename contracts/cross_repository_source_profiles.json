@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "policy_version": "2026-12-22.5",
+  "policy_version": "2026-12-24.1",
   "manifest_path": "contracts/cross_repository_sources.json",
   "profiles": {
     "public": {
@@ -69,6 +69,16 @@
           "id": "chat_gpt_staging_topology_gate",
           "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
           "commit": "9c9a6df30f476fa8336b2d790888a583c9c1b6a0"
+        },
+        {
+          "id": "candidate_hub_terminalization_pr97",
+          "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+          "commit": "bff8a4a70a033f3146d3537fa0303b83f922e5d5"
+        },
+        {
+          "id": "candidate_backend_terminalization_pr12",
+          "repository": "mohammadrezayaghoobi123-dev/The-Brain",
+          "commit": "8710e723f46204cffce197eecf4c5f61b836d41d"
         }
       ]
     },

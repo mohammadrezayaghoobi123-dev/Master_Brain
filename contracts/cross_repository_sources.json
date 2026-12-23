@@ -748,6 +748,116 @@
           ]
         }
       ]
+    },
+    {
+      "id": "candidate_hub_terminalization_pr97",
+      "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+      "commit": "bff8a4a70a033f3146d3537fa0303b83f922e5d5",
+      "checkout_dir": ".cross-repo/candidate-hub-terminalization",
+      "evidence_state": "PROPOSED_UNAUTHORIZED_CONTRACT_CHANGE",
+      "governance_note": "Draft PR candidate only. Its API-contract addition is pinned for inspection, not approved as canonical; the only prior explicit contract approval covered Data Contract v1.2.1 / resolve_not_before.",
+      "files": [
+        {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "2961450618e930b93346137d93c94ae4c3a1ba1f",
+          "required_text": [
+            "POST /api/brain/operations/terminalize",
+            "Response-correlation invariant",
+            "Atomicity invariant",
+            "Hub consumption invariant"
+          ]
+        },
+        {
+          "path": "src/brain/client.ts",
+          "git_blob_sha": "53e8d3986f7a3303be732d6194839d6b259274f3",
+          "required_text": [
+            "terminalizeOperation(operationId: string)",
+            "result.operationId !== operationId",
+            "terminalizedAt"
+          ]
+        },
+        {
+          "path": "src/lib/dedup-store.ts",
+          "git_blob_sha": "d6af37a985268ee37e8a0bad3c5734ab01c4aa04",
+          "required_text": [
+            "checkReconcileEligibility",
+            "resolve_not_before",
+            "BEGIN IMMEDIATE",
+            "backendFenceId"
+          ]
+        },
+        {
+          "path": "src/cli/dedup-reconcile.ts",
+          "git_blob_sha": "9d93aa936fba2922549c95f70a8e5323782673be",
+          "required_text": [
+            "brain.terminalizeOperation(row.operationId)",
+            "store.checkReconcileEligibility",
+            "Backend terminalization/receipt reconciliation"
+          ]
+        },
+        {
+          "path": "tests/the-brain-terminalization.integration.test.ts",
+          "git_blob_sha": "fa02960ae81f88a6eaa8ddb2f1c09b08aa4503a3",
+          "required_text": [
+            "serializes a create-versus-terminalize race into exactly one valid terminal state",
+            "atomically fences an absent operation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "candidate_backend_terminalization_pr12",
+      "repository": "mohammadrezayaghoobi123-dev/The-Brain",
+      "commit": "8710e723f46204cffce197eecf4c5f61b836d41d",
+      "checkout_dir": ".cross-repo/candidate-backend-terminalization",
+      "evidence_state": "PROPOSED",
+      "governance_note": "Draft PR candidate only; not merged, deployed, or canonical.",
+      "files": [
+        {
+          "path": "src/http-app.ts",
+          "git_blob_sha": "d64bddc39fa53aae6b593841bc971c5b56496d9d",
+          "required_text": [
+            "/api/brain/operations/terminalize",
+            "brain_operation_terminalize"
+          ]
+        },
+        {
+          "path": "src/tools.ts",
+          "git_blob_sha": "ecfc26774a300f2238bdbe8ff38b2ea287cc58a3",
+          "required_text": [
+            "const brain_operation_terminalize",
+            "operation_fences",
+            "IDEMPOTENCY_OPERATION_TERMINALIZED",
+            "idempotency.operation_terminalized"
+          ]
+        },
+        {
+          "path": "src/db.ts",
+          "git_blob_sha": "4a9e4adf22e403f273b239adadcff897fa7a824e",
+          "required_text": [
+            "CURRENT_SCHEMA_VERSION = 6",
+            "operation_fences_append_only_update",
+            "idempotency_fence_blocks_receipt_insert",
+            "operation_fences_block_existing_receipt"
+          ]
+        },
+        {
+          "path": "src/http-app.test.ts",
+          "git_blob_sha": "4106be0b7cdb61d2bccb0965780831dbdb6cadbc",
+          "required_text": [
+            "operation terminalization atomically fences a delayed create and is idempotent",
+            "operation terminalization returns the existing verified receipt"
+          ]
+        },
+        {
+          "path": "src/db.test.ts",
+          "git_blob_sha": "b7d4da7e31fe3a40059f64d2227e21c3d690f677",
+          "required_text": [
+            "operation fences are tenant-scoped, append-only, and block late idempotency receipts",
+            "version-six migration fails closed"
+          ]
+        }
+      ]
     }
   ],
   "equivalence_groups": [
