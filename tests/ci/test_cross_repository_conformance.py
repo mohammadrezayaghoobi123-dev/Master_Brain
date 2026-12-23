@@ -516,6 +516,17 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         )
 
 
+    def test_private_preflight_is_credential_type_agnostic(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        workflow_path = repository_root / ".github" / "workflows" / "cross-repository-conformance.yml"
+        workflow = workflow_path.read_text(encoding="utf-8").split("  conformance:", 1)[1]
+
+        self.assertIn("GH_TOKEN: ${{ secrets.CROSS_REPO_READ_TOKEN }}", workflow)
+        self.assertNotIn("gh api user", workflow)
+        self.assertIn("repos/mohammadrezayaghoobi123-dev/master-brain-security-engine", workflow)
+        self.assertIn("/commits/4ac79080344fff75d078b3205f5a05599f29bbda", workflow)
+        self.assertIn("/contents/tests/fixtures/mbreg1-witness-protocol-v1.json", workflow)
+
 if __name__ == "__main__":
     unittest.main()
 
