@@ -706,3 +706,38 @@ On candidate head \`ce93831d8f16c68b40c1ddf6bcd1b890ba00089b\`:
 \`PRIVATE_RUNTIME_ADAPTER_SOURCE_PRESENT / TASK_ADMISSION_GRANT_VERIFICATION_PRESENT / AGENT_AND_OWNER_CALLERS_FAIL_CLOSED / DEFAULT_MCP_INGRESS_NOT_CONNECTED / TENANTDIRECTORY_GRANT_ISSUER_NOT_PROVEN / PRIVATE_RUNTIME_NOT_FOUND_IN_INSPECTED_ACCOUNT / LIVE_STAGING_BINDING_ABSENT / NOT_DEPLOYED / NOT_END_TO_END_READY\`.
 
 The next safe code boundary is not to expose the shared MCP bearer as Scheduler or Agent authority. It is to implement and test a trusted Task Admission issuer from a separately authenticated principal and current TenantDirectory membership/policy decision, then connect a dedicated trusted caller to the private Runtime. Agent execution identity and Owner proof require their own independent credential/proof providers. Only after key custody, provider ownership, revocation/rotation, and exact Staging bindings are proven may a Staging deployment be proposed. No Worker deployment, secret/key provisioning, binding mutation, API/data contract change, schema migration, merge, Main, or Production change was performed by this audit.
+
+
+### 11.20 Full-history Gitleaks failure — 17 generic-api-key findings mapped to non-secret source contexts
+
+A read-only audit inspected scheduled GitHub Actions run `50793854126` on `Chat-gpt/main` commit `c17d5385a62d2d1ea3be7ff7577b52be7ffafb8b` (2026-12-21). The workflow uses Gitleaks `8.30.1`, `.gitleaks.toml`, full-history checkout, and disables comment/artifact upload. The first Gitleaks action step failed and the subsequent custom full-history/merge-resolution audit steps were skipped. The log reports **17 findings**, all under rule `generic-api-key`.
+
+Each finding's commit/file/line context was inspected without exposing the matched value. The 17 findings map to:
+- Commit/blob identifiers recorded in security or project-state documentation.
+- A Gitleaks rule-source commit constant and a test line that deliberately exercises API-key-shaped scanner input.
+- Test-only idempotency identifiers in the intent-queue and platform-admission-scheduler suites.
+- Deliberate synthetic `SECRET`/HMAC fixtures in security and scheduler tests.
+- A `claimKeys` source identifier in the TenantDirectory signer assertion implementation.
+
+No inspected finding was identified as a live provider token or production credential. This is a context-based classification of the 17 reported findings, not proof that every historical secret in every fetched Git ref is absent. The full-history scan remains failed until the exact findings are handled and the scan reruns.
+
+**Current allowlist integrity contract:**
+- `.gitleaks.toml`, blob `64a4e5d46b0bb6969d0c4df5c4e4e038c7fa5453`, currently contains 32 allowlist entries.
+- `security/validate_gitleaks_allowlists.py`, blob `8aeefd2b7d845d95a9d8b877cf1a818d9c0878e1`, pins `EXPECTED_ALLOWLIST_COUNT = 32`, 15 historical line-exact exceptions, and an immutable baseline for 15 legacy allowlists.
+- `security/tests/test_gitleaks_allowlist_integrity.py`, blob `45c399b7f809d4bb4dbf0b9e90cbe058caf7c016`, asserts the 32-entry count and exact historical exception inventory.
+- The current strict policy requires each line exception to bind a single full commit SHA, one anchored file path, `targetRules=["generic-api-key"]`, `condition="AND"`, `regexTarget="line"`, and a regex equal to the exact pinned source line. Broad patterns, widened paths, changed commits, and unscoped exceptions are rejected.
+
+**Root cause:** the scanner has discovered 17 additional historical source lines that are not represented in the current exact-line exception inventory. The first action fails before `validate_gitleaks_allowlists.py` and the custom full-history scanner can complete, so the intended diagnostic/coverage stages do not run on this scheduled attempt.
+
+**Recommended atomic repair (not yet implemented):**
+1. Add one exact exception for each of the 17 reviewed tuples (full commit SHA + exact path + exact source line), with no wildcard or path-wide suppression.
+2. Extend `EXPECTED_LINE_EXCEPTIONS` and the test's expected exception inventory with the same exact tuples; increase the expected total from 32 to 49 only if all 17 additions remain distinct and the validator confirms the resulting inventory.
+3. Add adversarial tests proving each new exception fails if its commit, path, line, or literal changes, and that adjacent lines/commits remain detectable.
+4. Run the focused allowlist integrity tests, Gitleaks PR-diff action, merge-resolution scan, and full-history scan. Do not mark the gate green until every stage completes and reports zero unapproved findings.
+
+Do not replace this with a global `generic-api-key` ignore, a broad test-directory exclusion, a path-only exception, or disabling the scan. Any newly discovered real credential must instead be treated as an incident: revoke/rotate through the provider's authorized process and remove exposure from source/history under a separately reviewed remediation plan.
+
+**Current classification:**
+`GITLEAKS_FULL_HISTORY_SCAN_FAILED / 17_GENERIC_API_KEY_FINDINGS / ALL_17_CONTEXTS_REVIEWED_AS_NON_OPERATIONAL_FIXTURES_OR_IDENTIFIERS / NO_LIVE_CREDENTIAL_CONFIRMED_IN_REVIEWED_CONTEXT / EXACT_ALLOWLIST_INVENTORY_INCOMPLETE / SECURITY_GATE_NOT_GREEN`.
+
+Scope: workflow metadata and logs, allowlist config, validator and test sources were read only. No secret value was emitted in this registry, no credential was changed, no history rewrite/force push was performed, and no Main/Production, merge or deployment was changed.
