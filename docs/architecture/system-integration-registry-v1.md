@@ -443,3 +443,21 @@ A further source audit distinguishes “OAuth wrapper exists” from “Worker r
 **Status:** OAUTH_LIBRARY_AND_WRAPPER_PRESENT / WORKER_ENTRYPOINT_BYPASSES_WRAPPER / HUMAN_OIDC_UNREACHABLE / HUMAN_TASK_ADMISSION_BLOCKED.
 
 This is a source-level reachability finding, not a live deployment test. No Worker code, package manifest/lock, Wrangler binding, Access application, KV namespace, secret, deployment, Main, or Production resource was changed by this registry update.
+
+
+### 11.13 Live Cloudflare Access prerequisite check — Access is not enabled on the inspected account
+
+A read-only Cloudflare API request was made on 2026-12-24 against the account used for the inspected Master Brain Staging resources:
+
+- Request: `GET /accounts/{account_id}/access/apps?page=1&per_page=1000`.
+- Result: HTTP 403, Cloudflare error code `9999`, message `access.api.error.not_enabled: Access is not enabled. Visit the Access dashboard ... and click the 'Enable Access' button.`
+- This is an explicit account-level product-state response, not an empty application list. It establishes that Cloudflare Access is not enabled for this inspected account at the time of the request.
+- Consequently, no existing Access application, Access for SaaS OIDC issuer, client/audience, JWKS endpoint, policy, or verified-email claim contract can be evidenced from this account. The proposed Access-for-SaaS design cannot be treated as configured identity infrastructure.
+- This result strengthens the prior source-level finding: the OAuth wrapper is unreachable from the Worker entrypoint, its `/authorize` fallback is 503, and the proposed upstream Access identity provider is not enabled on the inspected account.
+- Do not enable Access, create an Access application, configure Access for SaaS, or provision credentials as an inferred repair. Those are account/product configuration changes with potential billing, access-policy and user-authentication consequences; they require a separate explicit authorization and confirmed design.
+- The next safe code increment remains an isolated test-first change proving actual Worker entrypoint routing and fail-closed behavior, but it must not pretend to provide interactive human sign-in until an approved identity provider is enabled and its exact OIDC contract is verified.
+- Scope limitation: this is an account-scoped observation for the specific Cloudflare account queried. It does not prove that Access is disabled in every other Cloudflare account the user may own.
+
+**Status:** `CLOUDFLARE_ACCESS_NOT_ENABLED_ON_INSPECTED_ACCOUNT / UPSTREAM_OIDC_CONFIGURATION_UNAVAILABLE / HUMAN_OAUTH_NOT_OPERATIONAL`.
+
+No Access setting, application, policy, Worker, secret, KV namespace, deployment, Main, or Production resource was changed by this check.
