@@ -165,7 +165,7 @@ production entry point deliberately creates no adapter and does not open the
 SQLite database. The volume mount therefore does not imply an initialized or
 active TBFW database. Provider qualification must precede any adapter bootstrap.
 
-The current store schema has no explicit schema-version or migration framework.
+The candidate canonical Security Engine package now records SQLite schema version 1 via `PRAGMA user_version` and accepts an unversioned legacy database only after exact v1 layout validation. This is a one-time v0-to-v1 adoption gate, not a general forward-migration framework; future schema changes still require separately reviewed migrations.
 It is a transactional state store, not an append-only audit ledger: head and
 request rows are updated in place and pending rows are deleted during
 finalization. Do not claim immutable event history, schema-upgrade safety, or
