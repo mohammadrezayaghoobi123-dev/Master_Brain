@@ -411,3 +411,35 @@ A follow-up source audit found the missing identity-provider boundary is more sp
 **Status:** `OAUTH_SCAFFOLD_PRESENT / INTERACTIVE_IDENTITY_UNAVAILABLE / HUMAN_TASK_ADMISSION_BLOCKED`.
 
 This update is source/design evidence only. No Worker code, package lock, OAuth KV, Access application, OIDC secret, binding, deployment, Main, or Production resource was changed.
+
+
+### 11.12 OAuth provider integration reachability audit — wrapper is not on the deployed entrypoint
+
+A further source audit distinguishes “OAuth wrapper exists” from “Worker routes requests through it.” The current default-branch source revisions observed on 2026-12-24 show:
+
+| Component | Exact source blob | Observed behavior |
+|---|---|---|
+| Worker entrypoint | 4685b218fad92f8fe5b913c7e710a1067458d3b5 | index.js imports the default export from worker.js, exports Durable Object classes, and re-exports that Worker. It does not import or instantiate createOAuthProvider. |
+| OAuth wrapper | a05ae52df029e3d4e6644a4c21e1470086248ec7 | Exports createOAuthProvider, but no call site is present in the inspected entrypoint or Worker module. |
+| MCP Worker | 8911b4fc7df279ecbea7689506e0f814b2414dff | Its request router accepts /healthz and /mcp; /mcp performs direct MCP_AUTH_TOKEN comparison and resolves only service:shared-mcp-bearer. It does not delegate to the OAuth provider. |
+| OAuth wrapper tests | f13e5f0da3fe748633762825d788a365a27b7528 | Tests instantiate the wrapper directly. These unit tests do not exercise the deployed Worker entrypoint or prove route reachability. |
+| Package manifest / lock | cfe6270b65598c65080c9f05ea2c74e2a25e7e17 / 6fb6943491cabef33e4c7dd04651ac0a5fb996d5 | Provider dependency is pinned at 1.4.0; dependency presence does not establish runtime integration. |
+| Wrangler configuration | 29017471a2589d8dfae43318df1dc39418c57d9a | Canonical and Staging configs declare OAUTH_KV namespaces and issuer/resource variables. These declarations do not prove that the OAuth provider is reachable, nor that upstream Access OIDC is configured. |
+
+**Root cause refinement:**
+- The current Worker deployment entrypoint bypasses the OAuth wrapper entirely. This is a separate defect from the wrapper's deliberate /authorize 503 fallback.
+- OAuth discovery/metadata tests are isolated module tests. They cannot be treated as evidence that the actual /mcp, /authorize, /oauth/token, or discovery paths are served by the active Worker.
+- The present resource route still uses the shared bearer. No verified human OAuth token context reaches resolvePrincipal.
+- The existing Wrangler KV binding is configured in source, but this does not prove live namespace binding parity or a successful token lifecycle.
+
+**Required atomic repair sequence:**
+1. Add entrypoint-level regression tests that fail until the default Worker routes discovery, authorization, token, revocation, protected-resource metadata, and /mcp through the OAuth provider.
+2. Integrate the provider as the single routing boundary without duplicating protocol handlers; retain the shared bearer only as an explicitly isolated service-only compatibility path, never as human fallback.
+3. Add a dedicated Access OIDC authorization handler only after the actual Access for SaaS issuer, client/audience, endpoints, JWKS and supported verified-email claim contract are confirmed. The existing design document is explicitly “Proposed for user review; not implementation authorization”; do not infer provider settings from the design.
+4. Pass only provider-validated identity context to the existing principal resolver. Caller-supplied identity headers, query parameters, email, tenant and project must never create identity or membership.
+5. Exercise end-to-end negative tests for missing configuration, untrusted issuer/key, wrong audience, invalid signature, nonce/state/PKCE mismatch, callback replay, missing verified identity, unavailable KV and attempted shared-bearer fallback.
+6. Only after the real OAuth identity boundary is proven should TenantDirectory admission and Ledger grant issuance/consumption proceed.
+
+**Status:** OAUTH_LIBRARY_AND_WRAPPER_PRESENT / WORKER_ENTRYPOINT_BYPASSES_WRAPPER / HUMAN_OIDC_UNREACHABLE / HUMAN_TASK_ADMISSION_BLOCKED.
+
+This is a source-level reachability finding, not a live deployment test. No Worker code, package manifest/lock, Wrangler binding, Access application, KV namespace, secret, deployment, Main, or Production resource was changed by this registry update.
