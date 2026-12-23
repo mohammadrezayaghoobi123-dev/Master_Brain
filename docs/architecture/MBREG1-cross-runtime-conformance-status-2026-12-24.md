@@ -169,3 +169,22 @@ The independent full-coordinate oracle and reviewed 16-scan legacy allowlist nec
 - No production provider, live staging smoke, or Cloudflare behavior is qualified by these CI results.
 
 Both PRs remain OPEN / DRAFT / UNMERGED. No merge, deployment, Main/Production mutation, secret read/write, or provider operation occurred.
+
+
+## Correction — fail-fast baseline behavior is intentional
+
+A clarification to the earlier control-flow analysis: the baseline script's immediate exit on a non-zero Gitleaks result is a deliberate fail-closed behavior, not itself a defect. It correctly prevents later validation from being reported as successful while unapproved findings remain.
+
+The actual blocker for the five reviewed matches was that their exact historical source identities were not present in the approved line-exception inventory. Adding five narrow, source-verified exceptions made the baseline report empty; the existing fail-fast behavior was preserved unchanged. No scanner control-flow bypass or suppression was introduced.
+
+The separate necessity-proof limitation remains real: the reviewed 16-scan legacy matrix and independent full-coordinate oracle are not implemented, so necessity remains UNKNOWN.
+
+## Master_Brain PR #57 exact-head revalidation after evidence update
+
+The evidence-ledger update at exact HEAD `60b14b49b5463b4bfcf5157091b3b335997c7796` completed:
+
+- CI run `51457770232`: CI Gate SUCCESS; Structure, Capabilities, Contracts, Secrets Scan, and Lint & Test SUCCESS. Production Gate SKIPPED.
+- Runtime Build and Contract CI run `51457770233`: Runtime/auth/PostgreSQL tests, dependency audit, Compose validation, private TBFW overlay validation, container build, and container smoke test all SUCCESS.
+- MBREG1 TBFW Conformance run `51457777975`: schema, reference model, Python/JavaScript SQLite adapter validation SUCCESS. The 24-vector abstract reference-model execution is not adapter conformance by itself.
+
+PR #57 remains OPEN / DRAFT / UNMERGED. These are repository CI and test-container results only; they do not qualify a production provider or authorize deployment.
