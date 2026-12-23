@@ -223,3 +223,23 @@ Evidence basis:
 The ADR's key correctness decision is to keep an ambiguous object write `UNKNOWN/PENDING_RECONCILIATION` until the same `write_id` is positively resolved or quarantined. No single negative read, timeout, or connection reset may release an in-flight key or mark the Artifact failed. Artifact bytes remain provider-owned; Task state and references remain Ledger-owned; Audit remains append-only.
 
 **Current gate:** R2 = PREFERRED CANDIDATE / NOT ENABLED / NOT PROVISIONED. No Worker path, bucket, secret, billing setting, schema, API/data contract, deployment, merge, or Production resource was changed. A staging implementation is blocked until provider activation/cost approval, retention selection, and authenticated Ledger runtime wiring are evidenced.
+
+
+### 10.11 Runtime and identity bridge refinement — 2026-12-24
+
+A deeper source audit of `Chat-gpt/cloud-engineering-connector` refines the earlier runtime diagnosis. The Ledger is not absent, and the identity subsystem is not absent. The missing proof is the end-to-end integration seam.
+
+Exact pins:
+- Wrangler `wrangler.toml` `29017471a2589d8dfae43318df1dc39418c57d9a`: main entry is `index.js`; default and Staging configs declare `ORCHESTRATOR_LEDGER` and `TENANT_DIRECTORY` Durable Object bindings/SQLite exports.
+- `index.js` `4685b218fad92f8fe5b913c7e710a1067458d3b5`: exports the Ledger and TenantDirectory classes and the default Worker imported from `worker.js`.
+- `worker.js` `8911b4fc7df279ecbea7689506e0f814b2414dff`: does not reference `env.ORCHESTRATOR_LEDGER` or Task create/claim/transition/reconciliation. Its existing authenticated project-change path authorizes `project.create_pr`, not Task operations.
+- `orchestrator-ledger.js` `35662c3f39440e5bf3bcde0e7066100b5babc25d`: implements Task creation, claim, transition, leases, and Outbox, but requires short-lived signed worker assertions scoped to exact subject/operation/tenant/project/task.
+- `orchestrator-admission.js` `7fb085205b1d6ed39208e855b94e800ab7d74670`: contains Ed25519 Task Admission grant creation/verification primitives bound to membership and policy evidence.
+- `orchestrator-worker-identity.js` `fc3adc086a0ae596a1df0c2c651ffe6a604b6743`: contains HMAC worker assertion verification and minting helpers.
+- `identity/tenant-context.js` `e37f6db402505f028f367f15294b72d4ccc876f9` and `identity/tenant-directory.js` `2551e635a9189702dd5dfadabef62e783ee15571`: implement trusted principal authentication, active membership resolution, project-policy decisions, and append-only TenantDirectory audit.
+
+The MCP Worker currently maps the incoming bearer to the shared service principal `service:shared-mcp-bearer`. It can resolve an active Tenant membership and authorize the specific `project.create_pr` action. This does not by itself establish a distinct agent identity or Task-action authorization. No call path was found in the default Worker that uses the Task Admission grant helpers, mints the exact Ledger worker assertions, invokes the `ORCHESTRATOR_LEDGER` binding, or reconciles Task/Artifact Outbox work.
+
+**Corrected classification:** Ledger component PRESENT; TenantDirectory/identity component PRESENT; admission/assertion primitives PRESENT; end-to-end Task runtime wiring NOT PROVEN. Do not describe the Ledger or identity subsystem as absent. The next code boundary is a trusted server-side runtime adapter that authorizes each Task action, verifies Task Admission grants, mints scoped short-lived worker assertions, calls the Ledger Durable Object, and uses its Outbox for recovery. No such adapter was implemented in this evidence update.
+
+This refinement supersedes any broader wording in Sections 10.9–10.10 that could be read as saying no identity system or no Ledger binding exists. A Wrangler declaration is source configuration evidence, not proof that the binding is live in a deployed Worker. No code, secret, key, API/data contract, schema, binding, deployment, merge, or Production resource was changed.
