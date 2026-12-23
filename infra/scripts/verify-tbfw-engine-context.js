@@ -66,7 +66,8 @@ function verifyTbfwEngineContext(overrides = {}) {
   }
 
   for (const relativePath of REQUIRED_FILES) {
-    if (!fs.isFileSync(path.join(context, relativePath))) {
+    const requiredPath = path.join(context, relativePath);
+    if (!fs.existsSync(requiredPath) || !fs.statSync(requiredPath).isFile()) {
       throw new Error('Pinned Security Engine checkout is missing required sidecar source files');
     }
   }
