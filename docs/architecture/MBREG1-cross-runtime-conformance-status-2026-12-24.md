@@ -206,3 +206,38 @@ The runner must not accept a user-supplied manifest as its own reference truth. 
 Evidence statuses are limited to `PROVEN`, `DISPROVEN`, `CONTRADICTED`, and `UNKNOWN`. A clean baseline alone does not prove necessity. No fixed number of scans, a green aggregate run, or an ordinal-derived coordinate list can substitute for claim-level causal evidence.
 
 No necessity-matrix implementation is claimed by this correction. The current successful Full History Secret Scan remains valid for residual cleanliness at the tested PR heads; necessity for the active allowlists remains UNKNOWN.
+
+
+## Addendum — per-exception causal necessity runner implemented; exact-head scan pending
+
+This addendum supersedes only the implementation-status statements above that say the causal necessity runner is not implemented. It does not change any earlier CI result or unknown evidence boundary.
+
+### Implementation
+
+Chat-gpt PR #690 now contains a real per-exception Gitleaks necessity runner:
+
+- `security/validate_gitleaks_allowlists.py` builds a diagnostic config removing exactly one named, reviewed historical line exception while preserving the other 48 policy entries.
+- `security/run_gitleaks_line_necessity.py` iterates the actual `EXPECTED_LINE_EXCEPTIONS` inventory. For each exception it verifies the full commit object and parent, writes a private config, runs the pinned Gitleaks binary against only that commit range, requires exit code 2 and exactly one finding, and verifies the full seven-field identity is well-formed with Commit, File, RuleID, and StartLine matching the pinned source tuple.
+- Only safe identity fields are emitted or recorded. Raw Secret, Match, Line, Author, and Message fields are never printed.
+- The shell gate invokes the runner only after the full-history baseline is a valid empty JSON array. Runner failure fails the gate closed.
+- The scan count is derived from the active exception mapping; no fixed count is embedded.
+- Raw reports, configs, and the generated manifest remain in a private temporary workspace and are removed by the parent shell trap.
+
+### Gitleaks pathspec correction
+
+A repository-path filter was removed from the per-commit `--log-opts` command. Gitleaks uses Git patch parsing, and a documented pathspec issue can cause the parser to report zero commits. The runner now scans the exact single-commit range without a pathspec and validates the returned Finding path afterward. Reference: https://github.com/gitleaks/gitleaks/issues/1153.
+
+### Exact-head evidence, pending
+
+- PR #690 HEAD: `c59ddfc75ab35ab6cac563cc4503ae0bc7aa19b0`.
+- Allowlist Integrity run `51460791175`: SUCCESS; 98 tests, 10 skipped.
+- Full History Secret Scan run `51460791146`: IN_PROGRESS at `Scan every two-parent merge resolution diff`; the per-exception necessity runner has not yet been observed.
+- Connector CI run `51460791117`: IN_PROGRESS at last observation.
+
+PR #690 remains OPEN / DRAFT / UNMERGED.
+
+### Evidence boundary
+
+Until the exact-head Full History Secret Scan completes and its logs show every generated per-exception scan, no causal necessity PASS is claimed. If it succeeds, it will establish causal necessity for the 32 pinned line exceptions only. The 15 legacy allowlist entries still require their own claim-derived necessity evidence; an independent full-coordinate oracle remains UNKNOWN. Synthetic unit-test doubles are test harnesses, not Gitleaks execution evidence.
+
+No secret values were read, written, or disclosed. No Main/Production mutation, merge, or deployment occurred.
