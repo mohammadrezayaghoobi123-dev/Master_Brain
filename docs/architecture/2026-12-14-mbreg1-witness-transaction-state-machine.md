@@ -314,3 +314,39 @@ The exact-head source audit has advanced beyond the earlier baseline recorded in
 ### Current decision
 
 The A/B orchestration slice is implemented and exact-head CI-verified, but shared conformance and production anti-rollback are **NOT ESTABLISHED**. Both PRs remain draft/open/unmerged. No cloud resources, secrets, accounts, namespaces, spend, deployment, merge, or Main/Production mutation were performed.
+
+## 17. Cross-runtime journal and SQLite Durable Object hardening — 2026-12-24
+
+A new exact-source review found two concrete integration defects in the B-side journal implementation and one cross-language serialization mismatch.
+
+### Canonical transaction bytes
+
+- A-side Python journal serializes the complete transaction candidate with the shared canonical JSON routine, sorting object keys by UTF-16 code-unit order.
+- B-side JavaScript journal previously used insertion-order `JSON.stringify(candidate)`. The same logical candidate therefore produced different stored bytes across A and B.
+- Security Engine PR #18 adds an exact candidate-byte regression assertion in commit `b9ee345f5f208aa95251d4665af28ccddaa8ba4f`. Unit tests passed on Python 3.11.18 and 3.13.17 in run `51448178885`.
+- Cloud Connector PR #690 now canonicalizes candidate bytes before journal binding, using an explicit UTF-16 code-unit comparator. The comparator is intentionally not `localeCompare`: locale-sensitive collation is not a deterministic cross-runtime canonical encoding.
+- B-side exact-byte regression test verifies the serialized candidate matches the Python journal's canonical field order.
+
+### SQLite-backed Durable Object API correction
+
+- The previous `transactionSync()` branch detected and called top-level `storage.get/put`, which are asynchronous APIs. This is not valid inside a synchronous transaction callback.
+- The branch now requires and calls `storage.kv.get/put`, the synchronous KV API documented for SQLite-backed Durable Objects.
+- The revised fake deliberately exposes both synchronous `storage.kv` and asynchronous top-level `storage.get/put`. It therefore detects accidental use of the asynchronous methods rather than reproducing the old implementation mistake.
+- The regression was observed before the implementation fix: run `51448692081` failed with `requestId is already bound to a different candidate` on the SQLite-backed fake.
+- The fix is in Cloud Connector PR #690 commit `f1fbbd9e6b783acf2fb7e9fd07b1a1d40fad106e`. The follow-up test refactor is commit `bcb6dbf4af70f75e5c186c5994c4d95295360058`.
+- Exact-head test run `51449099373`: 305 tests passed, zero failed; npm audit reported zero vulnerabilities; JavaScript syntax and Wrangler configuration checks passed.
+- SonarCloud check `158986074398`: Quality Gate passed, zero new issues, zero accepted issues, zero Security Hotspots, and zero duplicated lines on new code. Reported new-code coverage remains 0.0%; this is a measurement-ingestion gap and must not be interpreted as test coverage evidence.
+- The staging post-deploy smoke was skipped. No deployment or live Durable Object runtime qualification occurred.
+
+### Dependency security
+
+The transitive `semver` dependency was updated from 7.8.5 to 7.8.6 in the Cloud Connector lockfile and pinned by an override. The change addresses GHSA-rfgr-cjwv-66j6 / CVE-2026-137201. The exact-head npm audit in run `51449099373` reported zero vulnerabilities.
+
+### Remaining limits
+
+- These changes establish canonical local journal bytes and correct API selection in the tested fake. They do not prove live Cloudflare Durable Object behavior, PITR/restore resistance, or independent administrative authority.
+- The twelve-scenario shared witness transaction fixture remains not fully consumed by both A and B as an executable cross-repository conformance suite. These exact-byte and journal API tests do not close that gap.
+- No independent witness provider, witness key custody, separate administrator domain, monitor quorum, or production anti-rollback authority has been qualified.
+- The witness protocol's production anti-rollback status therefore remains **NOT ESTABLISHED**.
+
+All implementation changes described above remain on Draft/Open/Unmerged PRs. No production resource, secret, namespace, deployment, merge, or Main mutation was performed.
