@@ -111,7 +111,7 @@ Cross-origin browser access is disabled by default. When browser access is requi
 
 The default Runtime Compose stack remains unchanged. To add the private TBFW transport boundary, use the additional `docker-compose.tbfw.yml` overlay.
 
-1. Clone the Security Engine repository into a separate local checkout. Pin that checkout to the exact immutable candidate commit SHA recorded in Security Engine PR #32; do not build from a mutable branch. PR #32 is still Draft/unmerged, so this opt-in stack is for controlled integration validation only and is not a production release.
+1. Clone the Security Engine repository into a separate local checkout. Pin that checkout to exact commit `71a30440ccb99a359617281d1ed1d10556737132` (the validated HEAD of Security Engine PR #32); do not build from a mutable branch. PR #32 is still Draft/unmerged, so this opt-in stack is for controlled integration validation only and is not a production release.
 2. Copy `.env.example` to `.env` and set the existing Brain secrets. Set `TBFW_ENGINE_CONTEXT` to the absolute path of that Security Engine checkout and `TBFW_ENGINE_EXPECTED_SHA` to its exact 40-character commit SHA.
 3. From this directory, verify the pinned checkout and clean build context before building:
 
