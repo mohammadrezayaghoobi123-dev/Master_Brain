@@ -792,7 +792,7 @@
           "required_text": [
             "brain.terminalizeOperation(row.operationId)",
             "store.checkReconcileEligibility",
-            "Backend terminalization/receipt reconciliation"
+            "Backend operation terminalization/receipt reconciliation"
           ]
         },
         {
