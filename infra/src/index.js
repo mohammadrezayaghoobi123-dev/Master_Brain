@@ -2,6 +2,7 @@ const express = require('express');
 const { Pool } = require('pg');
 const { createHash } = require('node:crypto');
 const { createAuthMiddleware } = require('./auth');
+const { createTbfwClient, unavailableResult: tbfwUnavailableResult } = require('./tbfw-client');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const pino = require('pino');
@@ -76,10 +77,18 @@ const limiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false
 });
-app.use(['/memory', '/api/brain'], limiter);
+app.use(['/memory', '/api/brain', '/api/tbfw'], limiter);
 
 // Parse request bodies only after the memory rate limiter.
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({
+  limit: '1mb',
+  verify(req, res, buffer) {
+    if (typeof req.originalUrl === 'string' && req.originalUrl.startsWith('/api/tbfw/')) {
+      // Preserve exact bytes so the Security Engine can reject duplicate JSON members.
+      req.rawBody = Buffer.from(buffer);
+    }
+  }
+}));
 
 // Database Pool
 const dbQueryTimeoutMs = positiveIntegerEnv('DB_QUERY_TIMEOUT_MS', 10000, 600000);
@@ -98,6 +107,20 @@ pool.on('error', (err) => {
 });
 
 const auth = createAuthMiddleware(process.env.API_TOKEN);
+
+const tbfwServiceUrl = process.env.TBFW_SERVICE_URL;
+const tbfwServiceSecretPath = process.env.TBFW_SERVICE_SECRET_PATH;
+if (Boolean(tbfwServiceUrl) !== Boolean(tbfwServiceSecretPath)) {
+  throw new Error('TBFW_SERVICE_URL and TBFW_SERVICE_SECRET_PATH must be configured together');
+}
+const tbfwServiceTimeoutMs = positiveIntegerEnv('TBFW_SERVICE_TIMEOUT_MS', 2000, 30000);
+const tbfwClient = tbfwServiceUrl
+  ? createTbfwClient({
+      baseUrl: tbfwServiceUrl,
+      tokenFile: tbfwServiceSecretPath,
+      timeoutMs: tbfwServiceTimeoutMs
+    })
+  : null;
 
 // Input Validation Helpers
 const validateString = (value, fieldName, minLen = 1, maxLen = 10000) => {
@@ -680,6 +703,53 @@ app.get('/memory/stats', auth, async (req, res) => {
   } catch (err) {
     logger.error({ code: err && err.code }, 'Failed to get stats');
     res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Private Security Engine TBFW proxy. The Node API never accesses TBFW SQLite.
+function respondTbfwResult(res, result) {
+  const status = result && result.outcome === 'TBFW_SERVICE_UNAVAILABLE' ? 503 : 200;
+  return res.status(status).json(result);
+}
+
+app.post('/api/tbfw/read-head', auth, async (req, res) => {
+  if (
+    !req.body ||
+    typeof req.body !== 'object' ||
+    Array.isArray(req.body) ||
+    Object.keys(req.body).length !== 0
+  ) {
+    return res.status(400).json({ error: 'Invalid TBFW read-head request' });
+  }
+  if (!tbfwClient) {
+    return res.status(503).json(tbfwUnavailableResult('TBFW_SERVICE_NOT_CONFIGURED'));
+  }
+  try {
+    return respondTbfwResult(res, await tbfwClient.readHead());
+  } catch {
+    return res.status(503).json(tbfwUnavailableResult('TBFW_CLIENT_ERROR'));
+  }
+});
+
+app.post('/api/tbfw/advance-head', auth, async (req, res) => {
+  if (
+    !req.body ||
+    typeof req.body !== 'object' ||
+    Array.isArray(req.body) ||
+    !Buffer.isBuffer(req.rawBody) ||
+    req.rawBody.length === 0
+  ) {
+    return res.status(400).json({ error: 'Invalid TBFW advance-head request' });
+  }
+  if (!tbfwClient) {
+    return res.status(503).json(tbfwUnavailableResult('TBFW_SERVICE_NOT_CONFIGURED'));
+  }
+  try {
+    // Forward the original JSON bytes, not Express's parsed object. The sidecar
+    // remains the authoritative duplicate-member and exact-schema validator.
+    return respondTbfwResult(res, await tbfwClient.advanceHeadRaw(req.rawBody));
+  } catch {
+    return res.status(503).json(tbfwUnavailableResult('TBFW_CLIENT_ERROR'));
   }
 });
 
