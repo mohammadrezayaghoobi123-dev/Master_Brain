@@ -1,6 +1,6 @@
 # Task–Artifact Lifecycle: Architecture Proposal
 
-**Status:** Proposal only — not an approved API or data contract  
+**Status:** Proposal only — gap-closure supplement to the approved cross-repository reference architecture; not an approved API or data contract  
 **Revision:** 0.1.0  
 **Prepared:** 2026-12-23  
 **Target:** Master Brain cross-repository integration  
@@ -12,33 +12,35 @@ Define a verifiable lifecycle linking an admitted Task to the exact output bytes
 
 This document is a design boundary for later implementation. It does not declare that any currently deployed component already satisfies these requirements.
 
-## 2. Current evidence and explicit gaps
+## 2. Existing architecture alignment and current evidence
 
-The following observations were made against the repository and connected Cloudflare account on 2026-12-23:
+The proposal must extend, not replace, the existing approved architecture. The following evidence was inspected on 2026-12-23:
 
-- The Backend `infra/init.sql` defines legacy `memory` and separate `brain_entries` tables, with separate idempotency receipt tables. It does not define a Task-linked Artifact persistence model.
-- The inspected Cloudflare account lists Workers and Durable Objects, but the R2 bucket listing is unavailable because R2 is not enabled. No R2-backed Artifact store is established by that evidence.
-- The inspected Backend authentication middleware validates a shared bearer API token. That alone does not establish an end-user identity, tenant membership, or delegated authorization context.
-- The repository's `capabilities.yml` currently lists two capabilities, neither of which declares the Task-to-Artifact lifecycle.
-- `PROJECT_STATE.md` is still a template and is not a usable cross-repository ownership register.
+- `Chat-gpt/docs/architecture/REFERENCE_ARCHITECTURE_MULTI_TENANT_V1.md` (blob `e371cb028133760efcc06f5895c4035a15882295`) is marked approved for implementation planning. It already defines separate bounded contexts: Orchestration owns Task/workflow/lease/fencing/idempotency/Outbox; Artifact & Release owns immutable artifacts, attestations, release manifests and promotion records; Observability & Audit owns append-only security/governance evidence. It also explicitly separates Brain Store from Orchestrator Ledger.
+- `Chat-gpt/cloud-engineering-connector/orchestrator-core.js` (blob `6fff43bf231273e4cf03d2ad87baf5437ddc9c77`) defines the existing Task states and completion gate. `COMPLETED` already requires passing acceptance criteria and an independent reviewer bound to the exact Task commit SHA. This proposal must not invent a parallel Task state machine.
+- `Chat-gpt/cloud-engineering-connector/orchestrator-ledger.js` (blob `35662c3f39440e5bf3bcde0e7066100b5babc25d`) implements source-level Task, tenant/project scope, leases and Outbox receipts, but the inspected file contains no Artifact reference or Artifact persistence boundary.
+- `Chat-gpt/cloud-engineering-connector/worker.js` (blob `8911b4fc7df279ecbea7689506e0f814b2414dff`) has tenant-context and project-policy logic for its GitHub change path; the inspected production entry path does not call `createTask`, `claimTask`, or Ledger reconciliation.
+- `Master_Brain/infra/init.sql` defines separate legacy `memory` and canonical `brain_entries` stores with their own idempotency receipts. It does not define Task-linked Artifact persistence.
+- The connected Cloudflare account exposes Workers and four Durable Object namespaces, but no Orchestrator Ledger namespace was found in the returned inventory. R2 is not enabled in the inspected account, so no R2-backed Artifact Store is established.
+- `Master_Brain/infra/src/auth.js` validates a shared bearer service token. That alone does not establish end-user identity, tenant membership, or delegated authorization context.
+- `Master_Brain/capabilities.yml` currently lists two capabilities, neither of which declares a complete Task-to-Artifact lifecycle. `PROJECT_STATE.md` remains a template rather than a cross-repository ownership register.
 
-These are evidence limits, not proof that no other storage or identity system exists elsewhere. Any uninspected repository or account remains **UNKNOWN**.
+These observations establish a **design-to-runtime gap**, not that the approved architecture is wrong. The inventory and source inspection are bounded to the named repositories and connected Cloudflare account; anything outside them remains **UNKNOWN**.
 
-## 3. Proposed responsibility boundaries
+## 3. Ownership boundaries inherited from the reference architecture
 
-The following ownership model is recommended. It must be reconciled with existing repository owners before implementation.
+The ownership model below follows `REFERENCE_ARCHITECTURE_MULTI_TENANT_V1.md`; this proposal does not create a second authority:
 
-| Concern | Proposed authority | Must not be treated as |
+| Concern | Canonical bounded context | Boundary for this proposal |
 |---|---|---|
-| Task admission and Task identity | Task Admission service | An Artifact storage service |
-| Task execution and output production | Executor | Authority to self-certify durable persistence |
-| Artifact bytes and immutable versions | Dedicated Artifact persistence boundary | A mutable temporary workspace |
-| Digest computation and verification | Trusted Artifact boundary | A client-supplied digest accepted without recomputation |
-| Evidence and verification outcomes | Evidence/Verification service | A substitute for the Artifact bytes |
-| Append-only lifecycle events | Ledger | The canonical byte store or mutable Task state |
-| User/tenant authorization | A verified identity and policy boundary | A shared service API token |
+| Task/workflow/lease/fencing/idempotency/Outbox state | Orchestration / Orchestrator Ledger | Owns Task state and transition authority; does not become an Artifact or knowledge store |
+| Immutable build/test/release outputs, attestations and release manifests | Artifact & Release / Artifact Store | Owns immutable bytes and Artifact versions; provider implementation remains unverified |
+| Structured project knowledge | Brain Store | Remains separate from Task/Lease/Artifact state |
+| Append-only security/governance evidence | Observability & Audit / Audit Store | Owns audit evidence, not mutable Task state or Artifact bytes |
+| Principal, tenant membership and project authorization | Identity & Membership / Policy & Governance | Derives trusted scope; caller-supplied tenant/project values are selectors only |
+| Execution and output production | Agent Runtime / Executor | Produces candidate output; cannot self-certify durable persistence or independent acceptance |
 
-A service may host more than one logical responsibility initially, but the interfaces and authorization checks must remain separable and testable.
+A component may initially host more than one logical responsibility, but the interfaces and authorization checks must remain separable and testable. Do not duplicate the Orchestrator Ledger inside the Brain Backend or move orchestration state into Brain Store.
 
 ## 4. Logical lifecycle
 
@@ -57,7 +59,7 @@ Failure at any required step leaves the Task non-complete. A retry resumes from 
 
 ## 5. Proposed logical envelope (not a database schema)
 
-The following names describe concepts only. They are not approved field names, API properties, SQL columns, or migration instructions.
+The following names describe concepts only. They are not approved field names, API properties, SQL columns, or migration instructions. They must be mapped onto the existing Task contract, Artifact & Release context, and Audit context without duplicating their authority.
 
 ### Task reference
 - Task identity
@@ -93,15 +95,15 @@ The following names describe concepts only. They are not approved field names, A
 
 No implementation may add or migrate these fields into frozen contracts until the relevant contract owner and compatibility plan are established.
 
-## 6. Required invariants
+## 6. Required cross-context invariants
 
-1. **Tenant binding:** Every Task, Artifact, Evidence record, and Ledger event must resolve to the same authorized tenant/project scope. A mismatch fails closed.
+1. **Tenant binding:** Every Task, Artifact, Evidence record, and Ledger event must resolve to the same server-derived authorized tenant/project scope. Follow the existing Identity & Membership and Policy & Governance model; a mismatch fails closed.
 2. **Immutable Artifact version:** Once a version is persisted, its bytes and manifest identity cannot be overwritten in place. A changed output creates a new version.
 3. **Independent digest:** The trusted persistence/verifier boundary computes the digest from bytes it reads. A producer-provided digest is only a claim to compare.
-4. **No false completion:** A Task cannot enter COMPLETED while its required Artifact is absent, unreadable, digest-mismatched, unverified, or unledgered.
+4. **No false completion:** Preserve the existing independent-review and exact-commit completion gate. For artifact-producing Tasks, the Task cannot enter COMPLETED while its required Artifact is absent, unreadable, digest-mismatched, unverified, or not durably referenced by the required evidence.
 5. **Idempotent retry:** Repeating the same logical write with the same idempotency identity and same canonical request returns the original result. Reusing the identity with different content returns a conflict and creates no second write.
 6. **No exactly-once assumption:** Cross-service delivery is treated as retryable/at-least-once. Durable idempotency and reconciliation provide effectively-once logical outcomes; no distributed exactly-once claim is made.
-7. **Causal traceability:** Every terminal Task has a resolvable chain from Task admission through Artifact version, verification evidence, and Ledger event.
+7. **Causal traceability:** Every completed artifact-producing Task has a resolvable chain from the canonical Orchestrator Ledger Task through immutable Artifact version, verification evidence, and append-only Audit/Ledger event references.
 8. **Fail-closed authorization:** A service credential authenticates a service, not an end user. User/tenant authorization requires a separately verified subject and policy decision.
 9. **Read-after-write proof:** A successful persistence response is not enough; the system must read the stored version back and verify byte length and digest.
 10. **Unknown remains unknown:** Missing evidence, unavailable storage, or failed verification cannot be coerced into PASS or REJECTED.
@@ -186,12 +188,12 @@ Until these decisions are evidenced, the implementation state is **UNKNOWN / NOT
 
 A later implementation may be considered for review only when all of the following are true:
 
-- The responsibility map names exactly one authority for Task admission, Artifact persistence, Evidence verification, and Ledger history.
+- The implementation follows the existing approved bounded-context ownership: Orchestrator Ledger for Task state, Artifact Store for immutable outputs, Brain Store for knowledge, and Audit Store for append-only evidence.
 - API and data-contract changes have explicit compatibility and migration plans.
 - Identity/tenant positive and negative tests pass against the actual configured identity boundary.
 - Persistence read-back and digest verification pass against the selected real staging provider.
 - All required idempotency, concurrency, crash/retry, and reconciliation tests pass.
-- No Task reaches COMPLETED without a fully resolvable Task → Artifact → Evidence → Ledger chain.
+- No artifact-producing Task reaches COMPLETED without the existing independent-review gate and a fully resolvable Orchestrator Ledger Task → Artifact Store version → verification evidence → Audit/Ledger reference chain.
 - CI, secret scanning, dependency audit, and targeted integration tests pass on the exact candidate SHA.
 - Staging smoke evidence is recorded separately from unit/CI evidence.
 - Production remains untouched until a separate release decision is supported by evidence.
