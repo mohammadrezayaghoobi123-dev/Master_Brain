@@ -1,0 +1,53 @@
+# MBREG1 Cross-Runtime Conformance Status — 2026-12-24
+
+## Purpose
+
+This record separates implementation evidence from interoperability claims across the Python Security Engine and JavaScript Cloud Engineering Connector. It is an evidence ledger, not a production-readiness declaration.
+
+## Evidence snapshot
+
+| Surface | Reference | Observed evidence | Boundary |
+|---|---|---|---|
+| Python TBFW store/runtime | Security Engine PR #32; implementation pin `71a30440ccb99a359617281d1ed1d10556737132`; later PR head `dfcc9d69148c813b2e88b3d51dc0f36b061c6052` | Prior exact implementation-head CI passed Python 3.11/3.13 tests and sidecar build/smoke; later head is documentation-only relative to that implementation pin | Does not qualify an external production provider or independent witness authority |
+| JavaScript TBFW adapter | Chat-gpt PR #703; head `6f5d08af511326c8764a3441056a8a2afdd119f6` | CI run `49620882182` passed; 330 passed, 5 skipped, 0 failed; full-history secret scan run `49620882192` passed | Adapter tests do not establish parity with the Python implementation or Cloudflare live behavior |
+| JavaScript witness transaction vectors | Chat-gpt PR #691; head `a3a843763936ff51f09b7f1abc4920383b9f37fd` | CI run `51452342514` passed; vector harness reports 320 passed, 5 skipped, 0 failed | Fixture explicitly marks 7 executable and 5 deferred; this is partial consumption, not full 12-scenario conformance |
+| JavaScript connector/verifier | Chat-gpt PR #690; head `dd82794b6a53efe3dd43455a3fc84c1e65c79279` | CI run `51453087596` passed; 309 passed, 0 failed | Full-history secret scan run `51453087557` failed with five generic-api-key findings |
+| Cross-repository private checkout | Master_Brain PR #52; head `2e32a181012530a104f2fc872acb59f5708a5680` | Public checks pass; private checkout is blocked by GitHub HTTP 401 | Private source conformance has not executed |
+| Consumer pin and runtime contract | Master_Brain PR #57; head `fdaad5a53f97bd56b53b34cc7c2107af1cc9a16c` | Runtime build/auth/PostgreSQL contract workflow run `51453984218` passed | Does not imply deployment or provider qualification |
+
+## Required cross-runtime acceptance gates
+
+The following gates remain open until a single fixture/oracle is consumed by both implementations and compared on exact outputs and post-operation state:
+
+1. Canonical serialization: same UTF-8 bytes for the same protocol object, including non-ASCII keys/values, escaped characters, nulls, and integer boundaries.
+2. Request identity: same deterministic request ID for the complete transaction tuple; changed predecessor or authenticated attributes must change the ID.
+3. Event/checkpoint chain: same event digest, predecessor digest, sequence, and signature-domain separation.
+4. Retry and interruption: exact retry is idempotent after ambiguous commit; altered retry is rejected; no duplicate sequence is appended.
+5. Rollback and restore: stale Primary, stale Witness, and simultaneous stale restore are rejected against an independently held monotonic floor.
+6. Key rotation: rotation preserves the monotonic floor and rejects stale/revoked key material.
+7. Policy binding: policy/root-key mismatch is rejected before either store or journal mutates.
+
+## Explicitly deferred scenarios
+
+The shared JavaScript fixture currently labels five scenarios deferred:
+
+- root-key rotation preserves floor;
+- Primary restored below Witness;
+- Witness restored below Primary;
+- both stores restored below an independent checkpoint;
+- policy mismatch rejected before store mutation.
+
+The policy-mismatch path has a separate JavaScript verifier regression test, but this does not convert the five-scenario fixture suite to fully consumed status. The three restore scenarios require an independently held monotonic floor; mocks alone cannot prove rollback resistance.
+
+## Security and production boundaries
+
+- PRs remain Draft/Open/Unmerged.
+- No Main or Production mutation, deployment, secret read/write, or provider operation is authorized by this record.
+- PR #690 full-history secret scan remains failed pending source-coordinate adjudication; no broad allowlist is justified.
+- PR #52 private checkout remains blocked by HTTP 401; no bypass or gate weakening is acceptable.
+- Cloudflare staging tests and fake Durable Object storage do not establish live Cloudflare execution.
+- Production anti-rollback, independent witness administration, key custody, recovery authority, and provider qualification remain UNKNOWN / NOT ESTABLISHED.
+
+## Exit criteria
+
+Do not claim cross-runtime conformance until both language implementations run the same complete fixture set, compare canonical bytes and resulting state, and pass the adversarial restore tests against a separately administered monotonic witness or equivalent independently controlled floor.
