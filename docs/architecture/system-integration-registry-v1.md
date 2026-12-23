@@ -740,6 +740,8 @@ Do not replace this with a global `generic-api-key` ignore, a broad test-directo
 **Current classification:**
 `GITLEAKS_FULL_HISTORY_SCAN_FAILED / 17_GENERIC_API_KEY_FINDINGS / ALL_17_CONTEXTS_REVIEWED_AS_NON_OPERATIONAL_FIXTURES_OR_IDENTIFIERS / NO_LIVE_CREDENTIAL_CONFIRMED_IN_REVIEWED_CONTEXT / EXACT_ALLOWLIST_INVENTORY_INCOMPLETE / SECURITY_GATE_NOT_GREEN`.
 
+**Candidate-branch reconciliation (not a Main repair):** PR #781 head `ce93831d8f16c68b40c1ddf6bcd1b890ba00089b` contains 49 exact allowlist entries (`.gitleaks.toml` blob `f7f8255eaf34f87953a94994159ce96f1323deda`), pins `EXPECTED_ALLOWLIST_COUNT = 49` in validator blob `5d1e3810fe90920aa931815e0ff960f5d1550beb`, and asserts the exact inventory in test blob `7c41e4584e79233223254c3bd9230b2117a93305`. On that candidate head, Allowlist Integrity run `51458891055` and Full History Secret Scan run `51458891051` both passed; the latter reconciled 11,126 commits and covered all 263 merge revisions with no findings. This is branch-scoped evidence only: PR #781 remains Draft/unmerged, so the scheduled Main failure at `c17d5385...` remains unresolved on Main. Do not copy the candidate allowlists to Main outside the reviewed PR/change-control path.
+
 Scope: workflow metadata and logs, allowlist config, validator and test sources were read only. No secret value was emitted in this registry, no credential was changed, no history rewrite/force push was performed, and no Main/Production, merge or deployment was changed.
 
 
