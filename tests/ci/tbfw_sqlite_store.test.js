@@ -397,3 +397,81 @@ test("concurrent writers contend on one SQLite write lock across worker threads"
     if (transactionOpen) store.db.exec("ROLLBACK");
   }
 });
+
+
+test("load returns one consistent snapshot during concurrent witness finalization", t => {
+  const { store, path } = fixture(t);
+  const requestId = "snapshot-request";
+  const requestDigest = digest(requestId);
+  const ev = {
+    partition: { ...PARTITION },
+    version: 2,
+    payloadDigest: digest("snapshot-payload"),
+    sequence: 1,
+    predecessorEventDigest: GENESIS.eventDigest,
+    requestId,
+    requestDigest,
+    tbaKeyId: "tba-test-key",
+    tbaSignatureDigest: digest("snapshot-tba-signature"),
+    tbfwKeyId: "tbfw-test-key",
+    eventDigest: digest("snapshot-event"),
+    tbfwSignature: {
+      keyId: "tbfw-test-key",
+      algorithm: "Ed25519",
+      signature: "A".repeat(86)
+    }
+  };
+  assert.equal(store.compareAndSwap(
+    PARTITION, GENESIS, PROOF, ev, requestId, requestDigest
+  ), true);
+  const second = new SQLiteTBFWStore(path);
+  const proof = {
+    partition: { ...PARTITION },
+    sequence: 1,
+    eventDigest: ev.eventDigest,
+    proofDigest: digest("snapshot-monitor-proof")
+  };
+  let fired = false;
+  const rawDb = store.db;
+  store.db = new Proxy(rawDb, {
+    get(target, property) {
+      if (property === "prepare") {
+        return sql => {
+          const statement = target.prepare(sql);
+          if (sql.startsWith("SELECT request_id")) {
+            return new Proxy(statement, {
+              get(stmt, key) {
+                if (key === "all") {
+                  return (...args) => {
+                    if (!fired) {
+                      fired = true;
+                      second.markWitnessed(PARTITION, requestId, ev.eventDigest, proof);
+                    }
+                    return stmt.all(...args);
+                  };
+                }
+                const value = Reflect.get(stmt, key, stmt);
+                return typeof value === "function" ? value.bind(stmt) : value;
+              }
+            });
+          }
+          return statement;
+        };
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+  let snapshot;
+  try {
+    snapshot = store.load(PARTITION);
+  } finally {
+    store.db = rawDb;
+    second.close();
+  }
+  assert.equal(fired, true);
+  assert.equal(snapshot.requests[requestId].status, "COMMITTED_UNWITNESSED");
+  assert.ok(snapshot.pending);
+  assert.equal(snapshot.checkpointProofDigest, PROOF);
+});
+
