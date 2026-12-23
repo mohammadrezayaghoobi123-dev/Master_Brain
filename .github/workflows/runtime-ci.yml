@@ -77,6 +77,18 @@ jobs:
           docker compose --env-file infra/.env.example -f infra/docker-compose.yml config --format json > "$RUNNER_TEMP/runtime-compose.json"
           node -e "const fs = require('node:fs'); const assert = require('node:assert/strict'); const compose = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/runtime-compose.json', 'utf8')); const env = compose.services['brain-api'].environment; assert.equal(env.CORS_ORIGIN, process.env.BRAIN_CORS_ORIGIN); assert.equal(env.RATE_LIMIT_WINDOW_MS, process.env.RATE_LIMIT_WINDOW_MS); assert.equal(env.RATE_LIMIT_MAX, process.env.RATE_LIMIT_MAX); assert.equal(env.DB_POOL_MAX, process.env.DB_POOL_MAX); assert.ok(compose.services.postgres.environment.POSTGRES_PASSWORD); assert.ok(env.API_TOKEN); console.log('Docker Compose configuration and runtime tuning mappings passed');"
 
+      - name: Validate private TBFW Compose overlay
+        env:
+          TBFW_ENGINE_CONTEXT: ${{ runner.temp }}/security-engine-context
+          TBFW_SERVICE_SECRET_FILE: ${{ runner.temp }}/tbfw-service-secret
+          TBFW_SERVICE_TIMEOUT_MS: "2000"
+        run: |
+          mkdir -p "$TBFW_ENGINE_CONTEXT/deploy/tbfw-service"
+          printf 'test-only-build-context\n' > "$TBFW_ENGINE_CONTEXT/deploy/tbfw-service/Dockerfile"
+          printf 'unit-test-service-token-0123456789012345678901234567890123456789' > "$TBFW_SERVICE_SECRET_FILE"
+          docker compose --env-file infra/.env.example -f infra/docker-compose.yml -f infra/docker-compose.tbfw.yml config --format json > "$RUNNER_TEMP/runtime-compose-tbfw.json"
+          node -e "const fs=require('node:fs'); const assert=require('node:assert/strict'); const c=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/runtime-compose-tbfw.json','utf8')); const api=c.services['brain-api']; const sidecar=c.services['tbfw-service']; assert.ok(api && sidecar); assert.ok(!sidecar.ports || sidecar.ports.length===0,'sidecar must not publish host ports'); assert.deepEqual(sidecar.expose,['8787']); assert.ok(sidecar.volumes.some(v=>v.source==='tbfw_data'&&v.target==='/var/lib/tbfw')); assert.ok(!api.volumes.some(v=>v.source==='tbfw_data'),'Node must not mount the TBFW SQLite volume'); assert.ok(api.secrets.some(s=>s.source==='tbfw_service_token')); assert.ok(sidecar.secrets.some(s=>s.source==='tbfw_service_token')); assert.equal(api.environment.TBFW_SERVICE_URL,'http://tbfw-service:8787'); assert.equal(api.environment.TBFW_SERVICE_SECRET_PATH,'/run/secrets/tbfw_service_token'); assert.equal(sidecar.read_only,true); assert.ok(sidecar.cap_drop.includes('ALL')); assert.ok(sidecar.security_opt.includes('no-new-privileges:true')); assert.equal(sidecar.depends_on,undefined); assert.equal(api.depends_on['tbfw-service'].condition,'service_healthy'); console.log('Private TBFW Compose isolation and secret-mount contract passed');"
+
       - name: Build production container
         run: docker build --tag master-brain-runtime:ci infra
 
