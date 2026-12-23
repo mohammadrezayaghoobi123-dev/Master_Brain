@@ -771,3 +771,41 @@ However, this does **not** satisfy the earlier design requirement that the Task 
 **Current classification**
 
 \`TASK_ADMISSION_SIGNATURE_AND_SCOPE_VERIFICATION_PRESENT / TASK_IDEMPOTENCY_REPLAY_BARRIER_PRESENT / ADMISSION_JTI_ATOMIC_CONSUMPTION_NOT_IMPLEMENTED / ADMISSION_DECISION_EVIDENCE_NOT_PERSISTED / INTERNAL_CAPABILITY_CONTRACT_CHANGE_REQUIRED / NOT_END_TO_END_ACCEPTANCE_COMPLETE\`.
+
+
+### 11.22 Current Tenant Directory revalidation added to private Runtime candidate — PR #781
+
+This is an additive source and CI recheck against PR #781 HEAD 3595c820a6969ccc5f30251548821309724883b7. It supersedes only the Section 11.21 statement that membership/policy revocation after grant issuance had no Runtime-side recheck. It does not resolve the separate admission-JTI consumption gap.
+
+**Exact candidate source evidence**
+
+| Artifact | Blob SHA | Verified behavior |
+|---|---|---|
+| cloud-engineering-connector/orchestrator-runtime/worker.js | 3f96ae0ddaeb56ea8f8923b0030aa77060004024 | After verifying the signed Task Admission grant, the private Runtime queries TenantDirectory for the fixed task.create action, scoped to the canonical Task digest and expected membership version. It requires the returned current decision to match the grant's principal, tenant, project, resource digest, membership ID/version, policy scope epoch, policy rule version, and decision ID before calling Ledger. |
+| cloud-engineering-connector/orchestrator-runtime/wrangler.toml | d43c961f2fd1da35d519f47fac15f7fb1bf93ba2 | Candidate cross-script TENANT_DIRECTORY binding to chat-gpt111-staging; source config only, not deployed. |
+| cloud-engineering-connector/cloudflare-test/orchestrator-runtime-worker.test.js | 163612fb27c764376f51e3e5e1aec9768b3eb09a | Positive Task Admission path and current Directory deny-before-Ledger behavior are covered. |
+
+**Exact-head verification**
+- Cloud Engineering Connector CI run 51461919091: success.
+- Gitleaks Allowlist Integrity run 51461919241: success.
+- Full History Secret Scan run 51461919521: success. Inventory reconciled 11,530 reachable commits; 263/263 Merge revisions covered; 11,150 commits scanned by Gitleaks; zero binary-only unclassified commits; zero findings.
+- SonarCloud Quality Gate: success.
+- Post-deploy Staging smoke: skipped. No deployment was performed.
+
+**What this changes**
+- A still-valid signed Task Admission grant is no longer sufficient by itself at this candidate Runtime boundary. Current membership and task.create policy must also allow the exact Task at the point of admission.
+- A missing TenantDirectory binding or operational failure fails closed; a deny or stale membership version prevents Ledger mutation.
+- This reduces the stale-grant window compared with signature/TTL-only validation.
+
+**What remains unproven**
+1. TenantDirectory and OrchestratorLedger are separate Durable Objects. The recheck and Task insert are not one atomic transaction. A policy or membership change after the Directory decision but before the Ledger commit remains a narrow race. This is not strict immediate revocation.
+2. The task.create policy action is default-deny until explicitly provisioned through the authorized TenantDirectory policy process. The CI stub does not prove a live policy rule exists.
+3. Task Admission grant JTI is still not separately consumed atomically with first Task insertion, and admission ID / policy decision evidence is not yet persisted in Ledger state. Task idempotency remains a duplicate-creation barrier, not one-time grant consumption.
+4. The default MCP Worker still has no verified call path to this private Runtime. Scheduler-to-Runtime-to-Ledger end-to-end invocation remains unproven.
+5. Agent identity provider and Owner proof provider remain unavailable and fail closed.
+6. No Worker deployment, secret provisioning, key change, Durable Object migration, Main/Production change, merge, or live invocation occurred.
+
+**Revised classification**
+TASK_ADMISSION_SIGNATURE_AND_SCOPE_VERIFICATION_PRESENT / CURRENT_DIRECTORY_MEMBERSHIP_AND_POLICY_RECHECK_PRESENT_IN_PRIVATE_RUNTIME_CANDIDATE / CROSS_DO_ATOMICITY_NOT_PROVIDED / ADMISSION_JTI_ATOMIC_CONSUMPTION_NOT_IMPLEMENTED / PUBLIC_WORKER_TO_RUNTIME_PATH_NOT_PROVEN / STAGING_NOT_DEPLOYED / END_TO_END_ACCEPTANCE_NOT_MET.
+
+The earlier Section 11.21 claim that a membership/policy revocation after grant issuance remains unchecked is superseded for the private Runtime candidate only. The admission-JTI, audit-evidence, and end-to-end wiring findings remain open.
