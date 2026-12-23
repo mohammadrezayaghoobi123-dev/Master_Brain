@@ -1,3 +1,4 @@
+import os
 import subprocess
 import unittest
 from unittest.mock import patch
@@ -17,9 +18,31 @@ class QualityGateChangedFilesTests(unittest.TestCase):
 
         self.assertEqual(files, ["docs/a file.md", "runs/report.json"])
         run.assert_called_once_with(
-            ["git", "diff", "--name-only", "--diff-filter=ACM", "-z", "base-sha...HEAD"],
+            ["git", "diff", "--name-only", "--diff-filter=ACMR", "-z", "base-sha...HEAD"],
             check=True, capture_output=True, text=True
         )
+
+    @patch("scripts.quality_gate.get_staged_files")
+    @patch("scripts.quality_gate.get_ci_changed_files", return_value=["README.md"])
+    @patch("scripts.quality_gate.check_frontmatter", return_value=[])
+    @patch("scripts.quality_gate.check_secrets", return_value=[])
+    @patch("scripts.quality_gate.check_run_reports", return_value=[])
+    @patch("scripts.quality_gate.check_vendor_mixing", return_value=[])
+    @patch("sys.argv", ["quality_gate.py", "--ci"])
+    @patch.dict(os.environ, {"QUALITY_GATE_BASE_SHA": "base-sha"})
+    def test_main_ci_uses_diff_files_instead_of_staged_files(
+        self, vendor, reports, secrets, frontmatter, ci_files, staged
+    ):
+        self.assertEqual(quality_gate.main(), 0)
+        ci_files.assert_called_once_with("base-sha")
+        staged.assert_not_called()
+
+    @patch("scripts.quality_gate.get_staged_files")
+    @patch("sys.argv", ["quality_gate.py", "--ci"])
+    @patch.dict(os.environ, {}, clear=True)
+    def test_main_ci_fails_closed_when_base_ref_is_missing(self, staged):
+        self.assertNotEqual(quality_gate.main(), 0)
+        staged.assert_not_called()
 
     def test_ci_diff_rejects_missing_base_ref(self):
         with self.assertRaisesRegex(ValueError, "base"):
