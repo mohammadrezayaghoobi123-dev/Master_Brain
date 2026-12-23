@@ -69,3 +69,14 @@ This addendum records a later re-read of exact PR heads and workflow jobs.
 The new Master_Brain ledger commit is validated by its required CI and conformance jobs. This does not close the system-level integration gaps. PR #703's clean history scan is specific to its own exact commit and does not clear the independent failures on PRs #690 and #691. The five deferred restore/rotation/policy scenarios remain deferred; no status promotion is justified.
 
 No PR was merged, no deployment was performed, no Main/Production state was changed, and no secret or credential was read or modified during this revalidation.
+
+
+## Addendum — CI completion for ledger revalidation commit
+
+The documentation-only evidence update at exact HEAD `ad258e54b43f5b21aa0416d09693b21c5079ccdf` has now completed its required checks:
+
+- CI run `51455275813`: Secrets Scan, Structure, Lint & Test, Contracts, Capabilities, and CI Gate all SUCCESS.
+- Runtime Build and Contract CI run `51455275746`: Runtime build, auth, and PostgreSQL contract SUCCESS.
+- Production Gate was SKIPPED. This is not a production qualification or deployment result.
+
+The pull request remains OPEN / DRAFT / UNMERGED. This revalidation adds no new evidence for production provider qualification, independent administrator/key custody, anti-rollback recovery, or complete cross-language fixture parity. PR #52 private checkout remains HTTP 401; PRs #690 and #691 retain their observed Full History Secret Scan failures; PR #703 retains its separate clean scan result.
