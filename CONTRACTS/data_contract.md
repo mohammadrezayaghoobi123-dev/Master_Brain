@@ -77,6 +77,55 @@ CREATE INDEX idx_your_table_field ON your_table(field);
 
 ---
 
+### tbfw_heads (TBFW test-adapter state)
+
+```sql
+CREATE TABLE tbfw_heads (
+  partition_key TEXT PRIMARY KEY,
+  head_json TEXT NOT NULL, -- exact partition identity + verified head tuple
+  state TEXT NOT NULL CHECK (state IN ('WITNESSED', 'COMMITTED_UNWITNESSED')),
+  checkpoint_proof_digest TEXT
+);
+```
+
+- partition_key is the canonical exact five-field partition key:
+  authorityId, protocol, registryId, trustDomain, policyId.
+- head_json always stores the complete head tuple, including partition identity;
+  genesis and every subsequent head have the same shape.
+- COMMITTED_UNWITNESSED is non-authoritative and freezes writes until the exact
+  event is independently witnessed. It is never returned as a verified head.
+- checkpoint_proof_digest is NULL only while the row is unwitnessed.
+
+### tbfw_requests (durable idempotency ledger)
+
+```sql
+CREATE TABLE tbfw_requests (
+  partition_key TEXT NOT NULL,
+  request_id TEXT NOT NULL,
+  request_digest TEXT NOT NULL,
+  receipt_json TEXT NOT NULL,
+  PRIMARY KEY (partition_key, request_id)
+);
+```
+
+- The composite primary key prevents request-ID reuse within one exact partition.
+- Same ID + same digest returns the immutable receipt; same ID + changed digest
+  is rejected as REQUEST_ID_COLLISION.
+- Request rows are local durability evidence only; they do not prove independent
+  checkpoint freshness or restore resistance.
+
+### TBFW indexes and constraints
+
+| Table | Index / constraint | Fields | Rationale |
+|---|---|---|---|
+| tbfw_heads | PRIMARY KEY | partition_key | One current head per exact partition; indexed point lookup and CAS |
+| tbfw_heads | CHECK state | state | Prevents unrecognized lifecycle states |
+| tbfw_requests | PRIMARY KEY | partition_key, request_id | Durable idempotency uniqueness and partition-scoped lookup |
+
+**Scope:** These tables are a local test-adapter persistence schema only. They are
+not the production TBFW provider schema and do not establish monitor independence,
+external checkpoint validity, anti-rollback, or provider restore resistance.
+
 ## Relationen
 
 ```
@@ -128,3 +177,4 @@ VALUES ('admin@example.com', '$2b$...', 'admin');
 | Datum | Änderung | Genehmigt von |
 |-------|----------|---------------|
 | YYYY-MM-DD | Initial Schema | ... |
+| 2026-12-17 | Document local TBFW SQLite test-adapter head and request-ledger tables | Draft PR #57 |

@@ -1,0 +1,49 @@
+services:
+  brain-api:
+    networks:
+      - default
+      - tbfw_internal
+    environment:
+      TBFW_SERVICE_URL: http://tbfw-service:8787
+      TBFW_SERVICE_SECRET_PATH: /run/secrets/tbfw_service_token
+      TBFW_SERVICE_TIMEOUT_MS: ${TBFW_SERVICE_TIMEOUT_MS:-2000}
+    depends_on:
+      tbfw-service:
+        condition: service_healthy
+    secrets:
+      - tbfw_service_token
+
+  tbfw-service:
+    networks:
+      - tbfw_internal
+    image: mbreg1-tbfw-sidecar:${TBFW_ENGINE_EXPECTED_SHA:?TBFW_ENGINE_EXPECTED_SHA must be a reviewed commit SHA}
+    labels:
+      org.opencontainers.image.revision: ${TBFW_ENGINE_EXPECTED_SHA:?TBFW_ENGINE_EXPECTED_SHA must be a reviewed commit SHA}
+    build:
+      context: ${TBFW_ENGINE_CONTEXT:?TBFW_ENGINE_CONTEXT must point to the Security Engine checkout}
+      dockerfile: deploy/tbfw-service/Dockerfile
+    restart: unless-stopped
+    expose:
+      - "8787"
+    secrets:
+      - tbfw_service_token
+    volumes:
+      - tbfw_data:/var/lib/tbfw
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  tbfw_data: {}
+
+networks:
+  tbfw_internal:
+    internal: true
+
+secrets:
+  tbfw_service_token:
+    file: ${TBFW_SERVICE_SECRET_FILE:?TBFW_SERVICE_SECRET_FILE must point to a local secret file}
