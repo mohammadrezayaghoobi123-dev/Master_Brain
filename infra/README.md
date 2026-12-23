@@ -112,10 +112,17 @@ Cross-origin browser access is disabled by default. When browser access is requi
 The default Runtime Compose stack remains unchanged. To add the private TBFW transport boundary, use the additional `docker-compose.tbfw.yml` overlay.
 
 1. Clone the Security Engine repository into a separate local checkout. Pin that checkout to the exact reviewed commit SHA recorded in Security Engine PR #32; do not build from a mutable branch.
-2. Copy `.env.example` to `.env` and set the existing Brain secrets. Set `TBFW_ENGINE_CONTEXT` to the absolute path of that Security Engine checkout.
-3. Create a random service-token file outside both repositories. It must contain at least 32 visible ASCII bytes and no whitespace or trailing newline. Do not print it or commit it.
-4. Set `TBFW_SERVICE_SECRET_FILE` to the absolute path of that file.
-5. From this directory, start the opt-in overlay:
+2. Copy `.env.example` to `.env` and set the existing Brain secrets. Set `TBFW_ENGINE_CONTEXT` to the absolute path of that Security Engine checkout and `TBFW_ENGINE_EXPECTED_SHA` to its exact 40-character commit SHA.
+3. From this directory, verify the pinned checkout and clean build context before building:
+
+```sh
+node scripts/verify-tbfw-engine-context.js
+```
+
+The script reads only the two TBFW pin values from `.env`, verifies `git rev-parse HEAD`, requires a clean checkout, and checks that the required runtime source files are present. The Compose image tag and OCI revision label carry the same expected SHA.
+4. Create a random service-token file outside both repositories. It must contain at least 32 visible ASCII bytes and no whitespace or trailing newline. Do not print it or commit it.
+5. Set `TBFW_SERVICE_SECRET_FILE` to the absolute path of that file.
+6. From this directory, start the opt-in overlay:
 
 ```sh
 docker compose --env-file .env -f docker-compose.yml -f docker-compose.tbfw.yml up --build -d
