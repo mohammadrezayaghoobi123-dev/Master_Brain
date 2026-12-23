@@ -148,7 +148,7 @@ def check_frontmatter(changed_files):
     """Check KB markdown files have required frontmatter."""
     errors = []
 
-    for filepath in staged_files:
+    for filepath in changed_files:
         if not filepath.startswith("kb/") or not filepath.endswith(".md"):
             continue
 
@@ -173,7 +173,7 @@ def check_secrets(changed_files):
     """Scan for secrets in staged text files."""
     errors = []
 
-    for filepath in staged_files:
+    for filepath in changed_files:
         ext = Path(filepath).suffix
         if ext not in TEXT_EXTENSIONS:
             continue
@@ -194,7 +194,7 @@ def check_run_reports(changed_files):
     """Validate run report JSON files against schema."""
     errors = []
 
-    for filepath in staged_files:
+    for filepath in changed_files:
         if not filepath.startswith("runs/") or not filepath.endswith(".json"):
             continue
 
@@ -225,7 +225,7 @@ def check_vendor_mixing(changed_files):
     """Check for vendor mixing and conflict markers, log warnings."""
     warnings = []
 
-    for filepath in staged_files:
+    for filepath in changed_files:
         # Only check vendor docs
         if not filepath.startswith("kb/vendors/"):
             continue
