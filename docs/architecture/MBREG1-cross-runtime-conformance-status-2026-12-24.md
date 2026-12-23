@@ -241,3 +241,34 @@ PR #690 remains OPEN / DRAFT / UNMERGED.
 Until the exact-head Full History Secret Scan completes and its logs show every generated per-exception scan, no causal necessity PASS is claimed. If it succeeds, it will establish causal necessity for the 32 pinned line exceptions only. The 15 legacy allowlist entries still require their own claim-derived necessity evidence; an independent full-coordinate oracle remains UNKNOWN. Synthetic unit-test doubles are test harnesses, not Gitleaks execution evidence.
 
 No secret values were read, written, or disclosed. No Main/Production mutation, merge, or deployment occurred.
+
+
+## Result update — 32/32 pinned line exceptions causally necessary
+
+The exact-head Full History Secret Scan for Chat-gpt PR #690 has now completed successfully.
+
+### Exact evidence
+
+- PR #690 HEAD: `c59ddfc75ab35ab6cac563cc4503ae0bc7aa19b0`.
+- Full History Secret Scan run `51460791146`: SUCCESS.
+  - PR diff scan: SUCCESS.
+  - Merge-resolution scan: SUCCESS.
+  - All fetched refs and reachable commits scan: SUCCESS.
+  - Full-history baseline: PASS (valid empty report).
+  - Per-exception causal necessity: `CAUSAL_NECESSITY_PASS total=32`.
+- Log-level independent parsing verified exactly 32 records, indices 1–32 complete, 32 unique seven-field identities, all full 40-character commit IDs, and all rule IDs `generic-api-key`.
+- Each one-exception-removed scan returned exactly one finding at its pinned commit/path/rule/start-line, with valid observed start/end coordinates.
+- Allowlist Integrity run `51460791175`: SUCCESS; 98 tests, 10 skipped.
+- Connector CI run `51460791117`: SUCCESS; 309 Node tests, 214 Vitest tests across 27 files, zero npm audit vulnerabilities, syntax and Wrangler checks SUCCESS; staging smoke SKIPPED.
+
+### Exact interpretation
+
+**PROVEN at this tested HEAD:** each of the 32 pinned historical line exceptions is individually causally necessary under the current Gitleaks v8.30.1 configuration and exact-commit scan procedure; removing any one exposes exactly one matching finding. The complete configured history scan is clean with the reviewed policy active.
+
+**Still UNKNOWN:**
+- Independent full-coordinate oracle for StartColumn/EndLine/EndColumn. The runner validates their shape and records them; it does not yet independently recompute those coordinate values with a second oracle.
+- Necessity of the 15 legacy allowlist entries. They have not yet been subjected to equivalent claim-derived causal removal tests.
+- Necessity/negative controls for the two synthetic fixtures beyond their existing exact-literal and mutation checks.
+- Production provider qualification and live Staging behavior.
+
+The earlier pending status is superseded by this result. PR #690 remains OPEN / DRAFT / UNMERGED. No merge, deployment, Main/Production mutation, or secret operation occurred.
