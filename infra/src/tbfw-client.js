@@ -17,7 +17,7 @@ function unavailableResult(error) {
   };
 }
 
-function validateServiceUrl(baseUrl) {
+function validateServiceUrl(baseUrl, { allowLoopbackForTests = false } = {}) {
   if (typeof baseUrl !== 'string' || baseUrl.length === 0) {
     throw new TypeError('TBFW_SERVICE_URL must be configured');
   }
@@ -34,6 +34,7 @@ function validateServiceUrl(baseUrl) {
     parsed.hostname === 'tbfw-service' &&
     parsed.port === '8787';
   const loopbackTestService =
+    allowLoopbackForTests === true &&
     parsed.protocol === 'http:' &&
     (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost') &&
     parsed.port.length > 0;
@@ -85,9 +86,10 @@ function createTbfwClient({
   baseUrl,
   tokenFile,
   fetchImpl = globalThis.fetch,
-  timeoutMs = 2000
+  timeoutMs = 2000,
+  allowLoopbackForTests = false
 } = {}) {
-  const serviceUrl = validateServiceUrl(baseUrl);
+  const serviceUrl = validateServiceUrl(baseUrl, { allowLoopbackForTests });
   if (typeof tokenFile !== 'string' || tokenFile.length === 0) {
     throw new TypeError('TBFW_SERVICE_SECRET_PATH must be configured');
   }
