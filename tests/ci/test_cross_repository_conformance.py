@@ -393,7 +393,7 @@ class CrossRepositoryConformanceTests(unittest.TestCase):
         )
         self.assertEqual(
             source_by_id["replay_registry_worker"]["commit"],
-            "a73e322fd168015a99ab0826c9bc5862162df106",
+            "2548daf3adacb4a3954c12e57fea2e2bf72dd26b",
         )
         self.assertEqual(
             source_by_id["replay_registry_consumer"]["commit"],
