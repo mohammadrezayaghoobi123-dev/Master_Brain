@@ -165,3 +165,44 @@ A read-only repository inventory was performed through the connected GitHub iden
 - Exact file comparisons show that the two Master_Brain contract files in the personal and organization repositories share the same Git blob SHAs, and `Activi-AI/The-Brain/src/db.ts` shares its blob SHA with `mohammadrezayaghoobi123-dev/The-Brain/main`. In contrast, the organization Hub's API and data contract files remain at version `1.0.0`, while the personal Hub main branch is at `1.1.0` and the active Hub PR chain carries later `1.2.x` revisions. The organization Hub repository was last updated 2026-01-19; organization The-Brain was last updated 2026-01-18; organization Master_Brain was last updated 2026-03-02.
 - The current active PR chain and writable administrative permissions are in the personal-owner namespace. This makes that namespace the current operational working set, but does not prove that the user intends it to be the permanent canonical owner. Record canonical-owner authority as `UNKNOWN / REQUIRES OWNER DECISION`; do not push, mirror, transfer, or reconcile organization repositories without explicit authorization and write access.
 - G1 repository census is improved but not fully closed: the visible personal and organization inventories are recorded, while organization ownership authority, branch synchronization policy, and any non-visible repositories remain unverified.
+
+
+### 10.9 Evidence refresh — 2026-12-24 (exact-head and provider recheck)
+
+This subsection supersedes earlier pins and provider observations in this registry where they conflict. It is a read-only evidence refresh plus documentation update; it does not change runtime resources or contracts.
+
+**Fresh PR and exact-head CI observations**
+
+| Component / PR | Current state and head | Exact-head CI observation |
+|---|---|---|
+| Backend PR #12 | OPEN / Draft / Unmerged; `c7f1228c32015e8b0194279d7ea47d7ceb30fdf8` | Runs `51443685655` and `51443685707`: completed successfully |
+| Hub PR #96 | OPEN / Draft / Unmerged; `0928c5005e5422b5b899cc4898c95fdde2655a91` | Run `51447579488`: completed successfully |
+| Hub PR #97 | OPEN / Draft / Unmerged; `cfa1f41e7a8dc6910904bd3a3da72e2d2aafb248` | Run `51443923831`: completed successfully |
+| Master_Brain PR #62 Task–Artifact proposal | OPEN / Draft / Unmerged; refreshed docs head `4d44bfcd915b1e4b33ba1c7301fb0933ea531418` | At this refresh, the quality/structure gates had completed successfully; the Runtime build/auth/PostgreSQL contract job was still in progress. Do not mark the full run green until it completes. |
+| Master_Brain PR #63 registry | OPEN / Draft / Unmerged; this registry's prior head was `99e0134db11ef81072999155d09098c48eecada0` before this update | Prior four exact-head PR workflows `51446912665`, `51446912733`, `51446912790`, `51446912794` completed successfully; this new documentation commit requires its own exact-head checks. |
+| Chat-gpt PR #755 Replay Registry | OPEN / Draft / Unmerged; `2548daf3adacb4a3954c12e57fea2e2bf72dd26b` | Runs `51068025044` and `51068025113`: completed successfully |
+
+The earlier Hub integration run `51445771201` remains evidence only for the exact pair Hub PR #97 head `cfa1f41e7a8dc6910904bd3a3da72e2d2aafb248` plus Backend schema-v7 candidate `80d29754c0e44e5f0a1703d7f280de2b15603015`. It does not cover the newer Hub PR #96 head and does not prove a live deployment.
+
+**Cloudflare read-only recheck**
+
+- The connected Cloudflare session exposes one account. Its Worker inventory returned four scripts: `chat-gpt111`, `chat-gpt111-staging`, `master-brain-cloud-agent`, and `master-brain-cloud-agent-replay-staging`.
+- The Replay Registry staging Worker settings currently return only the `REPLAY_REGISTRY` Durable Object namespace binding. The Worker secrets-list endpoint returns an empty list. No `REPLAY_REGISTRY_AUTH_TOKEN` secret binding, R2 binding, or Artifact Store binding was observed in that Worker settings/secrets inventory.
+- The account-level R2 bucket-list endpoint returns HTTP 403 / Cloudflare error `10042`: R2 must be enabled through the Cloudflare Dashboard. R2 is therefore not enabled for this inspected account at this time. No subscription, resource, secret, or deployment change was attempted.
+- These observations are bounded to the one connected account and the returned Worker inventory. They do not prove that no artifact provider exists in another account or external service.
+
+**Task–Artifact root-cause update**
+
+The Task–Artifact lifecycle remains `PROPOSED`; runtime integration remains `UNKNOWN / NOT READY`. Fresh source inspection reconfirmed the following exact default-branch pins:
+
+- Ledger `orchestrator-ledger.js`: `35662c3f39440e5bf3bcde0e7066100b5babc25d` — Task/tenant/project/lease/Outbox logic, but no Artifact persistence/reference boundary in the inspected file.
+- Task core `orchestrator-core.js`: `6fff43bf231273e4cf03d2ad87baf5437ddc9c77` — completion requires passing acceptance criteria and independent approval bound to the exact Task commit SHA; no Artifact read-back/digest evidence is required by this validator.
+- Worker `worker.js`: `8911b4fc7df279ecbea7689506e0f814b2414dff` — inspected entry path contains no Task create/claim or Ledger reconciliation call.
+
+These are three separate blockers, not one storage toggle: (1) runtime Task admission/claim is not wired into the inspected Worker path; (2) Ledger and completion validation lack an Artifact reference/read-back proof boundary; (3) the inspected Cloudflare account has no enabled R2 provider and no verified alternative provider/identity path. Do not attempt implementation by adding an Artifact field alone, reusing Brain Store as the Ledger, or treating CI as live evidence.
+
+**Security Engine visibility**
+
+A fresh read of Master_Brain PR #52 through the connected GitHub session returned 404. This means the current connection could not retrieve that private PR; it is not evidence that the PR was deleted, closed, or merged. Retain private source conformance as BLOCKED/UNKNOWN until authorized read access and exact-head evidence are available.
+
+No API/data contract, SQL schema, Main/Production branch, Cloudflare setting, secret, R2 subscription, Worker binding, deployment, merge, or data migration was changed by this refresh.
