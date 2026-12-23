@@ -394,10 +394,15 @@ class SQLiteTBFWStore:
                 "SELECT head_json,state,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?",
                 (key,),
             ).fetchone()
-            if current is None or current["state"] != "WITNESSED":
+            if current is None:
                 raise StoreError("FLOOR_UNAVAILABLE")
             if current["head_json"] != _canonical(expected_head) or current["checkpoint_proof_digest"] != expected_proof_digest:
-                raise StoreError("CAS_CONFLICT")
+                # A stale expected tuple is an ordinary CAS conflict even
+                # when a competing writer has reserved an unwitnessed head.
+                db.execute("ROLLBACK")
+                return False
+            if current["state"] != "WITNESSED":
+                raise StoreError("FLOOR_UNAVAILABLE")
             frozen = db.execute(
                 "SELECT frozen FROM tbfw_partition_state WHERE partition_key=?", (key,)
             ).fetchone()
