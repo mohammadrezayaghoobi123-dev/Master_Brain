@@ -6,6 +6,7 @@ Quality Gate for KB Documents
 - Logs conflicts/mixed vendors to ops/OPEN_QUESTIONS.md
 """
 
+import argparse
 import json
 import os
 import re
@@ -62,6 +63,22 @@ def get_staged_files():
         capture_output=True, text=True
     )
     return [f.strip() for f in result.stdout.strip().split("\n") if f.strip()]
+
+
+def get_ci_changed_files(base_ref):
+    """Get files changed by this CI event, failing closed if the diff is unavailable."""
+    if not isinstance(base_ref, str) or not base_ref.strip():
+        raise ValueError("CI base ref is required to determine changed files")
+
+    try:
+        result = subprocess.run(
+            ["git", "diff", "--name-only", "--diff-filter=ACMR", "-z", f"{base_ref}...HEAD"],
+            check=True, capture_output=True, text=True
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise RuntimeError("Unable to determine the CI changed-file set from the base ref") from exc
+
+    return [path for path in result.stdout.split("\0") if path]
 
 
 def read_file_content(filepath):
@@ -127,11 +144,11 @@ def log_open_question(filepath, issue_type, details):
 # CHECKS
 # =============================================================================
 
-def check_frontmatter(staged_files):
+def check_frontmatter(changed_files):
     """Check KB markdown files have required frontmatter."""
     errors = []
 
-    for filepath in staged_files:
+    for filepath in changed_files:
         if not filepath.startswith("kb/") or not filepath.endswith(".md"):
             continue
 
@@ -152,11 +169,11 @@ def check_frontmatter(staged_files):
     return errors
 
 
-def check_secrets(staged_files):
+def check_secrets(changed_files):
     """Scan for secrets in staged text files."""
     errors = []
 
-    for filepath in staged_files:
+    for filepath in changed_files:
         ext = Path(filepath).suffix
         if ext not in TEXT_EXTENSIONS:
             continue
@@ -173,11 +190,11 @@ def check_secrets(staged_files):
     return errors
 
 
-def check_run_reports(staged_files):
+def check_run_reports(changed_files):
     """Validate run report JSON files against schema."""
     errors = []
 
-    for filepath in staged_files:
+    for filepath in changed_files:
         if not filepath.startswith("runs/") or not filepath.endswith(".json"):
             continue
 
@@ -204,11 +221,11 @@ def check_run_reports(staged_files):
     return errors
 
 
-def check_vendor_mixing(staged_files):
+def check_vendor_mixing(changed_files):
     """Check for vendor mixing and conflict markers, log warnings."""
     warnings = []
 
-    for filepath in staged_files:
+    for filepath in changed_files:
         # Only check vendor docs
         if not filepath.startswith("kb/vendors/"):
             continue
@@ -248,24 +265,35 @@ def check_vendor_mixing(staged_files):
 # MAIN
 # =============================================================================
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Validate changed governance files")
+    parser.add_argument("--ci", action="store_true", help="evaluate files changed by the CI event")
+    args = parser.parse_args(argv)
+
     print("=" * 60)
     print("Quality Gate Check")
     print("=" * 60)
 
-    staged_files = get_staged_files()
+    if args.ci:
+        try:
+            changed_files = get_ci_changed_files(os.environ.get("QUALITY_GATE_BASE_SHA"))
+        except (ValueError, RuntimeError) as exc:
+            print(f"Quality Gate: FAILED - {exc}", file=sys.stderr)
+            return 2
+    else:
+        changed_files = get_staged_files()
 
-    if not staged_files:
-        print("No staged files to check.")
+    if not changed_files:
+        print("No changed files to check.")
         return 0
 
-    print(f"\nChecking {len(staged_files)} staged file(s)...\n")
+    print(f"\nChecking {len(changed_files)} changed file(s)...\n")
 
     exit_code = 0
 
     # A) Frontmatter check (BLOCKING)
     print("[A] KB Frontmatter Check...")
-    fm_errors = check_frontmatter(staged_files)
+    fm_errors = check_frontmatter(changed_files)
     if fm_errors:
         print("  FAILED - Missing frontmatter:")
         for e in fm_errors:
@@ -276,7 +304,7 @@ def main():
 
     # B) Secrets scan (BLOCKING)
     print("\n[B] Secrets Scan...")
-    secret_errors = check_secrets(staged_files)
+    secret_errors = check_secrets(changed_files)
     if secret_errors:
         print("  FAILED - Potential secrets detected:")
         for e in secret_errors:
@@ -287,7 +315,7 @@ def main():
 
     # C) Run Report Validation (BLOCKING)
     print("\n[C] Run Report Validation...")
-    run_errors = check_run_reports(staged_files)
+    run_errors = check_run_reports(changed_files)
     if run_errors:
         print("  FAILED - Invalid run reports:")
         for e in run_errors:
@@ -298,7 +326,7 @@ def main():
 
     # D) Vendor mixing / conflict markers (WARNING only)
     print("\n[D] Vendor Mixing / Conflict Markers...")
-    mix_warnings = check_vendor_mixing(staged_files)
+    mix_warnings = check_vendor_mixing(changed_files)
     if mix_warnings:
         print("  WARNINGS logged to ops/OPEN_QUESTIONS.md:")
         for w in mix_warnings:

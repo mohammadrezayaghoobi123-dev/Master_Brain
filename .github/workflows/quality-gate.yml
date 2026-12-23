@@ -11,18 +11,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
+      - name: Test Quality Gate CI file selection
+        run: python3 -m unittest scripts.tests.test_quality_gate_ci -v
+
       - name: Run Quality Gate
+        env:
+          QUALITY_GATE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           echo "============================================================"
           echo "Quality Gate Check (CI Mode)"
           echo "============================================================"
-          python3 scripts/quality_gate.py --ci || true
+          python3 scripts/quality_gate.py --ci
 
       - name: Check KB Frontmatter
         run: |
