@@ -42,21 +42,20 @@ The ownership model below follows `REFERENCE_ARCHITECTURE_MULTI_TENANT_V1.md`; t
 
 A component may initially host more than one logical responsibility, but the interfaces and authorization checks must remain separable and testable. Do not duplicate the Orchestrator Ledger inside the Brain Backend or move orchestration state into Brain Store.
 
-## 4. Logical lifecycle
+## 4. Lifecycle integration — reuse the existing Task state machine
 
-The proposed lifecycle is:
+The existing Task state names and transition graph in `orchestrator-core.js` are authoritative for this integration. Do not add a parallel `ADMITTED`/`CLAIMED`/`PERSISTED` state machine or rename existing states. Map the Artifact lifecycle to the existing states as follows:
 
-1. **ADMITTED** — Task Admission creates a globally unique Task identity and binds it to a verified tenant/project scope.
-2. **CLAIMED** — Scheduler/Executor obtains an authorized claim with a bounded lease and idempotent claim identity.
-3. **PRODUCED** — Executor produces output in a non-authoritative temporary location. This state is not completion.
-4. **PERSISTED** — Artifact boundary stores the bytes and creates an immutable version/manifest. A successful response must identify the persisted version.
-5. **VERIFIED** — A trusted verifier independently reads the persisted bytes and recomputes the digest. A client assertion alone is insufficient.
-6. **EVIDENCED** — Evidence records the verification result, verifier identity/version, and the exact Artifact version/digest examined.
-7. **LEDGERED** — Ledger records the state transition and references the immutable Task, Artifact, and Evidence identities.
-8. **COMPLETED** — Task Admission may mark the Task complete only after required Artifact persistence, independent verification, and Ledger evidence are durably acknowledged.
+1. **RECEIVED / VALIDATING / READY** — Orchestration validates the Task contract, identity context, tenant/project scope and acceptance criteria.
+2. **SCHEDULED / RUNNING** — Existing Scheduler/Executor lease and fencing rules govern execution. Executor output remains a candidate, not a completion claim.
+3. **VERIFYING** — Artifact Store persists an immutable version; a trusted verifier reads that exact version back and recomputes its digest. Evidence identifies the exact Artifact version and digest.
+4. **REVIEW_PENDING** — Independent review consumes the persisted Artifact, verification evidence and existing acceptance criteria. The reviewer remains independent of the Executor and bound to the exact Task commit SHA as required by the existing completion gate.
+5. **COMPLETED** — The existing Ledger transition may complete only when current independent approval requirements pass and the Artifact/evidence references required by the Task's acceptance contract are durable and resolvable.
+6. **BLOCKED / FAILED / DISPUTED / QUARANTINED / RETRY_WAIT / CANCELLED** — Preserve existing transition semantics. Missing or contradictory Artifact evidence must not be silently converted into a successful outcome.
 
-Failure at any required step leaves the Task non-complete. A retry resumes from durable receipts; it must not silently create a second logical Artifact or a second terminal Task result.
+**Observed implementation gap:** the current `orchestrator-core.js` completion validator enforces passing acceptance criteria and independent approval bound to the exact Task commit SHA, but the inspected Task/Ledger source has no Artifact reference or Artifact persistence check. This proposal recommends adding Artifact verification as a required acceptance-evidence dimension for Tasks that produce durable artifacts. The exact evidence shape and compatibility strategy remain unresolved and require approval before changing the Task contract or `orchestrator-core.js`.
 
+The Ledger implementation is source-level evidence only. The inspected Worker entry path and live Cloudflare inventory do not establish that the Ledger is currently activated as a deployed runtime authority.
 ## 5. Proposed logical envelope (not a database schema)
 
 The following names describe concepts only. They are not approved field names, API properties, SQL columns, or migration instructions. They must be mapped onto the existing Task contract, Artifact & Release context, and Audit context without duplicating their authority.
