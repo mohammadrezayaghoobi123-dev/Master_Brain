@@ -331,3 +331,33 @@ A direct read of the four current contract documents shows that the version diff
 - Remaining G2 work is to pin the Backend-owned implementation revision and its route/schema evidence to each consumer contract, identify the accountable contract owner, and extend exact-pair tests to every consumed endpoint and relevant error/recovery path. No contract version is changed by this audit.
 - This is a scope clarification, not authorization to edit either Hub contract or either Master_Brain template.
 
+
+
+### 11.9 Task runtime admission-to-Ledger bridge — source-level root cause
+
+Exact source files on the Chat-gpt default branch were fetched and inspected on 2026-12-24:
+
+| File | Blob SHA | Directly observed behavior |
+|---|---|---|
+| `cloud-engineering-connector/worker.js` | `8911b4fc7df279ecbea7689506e0f814b2414dff` | MCP ingress authenticates the configured bearer as the single principal `service:shared-mcp-bearer`. Its tool list contains repository inspection/read, engineering standards, architecture review, and draft-PR creation. The draft-PR path resolves TenantDirectory membership and authorizes `project.create_pr`; this file does not call `env.ORCHESTRATOR_LEDGER`, Task create/claim/transition, Task Admission grant verification, or Task reconciliation. |
+| `cloud-engineering-connector/orchestrator-ledger.js` | `35662c3f39440e5bf3bcde0e7066100b5babc25d` | `createTask` accepts a fixed `workerId === "orchestrator-scheduler"` and verifies a short-lived `system/createTask` worker assertion using `LEDGER_WORKER_ASSERTION_KEYS`. Agent transitions independently require a scope-bound `agent/transitionTask` assertion and a live matching lease generation. |
+| `cloud-engineering-connector/orchestrator-admission.js` | `7fb085205b1d6ed39208e855b94e800ab7d74670` | Exports Ed25519 Task Admission grant creation and verification. The grant binds principal, tenant, project, task digest, idempotency digest, input hash, membership version, policy epoch/rule version, decision ID, admission ID, JTI, issuer `tenant-directory`, and audience `orchestrator-ledger`. |
+| `cloud-engineering-connector/orchestrator-worker-identity.js` | `fc3adc086a0ae596a1df0c2c651ffe6a604b6743` | Exports HMAC worker assertion verification and minting. Scheduler assertion minting is limited to fixed scheduled principals/operations; agent assertions are short-lived and bind subject, tenant, project, and task. |
+| `cloud-engineering-connector/identity/tenant-context.js` | `e37f6db402505f028f367f15294b72d4ccc876f9` | Resolves authenticated principal, active membership, and project policy decision. |
+| `cloud-engineering-connector/identity/tenant-directory-adapter.js` | `a0efff296235b6b52ab6fcd568f1f0858744b84b` | Provides tenant-scoped adapters over the `TENANT_DIRECTORY` Durable Object namespace. |
+| `cloud-engineering-connector/orchestrator-core.js` | `6fff43bf231273e4cf03d2ad87baf5437ddc9c77` | The existing state machine requires passing acceptance criteria and independent reviewer approval bound to the exact Task commit SHA for `COMPLETED`. |
+
+**Root-cause correction:** the project has the constituent security primitives, DO bindings, and Ledger operations. The missing proven component is the trusted runtime bridge that composes them. The current shared MCP service principal is not itself a tenant-authorized human/agent Task capability. A valid Task Admission grant is not currently proven to be verified on the ingress-to-Ledger path. The Ledger's scheduler assertion check is a separate control; it does not, by itself, prove the TenantDirectory admission decision that should authorize the Task.
+
+**Required implementation boundary (not yet implemented or approved as an API change):**
+
+1. Introduce a dedicated server-side Task command boundary. Do not overload `create_change_pr` or infer agent identity from the shared MCP bearer.
+2. Resolve a separately authenticated principal and active TenantDirectory membership. Re-evaluate the exact action/resource policy at the trusted boundary; bind membership version, policy scope epoch, policy rule version, decision ID, tenant, project, and canonical Task digest.
+3. Issue the existing Ed25519 Task Admission grant only from the trusted TenantDirectory authority. Verify it against the current authoritative membership/policy snapshot before any Ledger mutation; stale membership, changed policy epoch, wrong audience/issuer, expiry, replay, or any scope mismatch must fail closed.
+4. Only after admission succeeds, mint the exact short-lived Ledger scheduler assertion inside the trusted Worker secret boundary. Never accept caller-supplied worker role, assertion, JTI, lease generation, or tenant scope as trusted facts.
+5. Call the declared `ORCHESTRATOR_LEDGER` Durable Object through its binding. Preserve Ledger idempotency and assertion JTI consumption. Do not add a second Task state machine or duplicate Ledger storage.
+6. For claims/transitions, bind the actual authenticated agent principal to the current lease and exact task scope; the scheduler capability must not be reused as an agent capability.
+7. Add end-to-end negative tests proving denial for shared-bearer-only Task creation, missing/forged/expired/replayed admission grant, stale membership, changed policy epoch, wrong tenant/project/task digest, missing signing configuration, and caller-supplied identity/role spoofing. Add positive tests only after the actual DO binding path is exercised.
+8. Keep Task→Artifact as a separate subsequent boundary. Do not permit a Task to reach `COMPLETED` for artifact-producing work until immutable Artifact read-back, independently recomputed digest, verification evidence, and append-only Audit/Ledger references are proven.
+
+**Current classification:** `COMPONENTS PRESENT / TASK RUNTIME BRIDGE NOT PROVEN / NOT READY`. This is a source-level finding, not evidence that the DO namespace is live, configured with usable signing keys, or exercised in Staging. No code, API/data contract, schema, secret, Worker binding, deployment, Main, or Production resource was changed by this registry entry.
