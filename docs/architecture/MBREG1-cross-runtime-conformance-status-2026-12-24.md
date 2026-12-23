@@ -232,7 +232,7 @@ A repository-path filter was removed from the per-commit `--log-opts` command. G
 - PR #690 HEAD: `c59ddfc75ab35ab6cac563cc4503ae0bc7aa19b0`.
 - Allowlist Integrity run `51460791175`: SUCCESS; 98 tests, 10 skipped.
 - Full History Secret Scan run `51460791146`: IN_PROGRESS at `Scan every two-parent merge resolution diff`; the per-exception necessity runner has not yet been observed.
-- Connector CI run `51460791117`: IN_PROGRESS at last observation.
+- Connector CI run `51460791117`: SUCCESS — 309 Node tests, 214 Vitest tests across 27 files, zero npm audit vulnerabilities, syntax/Wrangler checks successful; staging smoke SKIPPED.
 
 PR #690 remains OPEN / DRAFT / UNMERGED.
 
