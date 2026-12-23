@@ -80,3 +80,26 @@ The documentation-only evidence update at exact HEAD `ad258e54b43f5b21aa0416d096
 - Production Gate was SKIPPED. This is not a production qualification or deployment result.
 
 The pull request remains OPEN / DRAFT / UNMERGED. This revalidation adds no new evidence for production provider qualification, independent administrator/key custody, anti-rollback recovery, or complete cross-language fixture parity. PR #52 private checkout remains HTTP 401; PRs #690 and #691 retain their observed Full History Secret Scan failures; PR #703 retains its separate clean scan result.
+
+
+## Addendum — forensic triage of the five historical generic-api-key findings
+
+The Full History Secret Scan job logs for Chat-gpt PR #690 (run `51453087557`, job `158999361111`) and PR #691 (run `51452342504`, job `158996834237`) were inspected without reproducing candidate values.
+
+Both runs report the same five finding locations:
+
+| Historical commit (short) | Path | Line | Source-level classification |
+|---|---|---:|---|
+| `1614dc26851b` | `docs/security/2026-12-18-worker-access-oidc-integration-execution-ledger.md` | 155 | A 40-character Git commit object ID in a documented implementation-commit list. The referenced commit resolves in this repository. |
+| `a0eacc025682` | `security/tests/test_full_history_scan_orchestration.py` | 315 | Test assertion containing a literal regex pattern with a 64-character digest; that digest matches the pinned `GENERIC_API_KEY_RULE_REGEX_SHA256` constant. |
+| `fb79e2eb4ca4` | `security/tests/test_full_history_scan_orchestration.py` | 315 | Same test-file blob and same digest-backed regex assertion as the preceding finding; duplicate historical occurrence. |
+| `8d00c96d0817` | `security/tests/test_full_history_scan_orchestration.py` | 315 | Earlier form of the test assertion: a regex literal used to verify the allowlist rule pattern, not a credential value. |
+| `6cb32e784ead` | `security/validate_gitleaks_allowlists.py` | 458 | The named `GENERIC_API_KEY_RULE_REGEX_SHA256` constant: a 64-character SHA-256 digest pinning the upstream Gitleaks generic-api-key regex. |
+
+### Triage decision
+
+These five observed matches are source-level false positives: one Git commit identifier, two historical occurrences of the same pinned rule digest in a test assertion, one earlier regex-test literal, and the digest constant itself. The classification is based on the exact historical file, line, surrounding code, and (where applicable) matching constant—not on the rule name alone.
+
+No secret value was copied into this ledger. No broad rule suppression, fingerprint allowlist, or source-history rewrite was added. The Full History Secret Scan remains mechanically red until the scanner's policy is updated or its matching behavior is changed. Any future exception must bind to the exact finding identity and independently verified source semantics; a blanket `generic-api-key` exception is prohibited.
+
+This triage does not establish that the repository contains no other secrets, and it does not replace credential hygiene or a clean full-history scan.
