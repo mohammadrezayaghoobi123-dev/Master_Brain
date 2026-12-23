@@ -199,3 +199,64 @@ A later implementation may be considered for review only when all of the followi
 
 ---
 **Decision:** This proposal defines a reviewable target boundary only. It does not change frozen API/data contracts, database schemas, authentication, Cloudflare settings, deployed Workers, or Production.
+
+
+## 13. Evidence refresh — 2026-12-24 (read-only runtime and source inspection)
+
+This refresh supersedes the Cloudflare/provider observations in Sections 2 and 11 where they conflict. It does not approve a provider, API contract, database schema, deployment, or Production change.
+
+### 13.1 Exact source-level boundary
+
+The following default-branch files were fetched directly on 2026-12-24:
+
+| Repository path | Blob SHA | Observation |
+|---|---|---|
+| `Chat-gpt/cloud-engineering-connector/orchestrator-ledger.js` | `35662c3f39440e5bf3bcde0e7066100b5babc25d` | Implements Task, tenant/project scope, leases, and Outbox; no Artifact persistence/reference boundary was found in the inspected file. |
+| `Chat-gpt/cloud-engineering-connector/orchestrator-core.js` | `6fff43bf231273e4cf03d2ad87baf5437ddc9c77` | `COMPLETED` requires non-empty passing acceptance criteria and an independent reviewer bound to the exact Task commit SHA; no Artifact verification is part of this completion validator. |
+| `Chat-gpt/cloud-engineering-connector/worker.js` | `8911b4fc7df279ecbea7689506e0f814b2414dff` | The inspected Worker entry path contains no `createTask`, `claimTask`, or Ledger reconciliation call. Its existing GitHub change path is not evidence of an activated Task runtime. |
+| `Chat-gpt/docs/architecture/REFERENCE_ARCHITECTURE_MULTI_TENANT_V1.md` | `e371cb028133760efcc06f5895c4035a15882295` | Retains the distinct bounded contexts: Orchestrator Ledger owns Task state; Artifact Store owns immutable outputs; Audit Store owns append-only evidence. |
+
+The source pins above are the exact revisions inspected, not a claim that the default branch is the deployed runtime. The architecture must not be “fixed” by moving Task state into Brain Store or by treating a Worker binding as proof of a functioning Artifact Store.
+
+### 13.2 Current Cloudflare account observations
+
+A read-only inventory of the single Cloudflare account visible to the connected session on 2026-12-24 returned four Worker scripts:
+
+- `chat-gpt111`
+- `chat-gpt111-staging`
+- `master-brain-cloud-agent`
+- `master-brain-cloud-agent-replay-staging`
+
+The Replay Registry staging Worker settings expose a `REPLAY_REGISTRY` Durable Object namespace binding only. The Worker secrets-list endpoint returned an empty list. No R2 binding or Artifact Store binding was present in that Worker settings response.
+
+The account-level R2 bucket-list endpoint returned HTTP 403 / Cloudflare error `10042`, with the response asking that R2 be enabled through the Cloudflare Dashboard. Therefore, R2 is **not enabled for the inspected account at this verification time**. This does not prove that no Artifact Store exists in any other account, provider, or repository; those remain UNKNOWN.
+
+The four-Worker inventory is bounded to the connected account and the API's returned list. It is not a global inventory of every Cloudflare account or external storage provider.
+
+### 13.3 PR and CI freshness relevant to this proposal
+
+- Master_Brain PR #62 remains OPEN / Draft / Unmerged at head `bbcfe1bf8a1a9a7bea1dfc08f4edcc41e7ab52b2`. Its four exact-head workflows (`51347916754`, `51347916003`, `51347915916`, `51347915957`) completed successfully. These validate the documentation branch's configured gates, not Artifact runtime behavior.
+- Hub PR #96 is now OPEN / Draft / Unmerged at head `0928c5005e5422b5b899cc4898c95fdde2655a91`; its exact-head CI run `51447579488` completed successfully. This is a different head from the earlier integration pin `d033342c45cee0178f34970418cfcbf4c1eb0a84`.
+- Hub PR #97 remains OPEN / Draft / Unmerged at head `cfa1f41e7a8dc6910904bd3a3da72e2d2aafb248`; its exact-head CI run `51443923831` completed successfully. The separate isolated Hub–Backend integration run `51445771201` tested that Hub #97 head against Backend schema-v7 candidate `80d29754c0e44e5f0a1703d7f280de2b15603015`; it does not exercise the Task–Artifact lifecycle.
+- Backend PR #12 remains OPEN / Draft / Unmerged at head `c7f1228c32015e8b0194279d7ea47d7ceb30fdf8`; exact-head CI runs `51443685655` and `51443685707` completed successfully. The schema-v7 candidate remains a separate branch, not merged or deployed.
+
+### 13.4 Root-cause conclusion and implementation stop conditions
+
+The current blocker is not merely “R2 is disabled.” There are three independent missing links:
+
+1. **Runtime activation gap:** the inspected Worker entry path does not admit/claim Tasks through the Orchestrator Ledger.
+2. **Artifact authority gap:** the Ledger and Task completion validator do not persist or require an immutable Artifact reference plus trusted read-back/digest evidence.
+3. **Provider/identity gap:** no enabled Artifact provider, verified tenant identity issuer, or provider-backed authorization/read-back path has been established by the current evidence.
+
+These gaps are conjunctive. Enabling a storage product alone would not connect the runtime; adding an Artifact field alone would not establish immutable storage; a successful CI run would not establish tenant isolation or live persistence.
+
+Accordingly, implementation remains **UNKNOWN / NOT READY**. Before any code or contract change, the following must be separately resolved and evidenced:
+
+- select an Artifact provider under an explicit cost, durability, size, retention, residency, and recovery decision;
+- establish the authoritative Task admission/claim runtime and its authenticated service identity;
+- define the Artifact Store API and manifest compatibility plan without duplicating Task authority;
+- define the tenant/project authorization issuer and server-derived scope;
+- specify independent read-back/digest verification and the audit/ledger reconciliation protocol;
+- produce provider-backed staging tests for cross-tenant denial, idempotent retry, conflicting content, lost response, restart, and restore.
+
+No API/data contract, SQL schema, Worker binding, secret, R2 subscription, deployment, merge, or Production resource was changed by this evidence refresh.
