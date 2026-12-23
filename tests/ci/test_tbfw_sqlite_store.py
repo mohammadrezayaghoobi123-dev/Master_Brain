@@ -448,5 +448,56 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
 
 
 
+    def test_load_returns_one_consistent_snapshot_during_concurrent_witness_finalization(self):
+        request_id = "snapshot-request"
+        request_digest = digest(request_id)
+        event = {
+            "partition": dict(PARTITION),
+            "version": 2,
+            "payloadDigest": digest("snapshot-payload"),
+            "sequence": 1,
+            "predecessorEventDigest": GENESIS["eventDigest"],
+            "requestId": request_id,
+            "requestDigest": request_digest,
+            "tbaKeyId": "tba-test-key",
+            "tbaSignatureDigest": digest("snapshot-tba-signature"),
+            "tbfwKeyId": "tbfw-test-key",
+            "eventDigest": digest("snapshot-event"),
+            "tbfwSignature": {
+                "keyId": "tbfw-test-key",
+                "algorithm": "Ed25519",
+                "signature": "A" * 86,
+            },
+        }
+        self.assertTrue(self.store.compare_and_swap(
+            PARTITION, GENESIS, PROOF, event, request_id, request_digest
+        ))
+        second = SQLiteTBFWStore(self.path)
+        proof = {
+            "partition": dict(PARTITION),
+            "sequence": 1,
+            "eventDigest": event["eventDigest"],
+            "proofDigest": digest("snapshot-monitor-proof"),
+        }
+        callback_state = {"fired": False}
+
+        def finalize_between_snapshot_queries(statement):
+            if statement.lstrip().upper().startswith("SELECT REQUEST_ID") and not callback_state["fired"]:
+                callback_state["fired"] = True
+                second.mark_witnessed(PARTITION, request_id, event["eventDigest"], proof)
+
+        self.store._connection.set_trace_callback(finalize_between_snapshot_queries)
+        try:
+            snapshot = self.store.load(PARTITION)
+        finally:
+            self.store._connection.set_trace_callback(None)
+            second.close()
+
+        self.assertTrue(callback_state["fired"])
+        self.assertEqual("COMMITTED_UNWITNESSED", snapshot["requests"][request_id]["status"])
+        self.assertIsNotNone(snapshot["pending"])
+        self.assertEqual(PROOF, snapshot["checkpointProofDigest"])
+
+
 if __name__ == "__main__":
     unittest.main()
