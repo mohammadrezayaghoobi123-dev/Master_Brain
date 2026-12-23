@@ -260,3 +260,95 @@ Accordingly, implementation remains **UNKNOWN / NOT READY**. Before any code or 
 - produce provider-backed staging tests for cross-tenant denial, idempotent retry, conflicting content, lost response, restart, and restore.
 
 No API/data contract, SQL schema, Worker binding, secret, R2 subscription, deployment, merge, or Production resource was changed by this evidence refresh.
+
+
+## 14. ADR-001 — Artifact provider candidate and atomic write protocol (2026-12-24)
+
+**Status:** PROPOSED — preferred candidate identified; provider activation and final approval are NOT authorized.  
+**Decision scope:** Staging Artifact blob storage only. This ADR does not select a Task database, alter Task authority, approve production retention, or change any API/data contract.
+
+### 14.1 Decision drivers
+
+The provider must support: private object storage; server-side authenticated access; create-only writes under concurrency; strong read-after-write verification; explicit retention/deletion controls; auditable metadata; bounded/free-tier cost; Worker integration; and a migration path that does not bind the Ledger to provider-specific identifiers.
+
+### 14.2 Candidate comparison from current published evidence
+
+| Candidate | Published limits/capabilities relevant to this project | Assessment |
+|---|---|---|
+| Cloudflare R2 Standard | 10 GB-month free storage, 1M Class A and 10M Class B operations monthly, no egress fees. Strong consistency. Atomic conditional writes with `If-None-Match: *`. Bucket-lock rules can prevent overwrite/delete for a configured period or indefinitely. | **Preferred candidate for staging**, conditional on enabling R2 in the inspected account, selecting retention, and passing provider-backed tests. |
+| Supabase Storage Free | 1 GB file storage and 5 GB egress on Free; Free projects pause after one week of inactivity. | Useful for prototypes, but smaller storage and egress limits plus project pausing make it a weaker default for durable Artifact storage. |
+| Other S3-compatible provider | No connected account, pricing, identity, region, retention, or restore evidence was available in this audit. | UNKNOWN; retain as an adapter-compatible alternative, not a selected provider. |
+
+Published references checked on 2026-12-24:
+- R2 pricing and free allocation: https://developers.cloudflare.com/r2/pricing/
+- R2 consistency model: https://developers.cloudflare.com/r2/reference/consistency/
+- R2 conditional writes and ambiguous-write reconciliation: https://developers.cloudflare.com/r2/api/s3/conditional-operations/
+- R2 bucket locks: https://developers.cloudflare.com/r2/buckets/bucket-locks/
+- Supabase pricing: https://supabase.com/pricing
+- Supabase Storage pricing: https://supabase.com/docs/guides/storage/pricing
+
+R2 Standard is currently documented at $0.015/GB-month for existing pay-as-you-go accounts, with a published change to $0.0185/GB-month for new subscriptions on or after 2027-01-01. The free allocation remains 10 GB-month, 1M Class A, 10M Class B, and zero egress. Cost beyond the free allocation is not assumed to be zero. The billing owner must approve any paid usage before activation.
+
+**Proposed decision:** use Cloudflare R2 Standard as the first staging provider behind a provider-neutral ArtifactStore adapter. This is a technical preference, not permission to enable R2, create buckets, attach billing, or configure a Worker. If R2 cannot be enabled within the approved cost and account constraints, keep the adapter contract and re-run this ADR against an explicitly connected alternative; do not silently substitute a provider.
+
+### 14.3 Non-negotiable ownership boundaries
+
+- Orchestrator Ledger remains the sole authority for Task identity, state, lease, tenant/project scope, and Task-to-Artifact references.
+- Artifact Store owns immutable bytes and the provider-side object identity/version.
+- Artifact manifest records immutable content facts and provider locator/version; it does not own Task state.
+- Audit Store owns append-only evidence of intent, write, read-back, digest verification, authorization decision, and reconciliation.
+- Tenant and project scope must be derived from authenticated server-side identity. A caller-supplied tenant/project field or object-key prefix is never authorization.
+- The bucket remains private. No public object access; no durable public URLs. Any download capability must be authenticated and short-lived, and must re-check Task/Artifact scope.
+- Provider-specific ETag is not treated as SHA-256. The application computes SHA-256 over bytes and independently recomputes it after read-back.
+
+### 14.4 Proposed Artifact manifest (logical shape only; not a schema migration)
+
+Required immutable fields:
+- `artifact_id`, `tenant_id`, `project_id`, `task_id`, `artifact_version`
+- opaque `provider`, `bucket_namespace`, `object_key`, and provider `object_version`/generation where available
+- `content_sha256`, `size_bytes`, `media_type`, `created_at`
+- `write_id` (stable UUID for one upload intent), `idempotency_key`, and authenticated `producer_identity_ref`
+- `retention_policy_id`, `verification_status`, and immutable verification-evidence reference
+
+The manifest is append-only. A changed byte sequence is a new Artifact version and new object identity, never an overwrite of an accepted Artifact. The object key is opaque and generated by the service; it must not embed raw user identifiers or be treated as an access-control mechanism.
+
+### 14.5 Atomic write and reconciliation protocol
+
+Object storage and the Ledger cannot participate in one shared ACID transaction. Use an explicit recoverable saga; never pretend the cross-system operation is atomic.
+
+1. **Reserve intent:** In one Ledger transaction, authorize the Task scope from server-derived identity and reserve a unique `artifact_id`, `write_id`, and idempotency key. Persist an Outbox event before returning an upload instruction.
+2. **Upload create-only:** Write to a never-before-used opaque key using conditional create (`If-None-Match: *`) and attach `write_id` as custom metadata. For multipart writes, the condition MUST be present on `CompleteMultipartUpload`, not only on multipart initiation.
+3. **Resolve duplicate/retry:** Reuse the same key and `write_id` for retries of the same intent. A conflicting `write_id` is a hard conflict and is quarantined. Never overwrite an existing key.
+4. **Read back:** After a successful write, fetch the exact object version, verify byte length, and recompute SHA-256 from returned bytes. Do not trust the upload response, ETag, or client-supplied digest as read-back proof.
+5. **Commit evidence:** Persist the verified manifest reference and read-back receipt to the Ledger/Audit path using idempotent events. Only after the Ledger has durably accepted the verification receipt may the Task completion validator consider the Artifact requirement satisfied.
+6. **Complete Task:** Preserve the existing acceptance-criteria and independent-review requirements. For Artifact-producing Tasks, `COMPLETED` additionally requires a resolvable Task → immutable Artifact version → read-back SHA-256 receipt → Audit/Ledger reference chain.
+7. **Recover:** A reconciler consumes durable Outbox work and resolves pending intents. It must not infer failure from a timeout, connection reset, or a single `404` while a write may still be in flight.
+
+**Critical negative-read rule:** R2's own conditional-operation guidance states that an ambiguous write may still commit after a timeout; a `HeadObject 404` during that period does not prove that the write failed. Retry with the same `If-None-Match: *` and same `write_id`; if the retry returns `412`, inspect metadata. If the matching `write_id` is present, the original intent is confirmed. If metadata conflicts, quarantine. If the object is absent while the original request may still be pending, keep the intent `UNKNOWN/PENDING_RECONCILIATION`; do not release the key, delete evidence, issue a new intent, or mark the Artifact failed. This preserves the proof-by-contradiction rule.
+
+### 14.6 Retention and deletion safety
+
+- Evaluate bucket-lock policy before creating production-like data. A lock may be irreversible or operationally expensive to change; do not enable indefinite retention by default.
+- Staging retention must be explicitly short, documented, and non-production. Production retention, legal hold, residency, and deletion policy require a separate decision.
+- No deletion/GC is allowed while an upload intent is pending, ambiguous, unverified, referenced by a Task, or required by an Audit record.
+- Any eventual deletion must be a separate audited workflow that proves no active Task, replay, legal hold, or recovery dependency references the object.
+- R2 durability claims do not replace backup/restore drills or availability planning. The provider's published durability and consistency statements are vendor claims, not project verification.
+
+### 14.7 Required staging tests before calling this integration real
+
+1. Concurrent create-only writes to one key: exactly one winner while the object exists; all losing writes reconcile to the same `write_id` or explicit conflict.
+2. Timeout-after-commit and timeout-before-commit: no false negative and no duplicate Artifact.
+3. `412` plus matching/mismatching/missing metadata: positive resolution, quarantine, or retained UNKNOWN as appropriate.
+4. Read-after-write from the service path: byte-for-byte read-back and SHA-256 equality.
+5. Cross-tenant and cross-project read/write attempts: denied even when the caller guesses an object key.
+6. Worker restart between Ledger reservation, upload, read-back, and evidence commit: Outbox reconciliation converges without duplicate state.
+7. Retention/lock behavior, attempted overwrite/delete, restore drill, and Audit provenance.
+8. Task completion is rejected if the Artifact is absent, unverified, wrong-scope, digest-mismatched, or missing its Audit/Ledger receipt.
+
+### 14.8 Go/no-go gates
+
+**GO for a disposable staging proof only when** the account owner enables R2 (or approves a documented alternative), a private bucket and least-privilege service credential are provisioned, the retention policy is explicitly selected, and the authenticated Worker path is wired to the Ledger.
+
+**NO-GO** for production, contract/schema mutation, deployment, or declaring integration complete until all tests in 14.7 pass on an exact commit and the recovery/retention evidence is attached.
+
+**Current decision result:** R2 = PREFERRED CANDIDATE / NOT ENABLED / NOT PROVISIONED. Artifact runtime = NOT IMPLEMENTED / NOT VERIFIED. No resource, secret, billing setting, API/data contract, schema, Worker, Main, or Production change was made by this ADR.
