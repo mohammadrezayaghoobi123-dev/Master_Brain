@@ -186,11 +186,6 @@ jobs:
             echo "::error::CROSS_REPO_READ_TOKEN is missing or empty; configure a fine-grained read-only credential for the private Security Engine repository."
             exit 1
           fi
-          if ! credential_identity="$(gh api user --jq .login 2>/dev/null)"; then
-            echo "::error::CROSS_REPO_READ_TOKEN could not authenticate to GitHub API; verify token validity and expiration."
-            exit 1
-          fi
-          echo "CROSS_REPO_READ_TOKEN authenticated as ${credential_identity}."
           if ! gh api --silent --method GET \
             "repos/mohammadrezayaghoobi123-dev/master-brain-security-engine"; then
             echo "::error::Security Engine repository is not readable; verify CROSS_REPO_READ_TOKEN, private repository access, and Contents: Read permission."
