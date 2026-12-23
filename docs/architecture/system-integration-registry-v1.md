@@ -504,3 +504,33 @@ A second independent observation reproduced the same empty-job pattern on PR #63
 - The GitHub Actions jobs endpoint again returned an empty job list.
 
 This repeated evidence supports classifying the run as a workflow/event/check-suite anomaly rather than a failed executable job. Its exact platform-level cause remains unknown because there is no job log or returned job record. It does not justify changing branch filters or broadening legacy CI triggers; do not make a speculative workflow edit.
+
+
+### 11.16 Task Admission → Orchestrator Ledger runtime bridge: exact call-graph gap
+
+A fresh source-level audit of `mohammadrezayaghoobi123-dev/Chat-gpt` default branch `main` confirms that the cryptographic Task Admission primitives are implemented but are not connected to the deployed Worker → TenantDirectory → OrchestratorLedger request path.
+
+Exact source evidence:
+
+- `cloud-engineering-connector/worker.js`, blob `8911b4fc7df279ecbea7689506e0f814b2414dff`: imports only `authorizeProjectAction`, `resolvePrincipal`, `resolveTenantContext`, and `createTenantDirectoryAdapters`. It authenticates the inbound `MCP_AUTH_TOKEN` as `service:shared-mcp-bearer`. The only mutating tool in its tool inventory is `create_change_pr`; that path checks TenantDirectory membership and project policy before GitHub writes. No task creation call or admission-grant verification is present in the Worker.
+- `cloud-engineering-connector/orchestrator-admission.js`, blob `7fb085205b1d6ed39208e855b94e800ab7d74670`: implements `createTaskAdmissionGrant`, `decodeTaskAdmissionGrantClaims`, `verifyTaskAdmissionGrant`, and canonical Task/digest helpers. These are library exports, not evidence of runtime use.
+- `cloud-engineering-connector/identity/tenant-directory.js`, blob `2551e635a9189702dd5dfadabef62e783ee15571`: exposes membership and project-policy operations (`getActiveMembership`, `upsertMembership`, `revokeMembership`, `upsertProjectPolicy`, `authorizeProjectAction`). No admission-grant issuance method is exposed.
+- `cloud-engineering-connector/identity/tenant-directory-adapter.js`, blob `a0efff296235b6b52ab6fcd568f1f0858744b84b`: adapts membership and project-policy operations only; it has no grant-issuance adapter.
+- `cloud-engineering-connector/orchestrator-ledger.js`, blob `35662c3f39440e5bf3bcde0e7066100b5babc25d`: `createTask` requires `workerId === "orchestrator-scheduler"` and a consumed `LEDGER_WORKER_ASSERTION_KEYS` assertion scoped to `system/createTask`. The inspected method does not accept or verify a TenantDirectory Task Admission grant.
+- `cloud-engineering-connector/orchestrator-worker-identity.js`, blob `fc3adc086a0ae596a1df0c2c651ffe6a604b6743`: provides a separate HMAC worker assertion mechanism; its existence does not establish a grant-verification bridge.
+
+The source-level integration gap is therefore not simply a missing call in one file: there are two independent authorization artifacts (Ed25519 TenantDirectory admission grant and HMAC Ledger worker assertion), but no proven runtime composition that binds the verified human/service principal, active membership version, project policy decision, canonical Task digest, idempotency digest, admission grant, and one-time Ledger assertion consumption into one task-creation transaction.
+
+Required atomic implementation boundary (not yet implemented):
+
+1. Establish an authenticated principal from a verified identity provider; caller-supplied tenant, project, email, principal, or role values must never establish identity.
+2. Resolve active membership and policy from TenantDirectory, then issue a short-lived Ed25519 grant bound to the exact canonical Task, tenant/project, membership version, policy epoch/rule, decision ID, and idempotency digest.
+3. At the Ledger boundary, verify the grant against a trusted public-key set and independently verify/consume the scheduler worker assertion. Both checks must precede any task or idempotency write.
+4. Bind grant JTI/admission ID to durable single-use consumption and idempotent retry semantics. A replay, stale membership/policy, wrong tenant/project, wrong task digest, wrong idempotency digest, invalid signature, or missing key/config must fail closed without task creation.
+5. Add Worker-entrypoint → TenantDirectory → Ledger integration tests using real Durable Object test bindings, including concurrency/replay and rollback cases. Library-only unit tests are insufficient.
+6. Only after these tests pass may Task → Artifact persistence and digest/receipt integration be marked as the next completed boundary.
+
+Current classification:
+`ADMISSION_CRYPTO_PRIMITIVES_PRESENT / TENANT_DIRECTORY_GRANT_ISSUANCE_ABSENT / LEDGER_GRANT_VERIFICATION_ABSENT / WORKER_TASK_ROUTE_ABSENT / HUMAN_IDENTITY_UNREACHABLE / END_TO_END_TASK_ADMISSION_NOT_PROVEN`.
+
+This is a source-level finding against the inspected default-branch blobs, not a live deployment assertion. No runtime source, secrets, Cloudflare resources, Main, Production, merge, or deployment were changed by this audit.
