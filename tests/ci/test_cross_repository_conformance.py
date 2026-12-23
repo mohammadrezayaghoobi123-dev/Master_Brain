@@ -766,6 +766,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertIn("tests/dedup-operator-resolution.test.ts", {item["path"] for item in hub["files"]})
         self.assertIn(".github/workflows/the-brain-terminalization-integration.yml", {item["path"] for item in hub["files"]})
         self.assertIn("src/db.test.ts", {item["path"] for item in backend["files"]})
+        self.assertIn("SQLite online backup preserves terminal fences", next(item for item in backend["files"] if item["path"] == "src/db.test.ts")["required_text"])
 
     def test_public_gate_is_independent_and_has_no_private_credential(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]

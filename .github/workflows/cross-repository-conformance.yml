@@ -147,7 +147,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
-          ref: 0ac17378216df6351bf0216ce2fae195c17ecada
+          ref: cfa1f41e7a8dc6910904bd3a3da72e2d2aafb248
           path: public-gate/.cross-repo/candidate-hub-terminalization
           persist-credentials: false
 
@@ -155,7 +155,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/The-Brain
-          ref: 59a560cee65f95ff2ab93205a358f4ca3c2e6e21
+          ref: c7f1228c32015e8b0194279d7ea47d7ceb30fdf8
           path: public-gate/.cross-repo/candidate-backend-terminalization
           persist-credentials: false
 
@@ -358,7 +358,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
-          ref: 0ac17378216df6351bf0216ce2fae195c17ecada
+          ref: cfa1f41e7a8dc6910904bd3a3da72e2d2aafb248
           path: master-brain/.cross-repo/candidate-hub-terminalization
           persist-credentials: false
 
@@ -366,7 +366,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/The-Brain
-          ref: 59a560cee65f95ff2ab93205a358f4ca3c2e6e21
+          ref: c7f1228c32015e8b0194279d7ea47d7ceb30fdf8
           path: master-brain/.cross-repo/candidate-backend-terminalization
           persist-credentials: false
 
