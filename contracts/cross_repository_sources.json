@@ -1,0 +1,953 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "chat_gpt",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "a7e11826759712d753f36623eeb2dbd3c2fd7aa0",
+      "checkout_dir": ".cross-repo/chat-gpt",
+      "files": [
+        {
+          "path": "cloud-engineering-connector/test-vectors/mbreg1-witness-protocol-v1.json",
+          "git_blob_sha": "4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f",
+          "required_text": [
+            "MBREG1-WITNESS-CHECKPOINT-V1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry_terminal_attestor",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "9d9798cf2b612db14aecdcf28362fb32f54d3f31",
+      "checkout_dir": ".cross-repo/registry-terminal-attestor",
+      "files": [
+        {
+          "path": "cloud-engineering-connector/registry-terminal-attestor/worker.js",
+          "git_blob_sha": "b126c68b522c1a3b1256fb6361f74711a37d7f8a",
+          "required_text": [
+            "registry-terminal-evidence",
+            "REGISTRY_TERMINAL_ATTESTATIONS",
+            "verifyRegistryTerminalAttestation"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/registry-terminal-attestor/attestation-registry.js",
+          "git_blob_sha": "dd3bd67485d5a0d1fcbff571de4aa38bd4130fe0",
+          "required_text": [
+            "REQUIRED_TRIGGER_SQL",
+            "assertIntegritySync",
+            "REGISTRY_TERMINAL_ATTESTOR_SCHEMA_CORRUPT"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/registry-terminal-attestor/wrangler.toml",
+          "git_blob_sha": "478d749c4ddfa3ef8d2659908634e029ee750b55",
+          "required_text": [
+            "name = \"chat-gpt111-registry-terminal-attestor\"",
+            "class_name = \"RegistryTerminalAttestationRegistry\""
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/registry-terminal-attestor/cloudflare-test/attestation-registry.test.js",
+          "git_blob_sha": "47552222aad34e1e5cb3e018a91b517c32d470bf",
+          "required_text": [
+            "detects a dropped safety trigger",
+            "invalidTriggers"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "security_engine",
+      "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
+      "commit": "4ac79080344fff75d078b3205f5a05599f29bbda",
+      "checkout_dir": ".cross-repo/security-engine",
+      "files": [
+        {
+          "path": "tests/fixtures/mbreg1-witness-protocol-v1.json",
+          "git_blob_sha": "4efd74c8e741aa132eb96e50cc6ee22f4c72cd4f",
+          "required_text": [
+            "MBREG1-WITNESS-CHECKPOINT-V1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mcp_hub_pr76_baseline",
+      "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+      "commit": "3bfbaff21089b09aa425736c17c3e37ad5b5610d",
+      "checkout_dir": ".cross-repo/mcp-hub",
+      "files": [
+        {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "24e36f85139f888220a1d1bb349084a16a7fb576",
+          "required_text": [
+            "**Version:** 1.2.0",
+            "### GET /api/brain/stats",
+            "For a non-empty store, `lastUpdated` is an ISO-8601 string.",
+            "This matches Backend API contract v1.2.0.",
+            "501 | Capability not implemented / unavailable",
+            "Idempotency-Key",
+            "HTTP 409",
+            "The response example above represents an empty BrainEntry store: `totalEntries` is zero, so `lastUpdated` is `null`.",
+            "HTTP 501",
+            "`semantic` is declared but currently returns HTTP 501 until Backend retrieval is implemented; no fallback is performed."
+          ]
+        },
+        {
+          "path": "src/brain/client.ts",
+          "git_blob_sha": "8b7b68ac41be9e5da72a3a1228f81547b52b2dab"
+        },
+        {
+          "path": "src/types/index.ts",
+          "git_blob_sha": "874db20161067bb2442df040bd9a4c034ead6d72"
+        }
+      ]
+    },
+    {
+      "id": "legacy_master_brain_backend_contract",
+      "repository": "mohammadrezayaghoobi123-dev/Master_Brain",
+      "commit": "1e693fca2824b90e64d470b5190321a45710c058",
+      "checkout_dir": ".cross-repo/backend-contract",
+      "files": [
+        {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "4d2c820c9ca441390d5b9deb6375d66c2bdfe0fe",
+          "required_text": [
+            "**Contract version:** 1.2.0",
+            "**Consumer baseline:** Master Brain MCP Hub PR #76 candidate `src/brain/client.ts` and `src/types/index.ts` at `3bfbaff21089b09aa425736c17c3e37ad5b5610d`",
+            "The response `version` is the service/package version (`process.env.npm_package_version`, with source fallback `1.0.0`), not this document's API contract version `1.2.0`.",
+            "### GET /api/brain/stats",
+            "`lastUpdated`: ISO-8601 string or `null` when empty.",
+            "Idempotency-Key",
+            "409",
+            "`semantic`: unavailable; returns `501` with `{ \"error\": \"SEMANTIC_SEARCH_UNAVAILABLE\" }`.",
+            "Same key + different request returns `409`."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "legacy_master_brain_postgres_runtime",
+      "repository": "mohammadrezayaghoobi123-dev/Master_Brain",
+      "commit": "489d086d38f46165084c7b6c5bf918be83f9fa0a",
+      "checkout_dir": ".cross-repo/backend-runtime",
+      "files": [
+        {
+          "path": "infra/src/index.js",
+          "git_blob_sha": "98e2dbcd320a5280904988041971eac77b6a6a5e"
+        },
+        {
+          "path": "infra/migrations/002_brain_entries_contract.sql",
+          "git_blob_sha": "dc71907fbc5ceb18b025489339eb225f25b37032"
+        }
+      ]
+    },
+    {
+      "id": "canonical_backend_contract",
+      "repository": "mohammadrezayaghoobi123-dev/The-Brain",
+      "commit": "86c3a9972fad1c44e30964ebff1ecfebbba34c9c",
+      "checkout_dir": ".cross-repo/canonical-backend-contract",
+      "files": [
+        {
+          "path": "README.md",
+          "git_blob_sha": "b5016131efabee364fdfe5652135a9195f633526",
+          "required_text": [
+            "Master Brain MCP Hub Contract v1.2",
+            "/api/brain/identity",
+            "/api/brain/operations/resolve"
+          ]
+        },
+        {
+          "path": "docs/architecture/2026-12-18-hub-contract-v1.2.md",
+          "git_blob_sha": "fe9769b90ffee033dbfb51b5ad3e8c571f00562f",
+          "required_text": [
+            "Hub Contract Compatibility v1.2",
+            "one deployment-configured service principal",
+            "idempotency_records",
+            "Semantic and hybrid requests return 501"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "canonical_backend_runtime",
+      "repository": "mohammadrezayaghoobi123-dev/The-Brain",
+      "commit": "86c3a9972fad1c44e30964ebff1ecfebbba34c9c",
+      "checkout_dir": ".cross-repo/canonical-backend-runtime",
+      "files": [
+        {
+          "path": "src/http-app.ts",
+          "git_blob_sha": "1fa894d9beaa6a32edbf7c278a57c579fc1163a7",
+          "required_text": [
+            "app.get(\"/api/brain/identity\"",
+            "app.post(\"/api/brain/operations/resolve\"",
+            "requestContext(res)"
+          ]
+        },
+        {
+          "path": "src/tools.ts",
+          "git_blob_sha": "78d00c42879a8c1744b3fb9ffdeceb7807c84892",
+          "required_text": [
+            "brain_operation_resolve",
+            "verifiedReceiptEntry",
+            "IDEMPOTENCY_RESULT_TOMBSTONED"
+          ]
+        },
+        {
+          "path": "src/context.ts",
+          "git_blob_sha": "396ee792dbeeaeac0264436317f8b848511e62df",
+          "required_text": [
+            "role: \"service\"",
+            "API_TOKEN",
+            "orgId"
+          ]
+        },
+        {
+          "path": "src/db.ts",
+          "git_blob_sha": "471599f86f30d6b7cdd2addc999882f8e0ffe300",
+          "required_text": [
+            "idempotency_records",
+            "CURRENT_SCHEMA_VERSION"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "canonical_hub_contract",
+      "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+      "commit": "e7c16cc036de5e9034f5bae0280135fe0474b47c",
+      "checkout_dir": ".cross-repo/canonical-hub-contract",
+      "files": [
+        {
+          "path": "README.md",
+          "git_blob_sha": "6971092f21615e8a1a9ef1a6286cd052c1390e3d",
+          "required_text": [
+            "Auto-Memory",
+            "Brain backend"
+          ]
+        },
+        {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "606b7e3a566ad3a10002a1b5715145b26df57d1a",
+          "required_text": [
+            "**Version:** 1.2.0",
+            "GET /api/brain/identity",
+            "POST /api/brain/operations/resolve",
+            "Idempotency-Key"
+          ]
+        },
+        {
+          "path": "CONTRACTS/data_contract.md",
+          "git_blob_sha": "aae9b4b9aec6be9589326a09f463fef20efbc926",
+          "required_text": [
+            "**Version:** 1.2.1",
+            "resolve_not_before",
+            "CREATE TABLE content_hashes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "canonical_hub_runtime",
+      "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+      "commit": "e7c16cc036de5e9034f5bae0280135fe0474b47c",
+      "checkout_dir": ".cross-repo/canonical-hub-runtime",
+      "files": [
+        {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "606b7e3a566ad3a10002a1b5715145b26df57d1a",
+          "required_text": [
+            "When `operationId` is omitted, the Hub MUST retain its exact legacy fallback",
+            "object keys whose values are not `undefined` are sorted using JavaScript's default UTF-16 code-unit ordering",
+            "brain-entry-request-v1",
+            "For `GET /api/brain/stats`, `lastUpdated` MUST be an ISO-8601 timestamp string when at least one entry exists"
+          ]
+        },
+        {
+          "path": "src/brain/client.ts",
+          "git_blob_sha": "3a7261c2d43e875843cf7f4f98327e190861481b",
+          "required_text": [
+            "identityVersion: 1",
+            "resolveOperation(operationId",
+            "Idempotency-Key"
+          ]
+        },
+        {
+          "path": "src/types/index.ts",
+          "git_blob_sha": "874db20161067bb2442df040bd9a4c034ead6d72",
+          "required_text": [
+            "export interface BrainEntry",
+            "export interface MemorySource",
+            "export interface BrainStats"
+          ]
+        },
+        {
+          "path": "src/middleware/auto-memory.ts",
+          "git_blob_sha": "6724551169cf3e1438b800e591ceecb5749e6e73",
+          "required_text": [
+            "bindPersistentDedupToIdentity",
+            "dedup.bindTenant",
+            "processInteraction("
+          ]
+        },
+        {
+          "path": "src/lib/dedup-store.ts",
+          "git_blob_sha": "a1216a64e1ab79cfc4fac6e8ef782ebc6cc0d094",
+          "required_text": [
+            "resolve_not_before",
+            "dedup_scope",
+            "bindTenant(orgId"
+          ]
+        },
+        {
+          "path": "tests/the-brain-fork.integration.test.ts",
+          "git_blob_sha": "4794d992378f984eb3efbe915fbfa4c9d1b20fc8",
+          "required_text": [
+            "binds persistent Auto-Memory dedup",
+            "client.identity()",
+            "reason: 'duplicate'"
+          ]
+        },
+        {
+          "path": "tests/auto-memory-tenant-binding.test.ts",
+          "git_blob_sha": "486cf0095f6aa3d6c2e91f30964ea0ab8d55a57c",
+          "required_text": [
+            "legacy persistent state has no tenant binding",
+            "different-org"
+          ]
+        },
+        {
+          "path": ".github/workflows/the-brain-fork-exact-pair.yml",
+          "git_blob_sha": "2b57b4a42f1890b3e695080e559a136599f16c0c",
+          "required_text": [
+            "BACKEND_COMMIT: 86c3a9972fad1c44e30964ebff1ecfebbba34c9c",
+            "Run Hub client exact-pair integration tests"
+          ]
+        },
+        {
+          "path": "src/lib/hash.ts",
+          "git_blob_sha": "db58f2022c63c3c4673a76fc90b0fe6afe7c45f8",
+          "required_text": [
+            "autoMemoryOperationId",
+            "master-brain-auto-memory-operation-v1"
+          ]
+        },
+        {
+          "path": "src/cli/dedup-admin.ts",
+          "git_blob_sha": "3f5e4fbe3aff3f561531f07e58ec547dda30e88d",
+          "required_text": [
+            "operationId ${row.operationId ?? 'unavailable'}",
+            "resolve",
+            "runResolveCli",
+            "Backend tenant identity could not be verified or did not match the persistent dedup scope"
+          ]
+        },
+        {
+          "path": "src/cli/dedup-reconcile.ts",
+          "git_blob_sha": "ee06115aebfbfbfca73fae7790313971995be9d9",
+          "required_text": [
+            "brain.resolveOperation(row.operationId)",
+            "store.reconcileUnknown(",
+            "target operation",
+            "Backend operation receipt reconciliation",
+            "store.bindTenant(identity.orgId, identity.projectId)",
+            "Backend tenant identity could not be verified or did not match the persistent dedup scope"
+          ]
+        },
+        {
+          "path": "tests/auto-memory.test.ts",
+          "git_blob_sha": "81a4663c74b4bb555dc16e8f4c59e383467ce566",
+          "required_text": [
+            "persists a per-claim Backend operation ID with UNKNOWN across restart",
+            "sentOperationId"
+          ]
+        },
+        {
+          "path": "tests/dedup-operator-resolution.test.ts",
+          "git_blob_sha": "9026fc6a3ecfd879d7dcc7d27ad28026ec63f705",
+          "required_text": [
+            "autoMemoryOperationId(ownerOne)",
+            "operationId ${autoMemoryOperationId(owner)}",
+            "Backend receipt reconciliation",
+            "receipt_mismatch",
+            "finds a requested operation ID even when it is beyond the default UNKNOWN listing page",
+            "refuses reconciliation when the authenticated Backend tenant differs from the persisted SQLite scope",
+            "expect(resolverCalls).toBe(0)",
+            "refuses manual UNKNOWN resolution when Backend identity differs from persisted SQLite scope",
+            "runResolveCli"
+          ]
+        },
+        {
+          "path": "tests/hash.test.ts",
+          "git_blob_sha": "daab41fd758688f534789ebad15abccb11733e55",
+          "required_text": [
+            "describe('autoMemoryOperationId'",
+            "creates a distinct key for a new intentional claim"
+          ]
+        },
+        {
+          "path": "docs/operations/auto-memory-dedup-tenant-binding.md",
+          "git_blob_sha": "263f2ba75a9ec73ca7a620892c1b4c8aaec61b00",
+          "required_text": [
+            "Backend operation receipt correlation",
+            "operationId",
+            "raw owner token",
+            "Both `dedup-admin resolve` and `dedup-admin reconcile` call `GET /api/brain/identity`"
+          ]
+        },
+        {
+          "path": "tests/brain-client.test.ts",
+          "git_blob_sha": "550e0c655b63232a77bb2bae4b1581b22317cc85",
+          "required_text": [
+            "rejects HTTP 201 with found:false because only HTTP 200 proves no receipt",
+            "accepts HTTP 200 resolver response when the original create status was 201",
+            "matches the v1 legacy fallback SHA-256 golden vector",
+            "8d1233ffdbb480b7b8e719921a6b3349546dfe0c174b756349c5266ca3233462"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "master_brain_tbfw",
+      "repository": "mohammadrezayaghoobi123-dev/Master_Brain",
+      "commit": "eae5594fabd3e9b0eb7a4a7849a3945ec0cb0349",
+      "checkout_dir": ".cross-repo/master-brain-tbfw",
+      "files": [
+        {
+          "path": "docs/security/mbreg1/tbfw-conformance-v1.json",
+          "git_blob_sha": "5ce1396b8aa62973e82401319a97c00b020fb636",
+          "required_text": [
+            "SPECIFIED_NOT_EXECUTED",
+            "\"vectorCount\": 24"
+          ]
+        },
+        {
+          "path": "docs/security/mbreg1/tbfw-conformance-v1.schema.json",
+          "git_blob_sha": "5030075e188a89639510715489769134c020df69"
+        }
+      ]
+    },
+    {
+      "id": "chat_gpt_tbfw",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "6f5d08af511326c8764a3441056a8a2afdd119f6",
+      "checkout_dir": ".cross-repo/chat-gpt-tbfw",
+      "files": [
+        {
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.json",
+          "git_blob_sha": "5ce1396b8aa62973e82401319a97c00b020fb636",
+          "required_text": [
+            "SPECIFIED_NOT_EXECUTED",
+            "\"vectorCount\": 24"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.schema.json",
+          "git_blob_sha": "5030075e188a89639510715489769134c020df69"
+        },
+        {
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.source.json",
+          "git_blob_sha": "17a515b1b3025b8f02c0f89ecf6133b22b7253af",
+          "required_text": [
+            "eae5594fabd3e9b0eb7a4a7849a3945ec0cb0349",
+            "5ce1396b8aa62973e82401319a97c00b020fb636"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "security_engine_tbfw",
+      "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
+      "commit": "6502b4f9357b65ea8bca5a3be519f99908a118d9",
+      "checkout_dir": ".cross-repo/security-engine-tbfw",
+      "files": [
+        {
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.json",
+          "git_blob_sha": "5ce1396b8aa62973e82401319a97c00b020fb636",
+          "required_text": [
+            "SPECIFIED_NOT_EXECUTED",
+            "\"vectorCount\": 24"
+          ]
+        },
+        {
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.schema.json",
+          "git_blob_sha": "5030075e188a89639510715489769134c020df69"
+        },
+        {
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.source.json",
+          "git_blob_sha": "17a515b1b3025b8f02c0f89ecf6133b22b7253af",
+          "required_text": [
+            "eae5594fabd3e9b0eb7a4a7849a3945ec0cb0349",
+            "5ce1396b8aa62973e82401319a97c00b020fb636"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "replay_registry_worker",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "2548daf3adacb4a3954c12e57fea2e2bf72dd26b",
+      "checkout_dir": ".cross-repo/replay-registry-worker",
+      "files": [
+        {
+          "path": "cloud-agent/src/replay-registry.js",
+          "git_blob_sha": "5d5c4db5dda8508e242edc3e84dd30db054a2da6",
+          "required_text": [
+            "class ReplayRegistry",
+            "replay_audit_summary",
+            "transactionSync",
+            "IDENTITY_CONFLICT",
+            "REPLAY_REGISTRY_AUTH_TOKEN",
+            "replayRegistryObjectName",
+            "handleReplayRegistryConsume"
+          ]
+        },
+        {
+          "path": "cloud-agent/src/worker.js",
+          "git_blob_sha": "4d14e1d2c504b2af180631fd434ff1bafea81751",
+          "required_text": [
+            "internal/replay-registry/consume",
+            "handleReplayRegistryConsume"
+          ]
+        },
+        {
+          "path": "cloud-agent/test/replay-registry.runtime.test.js",
+          "git_blob_sha": "0e37ac93a06ae2d5540b3335cd414f68ea3a0421",
+          "required_text": [
+            "compacts 1000 replay and 1000 conflict attempts into one summary row",
+            "expect(summaries[0].replay_count).toBe(1000)",
+            "expect(summaries[0].conflict_count).toBe(1000)"
+          ]
+        },
+        {
+          "path": "cloud-agent/wrangler.toml",
+          "git_blob_sha": "b38fc1a78cb48cce027ad3ce6713826fd3cc5faf",
+          "required_text": [
+            "name = \"REPLAY_REGISTRY\"",
+            "class_name = \"ReplayRegistry\"",
+            "tag = \"v3\""
+          ]
+        },
+        {
+          "path": "cloud-agent/docs/replay-registry.md",
+          "git_blob_sha": "fb7cbc82cc3aacf9a859637233c664f9c8bd14b3",
+          "required_text": [
+            "An isolated Staging Worker was deployed on 2026-12-22",
+            "anti_replay_status=NOT_IMPLEMENTED",
+            "Production has not been deployed or changed"
+          ]
+        },
+        {
+          "path": ".github/workflows/cloud-agent-ci.yml",
+          "git_blob_sha": "b587189faa920a62b2c79635acc4f283208230de",
+          "required_text": [
+            "npm audit --audit-level=moderate",
+            "npm test",
+            "./node_modules/.bin/wrangler deploy --dry-run --config wrangler.toml"
+          ]
+        },
+        {
+          "path": "cloud-agent/src/core.js",
+          "git_blob_sha": "1705374d055c061eca58509ad3021e2f692005b5",
+          "required_text": [
+            "export function isAuthorized",
+            "export async function readTextBounded"
+          ]
+        },
+        {
+          "path": "cloud-agent/src/replay-registry-staging.js",
+          "git_blob_sha": "0299e9eb2d90190b77fe5fac640fe6fa6085ebea",
+          "required_text": [
+            "const ENDPOINT_PATH = \"/internal/replay-registry/consume\"",
+            "handleReplayRegistryConsume",
+            "export { ReplayRegistry }"
+          ]
+        },
+        {
+          "path": "cloud-agent/wrangler.staging.toml",
+          "git_blob_sha": "b1feca00204544f0d95941611d04264f5bb952d2",
+          "required_text": [
+            "name = \"master-brain-cloud-agent-replay-staging\"",
+            "main = \"src/replay-registry-staging.js\"",
+            "class_name = \"ReplayRegistry\"",
+            "tag = \"v1\""
+          ]
+        }
+      ]
+    },
+    {
+      "id": "replay_registry_consumer",
+      "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
+      "commit": "f5063745f264d6533b78dc2dd919a8a4851cfc3d",
+      "checkout_dir": ".cross-repo/replay-registry-consumer",
+      "files": [
+        {
+          "path": "tools/consume_replay_registry.py",
+          "git_blob_sha": "d11392d0718843dc26a0a6d47e1186b911cb36e2",
+          "required_text": [
+            "ENDPOINT_PATH = \"/internal/replay-registry/consume\"",
+            "status == 201 and result.get(\"status\") == \"CONSUMED\"",
+            "REPLAY_REGISTRY_AUTH_TOKEN"
+          ]
+        },
+        {
+          "path": "tests/test_consume_replay_registry.py",
+          "git_blob_sha": "61b690434bca7b6a767a4753e1ac2dd84e85e408",
+          "required_text": [
+            "test_redirect_is_not_followed",
+            "test_oversized_response_fails_closed",
+            "test_http_exception_while_reading_error_body_fails_closed"
+          ]
+        },
+        {
+          "path": ".github/workflows/trusted-candidate-source-fetch.yml",
+          "git_blob_sha": "32736e81aa2340e07e9b26ca67f6c6db26db4635",
+          "required_text": [
+            "REPLAY_REGISTRY_URL: https://master-brain-cloud-agent-replay-staging.mohammadrezayaghoobi123.workers.dev/internal/replay-registry/consume",
+            "REPLAY_REGISTRY_AUTH_TOKEN: ${{ secrets.REPLAY_REGISTRY_AUTH_TOKEN }}",
+            "python -m tools.consume_replay_registry",
+            "environment: staging"
+          ]
+        },
+        {
+          "path": ".github/workflows/python-unit-tests.yml",
+          "git_blob_sha": "bcfde197a74b138e3ed3fe79a5581e09efbcb292",
+          "required_text": [
+            "python -m compileall -q tools tests",
+            "python -m unittest discover -s tests -v",
+            "Python Unit Tests"
+          ]
+        },
+        {
+          "path": "tests/test_trusted_workflow_contract.py",
+          "git_blob_sha": "a8a744e3e45aecb51121ffc715017ead20844d39",
+          "required_text": [
+            "REPLAY_REGISTRY_AUTH_TOKEN",
+            "self.assertNotIn",
+            "self.assertEqual(self.text.count"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat_gpt_staging_topology_gate",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "9c9a6df30f476fa8336b2d790888a583c9c1b6a0",
+      "checkout_dir": ".cross-repo/chat-gpt-staging-topology-gate",
+      "files": [
+        {
+          "path": "docs/phase-02/topology_conformance_manifest_2026-12-21.json",
+          "git_blob_sha": "e1fff06daaa8605b0cd6fe9381b57e1a63e4892a",
+          "required_text": [
+            "\"observedAt\": \"2026-12-21\"",
+            "\"expectedWorkerScripts\"",
+            "\"expectedDurableObjectClasses\"",
+            "\"unobservableServiceBindings\"",
+            "\"accountIdentity\": \"NOT_INDEPENDENTLY_VERIFIED\""
+          ]
+        },
+        {
+          "path": "docs/phase-02/topology_conformance_gate_2026-12-21.md",
+          "git_blob_sha": "0821f5fdf852001fc78fe4d16411b510587ca665",
+          "required_text": [
+            "Live Staging topology: **BLOCKED**",
+            "The command is read-only."
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/topology-conformance.js",
+          "git_blob_sha": "9de8a24307284dcadea352759e8d123bb25c03a3",
+          "required_text": [
+            "buildTopologyConformanceReport",
+            "LIVE_INVENTORY_STALE",
+            "MISSING_STAGING_WORKERS",
+            "deploymentAuthorized: false"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/scripts/check-topology-conformance.js",
+          "git_blob_sha": "c5b6a3e7fc497d16e6771d832576bf126077df1c",
+          "required_text": [
+            "buildTopologyConformanceReport",
+            "process.exitCode = 2"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/test/topology-conformance.test.js",
+          "git_blob_sha": "fec9be88971cf6973ee39a4f506ea3424ac93650",
+          "required_text": [
+            "topology release gate blocks on missing live Staging Workers",
+            "topology gate blocks a live inventory snapshot older than its one-day freshness window"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/test/staging-release-workflow.test.js",
+          "git_blob_sha": "b09abfeac44b08d656f7254695e7415a5b64c58c",
+          "required_text": [
+            "topology conformance gate blocks Staging release before credentialed preflight and deployment"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/package.json",
+          "git_blob_sha": "61eed76ac179604459e301f30f99c080a24880c1",
+          "required_text": [
+            "\"check:topology\": \"node scripts/check-topology-conformance.js\""
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/wrangler.toml",
+          "git_blob_sha": "8d222e968bda6a7a2df2f3ec13a27bb6cc2c5d8f",
+          "required_text": [
+            "name = \"chat-gpt111\"",
+            "class_name = \"TenantRegistry\"",
+            "class_name = \"WriteControl\""
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/admission-signer/wrangler.toml",
+          "git_blob_sha": "14a04b0d25130af2a6eaa0c097ccf0295fb91346",
+          "required_text": [
+            "name = \"chat-gpt111-admission-signer\"",
+            "name = \"chat-gpt111-admission-signer-staging\""
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/platform-admission-signer/wrangler.toml",
+          "git_blob_sha": "1193dabead270338d064038503ba0a6bccd277f4",
+          "required_text": [
+            "class_name = \"AdmissionIssuanceRegistry\"",
+            "tag = \"v1\""
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/platform-admission-directory-signer/wrangler.toml",
+          "git_blob_sha": "9cf2d5af2c23c55fb352a38dbe134af38c1c2181",
+          "required_text": [
+            "script_name = \"chat-gpt111\"",
+            "script_name = \"chat-gpt111-staging\"",
+            "class_name = \"TenantRegistry\""
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/platform-admission-scheduler/wrangler.toml",
+          "git_blob_sha": "628ba21f03b3c77b411b7a3daa3f5209aca19a00",
+          "required_text": [
+            "class_name = \"AdmissionIntentQueue\"",
+            "service = \"chat-gpt111-staging-platform-admission-directory-signer\"",
+            "service = \"master-brain-platform-admission-signer-staging\""
+          ]
+        },
+        {
+          "path": ".github/workflows/connector-staging-release.yml",
+          "git_blob_sha": "92a158b5dc66afea65d1dd4d62ebadad3b1d5ad8",
+          "required_text": [
+            "Verify repository and live Staging topology conformance",
+            "run: npm run check:topology"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "candidate_hub_terminalization_pr97",
+      "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+      "commit": "cfa1f41e7a8dc6910904bd3a3da72e2d2aafb248",
+      "checkout_dir": ".cross-repo/candidate-hub-terminalization",
+      "evidence_state": "PROPOSED_UNAUTHORIZED_CONTRACT_CHANGE",
+      "governance_note": "Draft PR candidate only. Its API-contract addition is pinned for inspection, not approved as canonical; the only prior explicit contract approval covered Data Contract v1.2.1 / resolve_not_before.",
+      "files": [
+        {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "2961450618e930b93346137d93c94ae4c3a1ba1f",
+          "required_text": [
+            "POST /api/brain/operations/terminalize",
+            "Response-correlation invariant",
+            "Atomicity invariant",
+            "Hub consumption invariant"
+          ]
+        },
+        {
+          "path": "src/brain/client.ts",
+          "git_blob_sha": "53e8d3986f7a3303be732d6194839d6b259274f3",
+          "required_text": [
+            "terminalizeOperation(operationId: string)",
+            "result.operationId !== operationId",
+            "terminalizedAt"
+          ]
+        },
+        {
+          "path": "src/lib/dedup-store.ts",
+          "git_blob_sha": "36716e48fb0fded282e34d007170ad1ae0b4a8e9",
+          "required_text": [
+            "checkReconcileEligibility",
+            "resolve_not_before",
+            "BEGIN IMMEDIATE",
+            "backendFenceId"
+          ]
+        },
+        {
+          "path": "src/cli/dedup-reconcile.ts",
+          "git_blob_sha": "9d93aa936fba2922549c95f70a8e5323782673be",
+          "required_text": [
+            "brain.terminalizeOperation(row.operationId)",
+            "store.checkReconcileEligibility",
+            "Backend operation terminalization/receipt reconciliation"
+          ]
+        },
+        {
+          "path": "tests/the-brain-terminalization.integration.test.ts",
+          "git_blob_sha": "fa02960ae81f88a6eaa8ddb2f1c09b08aa4503a3",
+          "required_text": [
+            "serializes a create-versus-terminalize race into exactly one valid terminal state",
+            "atomically fences an absent operation"
+          ]
+        },
+        {
+          "path": "tests/dedup-operator-resolution.test.ts",
+          "git_blob_sha": "57ccb7fbde2c2cd99c9daec3372c276d3a98addb",
+          "required_text": [
+            "backendOperationId: operationId",
+            "commits UNKNOWN only when the Backend receipt content hash exactly matches the quarantined claim"
+          ]
+        },
+        {
+          "path": ".github/workflows/the-brain-terminalization-integration.yml",
+          "git_blob_sha": "15ed156a90f4fbc88eb56d5dd5732d6af59aa069",
+          "required_text": [
+            "fix/reconcile-unknown-age-guard-20261224",
+            "ref: c7f1228c32015e8b0194279d7ea47d7ceb30fdf8"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "candidate_backend_terminalization_pr12",
+      "repository": "mohammadrezayaghoobi123-dev/The-Brain",
+      "commit": "c7f1228c32015e8b0194279d7ea47d7ceb30fdf8",
+      "checkout_dir": ".cross-repo/candidate-backend-terminalization",
+      "evidence_state": "PROPOSED",
+      "governance_note": "Draft PR candidate only; not merged, deployed, or canonical.",
+      "files": [
+        {
+          "path": "src/http-app.ts",
+          "git_blob_sha": "d64bddc39fa53aae6b593841bc971c5b56496d9d",
+          "required_text": [
+            "/api/brain/operations/terminalize",
+            "brain_operation_terminalize"
+          ]
+        },
+        {
+          "path": "src/tools.ts",
+          "git_blob_sha": "3d8018f57b142ef00b73f661350018dd3e23585e",
+          "required_text": [
+            "const brain_operation_terminalize",
+            "operation_fences",
+            "IDEMPOTENCY_OPERATION_TERMINALIZED",
+            "idempotency.operation_terminalized",
+            "fenceId"
+          ]
+        },
+        {
+          "path": "src/db.ts",
+          "git_blob_sha": "4a9e4adf22e403f273b239adadcff897fa7a824e",
+          "required_text": [
+            "CURRENT_SCHEMA_VERSION = 6",
+            "operation_fences_append_only_update",
+            "idempotency_fence_blocks_receipt_insert",
+            "operation_fences_block_existing_receipt"
+          ]
+        },
+        {
+          "path": "src/http-app.test.ts",
+          "git_blob_sha": "858a6d52b27850d80b474dcaf0c52b75c16ef045",
+          "required_text": [
+            "operation terminalization atomically fences a delayed create and is idempotent",
+            "operation terminalization returns the existing verified receipt",
+            "fenceId: first.fenceId",
+            "operationIdHash: createHash"
+          ]
+        },
+        {
+          "path": "src/db.test.ts",
+          "git_blob_sha": "f3db9fcfdeb7163ee4fceed7e386ae9be7f1b585",
+          "required_text": [
+            "operation fences are tenant-scoped, append-only, and block late idempotency receipts",
+            "version-six migration fails closed",
+            "restart must not weaken the permanent terminalization fence",
+            "SQLite online backup preserves terminal fences"
+          ]
+        }
+      ]
+    }
+  ],
+  "equivalence_groups": [
+    {
+      "id": "mbreg1-witness-checkpoint-v1-fixture",
+      "protocol": "MBREG1-WITNESS-CHECKPOINT-V1",
+      "members": [
+        {
+          "source_id": "chat_gpt",
+          "path": "cloud-engineering-connector/test-vectors/mbreg1-witness-protocol-v1.json"
+        },
+        {
+          "source_id": "security_engine",
+          "path": "tests/fixtures/mbreg1-witness-protocol-v1.json"
+        }
+      ]
+    },
+    {
+      "id": "mbreg1-tbfw-conformance-v1-fixture",
+      "members": [
+        {
+          "source_id": "master_brain_tbfw",
+          "path": "docs/security/mbreg1/tbfw-conformance-v1.json"
+        },
+        {
+          "source_id": "chat_gpt_tbfw",
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.json"
+        },
+        {
+          "source_id": "security_engine_tbfw",
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.json"
+        }
+      ],
+      "identity_field": "fixtureId",
+      "identity_value": "MBREG1-TBFW-CONFORMANCE-V1"
+    },
+    {
+      "id": "mbreg1-tbfw-conformance-v1-schema",
+      "members": [
+        {
+          "source_id": "master_brain_tbfw",
+          "path": "docs/security/mbreg1/tbfw-conformance-v1.schema.json"
+        },
+        {
+          "source_id": "chat_gpt_tbfw",
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.schema.json"
+        },
+        {
+          "source_id": "security_engine_tbfw",
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.schema.json"
+        }
+      ],
+      "identity_field": "$id",
+      "identity_value": "urn:master-brain:mbreg1:tbfw-conformance:v1"
+    },
+    {
+      "id": "mbreg1-tbfw-conformance-v1-source-manifest",
+      "members": [
+        {
+          "source_id": "chat_gpt_tbfw",
+          "path": "cloud-engineering-connector/test/fixtures/mbreg1-tbfw-conformance-v1.source.json"
+        },
+        {
+          "source_id": "security_engine_tbfw",
+          "path": "tests/fixtures/mbreg1-tbfw-conformance-v1.source.json"
+        }
+      ],
+      "identity_field": "fixtureId",
+      "identity_value": "MBREG1-TBFW-CONFORMANCE-V1"
+    }
+  ]
+}
