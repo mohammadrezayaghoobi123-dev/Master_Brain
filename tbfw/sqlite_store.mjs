@@ -317,11 +317,15 @@ export class SQLiteTBFWStore {
       const current = this.db.prepare(
         "SELECT head_json,state,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?"
       ).get(key);
-      if (!current || current.state !== "WITNESSED") throw new TBFWStoreError("FLOOR_UNAVAILABLE");
+      if (!current) throw new TBFWStoreError("FLOOR_UNAVAILABLE");
       if (current.head_json !== canonical(expectedHead) ||
           current.checkpoint_proof_digest !== expectedProofDigest) {
-        throw new TBFWStoreError("CAS_CONFLICT");
+        // A stale expected tuple is an ordinary CAS conflict even when a
+        // competing writer has reserved an unwitnessed successor.
+        this.db.exec("ROLLBACK");
+        return false;
       }
+      if (current.state !== "WITNESSED") throw new TBFWStoreError("FLOOR_UNAVAILABLE");
       const frozen = this.db.prepare(
         "SELECT frozen FROM tbfw_partition_state WHERE partition_key=?"
       ).get(key);
