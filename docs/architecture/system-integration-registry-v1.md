@@ -577,3 +577,41 @@ The KnowledgeStore must also not be misclassified as a Task artifact store. Its 
 `TASK_STATE_PERSISTENCE_PRESENT / KNOWLEDGE_GIT_DOCUMENT_REFERENCES_PRESENT / TASK_ARTIFACT_OBJECT_STORE_NOT_EVIDENCED_IN_INSPECTED_SOURCE_AND_CONFIG / TASK_ARTIFACT_MANIFEST_ABSENT / TASK_TO_ARTIFACT_ATOMIC_COMMIT_NOT_PROVEN / ARTIFACT_RECOVERY_AND_RETENTION_UNKNOWN`.
 
 Scope: this is a source/configuration audit of the named Chat-gpt default-branch blobs and inspected Wrangler configurations. It does not prove that no external artifact store exists elsewhere in the wider system, nor does it test live object storage. No code, Worker binding, bucket, secret, cloud resource, Main, Production, merge or deployment was changed.
+
+
+### 11.18 Live Cloudflare Worker configuration drift — declared runtime resources are absent from active version
+
+A read-only Cloudflare API audit compared the Git source/configuration for `mohammadrezayaghoobi123-dev/Chat-gpt` with the active Cloudflare Worker deployment. This is stronger evidence than comparing Wrangler configuration alone: the active deployment and its version resource metadata were read directly from Cloudflare.
+
+**Git source baseline:**
+- `cloud-engineering-connector/index.js`, blob `4685b218fad92f8fe5b913c7e710a1067458d3b5`, imports `./worker.js` and exports the `KnowledgeStore`, `OrchestratorLedger`, `TenantDirectory`, and `WriteControl` Durable Object classes.
+- `cloud-engineering-connector/worker.js`, blob `8911b4fc7df279ecbea7689506e0f814b2414dff`, passes `env.TENANT_DIRECTORY` into `createTenantDirectoryAdapters` on its project mutation path.
+- `cloud-engineering-connector/wrangler.toml`, blob `29017471a2589d8dfae43318df1dc39418c57d9a`, declares `OAUTH_KV`, `KNOWLEDGE_STORE`, `ORCHESTRATOR_LEDGER`, and `TENANT_DIRECTORY` in the default environment; Staging additionally declares `WRITE_CONTROL`.
+
+**Live Cloudflare evidence (read-only):**
+- Worker: `chat-gpt111`.
+- Active deployment ID: `8ba62286-395e-4082-9d69-29e40c4e9f09`.
+- Active version ID: `b4667a11-aa74-49ca-8d29-2f7b62608de0`, version number `35`, created `2026-11-03T14:29:40.273955Z`, 100% allocation.
+- Direct `GET /workers/scripts/chat-gpt111/settings` and `GET /workers/scripts/chat-gpt111/versions/{active-version-id}` both returned the same seven active bindings: `GITHUB_READONLY_TOKEN`, `GITHUB_TOKEN`, `MCP_ALLOWED_ORIGINS`, `MCP_AUTH_TOKEN`, `MCP_RATE_LIMITER`, `PUBLIC_READ_ONLY`, and `SERVICE_MODE`.
+- The active version's `script.handlers` contains only `fetch`; its runtime metadata reports compatibility date `2026-10-23` and no compatibility flags.
+- The active version metadata does not report any `OAUTH_KV`, `KNOWLEDGE_STORE`, `ORCHESTRATOR_LEDGER`, or `TENANT_DIRECTORY` binding. The version response does not report named Durable Object class handlers for the four classes exported by the repository entrypoint.
+- The Cloudflare architecture discovery for this Worker independently exposed the rate-limit resource and no Durable Object/KV resource relationships. Discovery coverage for deployed bindings was reported complete.
+
+**Impact / root-cause classification:**
+
+This is a material source-to-deployment configuration drift, not proof that the Durable Object implementation is broken. The repository declares runtime dependencies that are absent from the active Worker version metadata. In particular, the inspected Worker mutation path references `env.TENANT_DIRECTORY`; the active deployment does not expose that binding. Therefore the project-policy/membership-backed mutation path cannot be considered operationally wired on the inspected active version. The Ledger and KnowledgeStore class exports in source likewise do not prove that their namespaces are bound to this live Worker.
+
+The audit does not establish whether the Worker is intentionally a legacy read-only service, whether a different Worker/version is the intended current runtime, or whether another ingress path serves these capabilities. Those remain explicit unknowns. Do not repair by blindly uploading the current branch: that could alter a live service, reconcile Durable Object namespaces, or change behavior without a reviewed migration and compatibility plan.
+
+**Required repair sequence (design only):**
+1. Establish the intended runtime target and deployment ownership: confirm whether `chat-gpt111` is the canonical active Worker or a legacy/compatibility endpoint.
+2. Produce an exact source-to-active-version provenance comparison, including deployed module content, exports, bindings, compatibility flags, migration tag, routes, callers and environment-specific configuration.
+3. Build a Staging-only candidate with the exact intended code and explicit bindings. Validate namespace IDs/class identity and migrations before any deployment.
+4. Add deployment conformance checks that compare required bindings/exports against the version metadata and fail closed when any required resource is absent. The check must distinguish intentionally optional resources from required runtime dependencies.
+5. Exercise authenticated negative and positive tests for membership/policy access, Ledger, KnowledgeStore and OAuth behavior in Staging. Verify actual request paths and DO persistence, not merely metadata.
+6. Only after independent Staging evidence and an explicit production change approval may any live binding or Worker version be changed.
+
+**Current classification:**
+`REPOSITORY_DECLARED_DO_AND_KV_DEPENDENCIES_PRESENT / ACTIVE_WORKER_VERSION_35_DO_AND_KV_BINDINGS_ABSENT / WORKER_SOURCE_TO_DEPLOYMENT_DRIFT_CONFIRMED / TENANT_DIRECTORY_MUTATION_PATH_NOT_PROVEN_OPERATIONAL / INTENDED_RUNTIME_ROLE_UNKNOWN / NO_LIVE_REPAIR_AUTHORIZED`.
+
+Scope: all Cloudflare calls in this section were GET/read-only. No Worker upload, binding mutation, migration, secret read, secret write, KV/DO operation, request that changes application state, Main change, Production change, merge or deployment was performed.
