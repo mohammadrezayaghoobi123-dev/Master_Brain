@@ -461,3 +461,36 @@ A read-only Cloudflare API request was made on 2026-12-24 against the account us
 **Status:** `CLOUDFLARE_ACCESS_NOT_ENABLED_ON_INSPECTED_ACCOUNT / UPSTREAM_OIDC_CONFIGURATION_UNAVAILABLE / HUMAN_OAUTH_NOT_OPERATIONAL`.
 
 No Access setting, application, policy, Worker, secret, KV namespace, deployment, Main, or Production resource was changed by this check.
+
+
+### 11.14 Governance Quality Gate false-green defect and isolated repair
+
+A source-level audit of `scripts/quality_gate.py` and `.github/workflows/quality-gate.yml` at Main baseline `489d086d38f46165084c7b6c5bf918be83f9fa0a` identified a false-green CI path:
+
+- The script only discovered `git diff --cached --name-only`, which is empty in a normal GitHub Actions checkout because no files are staged.
+- The workflow passed `--ci`, but the script did not parse that argument and therefore still selected staged files.
+- The workflow appended `|| true`, explicitly suppressing any nonzero Quality Gate result.
+- Consequently, a green Quality Gate run did not establish that the PR's changed files had been evaluated.
+
+An isolated repair was implemented in Master_Brain PR #64:
+
+- PR: `https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/pull/64`
+- Branch: `fix/quality-gate-ci-diff-scope-20261224`
+- Exact head: `516e78ccc1804222be1975daeabe52883125dc3c`
+- Changed files are limited to `.github/workflows/quality-gate.yml`, `scripts/quality_gate.py`, and `scripts/tests/test_quality_gate_ci.py`.
+- CI mode now uses the event's `QUALITY_GATE_BASE_SHA` and NUL-delimited `git diff --name-only --diff-filter=ACMR -z BASE...HEAD`; missing base or diff failure returns nonzero. Local staged-file behavior remains separate.
+- The workflow fetches full history for merge-base calculation and no longer suppresses Quality Gate failures.
+- Five regression tests cover base-to-HEAD file selection, filenames with spaces, missing base, Git diff failure, and validator iteration over the selected file set.
+
+TDD evidence:
+- Initial red on PR #64 head `0551697ceab3e20d07f262f47722513fe94d1269`: all three initial tests errored because `get_ci_changed_files` did not exist.
+- Second red on intermediate head `271f01f25c6959379b0ac7bce87419cc87f079be`: the newly active CI path exposed a `NameError` where validators still iterated `staged_files`.
+- Green on exact final head `516e78ccc1804222be1975daeabe52883125dc3c`: all five regression tests and the Quality Gate command passed. Exact-head PR Quality Checks run `51456594407`, Quality Gate run `51456594553`, Runtime Build and Contract CI run `51456594503`, and Organization Policy run `51456594484` all completed successfully. Runtime evidence includes PostgreSQL integration tests, dependency audit, Docker Compose validation, production container build and smoke test.
+
+PR #64 remains OPEN / Draft / Unmerged. These are CI and source-level proofs for the isolated governance repair, not permission to merge or deploy. Main and Production remain unchanged.
+
+### 11.15 Push-workflow anomaly — failure without returned jobs
+
+On exact PR #64 head `516e78ccc1804222be1975daeabe52883125dc3c`, GitHub Actions also reported a separate push-event run `51456587791` for `.github/workflows/ci.yml` as `completed / failure`. The run metadata identifies branch `fix/quality-gate-ci-diff-scope-20261224`, while the inspected workflow declares push triggers only for `main` and `staging`. The GitHub workflow-jobs endpoint returned an empty job list for this run.
+
+This observation is not used to invalidate the four successful PR-event workflows, nor is its cause guessed. It remains `UNKNOWN` pending an independently retrievable run/event explanation. Do not claim that the push workflow passed or that its failure was caused by the Quality Gate change.
