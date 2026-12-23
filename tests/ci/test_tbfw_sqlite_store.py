@@ -373,6 +373,80 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             reopened.close()
 
 
+    def _protocol_event(self, request_id, request_digest, version, sequence, predecessor, label):
+        return {
+            "partition": dict(PARTITION),
+            "version": version,
+            "payloadDigest": digest(label + "-payload"),
+            "sequence": sequence,
+            "predecessorEventDigest": predecessor,
+            "requestId": request_id,
+            "requestDigest": request_digest,
+            "tbaKeyId": "tba-test-key",
+            "tbaSignatureDigest": digest(label + "-tba-signature"),
+            "tbfwKeyId": "tbfw-test-key",
+            "eventDigest": digest(label + "-event"),
+            "tbfwSignature": {
+                "keyId": "tbfw-test-key",
+                "algorithm": "Ed25519",
+                "signature": "A" * 86,
+            },
+        }
+
+    def test_protocol_cas_stale_witnessed_head_returns_false_without_error(self):
+        first_digest = digest("first-request")
+        first_event = self._protocol_event(
+            "first-request", first_digest, 2, 1, GENESIS["eventDigest"], "first"
+        )
+        self.assertTrue(self.store.compare_and_swap(
+            PARTITION, GENESIS, PROOF, first_event, "first-request", first_digest
+        ))
+        proof = {
+            "partition": dict(PARTITION),
+            "sequence": 1,
+            "eventDigest": first_event["eventDigest"],
+            "proofDigest": digest("first-proof"),
+        }
+        self.assertTrue(self.store.mark_witnessed(
+            PARTITION, "first-request", first_event["eventDigest"], proof
+        ))
+
+        second_digest = digest("second-request")
+        second_event = self._protocol_event(
+            "second-request", second_digest, 3, 2, first_event["eventDigest"], "second"
+        )
+        result = self.store.compare_and_swap(
+            PARTITION, GENESIS, PROOF, second_event, "second-request", second_digest
+        )
+        self.assertIs(result, False)
+        state = self.store.load(PARTITION)
+        self.assertEqual(first_event["eventDigest"], state["head"]["eventDigest"])
+        self.assertEqual({"first-request"}, set(state["requests"]))
+        self.assertIsNone(state["pending"])
+
+    def test_protocol_cas_stale_head_after_unwitnessed_successor_returns_false(self):
+        first_digest = digest("first-request")
+        first_event = self._protocol_event(
+            "first-request", first_digest, 2, 1, GENESIS["eventDigest"], "first"
+        )
+        self.assertTrue(self.store.compare_and_swap(
+            PARTITION, GENESIS, PROOF, first_event, "first-request", first_digest
+        ))
+
+        second_digest = digest("second-request")
+        second_event = self._protocol_event(
+            "second-request", second_digest, 3, 2, first_event["eventDigest"], "second"
+        )
+        result = self.store.compare_and_swap(
+            PARTITION, GENESIS, PROOF, second_event, "second-request", second_digest
+        )
+        self.assertIs(result, False)
+        state = self.store.load(PARTITION)
+        self.assertEqual(first_event["eventDigest"], state["head"]["eventDigest"])
+        self.assertEqual({"first-request"}, set(state["requests"]))
+        self.assertEqual("COMMITTED_UNWITNESSED", state["pending"]["status"])
+
+
 
 if __name__ == "__main__":
     unittest.main()
