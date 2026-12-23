@@ -123,7 +123,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Chat-gpt
-          ref: a73e322fd168015a99ab0826c9bc5862162df106
+          ref: 2548daf3adacb4a3954c12e57fea2e2bf72dd26b
           path: public-gate/.cross-repo/replay-registry-worker
           persist-credentials: false
 
@@ -297,7 +297,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Chat-gpt
-          ref: a73e322fd168015a99ab0826c9bc5862162df106
+          ref: 2548daf3adacb4a3954c12e57fea2e2bf72dd26b
           path: master-brain/.cross-repo/replay-registry-worker
           persist-credentials: false
 
