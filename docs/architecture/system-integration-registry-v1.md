@@ -867,3 +867,28 @@ No available GitHub connector write action for branch protection or repository R
 
 **Current classification**
 `MAIN_BRANCH_PROTECTED_FLAG_PRESENT / REQUIRED_STATUS_CHECK_ENFORCEMENT_OFF / ACTIVE_RULESET_HAS_NO_STATUS_CHECK_RULE / SECURITY_CI_NOT_PROVEN_AS_MERGE_PREREQUISITE / PR741_AND_PR749_STACKED_DRAFTS / MAIN_SETTINGS_WRITE_NOT_AVAILABLE / NO_MERGE_OR_DEPLOY`.
+
+### 11.25 Expanded repository-tree audit of Task Artifact persistence
+
+A bounded repository-wide inventory was performed against the exact Chat-gpt/main tree returned by GitHub at commit c17d5385a62d2d1ea3be7ff7577b52be7ffafb8b.
+
+**Observed inventory**
+- The recursive Git tree contains 182 entries and is not marked truncated.
+- No tracked path in that tree is named for an Artifact Store, Task artifact manifest, object store, R2 bucket, or artifact-retention subsystem.
+- The exact main-branch blobs previously identified for cloud-engineering-connector/orchestrator-ledger.js, cloud-engineering-connector/worker.js, cloud-engineering-connector/knowledge-store.js, cloud-engineering-connector/wrangler.toml, and cloud-agent/wrangler.toml were re-read. A bounded literal scan of those complete file contents found no artifact, R2, bucket, object-store, or task output references.
+- The Ledger file is 121,110 characters; Worker 44,626; KnowledgeStore 53,862; connector Wrangler config 2,312; cloud-agent Wrangler config 765. The scan was over the complete fetched blob contents, not excerpts.
+
+**Interpretation and limits**
+- This materially strengthens the prior finding: the inspected Chat-gpt main tree does not expose a named Task Artifact subsystem, and the principal Task/Ledger/Worker/KnowledgeStore/config files inspected do not contain an artifact persistence path.
+- This is still not proof that no external service, untracked deployment component, separately managed bucket, or artifact store exists outside this repository. It is not a live Cloudflare inventory and does not establish that no R2 bucket exists in every account or environment.
+- The source-level gap remains: no evidenced API/manifest/authorization/digest-verification/retention/recovery contract links a terminal Task to durable output bytes.
+
+**Required next atomic implementation boundary**
+1. Keep Task terminalization independent from artifact availability until a durable artifact contract is approved; do not silently make artifact upload a new mandatory Task-completion dependency.
+2. Define a versioned Artifact Manifest contract binding tenant, project, Task ID/version, artifact ID, media type, byte length, digest algorithm/value, storage locator, creation provenance, and retention class.
+3. Define upload-finalize/read-back as a two-phase protocol: immutable bytes first, then an atomic Ledger manifest reference; failed manifest commit must leave a detectable orphan, never a false completed artifact.
+4. Enforce tenant/project authorization on every read, verify digest after retrieval, and specify idempotency, overwrite prohibition, retention, deletion, backup, restore, and orphan reconciliation.
+5. Implement behind an isolated candidate branch with failure-injection, cross-tenant denial, digest substitution, interrupted upload, lost response, duplicate finalize, retention and restore tests. No R2 activation, bucket creation, binding mutation, migration, or deployment is authorized by this audit.
+
+**Revised classification**
+CHAT_GPT_MAIN_TREE_182_ENTRIES_NONTRUNCATED / NO_TRACKED_ARTIFACT_SUBSYSTEM_PATH_IDENTIFIED / PRINCIPAL_TASK_LEDGER_WORKER_KNOWLEDGESTORE_AND_WRANGLER_BLOBS_HAVE_NO_ARTIFACT_PERSISTENCE_REFERENCES / EXTERNAL_OR_UNTRACKED_STORE_NOT_EXCLUDED / TASK_ARTIFACT_MANIFEST_AND_ATOMIC_LINK_NOT_EVIDENCED / NO_CLOUD_RESOURCE_CHANGE
