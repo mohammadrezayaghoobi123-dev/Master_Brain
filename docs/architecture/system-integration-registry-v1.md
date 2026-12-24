@@ -1003,3 +1003,43 @@ A user-approved Option 1 design was approved and implemented as an isolated Chat
 
 **Current classification**
 `PR792_OIDC_HUMAN_IDENTITY_SOURCE_IMPLEMENTED / TENANTDIRECTORY_GRANT_ISSUER_SOURCE_IMPLEMENTED / REAL_TENANTDIRECTORY_TO_RUNTIME_TEST_WITH_LEDGER_STUB_PASS / EXACT_HEAD_255_TESTS_PASS / NPM_AUDIT_ZERO_VULNERABILITIES / FULL_HISTORY_SCAN_BASELINE_PASS / ALLOWLIST_NECESSITY_UNKNOWN / OIDC_AND_SIGNING_KEYS_NOT_PROVISIONED / WORKER_SCOPE_KEY_CUSTODY_NOT_ISOLATED / NO_PRODUCTION_TASK_CREATION_CALLER / NO_LIVE_STAGING_E2E / PR792_OPEN_DRAFT / NO_MAIN_OR_PRODUCTION_CHANGE`.
+
+
+### 11.29 — TenantDirectory Worker isolation and secure Task Admission delivery design (Chat-gpt PR #793)
+
+**Repository / provenance**
+- Repo: `mohammadrezayaghoobi123-dev/Chat-gpt`.
+- PR #793: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/793
+- Branch: `docs/tenant-directory-isolation-and-task-admission-delivery-20261224`.
+- Head: `778ba38c9e55f0256aa5e502b8c2d0aac92b0a97`.
+- Base: Chat-gpt PR #792 branch exact head `5150374ab3a3541bf6a8f7d13fb612a4bd33c40a`.
+- PR #793 is OPEN / DRAFT / UNMERGED; one documentation file, 216 additions, zero deletions. No matching Actions runs were returned for its head (pull_request or push query); no CI PASS is claimed.
+
+**New live-account evidence (Cloudflare read-only, 2026-12-24)**
+- `chat-gpt111-staging` Worker diagram shows only the existing WriteControl DO and rate-limit binding; TenantDirectory and Ledger are not observed as deployed bindings.
+- `chat-gpt111` diagram does not show TenantDirectory or Ledger bindings.
+- Account namespace inventory returned `total_count=4`: AgentBudget, AgentSession, WriteControl, ReplayRegistry. No TenantDirectory or OrchestratorLedger namespace exists in that inventory.
+- Read-only lookup for `chat-gpt111-orchestrator-runtime-staging` returned no Worker found.
+- These observations contradict the repository Wrangler source declarations for Staging TenantDirectory/Ledger exports and the Runtime service target. Source declarations are not deployed-resource evidence.
+
+**Design proposal**
+- Dedicated private TenantDirectory Worker owns the TenantDirectory Durable Object and Grant signing private key.
+- MCP ingress calls only a named `McpTenantDirectoryEntrypoint` through a private Service Binding.
+- Private Runtime calls only a named `RuntimeTenantDirectoryEntrypoint` for current-policy recheck.
+- Role-separated short-lived Ed25519 internal caller assertions bind issuer, audience, role, operation, Principal, tenant/project/Task digests, JTI and expiry. TenantDirectory derives Principal from verified assertions, not unsigned RPC arguments.
+- Grant-issuance assertion JTI consumption and Grant digest Audit append are atomic in TenantDirectory; Ledger independently verifies Grant and atomically consumes Grant JTI with Task/Receipt/Audit under PR #788.
+- No public `create_task` endpoint or Scheduler policy change is proposed.
+
+**Namespace lifecycle decision**
+- No live TenantDirectory namespace was found in the complete namespace inventory snapshot. The proposal therefore does not attempt a transfer; it proposes creating a new SQLite namespace in a dedicated Staging Worker only after fresh preflight and separate deployment approval.
+- Do not deploy the current MCP Wrangler config unchanged: it declares TenantDirectory in the ingress Worker and would recreate the key-custody boundary.
+
+**Hard blockers / non-claims**
+- No production source call site was found that issues the Grant and calls Runtime. No public Task creation route or Scheduler role was invented.
+- Private Runtime source config exists but its Worker is not present in the observed account.
+- The live account inventory does not show an OrchestratorLedger namespace either.
+- Scheduler-originated Task admission policy remains unresolved.
+- PR #793 is design-only; no code, key, secret, binding, namespace, migration, deployment or live resource was changed. User approval is required before code changes; deployment and key provisioning require separate approval.
+
+**Current classification**
+`PR793_TENANTDIRECTORY_ISOLATED_WORKER_AND_NAMED_RPC_DESIGN / LIVE_TENANTDIRECTORY_NAMESPACE_ABSENT_AT_SNAPSHOT / LIVE_LEDGER_NAMESPACE_ABSENT_AT_SNAPSHOT / PRIVATE_RUNTIME_WORKER_NOT_FOUND / PRODUCTION_TASK_CALLER_UNKNOWN / DOCS_ONLY_DRAFT / USER_APPROVAL_REQUIRED / NO_MAIN_OR_PRODUCTION_CHANGE`.
