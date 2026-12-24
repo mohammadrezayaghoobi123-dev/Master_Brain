@@ -1,9 +1,9 @@
 # Task Admission One-Time Consumption and Evidence — Engineering Proposal v1
 
-**Status:** DESIGN PROPOSAL ONLY — NOT AN APPROVED CONTRACT OR IMPLEMENTATION  
+**Status:** APPROVED FOR ISOLATED IMPLEMENTATION — SOURCE CANDIDATE IN CHAT-GPT PR #782 — NOT DEPLOYED  
 **Date:** 2026-12-24  
 **Target boundary:** Private Orchestrator Runtime → OrchestratorLedger  
-**Related implementation candidate:** `mohammadrezayaghoobi123-dev/Chat-gpt`, PR #781  
+**Related implementation candidates:** Chat-gpt PR #781 (private Runtime prerequisite) and PR #782 (this implementation)  
 **Reviewed source head:** `3595c820a6969ccc5f30251548821309724883b7`
 
 ## 1. Decision summary
@@ -106,7 +106,8 @@ A proposed append-only logical record:
 - `rechecked_at`, `recheck_decision_id`.
 - `issued_at`, `expires_at`, `consumed_at`.
 - `outcome` — initially only `CREATED`; exact retry reads the original receipt rather than writing another outcome row.
-- `evidence_sha256` — digest of the canonical receipt payload.
+- `evidence_sha256` — SHA-256 of the full canonical evidence JSON, including the first accepted `recheckedAt` timestamp.
+- `replay_fingerprint_sha256` — SHA-256 of the immutable grant/authorization fields excluding only `recheckedAt`, because every retry performs a fresh current-policy recheck.
 
 The physical table name, indexes, constraints, schema version and append-only trigger names must be selected only after the full migration chain and existing audit conventions are reviewed. Do not assume this logical model is an approved SQL schema.
 
@@ -115,7 +116,7 @@ The physical table name, indexes, constraints, schema version and append-only tr
 | Condition | Required result |
 |---|---|
 | First valid JTI, no conflicting Task | Receipt + Task + audit commit once; return created. |
-| Same JTI, same grant digest and exact bindings, Task and receipt both match | Return idempotent replay of the original result; no duplicate writes. |
+| Same JTI, same grant digest and immutable authorization bindings, Task and receipt both match; a fresh `recheckedAt` is expected and does not change the replay fingerprint | Return idempotent replay of the original result; no duplicate writes. |
 | Same JTI but different digest, principal, scope, Task or idempotency binding | Reject; no Task mutation. |
 | Same JTI receipt exists but Task is absent or mismatched | Integrity failure; fail closed and raise a reconciliation/security signal. |
 | No receipt but a conflicting Task/idempotency row exists | Reject conflict; do not consume the Admission JTI. |
@@ -185,15 +186,51 @@ Before implementation:
 
 ## 10. Authorization and change boundary
 
-This document is a design artifact only. It does **not** authorize:
+The user explicitly approved implementation of the Capability v4 createTask evidence extension and atomic Ledger receipt/Task/audit transaction, limited to an isolated branch and Draft PR. That approval does **not** authorize:
 
-- internal capability contract v4 changes;
-- API/data-contract or SQL schema changes;
-- database migrations or trigger changes;
-- Worker, Durable Object, Runtime or TenantDirectory code changes;
-- key/secret provisioning or rotation;
-- Cloudflare configuration, bindings, deployment or R2 activation;
-- Main/Production changes;
-- PR merge or release.
+- PR merge or release;
+- deployment or live Worker/Runtime/Durable Object changes;
+- production keys/secrets provisioning or rotation;
+- R2 activation, bucket creation, billing or production data changes;
+- Main/Production modifications outside the isolated candidate branch.
 
-Implementation requires a separate explicit approval naming the exact contract-v4 and Ledger transaction changes. Until then, the correct status is **DESIGN PROPOSED / IMPLEMENTATION NOT AUTHORIZED / LIVE ENFORCEMENT UNKNOWN**.
+The implementation candidate is Chat-gpt PR #782, stacked on PR #781. The branch is source-only and remains Draft/Open/Unmerged. Live enforcement is **UNKNOWN / NOT DEPLOYED**.
+
+## 11. Implementation evidence — Chat-gpt PR #782
+
+**Implementation branch:** `feat/admission-jti-atomic-ledger-v4-20261224`  
+**Exact candidate head:** `1899dfb837df690bc16e82eed78584e0d588e6ed`  
+**PR:** https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/782  
+**Base:** PR #781 head `3595c820a6969ccc5f30251548821309724883b7`  
+**State:** OPEN / DRAFT / UNMERGED / NOT DEPLOYED
+
+### 11.1 Implemented source behavior
+
+- Existing Orchestrator capability format v4 was already current. Its strict claim shape is extended only for `createTask` with a bounded `admissionEvidence` object; non-Task v4 operations retain their prior claim shape.
+- Runtime derives the evidence only from the verified signed Admission grant and the current TenantDirectory decision. It hashes the exact grant bytes and does not forward the raw token or caller principal to Ledger.
+- The current policy recheck now includes the selected rule's `policyRuleResourceDigest`. TenantDirectory returns the selected resource digest, and the provider-neutral context preserves it when supplied.
+- Ledger independently recomputes the Task and idempotency digests, validates the evidence against the Task/scope/input, and enforces grant expiry at transaction time for first consumption.
+- Schema v15 adds `orchestrator_task_admission_receipts`, unique on `(issuer, admission_jti)` and `task_id`, linked by foreign keys to the Task and initial audit event.
+- Receipt UPDATE/DELETE is blocked by SQL triggers. Startup validates the v15 table columns, scope index, and immutable trigger definitions.
+- Task row, receipt, audit-chain event, and Orchestrator caller-assertion JTI consumption commit or roll back together inside one Ledger `transactionSync`.
+- Exact retries with the same grant and a fresh current-policy recheck return the original Task. The first accepted `recheckedAt` remains in the immutable receipt and audit event; a separate replay fingerprint excludes only this volatile timestamp. The full evidence digest still covers the full canonical evidence JSON.
+- Different JTI against an existing Task, same JTI with altered grant/evidence, cross-tenant reuse, and legacy Task without a receipt fail closed.
+- Audit-head contention is retried outside the synchronous transaction; SQL failure-injection tests prove rollback after audit append and after receipt insertion.
+
+### 11.2 Verification at the exact candidate head
+
+- Cloud Engineering Connector CI run `51469891757`: **PASS** — 32 test files, 247 tests; npm audit found zero vulnerabilities; JavaScript syntax and Wrangler dry-run checks passed.
+- Gitleaks Allowlist Integrity run `51469891694`: **PASS**.
+- Full History Secret Scan run `51469891689`: **IN PROGRESS** at last observation; no success claim is made.
+- Staging post-deploy smoke: **SKIPPED**. No deployment or live Runtime invocation is evidenced.
+
+### 11.3 Remaining system boundaries
+
+- TenantDirectory recheck and Ledger commit remain separate Durable Object operations; the narrow cross-DO revocation race remains.
+- Public MCP Worker → private Runtime → Ledger and Scheduler → Runtime → Ledger invocation paths remain unproven.
+- Trusted Admission issuer provisioning, production key custody, and deployed Runtime bindings remain unknown.
+- Agent execution identity and independent Owner proof remain separate unresolved boundaries.
+- Task-to-Artifact durable persistence/read-back remains unresolved; R2 was not enabled or provisioned.
+- The implementation is source-candidate evidence, not proof of deployed enforcement.
+
+**Current classification:** `SIGNED_ADMISSION_EVIDENCE_IN_V4_CREATE_TASK_ONLY / LEDGER_SCHEMA_V15 / ISSUER_SCOPED_JTI_CONSUMPTION_ATOMIC_WITH_TASK_AND_AUDIT / 247_TESTS_PASS / FULL_HISTORY_SCAN_PENDING / DRAFT_PR782 / NOT_DEPLOYED / CROSS_DO_REVOCATION_RACE_REMAINS / PUBLIC_INGRESS_WIRING_UNKNOWN`.
