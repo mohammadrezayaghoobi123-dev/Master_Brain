@@ -341,7 +341,12 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             {"receiptId": digest("protocol-event"), "event": event, "status": "COMMITTED_UNWITNESSED"},
             pending_state["requests"]["protocol-request"]["receipt"],
         )
-        self.assertEqual(PROOF, pending_state["checkpointProofDigest"])
+        self.assertIsNone(pending_state["head"])
+        self.assertEqual("UNKNOWN", pending_state["headStatus"])
+        self.assertEqual("COMMITTED_UNWITNESSED", pending_state["headState"])
+        self.assertEqual(event["eventDigest"], pending_state["unwitnessedHead"]["eventDigest"])
+        self.assertIsNone(pending_state["checkpointProofDigest"])
+        self.assertEqual(PROOF, pending_state["predecessorCheckpointProofDigest"])
         self.assertEqual(event, pending_state["pending"]["event"])
         self.assertEqual(GENESIS, pending_state["pending"]["expectedHead"])
         self.assertEqual(PROOF, pending_state["pending"]["expectedCheckpointProofDigest"])
@@ -354,7 +359,10 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             frozen_state = reopened.load(PARTITION)
             self.assertTrue(frozen_state["frozen"])
             self.assertEqual("monitor quorum unavailable", frozen_state["freezeReason"])
-            self.assertEqual(PROOF, frozen_state["checkpointProofDigest"])
+            self.assertIsNone(frozen_state["head"])
+            self.assertEqual("UNKNOWN", frozen_state["headStatus"])
+            self.assertIsNone(frozen_state["checkpointProofDigest"])
+            self.assertEqual(PROOF, frozen_state["predecessorCheckpointProofDigest"])
             self.assertEqual(event, frozen_state["pending"]["event"])
 
             proof = {
@@ -368,6 +376,10 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
             ))
             witnessed_state = reopened.load(PARTITION)
             self.assertIsNone(witnessed_state["pending"])
+            self.assertEqual("VERIFIED_HEAD", witnessed_state["headStatus"])
+            self.assertEqual("WITNESSED", witnessed_state["headState"])
+            self.assertEqual(event["eventDigest"], witnessed_state["head"]["eventDigest"])
+            self.assertIsNone(witnessed_state["unwitnessedHead"])
             self.assertFalse(witnessed_state["frozen"])
             self.assertIsNone(witnessed_state["freezeReason"])
             self.assertEqual(proof["proofDigest"], witnessed_state["checkpointProofDigest"])
@@ -432,7 +444,9 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
         )
         self.assertIs(result, False)
         state = self.store.load(PARTITION)
-        self.assertEqual(first_event["eventDigest"], state["head"]["eventDigest"])
+        self.assertIsNone(state["head"])
+        self.assertEqual("UNKNOWN", state["headStatus"])
+        self.assertEqual(first_event["eventDigest"], state["unwitnessedHead"]["eventDigest"])
         self.assertEqual({"first-request"}, set(state["requests"]))
         self.assertIsNone(state["pending"])
 
