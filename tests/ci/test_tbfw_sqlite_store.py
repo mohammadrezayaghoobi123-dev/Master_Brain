@@ -444,9 +444,8 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
         )
         self.assertIs(result, False)
         state = self.store.load(PARTITION)
-        self.assertIsNone(state["head"])
-        self.assertEqual("UNKNOWN", state["headStatus"])
-        self.assertEqual(first_event["eventDigest"], state["unwitnessedHead"]["eventDigest"])
+        self.assertEqual("VERIFIED_HEAD", state["headStatus"])
+        self.assertEqual(first_event["eventDigest"], state["head"]["eventDigest"])
         self.assertEqual({"first-request"}, set(state["requests"]))
         self.assertIsNone(state["pending"])
 
@@ -468,7 +467,9 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
         )
         self.assertIs(result, False)
         state = self.store.load(PARTITION)
-        self.assertEqual(first_event["eventDigest"], state["head"]["eventDigest"])
+        self.assertIsNone(state["head"])
+        self.assertEqual("UNKNOWN", state["headStatus"])
+        self.assertEqual(first_event["eventDigest"], state["unwitnessedHead"]["eventDigest"])
         self.assertEqual({"first-request"}, set(state["requests"]))
         self.assertEqual("COMMITTED_UNWITNESSED", state["pending"]["status"])
 
