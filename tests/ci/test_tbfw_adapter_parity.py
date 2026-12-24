@@ -70,6 +70,7 @@ try {
     partition, event.eventDigest, witnessProof
   );
   const current = store.readHead(partition);
+  const currentSnapshot = store.load(partition);
   const retry = store.commitPending(
     partition, genesis, proof, "parity-request", requestDigest, event
   );
@@ -86,8 +87,13 @@ try {
     first, pendingStatus: pending.status, pendingRequestId: pending.requestId,
     preWitnessStatus: preWitness.status, witnessedStatus: witnessed.status,
     currentStatus: current.status, currentHead: current.head,
-    checkpointProofDigest: current.checkpointProofDigest, retry,
-    collisionCode, invalidPartitionCode
+    checkpointProofDigest: current.checkpointProofDigest,
+    loadHeadStatus: currentSnapshot.headStatus,
+    loadHeadState: currentSnapshot.headState,
+    loadHead: currentSnapshot.head,
+    loadUnwitnessedHead: currentSnapshot.unwitnessedHead,
+    loadCheckpointProofDigest: currentSnapshot.checkpointProofDigest,
+    retry, collisionCode, invalidPartitionCode
   }));
 } finally {
   store.close();
