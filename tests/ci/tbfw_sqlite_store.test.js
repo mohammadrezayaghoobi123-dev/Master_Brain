@@ -304,7 +304,12 @@ test("Security Engine protocol preserves full pending proof, event, and durable 
   assert.deepEqual(pending.requests["protocol-request"].receipt, {
     receiptId: ev.eventDigest, event: ev, status: "COMMITTED_UNWITNESSED"
   });
-  assert.equal(pending.checkpointProofDigest, PROOF);
+  assert.equal(pending.head, null);
+  assert.equal(pending.headStatus, "UNKNOWN");
+  assert.equal(pending.headState, "COMMITTED_UNWITNESSED");
+  assert.equal(pending.unwitnessedHead.eventDigest, ev.eventDigest);
+  assert.equal(pending.checkpointProofDigest, null);
+  assert.equal(pending.predecessorCheckpointProofDigest, PROOF);
   assert.deepEqual(pending.pending.event, ev);
   assert.deepEqual(pending.pending.expectedHead, GENESIS);
   assert.equal(pending.pending.expectedCheckpointProofDigest, PROOF);
@@ -317,7 +322,10 @@ test("Security Engine protocol preserves full pending proof, event, and durable 
     const frozen = reopened.load(PARTITION);
     assert.equal(frozen.frozen, true);
     assert.equal(frozen.freezeReason, "monitor quorum unavailable");
-    assert.equal(frozen.checkpointProofDigest, PROOF);
+    assert.equal(frozen.head, null);
+    assert.equal(frozen.headStatus, "UNKNOWN");
+    assert.equal(frozen.checkpointProofDigest, null);
+    assert.equal(frozen.predecessorCheckpointProofDigest, PROOF);
     assert.deepEqual(frozen.pending.event, ev);
     const proof = {
       eventDigest: ev.eventDigest,
@@ -330,6 +338,10 @@ test("Security Engine protocol preserves full pending proof, event, and durable 
     ), true);
     const witnessed = reopened.load(PARTITION);
     assert.equal(witnessed.pending, null);
+    assert.equal(witnessed.headStatus, "VERIFIED_HEAD");
+    assert.equal(witnessed.headState, "WITNESSED");
+    assert.equal(witnessed.head.eventDigest, ev.eventDigest);
+    assert.equal(witnessed.unwitnessedHead, null);
     assert.equal(witnessed.frozen, false);
     assert.equal(witnessed.freezeReason, null);
     assert.equal(witnessed.checkpointProofDigest, proof.proofDigest);
@@ -487,6 +499,9 @@ test("load returns one consistent snapshot during concurrent witness finalizatio
   assert.equal(fired, true);
   assert.equal(snapshot.requests[requestId].status, "COMMITTED_UNWITNESSED");
   assert.ok(snapshot.pending);
-  assert.equal(snapshot.checkpointProofDigest, PROOF);
+  assert.equal(snapshot.head, null);
+  assert.equal(snapshot.headStatus, "UNKNOWN");
+  assert.equal(snapshot.checkpointProofDigest, null);
+  assert.equal(snapshot.predecessorCheckpointProofDigest, PROOF);
 });
 
