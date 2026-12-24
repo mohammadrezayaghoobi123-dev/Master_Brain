@@ -892,3 +892,18 @@ A bounded repository-wide inventory was performed against the exact Chat-gpt/mai
 
 **Revised classification**
 CHAT_GPT_MAIN_TREE_182_ENTRIES_NONTRUNCATED / NO_TRACKED_ARTIFACT_SUBSYSTEM_PATH_IDENTIFIED / PRINCIPAL_TASK_LEDGER_WORKER_KNOWLEDGESTORE_AND_WRANGLER_BLOBS_HAVE_NO_ARTIFACT_PERSISTENCE_REFERENCES / EXTERNAL_OR_UNTRACKED_STORE_NOT_EXCLUDED / TASK_ARTIFACT_MANIFEST_AND_ATOMIC_LINK_NOT_EVIDENCED / NO_CLOUD_RESOURCE_CHANGE
+
+### 11.26 Task Artifact contract boundary and Ledger integration design
+
+Further source inspection was performed against `mohammadrezayaghoobi123-dev/Chat-gpt` Main:
+- `cloud-engineering-connector/orchestrator-ledger.js` blob `35662c3f39440e5bf3bcde0e7066100b5babc25d`: `transitionTask()` updates the Task projection, optionally enqueues an Outbox event, and invalidates the terminal Lease inside one `transactionSync()` callback.
+- `cloud-engineering-connector/orchestrator-core.js` blob `6fff43bf231273e4cf03d2ad87baf5437ddc9c77`: terminal states are `COMPLETED`, `FAILED`, and `CANCELLED`; `COMPLETED` still requires passing acceptance criteria and independent approval bound to the exact Task commit SHA.
+- `cloud-engineering-connector/index.js` blob `4685b218fad92f8fe5b913c7e710a1067458d3b5` exports `OrchestratorLedger` as a Durable Object.
+- `cloud-engineering-connector/worker.js` blob `8911b4fc7df279ecbea7689506e0f814b2414dff` has no source reference to `ORCHESTRATOR_LEDGER`, `OrchestratorLedger`, or `orchestrator-ledger`; a Worker-to-Ledger Artifact ingress path is therefore not evidenced in this file.
+- `cloud-engineering-connector/wrangler.toml` blob `29017471a2589d8dfae43318df1dc39418c57d9a` declares no Task Artifact R2 binding.
+
+**Engineering conclusion:** The existing Ledger transaction is the correct atomic boundary for an optional Artifact manifest commit. Do not introduce a second Task terminalization path. The proposed saga is: durable scoped upload intent → private immutable object write → read-back SHA-256/byte-length verification → atomic Ledger manifest + upload-intent commit inside the existing terminal Task transition, alongside existing Outbox and Lease effects. Task terminalization with no artifacts must retain current behavior.
+
+A detailed, explicitly proposed contract and four-task implementation plan was added at `docs/architecture/task-artifact-manifest-contract-v1-proposal.md`. It defines the manifest shape, intent states, idempotency, tenant/project isolation, digest verification, orphan reconciliation, test cases, and unresolved size/retention/post-terminal attachment/R2 capability/Worker ingress decisions. It does not change Runtime code, schema, Wrangler configuration, Cloudflare resources, secrets, or deployment.
+
+**Classification:** `LEDGER_TASK_OUTBOX_TERMINAL_LEASE_TRANSACTION_BOUNDARY_CONFIRMED_IN_SOURCE / TASK_ARTIFACT_MANIFEST_NOT_IMPLEMENTED / WORKER_TO_LEDGER_ARTIFACT_INGRESS_NOT_EVIDENCED_IN_INSPECTED_WORKER / R2_BINDING_ABSENT_FROM_INSPECTED_WRANGLER_CONFIG / OPTIONAL_ARTIFACT_SAGA_DESIGN_PROPOSED_ONLY / NO_RUNTIME_OR_CLOUD_CHANGE`.
