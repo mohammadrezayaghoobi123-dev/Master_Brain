@@ -199,7 +199,7 @@ The implementation candidate is Chat-gpt PR #782, stacked on PR #781. The branch
 ## 11. Implementation evidence — Chat-gpt PR #782
 
 **Implementation branch:** `feat/admission-jti-atomic-ledger-v4-20261224`  
-**Exact candidate head:** `1899dfb837df690bc16e82eed78584e0d588e6ed`  
+**Exact candidate head:** `58512fda17c91e0b8d9bd7cb6c1841d7fdacfa96`  
 **PR:** https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/782  
 **Base:** PR #781 head `3595c820a6969ccc5f30251548821309724883b7`  
 **State:** OPEN / DRAFT / UNMERGED / NOT DEPLOYED
@@ -219,9 +219,11 @@ The implementation candidate is Chat-gpt PR #782, stacked on PR #781. The branch
 
 ### 11.2 Verification at the exact candidate head
 
-- Cloud Engineering Connector CI run `51469891757`: **PASS** — 32 test files, 247 tests; npm audit found zero vulnerabilities; JavaScript syntax and Wrangler dry-run checks passed.
-- Gitleaks Allowlist Integrity run `51469891694`: **PASS**.
-- Full History Secret Scan run `51469891689`: **IN PROGRESS** at last observation; no success claim is made.
+- Cloud Engineering Connector CI run `51470969937`: **PASS** — 32 test files, 247 tests; npm audit found zero vulnerabilities; JavaScript syntax and Wrangler dry-run checks passed.
+- Gitleaks Allowlist Integrity run `51470969928`: **PASS**.
+- Full History Secret Scan run `51470969922`: **PASS** — 11,572 reachable commits; 263 merge commits; 11,309 non-merge commits; 83 empty non-merge commits; 11,192 Gitleaks-eligible commits scanned; zero binary-only unclassified commits.
+- Two historical generic-api-key detections were classified as non-credential false positives and bound by exact commit/path/line allowlists only; no global rule or broad regex was weakened.
+- Allowlist necessity proof remains **UNKNOWN / NOT RUN** because the independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix are not implemented. No necessity PASS is claimed.
 - Staging post-deploy smoke: **SKIPPED**. No deployment or live Runtime invocation is evidenced.
 
 ### 11.3 Remaining system boundaries
@@ -233,4 +235,4 @@ The implementation candidate is Chat-gpt PR #782, stacked on PR #781. The branch
 - Task-to-Artifact durable persistence/read-back remains unresolved; R2 was not enabled or provisioned.
 - The implementation is source-candidate evidence, not proof of deployed enforcement.
 
-**Current classification:** `SIGNED_ADMISSION_EVIDENCE_IN_V4_CREATE_TASK_ONLY / LEDGER_SCHEMA_V15 / ISSUER_SCOPED_JTI_CONSUMPTION_ATOMIC_WITH_TASK_AND_AUDIT / 247_TESTS_PASS / FULL_HISTORY_SCAN_PENDING / DRAFT_PR782 / NOT_DEPLOYED / CROSS_DO_REVOCATION_RACE_REMAINS / PUBLIC_INGRESS_WIRING_UNKNOWN`.
+**Current classification:** `SIGNED_ADMISSION_EVIDENCE_IN_V4_CREATE_TASK_ONLY / LEDGER_SCHEMA_V15 / ISSUER_SCOPED_JTI_CONSUMPTION_ATOMIC_WITH_TASK_AND_AUDIT / 247_TESTS_PASS / FULL_HISTORY_SCAN_PASS / ALLOWLIST_NECESSITY_UNKNOWN / DRAFT_PR782 / NOT_DEPLOYED / CROSS_DO_REVOCATION_RACE_REMAINS / PUBLIC_INGRESS_WIRING_UNKNOWN`.
