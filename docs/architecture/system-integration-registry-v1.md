@@ -965,3 +965,41 @@ A user-approved Option 1 design was approved and implemented as an isolated Chat
 
 **Current classification**
 `PR788_LEDGER_INDEPENDENT_TENANTDIRECTORY_GRANT_SIGNATURE_VERIFICATION_SOURCE_IMPLEMENTED / EXACT_HEAD_251_TESTS_PASS / NPM_AUDIT_ZERO_VULNERABILITIES / FULL_HISTORY_SCAN_BASELINE_PASS / ALLOWLIST_NECESSITY_UNKNOWN / LEDGER_PUBLIC_KEY_NOT_PROVISIONED / TENANTDIRECTORY_GRANT_ISSUANCE_PATH_NOT_IMPLEMENTED / CROSS_DO_REVOCATION_RACE_REMAINS / LIVE_STAGING_E2E_UNKNOWN / PR788_OPEN_DRAFT / NO_MAIN_OR_PRODUCTION_CHANGE`.
+
+
+### 11.28 — OIDC human Principal and TenantDirectory Task Admission Grant issuer (Chat-gpt PR #792)
+
+**Repository / provenance**
+- Repo: `mohammadrezayaghoobi123-dev/Chat-gpt`.
+- PR #792: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/792
+- Branch: `feat/oidc-human-principal-admission-grant-20261224`.
+- Current PR head: `5150374ab3a3541bf6a8f7d13fb612a4bd33c40a`; code-bearing head: `9ebd2f1f79368459fb06e0e780246ced3c89f48a`.
+- Base: PR #788 branch exact head `f690ec275be2b366dd376988f3f76fac59b974f0`.
+- PR #792 is OPEN / DRAFT / UNMERGED; it is stacked on PR #788.
+
+**Source implementation**
+- Adds OIDC authorization-code and callback flow using Cloudflare OAuth provider consent/state and PKCE helpers. Discovery/JWKS/token fetches are bounded and endpoint origins must be explicitly allowlisted HTTPS origins.
+- ID tokens are restricted to RS256, S256 PKCE, verified email, exact issuer/audience, nonce and time validation. Human Principal ID is an opaque stable digest of issuer + subject.
+- OAuth MCP resource identity is taken only from provider-authenticated props and must match ctx.auth.userId. mcp:read and mcp:write are enforced at the resource/tool boundary. Human create_change_pr requests still pass TenantDirectory project policy.
+- Shared MCP bearer remains a service Principal; it is not promoted to a human identity.
+- TenantDirectory now exposes issueTaskAdmissionGrant through a scoped adapter. It accepts only oidc:v1 human Principal IDs; recomputes Task/idempotency digests; uses TenantDirectory's own clock (caller timestamps rejected); signs a maximum-300-second Ed25519 Grant; binds Membership and Policy snapshot; rechecks the snapshot before audit/return; and writes an append-only audit event containing Grant digest and JTI, never raw Grant bytes or private key.
+- No new public Task-creation route or Scheduler role was added.
+
+**Integration evidence and tests**
+- A cross-component test uses the real TenantDirectory Durable Object to issue the Grant and the Runtime Worker to verify/recheck/forward the exact original token transiently to a Ledger stub. The test verifies the raw Grant is absent from the Orchestrator assertion.
+- PR #788 separately tests real Ledger independent Grant signature verification and atomic Task / Admission receipt / Audit / JTI consumption. The PR #792 integration test does NOT claim a live Ledger commit.
+- Current-head Cloud Engineering Connector CI run `51612082480`: SUCCESS; 255/255 tests, zero failures; npm audit zero vulnerabilities; JavaScript syntax checks and Wrangler dry-runs for connector, Staging config and private Runtime SUCCESS.
+- Current-head Full History Secret Scan run `51612082457`: SUCCESS. Baseline found no leaks; 11,745 reachable commits reconciled; 11,360 eligible commits scanned; 268 merge-resolution scans completed (267 eligible, zero unsupported, zero unscanned). Allowlist necessity remains UNKNOWN / NOT RUN; no necessity PASS is claimed.
+- Staging post-deploy smoke is SKIPPED. No live OIDC login, authenticated Staging E2E, deployment or Cloudflare mutation occurred.
+
+**Unresolved integration and security boundaries**
+- Repository-wide source inspection found no production call site that issues the Grant and delivers it to Runtime. The Staging ORCHESTRATOR_RUNTIME service binding exists in config, but no current MCP Worker source call uses it. Production issuance/delivery remains NOT IMPLEMENTED; only the test path is proven.
+- OIDC client credentials, TenantDirectory signing private key, Runtime TASK_ADMISSION_PUBLIC_KEYS, and Ledger ORCHESTRATOR_LEDGER_ADMISSION_VERIFY_PUBLIC_KEYS are not provisioned.
+- TenantDirectory Durable Object and MCP ingress share one Worker script. Cloudflare secrets are Worker-scoped, not per-DO-class isolated; a TenantDirectory signing secret would be technically accessible to all code in that Worker environment. This provides logical code-path ownership, not environment-level key isolation. Resolve this custody boundary before key provisioning (explicitly accept the trust model or isolate TenantDirectory in a separately deployed Worker).
+- Supported OIDC profile is RS256 plus client_secret_basic. CIMD was not exercised; the Node test harness reported it disabled, while Wrangler config includes global_fetch_strictly_public. No live CIMD behavior is claimed.
+- Cross-DO revocation race remains bounded by Grant lifetime and current-policy recheck, not eliminated. Scheduler-originated Task admission policy remains unresolved.
+- A clean red-phase run was not captured for the new TenantDirectory issuer and real TenantDirectory→Runtime integration tests; do not claim a complete red/green TDD cycle for those tasks.
+- No Main/Production writes, merge, deploy, secret provisioning, binding change, migration, force-push or history rewrite.
+
+**Current classification**
+`PR792_OIDC_HUMAN_IDENTITY_SOURCE_IMPLEMENTED / TENANTDIRECTORY_GRANT_ISSUER_SOURCE_IMPLEMENTED / REAL_TENANTDIRECTORY_TO_RUNTIME_TEST_WITH_LEDGER_STUB_PASS / EXACT_HEAD_255_TESTS_PASS / NPM_AUDIT_ZERO_VULNERABILITIES / FULL_HISTORY_SCAN_BASELINE_PASS / ALLOWLIST_NECESSITY_UNKNOWN / OIDC_AND_SIGNING_KEYS_NOT_PROVISIONED / WORKER_SCOPE_KEY_CUSTODY_NOT_ISOLATED / NO_PRODUCTION_TASK_CREATION_CALLER / NO_LIVE_STAGING_E2E / PR792_OPEN_DRAFT / NO_MAIN_OR_PRODUCTION_CHANGE`.
