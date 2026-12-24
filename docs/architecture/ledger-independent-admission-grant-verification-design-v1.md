@@ -1,6 +1,6 @@
 # Independent TenantDirectory Grant Verification at the Ledger Boundary — Design v1
 
-**Status:** DESIGN CANDIDATE — USER APPROVED OPTION 1; FINAL DESIGN APPROVAL PENDING  
+**Status:** USER APPROVED DESIGN — IMPLEMENTATION IN PROGRESS  
 **Date:** 2026-12-24  
 **Target:** Chat-gpt Orchestrator Runtime → OrchestratorLedger  
 **Parent design:** Master_Brain PR #65, Task Admission One-Time Consumption and Evidence  
@@ -161,4 +161,4 @@ Separate explicit approval remains required before:
 - merging, releasing or deploying any PR;
 - changing Main or Production.
 
-**Current classification:** `OPTION_1_APPROVED / DESIGN_CANDIDATE_PENDING_FINAL_APPROVAL / LEDGER_SIGNATURE_VERIFICATION_NOT_YET_IMPLEMENTED / NO_MAIN_OR_PRODUCTION_CHANGE / NO_SECRET_OR_BINDING_CHANGE / NO_DEPLOYMENT`.
+**Current classification:** `OPTION_1_APPROVED / DESIGN_APPROVED / IMPLEMENTATION_IN_PROGRESS_ON_DRAFT_BRANCH / LEDGER_SIGNATURE_VERIFICATION_CANDIDATE_UNVERIFIED / NO_MAIN_OR_PRODUCTION_CHANGE / NO_SECRET_OR_BINDING_CHANGE / NO_DEPLOYMENT`.
