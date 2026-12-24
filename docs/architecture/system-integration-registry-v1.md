@@ -1050,9 +1050,9 @@ A user-approved Option 1 design was approved and implemented as an isolated Chat
 **Design PR**
 - Chat-gpt PR #794: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/794
 - Branch: `docs/admission-plane-registry-runtime-integration-20261224`
-- Head: `7ee6d27ee6eca56b305a78e5d2e313ebfadfec90`
+- Latest head: `95b8d09fa87fec07c2124286ffc32c26ec9b8ec4`
 - Base: Chat-gpt PR #793 branch exact head `778ba38c9e55f0256aa5e502b8c2d0aac92b0a97`
-- PR #794 is documentation-only, OPEN/DRAFT/UNMERGED. No CI PASS is claimed; no workflow result was observed yet.
+- PR #794 remains documentation-only, OPEN/DRAFT/UNMERGED. Its workflow status is tracked separately; no integration CI PASS is claimed.
 
 **Two independent source lines — not one integration candidate**
 1. Chat-gpt PR #779 head `08783e68db0946ff2cb1fb032c98b2f42b40de0e` contains Scheduler→Ledger direct Registry Claim, Directory reservation/authorization and Platform Admission Signer Grant flow. Scheduler Wrangler directly binds OrchestratorLedger.
@@ -1060,25 +1060,32 @@ A user-approved Option 1 design was approved and implemented as an isolated Chat
 
 **Root-cause integration findings**
 - PR #779 direct Scheduler→Ledger authority conflicts with the Orchestrator-only Ledger boundary implemented on the PR #792 line.
-- The Platform Admission Grant on the Scheduler/Registry line binds Scheduler Assertion, Directory Receipt and Registry linkage digest. The OIDC TenantDirectory Grant line has a distinct issuer and proof set; the OIDC Grant does not currently bind Registry linkage.
-- Runtime's createTask caller policy currently authorizes the Scheduler role, while the OIDC human Task caller path is not wired.
-- Registry Claim is not missing: PR #779 has a durable PREPARED Ledger claim intent, exact signed assertion replay, TenantDirectory atomic Outbox claim + immutable event, reservation and linkage validation. Expired LEASED Outbox rows intentionally require reconciliation; no automatic reclaim.
+- Platform Admission Grant and TenantDirectory OIDC Grant have distinct issuers and proof sets.
+- Runtime's createTask caller policy authorizes Scheduler, while the human MCP Task caller path is not wired.
+- Registry Claim is already implemented on PR #779: durable PREPARED Ledger claim intent, exact signed assertion replay, TenantDirectory atomic Outbox claim + immutable event, reservation and linkage validation. Expired LEASED Outbox rows require reconciliation; no automatic reclaim.
+- **New critical finding:** the two Ledger Admission Receipt schemas are incompatible. PR #779 uses admission_id/jti/action/resource_digest/registry_linkage_digest/created_at; PR #792 uses receipt_id/issuer/admission_jti/grant_sha256/rechecked_at/recheck_decision_id/consumed_at/evidence_json/evidence_sha256/replay_fingerprint_sha256/audit_event_id. They cannot be combined by copying either Ledger file. A transactional, lossless superset migration is required; absent evidence must remain absent, not be synthesized.
 - No combined-head end-to-end test exists. Independent green CI on PR #779 and PR #792 does not prove cross-branch integration.
 
-**Recommended architecture — pending user approval**
+**Implementation-base ruling**
+- Use PR #779 exact head `08783e68db0946ff2cb1fb032c98b2f42b40de0e` as the implementation base because it contains the later Registry/Scheduler pipeline and Ledger schema through Registry claim migrations.
+- Forward-port PR #792 OIDC human Grant and Runtime behavior; do not overwrite the advanced PR #779 Ledger/TenantDirectory with the smaller PR #792 versions.
+- New immutable receipts use explicit signed modes `human_oidc` or `scheduler_registry`. Historical PR #779 receipts remain `legacy_platform_admission`; complete OIDC evidence may be classified as `human_oidc` only after exact validation. Legacy mode-less Grants are replay-only for exact previously committed Task/Receipt/Grant-digest matches and cannot create new Tasks.
+
+**Implementation PR**
+- Chat-gpt PR #796: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/796
+- Branch: `feat/admission-plane-runtime-integration-registry-base-20261224`
+- Base: PR #779 branch exact head `08783e68db0946ff2cb1fb032c98b2f42b40de0e`
+- Latest recorded plan/source commit: `ecff30a9de9374fd1f4c218db138da0d591006ab`
+- Current PR #796 commit contains only the design and implementation plan; no runtime source change yet.
+
+**Recommended architecture**
 - Two explicit, mutually exclusive admission modes: `human_oidc` and `scheduler_registry`.
 - Separate strict issuer/proof validators and caller roles.
 - Route all Ledger mutations through Orchestrator Runtime; Scheduler must not retain direct Ledger binding or Ledger worker signing authority.
 - Runtime translates verified upstream actor/JTI/scope into a Runtime-signed internal assertion; it must not mint a Scheduler identity.
-- TenantDirectory access moves to role-scoped private named RPC entrypoints after PR #793's separate approval.
+- TenantDirectory private named RPC migration remains gated by separate PR #793 approval.
 - Keep expired-lease no-auto-reclaim until authoritative reconciliation is proven.
 
-**Decisions required**
-- Approve two-mode admission contract.
-- Authorize MCP ingress role for human Task creation through Runtime.
-- Preserve Scheduler role for Registry-bound scheduled Tasks, but route all Ledger calls through Runtime.
-- Preserve fail-closed expired-lease reconciliation behavior.
-
 **Safety / current classification**
-Design only. No source, API, schema, Wrangler, secret, key, binding, namespace, deployment or live Cloudflare resource changed. No Main/Production writes or merges.
-`PR794_ADMISSION_PLANE_DESIGN / PR779_SCHEDULER_REGISTRY_PATH / PR792_OIDC_RUNTIME_PATH / BRANCHES_DIVERGED / DIRECT_LEDGER_BINDING_CONFLICT / DISTINCT_GRANT_ISSUERS / HUMAN_CALLER_UNWIRED / USER_APPROVAL_REQUIRED`.
+Design and plan only. No source runtime code, API contract, schema migration, Wrangler runtime binding, secret, key, live namespace, deployment, Main/Production write or merge has been performed.
+`PR794_ADMISSION_PLANE_DESIGN / PR796_IMPLEMENTATION_PLAN / PR779_CANONICAL_REGISTRY_BASE / PR792_OIDC_FORWARD_PORT / LEDGER_RECEIPT_SCHEMA_INCOMPATIBLE / LOSSLESS_SCHEMA_MIGRATION_REQUIRED / TWO_SIGNED_ADMISSION_MODES / RUNTIME_ONLY_LEDGER_BOUNDARY_PENDING / USER_APPROVED_DESIGN / IMPLEMENTATION_NOT_STARTED`.
