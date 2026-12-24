@@ -923,3 +923,45 @@ Further source inspection was performed against `mohammadrezayaghoobi123-dev/Cha
 A detailed, explicitly proposed contract and four-task implementation plan was added at `docs/architecture/task-artifact-manifest-contract-v1-proposal.md`. It defines the manifest shape, intent states, idempotency, tenant/project isolation, digest verification, orphan reconciliation, test cases, and unresolved size/retention/post-terminal attachment/R2 capability/Worker ingress decisions. It does not change Runtime code, schema, Wrangler configuration, Cloudflare resources, secrets, or deployment.
 
 **Classification:** `LEDGER_TASK_OUTBOX_TERMINAL_LEASE_TRANSACTION_BOUNDARY_CONFIRMED_IN_SOURCE / TASK_ARTIFACT_MANIFEST_NOT_IMPLEMENTED / WORKER_TO_LEDGER_ARTIFACT_INGRESS_NOT_EVIDENCED_IN_INSPECTED_WORKER / R2_BINDING_ABSENT_FROM_INSPECTED_WRANGLER_CONFIG / OPTIONAL_ARTIFACT_SAGA_DESIGN_PROPOSED_ONLY / NO_RUNTIME_OR_CLOUD_CHANGE`.
+
+
+### 11.27 Independent TenantDirectory Admission Grant verification at the Ledger boundary
+
+A user-approved Option 1 design was approved and implemented as an isolated Chat-gpt candidate stacked on PR #782.
+
+**Candidate provenance**
+- Chat-gpt PR #788: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/788
+- Branch: `fix/ledger-independent-admission-grant-verification-20261224`
+- Exact head: `f690ec275be2b366dd376988f3f76fac59b974f0`
+- Exact base: PR #782 branch head `58512fda17c91e0b8d9bd7cb6c1841d7fdacfa96`
+- PR #788 remains OPEN / DRAFT / UNMERGED.
+
+**Implemented trust-boundary repair**
+- `OrchestratorLedger.createTask()` now requires the original transient `admissionGrant` argument and independently calls the existing Ed25519 `verifyTaskAdmissionGrant()` using a distinct Ledger-owned public-key configuration: `ORCHESTRATOR_LEDGER_ADMISSION_VERIFY_PUBLIC_KEYS`.
+- Ledger recomputes the exact Grant-byte SHA-256 and compares it with the Orchestrator-signed evidence; the verified Grant claims are matched to principal, tenant, project, Task, Task digest, idempotency digest, input hash, membership/policy snapshot, admission ID, JTI and issue/expiry claims.
+- Runtime continues its existing Grant verification and immediate TenantDirectory policy/membership recheck. It forwards the original Grant only as a transient private `createTask` method argument; raw Grant bytes are not embedded in the Orchestrator assertion.
+- The Ledger verifies cryptography before entering `transactionSync`; expiry is then rechecked against the monotonic Ledger transaction clock. Exact already-committed retries can be recognized without allowing an expired Grant to create a new Task.
+- Task, immutable Admission receipt, initial audit event, Orchestrator assertion JTI and Admission JTI remain within the existing atomic Ledger transaction. No schema migration was added.
+- Runtime dispatch strips any supplied `admissionGrant` from all non-`createTask` Ledger operations.
+- Wrangler documentation names the separate public-key configuration but deliberately supplies no value. Missing or invalid Ledger key configuration fails closed.
+
+**Adversarial and regression verification**
+- The forged/attacker-signed Grant test was observed RED against the prior Ledger behavior: a valid Orchestrator assertion alone was sufficient to create the Task.
+- The Runtime original-Grant forwarding test was observed RED before the private transport repair.
+- The non-`createTask` Grant-isolation test was observed RED before dispatch sanitization.
+- Latest exact-head Cloud Engineering Connector CI run `51602064105`: SUCCESS.
+- Exact-head test result: 32/32 files and 251/251 tests passed.
+- `npm audit`: zero vulnerabilities.
+- JavaScript syntax checks and Wrangler dry-runs for the connector, Staging environment and private Runtime: SUCCESS. These were dry-runs only.
+- Latest exact-head Full History Secret Scan run `51602064085`: SUCCESS. Baseline found no leaks; 11,686 reachable commits reconciled, 11,301 Gitleaks-eligible commits scanned, 268 merge-resolution scans completed, 267 eligible merge commits, zero unsupported and zero unscanned merge commits. Allowlist necessity remains UNKNOWN / NOT RUN; no necessity PASS is claimed.
+- Staging post-deploy smoke is SKIPPED. No live request, key provisioning, deployment or Cloudflare resource mutation occurred.
+
+**Remaining integration and trust boundaries**
+- The inspected TenantDirectory implementation has an authorization/recheck method but no Task Admission Grant issuance method. PR #788 assumes the caller already presents an original TenantDirectory-signed Grant. A real issuer/issuance and delivery path remains a separate integration gap.
+- The Ledger public-key variable is documented but not provisioned. The new Ledger verifier is source/CI-proven only; live Staging verification remains UNKNOWN until separately approved key provisioning and authenticated E2E.
+- TenantDirectory policy recheck and Ledger commit remain separate Durable Object operations; the cross-DO revocation race is bounded by the signed policy snapshot and Grant lifetime but not eliminated.
+- The policy decision for direct Scheduler-originated tenant/project Tasks remains unresolved; PR #788 does not broaden the admission gate.
+- No Main/Production, merge, deployment, secret value, key, binding, namespace, migration or live resource was changed.
+
+**Current classification**
+`PR788_LEDGER_INDEPENDENT_TENANTDIRECTORY_GRANT_SIGNATURE_VERIFICATION_SOURCE_IMPLEMENTED / EXACT_HEAD_251_TESTS_PASS / NPM_AUDIT_ZERO_VULNERABILITIES / FULL_HISTORY_SCAN_BASELINE_PASS / ALLOWLIST_NECESSITY_UNKNOWN / LEDGER_PUBLIC_KEY_NOT_PROVISIONED / TENANTDIRECTORY_GRANT_ISSUANCE_PATH_NOT_IMPLEMENTED / CROSS_DO_REVOCATION_RACE_REMAINS / LIVE_STAGING_E2E_UNKNOWN / PR788_OPEN_DRAFT / NO_MAIN_OR_PRODUCTION_CHANGE`.
