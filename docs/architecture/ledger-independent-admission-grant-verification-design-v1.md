@@ -105,6 +105,7 @@ The Ledger must not trust a `ledgerVerified` boolean supplied by Runtime. Any du
 - **Cross-DO revocation race:** TenantDirectory's current-policy recheck and Ledger commit remain separate Durable Object operations. A policy/membership change can occur between them. The Grant's signed version/epoch and short expiry bound but do not eliminate this window.
 - **Key compromise:** compromise of TenantDirectory signing private keys can mint Grants; this design does not solve issuer compromise.
 - **Ingress and deployment:** public MCP Worker → Runtime → Ledger and Scheduler → Runtime → Ledger live wiring remain unproven.
+- **Grant issuance path:** the inspected TenantDirectory class exposes current-policy authorization but no Task Admission Grant issuance method. This scoped change assumes the caller already presents an original TenantDirectory-signed Grant; a real issuance and delivery path remains a separate integration task and must be proven before claiming end-to-end TenantDirectory admission.
 - **Scheduler policy:** this design strengthens the existing `createTask` Admission path; it does not independently decide whether every tenant/project Task created directly by Scheduler, outside the currently specified flow, must require a TenantDirectory Grant. That policy must be explicitly resolved before broadening enforcement.
 - **Production enforcement:** source and CI evidence do not establish live deployment or runtime key provisioning.
 
