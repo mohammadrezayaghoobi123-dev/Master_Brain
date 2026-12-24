@@ -810,32 +810,46 @@ TASK_ADMISSION_SIGNATURE_AND_SCOPE_VERIFICATION_PRESENT / CURRENT_DIRECTORY_MEMB
 
 The earlier Section 11.21 claim that a membership/policy revocation after grant issuance remains unchecked is superseded for the private Runtime candidate only. The admission-JTI, audit-evidence, and end-to-end wiring findings remain open.
 
-### 11.23 Atomic Task Admission JTI consumption and durable evidence — design proposal PR #65
+### 11.23 Atomic Task Admission JTI consumption and durable evidence — implementation candidate PR #782
 
-A follow-up engineering proposal was created after re-reading the exact current PR #781 source head `3595c820a6969ccc5f30251548821309724883b7`. The proposal is tracked separately in [PR #65](https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/pull/65), file `docs/architecture/task-admission-one-time-consumption-proposal-v1.md`, commit `7958482e1f62e0117a479479bb2ad2433cb60a98`.
+The source-level gap identified against Chat-gpt PR #781 has now been implemented in an isolated candidate branch after explicit user approval. The design proposal remains in [Master_Brain PR #65](https://github.com/mohammadrezayaghoobi123-dev/Master_Brain/pull/65), updated with implementation evidence. The code candidate is [Chat-gpt PR #782](https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/782), stacked on PR #781.
 
-**Revalidated source facts**
-- Runtime validates the signed Admission grant and performs current TenantDirectory revalidation for the exact `task.create` scope.
-- `ledgerInputFor(createTask)` strips the raw Admission token and principal. No bounded signed Admission evidence object replaces them.
-- The Runtime capability currently binds Task scope but not the Admission JTI, grant digest, or full policy-decision evidence.
-- Ledger consumes the Orchestrator capability JTI inside `transactionSync`; this is not the Admission grant JTI. The Admission JTI is not separately consumed or persisted.
-- The signed grant's Task/principal/tenant/project/digest/idempotency/input bindings and existing Ledger idempotency remain effective duplicate-creation barriers. The finding is not evidence that the same grant can create an arbitrary different Task.
+**Exact source and branch pins**
+- PR #781 private Runtime prerequisite head: `3595c820a6969ccc5f30251548821309724883b7`.
+- PR #782 implementation branch: `feat/admission-jti-atomic-ledger-v4-20261224`.
+- PR #782 latest verified candidate head: `1899dfb837df690bc16e82eed78584e0d588e6ed`.
+- PR #782 base was retargeted to PR #781's head branch `feat/orchestrator-runtime-ledger-boundary-20261223`, so the incremental diff is isolated from the parent candidate.
+- PR #782 is OPEN / DRAFT / UNMERGED / NOT DEPLOYED.
 
-**Proposed atomic invariant**
-For an accepted Task creation, the issuer-scoped Admission JTI consumption, immutable Admission receipt, Task row, and initial audit evidence must commit or roll back together inside the OrchestratorLedger transaction. Exact retries with the same grant must return the original result; altered bindings must fail closed. New grants presented against an already-created Task must not silently inherit replay semantics.
+**Implemented behavior**
+- Existing Orchestrator capability format v4 was already current. Its strict claim shape is extended only for `createTask` with bounded signed `admissionEvidence`; non-Task v4 claim shapes remain unchanged.
+- Runtime verifies the signed Admission grant, hashes the exact token bytes, binds the grant JTI and immutable Task/principal/tenant/project/idempotency/input/policy claims, and rechecks the current TenantDirectory decision immediately before Ledger admission.
+- TenantDirectory now returns the selected policy rule resource digest; Runtime requires it to match the signed grant. The provider-neutral tenant context preserves this field when the authorization provider supplies it, without breaking other providers.
+- Raw Admission token and caller principal are not sent to Ledger. The Runtime-signed capability carries the bounded evidence object.
+- Ledger schema v15 adds `orchestrator_task_admission_receipts`, unique on issuer-scoped `(issuer, admission_jti)` and on `task_id`, with foreign-key links to Task and the initial audit event.
+- Receipt UPDATE/DELETE is blocked by SQL triggers. Startup validates v15 table columns, scope index, and immutable trigger definitions.
+- Task row, receipt, audit-chain event, and Orchestrator caller-assertion JTI consumption commit or roll back together inside one Ledger `transactionSync`.
+- Exact same-grant retries with a fresh current-policy recheck return the original Task. The full `evidence_sha256` hashes canonical evidence including the first accepted `recheckedAt`; a separate replay fingerprint excludes only `recheckedAt`, which is expected to change on a fresh recheck. The first timestamp remains immutable in the receipt and audit event.
+- Same JTI with altered grant/evidence, different JTI against an existing Task, cross-tenant JTI reuse, and legacy Task without a receipt fail closed. Legacy Tasks are not retroactively blessed.
+- Audit-head contention is retried outside the synchronous transaction; SQL failure-injection tests prove rollback after audit append and after receipt insertion.
 
-**Adversarial design coverage**
-PR #65 defines 20 acceptance cases covering concurrent replay, fresh caller assertion with reused Admission JTI, scope/digest substitution, idempotency conflict, expiry at transaction time, failure injection and rollback, lost responses, legacy rows, key rotation, tenant isolation, and impossible receipt/Task pairs.
+**Adversarial verification**
+- 32 test files / 247 tests passed at the exact candidate head.
+- Coverage includes first create, exact retry with fresh caller assertion and changed recheck timestamp, concurrent same-JTI requests, altered grant digest, different JTI against existing Task, expiry at Ledger transaction time, legacy Task classification, cross-tenant JTI reuse, audit-chain continuity, receipt immutability, rollback after receipt insertion, audit failure rollback, schema-v15 migration-marker rollback, and current policy-rule resource-digest mismatch.
+- Cloud Engineering Connector CI run `51469891757`: SUCCESS; npm audit zero vulnerabilities; JavaScript syntax and Wrangler dry-run checks passed.
+- Gitleaks Allowlist Integrity run `51469891694`: SUCCESS.
+- Full History Secret Scan run `51469891689`: IN PROGRESS at last observation; no success claim is made.
+- Staging post-deploy smoke is SKIPPED. No deployment or live Runtime invocation is evidenced.
 
-**Non-claims and authorization**
-- This is a documentation-only proposal. It does not change the internal capability contract, SQL schema, migration chain, Runtime, Ledger, keys, bindings, Workers, Main, Production, or deployment.
-- Capability v4 and Ledger transaction changes require separate explicit approval.
-- TenantDirectory recheck and Ledger commit remain separate Durable Object operations; the revocation race is not eliminated.
-- Public MCP Worker → Runtime → Ledger wiring, trusted grant issuer, live key provisioning, and deployed Runtime topology remain unproven.
+**Remaining integration and threat boundaries**
+- TenantDirectory recheck and Ledger commit remain separate Durable Object operations; the narrow cross-DO revocation race is not eliminated.
+- Public MCP Worker → private Runtime → Ledger and Scheduler → Runtime → Ledger end-to-end invocation remain unproven.
+- Trusted Admission issuer provisioning, production key custody, and deployed Runtime bindings remain unknown.
+- Agent execution identity and independent Owner proof remain separate unresolved boundaries.
+- Task-to-Artifact durable persistence/read-back remains unresolved; R2 was not enabled or provisioned.
 
 **Current classification**
-`CURRENT_DIRECTORY_RECHECK_PRESENT_IN_PRIVATE_RUNTIME_CANDIDATE / ADMISSION_JTI_ATOMIC_CONSUMPTION_NOT_IMPLEMENTED / ADMISSION_RECEIPT_NOT_PERSISTED / DESIGN_PROPOSAL_PR65_OPEN_DRAFT / CAPABILITY_V4_IMPLEMENTATION_NOT_AUTHORIZED / CROSS_DO_REVOCATION_RACE_REMAINS / LIVE_END_TO_END_ENFORCEMENT_UNKNOWN`.
-
+`SIGNED_ADMISSION_EVIDENCE_IN_V4_CREATE_TASK_ONLY / LEDGER_SCHEMA_V15 / ISSUER_SCOPED_JTI_CONSUMPTION_ATOMIC_WITH_TASK_AND_AUDIT / 247_TESTS_PASS / GITLEAKS_PASS / FULL_HISTORY_SCAN_PENDING / PR782_OPEN_DRAFT / NOT_DEPLOYED / CROSS_DO_REVOCATION_RACE_REMAINS / PUBLIC_INGRESS_WIRING_UNKNOWN`.
 
 ### 11.24 Chat-gpt security CI is not enforced by the Main merge policy; stacked PR lineage remains open
 
