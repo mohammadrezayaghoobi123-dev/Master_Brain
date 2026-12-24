@@ -817,7 +817,7 @@ The source-level gap identified against Chat-gpt PR #781 has now been implemente
 **Exact source and branch pins**
 - PR #781 private Runtime prerequisite head: `3595c820a6969ccc5f30251548821309724883b7`.
 - PR #782 implementation branch: `feat/admission-jti-atomic-ledger-v4-20261224`.
-- PR #782 latest verified candidate head: `1899dfb837df690bc16e82eed78584e0d588e6ed`.
+- PR #782 latest verified candidate head: `58512fda17c91e0b8d9bd7cb6c1841d7fdacfa96`.
 - PR #782 base was retargeted to PR #781's head branch `feat/orchestrator-runtime-ledger-boundary-20261223`, so the incremental diff is isolated from the parent candidate.
 - PR #782 is OPEN / DRAFT / UNMERGED / NOT DEPLOYED.
 
@@ -836,9 +836,11 @@ The source-level gap identified against Chat-gpt PR #781 has now been implemente
 **Adversarial verification**
 - 32 test files / 247 tests passed at the exact candidate head.
 - Coverage includes first create, exact retry with fresh caller assertion and changed recheck timestamp, concurrent same-JTI requests, altered grant digest, different JTI against existing Task, expiry at Ledger transaction time, legacy Task classification, cross-tenant JTI reuse, audit-chain continuity, receipt immutability, rollback after receipt insertion, audit failure rollback, schema-v15 migration-marker rollback, and current policy-rule resource-digest mismatch.
-- Cloud Engineering Connector CI run `51469891757`: SUCCESS; npm audit zero vulnerabilities; JavaScript syntax and Wrangler dry-run checks passed.
-- Gitleaks Allowlist Integrity run `51469891694`: SUCCESS.
-- Full History Secret Scan run `51469891689`: IN PROGRESS at last observation; no success claim is made.
+- Cloud Engineering Connector CI run `51470969937`: SUCCESS; npm audit zero vulnerabilities; JavaScript syntax and Wrangler dry-run checks passed.
+- Gitleaks Allowlist Integrity run `51470969928`: SUCCESS.
+- Full History Secret Scan run `51470969922`: SUCCESS — 11,572 reachable commits; 263 merge commits; 11,309 non-merge commits; 83 empty non-merge commits; 11,192 Gitleaks-eligible commits scanned; zero binary-only unclassified commits.
+- Two historical generic-api-key detections were classified as non-credential false positives and bound by exact commit/path/line allowlists only; no global rule or broad regex was weakened.
+- Allowlist necessity proof remains UNKNOWN / NOT RUN because the independent full-coordinate oracle and reviewed 16-scan legacy allowlist matrix are not implemented. No necessity PASS is claimed.
 - Staging post-deploy smoke is SKIPPED. No deployment or live Runtime invocation is evidenced.
 
 **Remaining integration and threat boundaries**
@@ -849,7 +851,7 @@ The source-level gap identified against Chat-gpt PR #781 has now been implemente
 - Task-to-Artifact durable persistence/read-back remains unresolved; R2 was not enabled or provisioned.
 
 **Current classification**
-`SIGNED_ADMISSION_EVIDENCE_IN_V4_CREATE_TASK_ONLY / LEDGER_SCHEMA_V15 / ISSUER_SCOPED_JTI_CONSUMPTION_ATOMIC_WITH_TASK_AND_AUDIT / 247_TESTS_PASS / GITLEAKS_PASS / FULL_HISTORY_SCAN_PENDING / PR782_OPEN_DRAFT / NOT_DEPLOYED / CROSS_DO_REVOCATION_RACE_REMAINS / PUBLIC_INGRESS_WIRING_UNKNOWN`.
+`SIGNED_ADMISSION_EVIDENCE_IN_V4_CREATE_TASK_ONLY / LEDGER_SCHEMA_V15 / ISSUER_SCOPED_JTI_CONSUMPTION_ATOMIC_WITH_TASK_AND_AUDIT / 247_TESTS_PASS / GITLEAKS_PASS / FULL_HISTORY_SCAN_PASS / ALLOWLIST_NECESSITY_UNKNOWN / PR782_OPEN_DRAFT / NOT_DEPLOYED / CROSS_DO_REVOCATION_RACE_REMAINS / PUBLIC_INGRESS_WIRING_UNKNOWN`.
 
 ### 11.24 Chat-gpt security CI is not enforced by the Main merge policy; stacked PR lineage remains open
 
