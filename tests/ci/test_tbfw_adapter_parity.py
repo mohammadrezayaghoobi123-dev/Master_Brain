@@ -468,6 +468,7 @@ try {
                     PARTITION, event["eventDigest"], witness_proof
                 )
                 current = store.read_head(PARTITION)
+                current_snapshot = store.load(PARTITION)
                 retry = store.commit_pending(
                     PARTITION, GENESIS, PROOF, "parity-request", request_digest, event
                 )
@@ -490,6 +491,11 @@ try {
                     "witnessedStatus": witnessed["status"],
                     "currentStatus": current["status"], "currentHead": current["head"],
                     "checkpointProofDigest": current["checkpointProofDigest"],
+                    "loadHeadStatus": current_snapshot["headStatus"],
+                    "loadHeadState": current_snapshot["headState"],
+                    "loadHead": current_snapshot["head"],
+                    "loadUnwitnessedHead": current_snapshot["unwitnessedHead"],
+                    "loadCheckpointProofDigest": current_snapshot["checkpointProofDigest"],
                     "retry": retry, "collisionCode": collision_code,
                     "invalidPartitionCode": invalid_partition_code,
                 }

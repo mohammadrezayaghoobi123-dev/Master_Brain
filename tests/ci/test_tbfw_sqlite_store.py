@@ -134,6 +134,13 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
         )
         self.assertEqual("COMMITTED_UNWITNESSED", receipt["status"])
         self.assertEqual("UNKNOWN", self.store.read_head(PARTITION)["status"])
+        snapshot = self.store.load(PARTITION)
+        self.assertEqual("UNKNOWN", snapshot["headStatus"])
+        self.assertEqual("COMMITTED_UNWITNESSED", snapshot["headState"])
+        self.assertIsNone(snapshot["head"])
+        self.assertEqual(digest("event-1"), snapshot["unwitnessedHead"]["eventDigest"])
+        self.assertIsNone(snapshot["checkpointProofDigest"])
+        self.assertEqual(PROOF, snapshot["predecessorCheckpointProofDigest"])
 
     def test_verified_checkpoint_promotes_exact_pending_event(self):
         event = self.event()
@@ -143,6 +150,11 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
         )
         self.assertEqual("WITNESSED", result["status"])
         self.assertEqual({**PARTITION, **event}, self.store.read_head(PARTITION)["head"])
+        snapshot = self.store.load(PARTITION)
+        self.assertEqual("VERIFIED_HEAD", snapshot["headStatus"])
+        self.assertEqual("WITNESSED", snapshot["headState"])
+        self.assertEqual({**PARTITION, **event}, snapshot["head"])
+        self.assertIsNone(snapshot["unwitnessedHead"])
 
 
     def test_pending_event_survives_close_and_reopen_for_safe_recovery(self):
@@ -496,7 +508,11 @@ class SQLiteTBFWStoreTests(unittest.TestCase):
         self.assertTrue(callback_state["fired"])
         self.assertEqual("COMMITTED_UNWITNESSED", snapshot["requests"][request_id]["status"])
         self.assertIsNotNone(snapshot["pending"])
-        self.assertEqual(PROOF, snapshot["checkpointProofDigest"])
+        self.assertEqual("UNKNOWN", snapshot["headStatus"])
+        self.assertIsNone(snapshot["head"])
+        self.assertIsNotNone(snapshot["unwitnessedHead"])
+        self.assertIsNone(snapshot["checkpointProofDigest"])
+        self.assertEqual(PROOF, snapshot["predecessorCheckpointProofDigest"])
 
 
 if __name__ == "__main__":

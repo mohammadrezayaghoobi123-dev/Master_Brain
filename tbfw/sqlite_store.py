@@ -328,12 +328,15 @@ class SQLiteTBFWStore:
         self._connection.execute("BEGIN")
         try:
             row = self._connection.execute(
-                "SELECT head_json,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?",
+                "SELECT head_json,state,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?",
                 (key,),
             ).fetchone()
             if row is None:
                 raise StoreError("FLOOR_UNAVAILABLE")
             _digest(row["checkpoint_proof_digest"], "checkpoint_proof_digest")
+            stored_head = json.loads(row["head_json"])
+            head_state = row["state"]
+            is_witnessed = head_state == "WITNESSED"
             requests: dict[str, Any] = {}
             for item in self._connection.execute(
                 "SELECT request_id,request_digest,receipt_json FROM tbfw_requests WHERE partition_key=?",
@@ -354,8 +357,13 @@ class SQLiteTBFWStore:
                 (key,),
             ).fetchone()
             snapshot = {
-                "head": json.loads(row["head_json"]),
-                "checkpointProofDigest": row["checkpoint_proof_digest"],
+                # Never expose an unwitnessed reservation as the current head.
+                "head": stored_head if is_witnessed else None,
+                "headStatus": "VERIFIED_HEAD" if is_witnessed else "UNKNOWN",
+                "headState": head_state,
+                "unwitnessedHead": None if is_witnessed else stored_head,
+                "checkpointProofDigest": row["checkpoint_proof_digest"] if is_witnessed else None,
+                "predecessorCheckpointProofDigest": None if is_witnessed else row["checkpoint_proof_digest"],
                 "requests": requests,
                 "pending": json.loads(pending_row["pending_json"]) if pending_row else None,
                 "frozen": bool(state_row["frozen"]) if state_row else False,

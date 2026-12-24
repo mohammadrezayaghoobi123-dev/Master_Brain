@@ -94,6 +94,13 @@ test("pending event is never exposed as verified head", t => {
   const { store } = fixture(t);
   assert.equal(reserve(store).status, "COMMITTED_UNWITNESSED");
   assert.equal(store.readHead(PARTITION).status, "UNKNOWN");
+  const snapshot = store.load(PARTITION);
+  assert.equal(snapshot.headStatus, "UNKNOWN");
+  assert.equal(snapshot.headState, "COMMITTED_UNWITNESSED");
+  assert.equal(snapshot.head, null);
+  assert.equal(snapshot.unwitnessedHead.eventDigest, event().eventDigest);
+  assert.equal(snapshot.checkpointProofDigest, null);
+  assert.equal(snapshot.predecessorCheckpointProofDigest, PROOF);
   assert.equal(store.readPending(PARTITION).status, "PENDING_UNWITNESSED");
 });
 
@@ -102,6 +109,12 @@ test("checkpoint promotes only the exact pending event", t => {
   reserve(store, "request-1", ev);
   assert.equal(store.attachVerifiedCheckpoint(PARTITION, ev.eventDigest, digest("proof")).status, "WITNESSED");
   assert.deepEqual(store.readHead(PARTITION).head, { ...PARTITION, ...ev });
+  const snapshot = store.load(PARTITION);
+  assert.equal(snapshot.headStatus, "VERIFIED_HEAD");
+  assert.equal(snapshot.headState, "WITNESSED");
+  assert.deepEqual(snapshot.head, { ...PARTITION, ...ev });
+  assert.equal(snapshot.unwitnessedHead, null);
+  assert.equal(snapshot.predecessorCheckpointProofDigest, null);
 });
 
 test("pending state survives close/reopen and remains non-authoritative until witness", t => {
@@ -111,6 +124,8 @@ test("pending state survives close/reopen and remains non-authoritative until wi
   const reopened = new SQLiteTBFWStore(path);
   try {
     assert.equal(reopened.readHead(PARTITION).status, "UNKNOWN");
+    assert.equal(reopened.load(PARTITION).head, null);
+    assert.equal(reopened.load(PARTITION).headStatus, "UNKNOWN");
     assert.equal(reopened.readPending(PARTITION).requestId, "recovery");
     reopened.attachVerifiedCheckpoint(PARTITION, ev.eventDigest, digest("recovered-proof"));
     assert.deepEqual(reopened.readHead(PARTITION).head, { ...PARTITION, ...ev });

@@ -261,10 +261,12 @@ export class SQLiteTBFWStore {
     this.db.exec("BEGIN");
     try {
       const row = this.db.prepare(
-        "SELECT head_json,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?"
+        "SELECT head_json,state,checkpoint_proof_digest FROM tbfw_heads WHERE partition_key=?"
       ).get(key);
       if (!row) throw new TBFWStoreError("FLOOR_UNAVAILABLE");
       requireDigest(row.checkpoint_proof_digest, "checkpoint_proof_digest");
+      const storedHead = JSON.parse(row.head_json);
+      const isWitnessed = row.state === "WITNESSED";
       const requests = {};
       for (const item of this.db.prepare(
         "SELECT request_id,request_digest,receipt_json FROM tbfw_requests WHERE partition_key=?"
@@ -284,8 +286,13 @@ export class SQLiteTBFWStore {
         "SELECT frozen,freeze_reason FROM tbfw_partition_state WHERE partition_key=?"
       ).get(key);
       const snapshot = {
-        head: JSON.parse(row.head_json),
-        checkpointProofDigest: row.checkpoint_proof_digest,
+        // Never expose an unwitnessed reservation as the current head.
+        head: isWitnessed ? storedHead : null,
+        headStatus: isWitnessed ? "VERIFIED_HEAD" : "UNKNOWN",
+        headState: row.state,
+        unwitnessedHead: isWitnessed ? null : storedHead,
+        checkpointProofDigest: isWitnessed ? row.checkpoint_proof_digest : null,
+        predecessorCheckpointProofDigest: isWitnessed ? null : row.checkpoint_proof_digest,
         requests,
         pending: pendingRow ? JSON.parse(pendingRow.pending_json) : null,
         frozen: stateRow ? stateRow.frozen === 1 : false,
