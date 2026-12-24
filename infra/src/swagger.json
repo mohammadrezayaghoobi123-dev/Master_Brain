@@ -641,6 +641,112 @@
           }
         }
       }
+    },
+    "/api/tbfw/read-head": {
+      "post": {
+        "summary": "Read authenticated TBFW head",
+        "description": "Proxies to the private Security Engine sidecar. CURRENT_HEAD_VERIFIED is returned only after the local head and proof digest exactly match an authenticated monitor checkpoint. The sidecar remains unavailable until an independently qualified production provider is wired in. This operation never authorizes root rotation.",
+        "tags": [
+          "TBFW"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "maxProperties": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "TBFW adapter read result. UNKNOWN and other fail-closed outcomes are preserved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TbfwOutcomeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body"
+          },
+          "401": {
+            "description": "Master Brain API authentication failed"
+          },
+          "503": {
+            "description": "Security Engine sidecar unavailable or no qualified provider is configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TbfwUnavailableResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tbfw/advance-head": {
+      "post": {
+        "summary": "Advance TBFW head through Security Engine",
+        "description": "Forwards the original JSON bytes to the private Security Engine sidecar. The sidecar is the authoritative duplicate-member and exact-schema validator. Network failures and non-2xx sidecar responses are returned as TBFW_SERVICE_UNAVAILABLE with mutationCount null because a write outcome may be ambiguous. No automatic retry is performed. This operation does not authorize root rotation.",
+        "tags": [
+          "TBFW"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TbfwAdvanceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Exact TBFW adapter result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TbfwOutcomeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body"
+          },
+          "401": {
+            "description": "Master Brain API authentication failed"
+          },
+          "503": {
+            "description": "Security Engine sidecar unavailable or no qualified provider is configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TbfwUnavailableResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -983,7 +1089,249 @@
             "type": "string"
           }
         }
+      },
+      "TbfwPartition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "authorityId",
+          "protocol",
+          "registryId",
+          "trustDomain",
+          "policyId"
+        ],
+        "properties": {
+          "authorityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "MBREG1"
+            ]
+          },
+          "registryId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "trustDomain": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "policyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      },
+      "TbfwHead": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "authorityId",
+          "protocol",
+          "registryId",
+          "trustDomain",
+          "policyId",
+          "version",
+          "payloadDigest",
+          "sequence",
+          "predecessorEventDigest",
+          "eventDigest"
+        ],
+        "properties": {
+          "authorityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "MBREG1"
+            ]
+          },
+          "registryId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "trustDomain": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "policyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "payloadDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "predecessorEventDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "eventDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "TbfwAdvanceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "partition",
+          "candidateEnvelope",
+          "requestId",
+          "requestDigest",
+          "expectedHead",
+          "expectedCheckpointProofDigest"
+        ],
+        "properties": {
+          "partition": {
+            "$ref": "#/components/schemas/TbfwPartition"
+          },
+          "candidateEnvelope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1048576,
+            "description": "Serialized signed Trust Bundle envelope; trust anchors are never supplied as separate caller-controlled fields."
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "requestDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "expectedHead": {
+            "$ref": "#/components/schemas/TbfwHead"
+          },
+          "expectedCheckpointProofDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "TbfwOutcomeResponse": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "outcome",
+          "currentHead",
+          "receipt",
+          "mutationCount",
+          "authorizationAllowed",
+          "failClosed"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string"
+          },
+          "currentHead": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TbfwHead"
+              }
+            ],
+            "nullable": true
+          },
+          "receipt": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true
+          },
+          "mutationCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "authorizationAllowed": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "failClosed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        }
+      },
+      "TbfwUnavailableResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "outcome",
+          "error",
+          "currentHead",
+          "receipt",
+          "mutationCount",
+          "authorizationAllowed",
+          "failClosed"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "TBFW_SERVICE_UNAVAILABLE"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "currentHead": {
+            "type": "object",
+            "nullable": true
+          },
+          "receipt": {
+            "type": "object",
+            "nullable": true
+          },
+          "mutationCount": {
+            "type": "integer",
+            "nullable": true
+          },
+          "authorizationAllowed": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "failClosed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        }
       }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "TBFW",
+      "description": "Private Security Engine TBFW operations; outcomes are fail-closed and do not authorize root rotation."
+    }
+  ]
 }
