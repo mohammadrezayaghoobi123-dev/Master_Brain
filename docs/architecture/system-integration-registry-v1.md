@@ -1043,3 +1043,42 @@ A user-approved Option 1 design was approved and implemented as an isolated Chat
 
 **Current classification**
 `PR793_TENANTDIRECTORY_ISOLATED_WORKER_AND_NAMED_RPC_DESIGN / LIVE_TENANTDIRECTORY_NAMESPACE_ABSENT_AT_SNAPSHOT / LIVE_LEDGER_NAMESPACE_ABSENT_AT_SNAPSHOT / PRIVATE_RUNTIME_WORKER_NOT_FOUND / PRODUCTION_TASK_CALLER_UNKNOWN / DOCS_ONLY_DRAFT / USER_APPROVAL_REQUIRED / NO_MAIN_OR_PRODUCTION_CHANGE`.
+
+
+### 11.30 — Admission plane reconciliation: Scheduler/Registry vs OIDC/Runtime (Chat-gpt PR #794)
+
+**Design PR**
+- Chat-gpt PR #794: https://github.com/mohammadrezayaghoobi123-dev/Chat-gpt/pull/794
+- Branch: `docs/admission-plane-registry-runtime-integration-20261224`
+- Head: `7ee6d27ee6eca56b305a78e5d2e313ebfadfec90`
+- Base: Chat-gpt PR #793 branch exact head `778ba38c9e55f0256aa5e502b8c2d0aac92b0a97`
+- PR #794 is documentation-only, OPEN/DRAFT/UNMERGED. No CI PASS is claimed; no workflow result was observed yet.
+
+**Two independent source lines — not one integration candidate**
+1. Chat-gpt PR #779 head `08783e68db0946ff2cb1fb032c98b2f42b40de0e` contains Scheduler→Ledger direct Registry Claim, Directory reservation/authorization and Platform Admission Signer Grant flow. Scheduler Wrangler directly binds OrchestratorLedger.
+2. Chat-gpt PR #792 head `5150374ab3a3541bf6a8f7d13fb612a4bd33c40a` contains OIDC human Grant issuer and private Orchestrator Runtime. Runtime exposes createTask but not prepareRegistryClaimForAdmission; its branch lacks platform-admission-scheduler.
+
+**Root-cause integration findings**
+- PR #779 direct Scheduler→Ledger authority conflicts with the Orchestrator-only Ledger boundary implemented on the PR #792 line.
+- The Platform Admission Grant on the Scheduler/Registry line binds Scheduler Assertion, Directory Receipt and Registry linkage digest. The OIDC TenantDirectory Grant line has a distinct issuer and proof set; the OIDC Grant does not currently bind Registry linkage.
+- Runtime's createTask caller policy currently authorizes the Scheduler role, while the OIDC human Task caller path is not wired.
+- Registry Claim is not missing: PR #779 has a durable PREPARED Ledger claim intent, exact signed assertion replay, TenantDirectory atomic Outbox claim + immutable event, reservation and linkage validation. Expired LEASED Outbox rows intentionally require reconciliation; no automatic reclaim.
+- No combined-head end-to-end test exists. Independent green CI on PR #779 and PR #792 does not prove cross-branch integration.
+
+**Recommended architecture — pending user approval**
+- Two explicit, mutually exclusive admission modes: `human_oidc` and `scheduler_registry`.
+- Separate strict issuer/proof validators and caller roles.
+- Route all Ledger mutations through Orchestrator Runtime; Scheduler must not retain direct Ledger binding or Ledger worker signing authority.
+- Runtime translates verified upstream actor/JTI/scope into a Runtime-signed internal assertion; it must not mint a Scheduler identity.
+- TenantDirectory access moves to role-scoped private named RPC entrypoints after PR #793's separate approval.
+- Keep expired-lease no-auto-reclaim until authoritative reconciliation is proven.
+
+**Decisions required**
+- Approve two-mode admission contract.
+- Authorize MCP ingress role for human Task creation through Runtime.
+- Preserve Scheduler role for Registry-bound scheduled Tasks, but route all Ledger calls through Runtime.
+- Preserve fail-closed expired-lease reconciliation behavior.
+
+**Safety / current classification**
+Design only. No source, API, schema, Wrangler, secret, key, binding, namespace, deployment or live Cloudflare resource changed. No Main/Production writes or merges.
+`PR794_ADMISSION_PLANE_DESIGN / PR779_SCHEDULER_REGISTRY_PATH / PR792_OIDC_RUNTIME_PATH / BRANCHES_DIVERGED / DIRECT_LEDGER_BINDING_CONFLICT / DISTINCT_GRANT_ISSUERS / HUMAN_CALLER_UNWIRED / USER_APPROVAL_REQUIRED`.
