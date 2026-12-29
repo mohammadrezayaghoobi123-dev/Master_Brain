@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, '..', '..');
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8');
 
 const runtime = read('infra/src/index.js');
+const swagger = JSON.parse(read('infra/src/swagger.json'));
 const auth = read('infra/src/auth.js');
 const initSql = read('infra/init.sql');
 const migrationSql = read('infra/migrations/002_brain_entries_contract.sql');
@@ -147,4 +148,17 @@ test('operation identity and terminalization endpoints are documented against ru
   assert.match(dataContract, /### brain_operation_registry/);
   assert.match(initSql, /CREATE TABLE IF NOT EXISTS brain_operation_registry/);
   assert.match(operationMigrationSql, /CREATE TABLE IF NOT EXISTS brain_operation_registry/);
+});
+
+
+test('OpenAPI documents service identity and operation terminalization routes', () => {
+  for (const route of [
+    '/api/brain/identity',
+    '/api/brain/operations/resolve',
+    '/api/brain/operations/terminalize'
+  ]) assert.ok(swagger.paths[route], 'OpenAPI route missing: ' + route);
+  assert.ok(swagger.components.schemas.OperationRequest);
+  assert.ok(swagger.components.schemas.ServiceIdentity);
+  assert.ok(swagger.components.schemas.OperationResolution);
+  assert.ok(swagger.components.schemas.OperationTerminalization);
 });
