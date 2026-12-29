@@ -264,10 +264,13 @@ app.post('/api/brain/operations/resolve', auth, async (req, res) => {
   }
   try {
     const receipt = await pool.query(
-      'SELECT response_body FROM brain_entry_idempotency WHERE idempotency_key = $1',
+      'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE idempotency_key = $1',
       [body.operationId]
     );
     if (receipt.rowCount === 0) return res.status(200).json({ found: false });
+    if (receipt.rows[0].tombstoned_at) {
+      return res.status(409).json({ error: 'Operation receipt refers to a deleted BrainEntry', code: 'IDEMPOTENCY_RESULT_TOMBSTONED' });
+    }
     const entry = receipt.rows[0].response_body;
     if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
         typeof entry.id !== 'string' || typeof entry.content !== 'string') {
@@ -304,10 +307,15 @@ app.post('/api/brain/operations/terminalize', auth, async (req, res) => {
     );
     if (locked.rowCount !== 1) throw new Error('Operation registry row unavailable after lock');
     const receipt = await client.query(
-      'SELECT response_body FROM brain_entry_idempotency WHERE idempotency_key = $1',
+      'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE idempotency_key = $1',
       [body.operationId]
     );
     if (receipt.rowCount === 1) {
+      if (receipt.rows[0].tombstoned_at) {
+        await client.query('COMMIT');
+        transactionOpen = false;
+        return res.status(409).json({ error: 'Operation receipt refers to a deleted BrainEntry', code: 'IDEMPOTENCY_RESULT_TOMBSTONED' });
+      }
       const entry = receipt.rows[0].response_body;
       if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
           typeof entry.id !== 'string' || typeof entry.content !== 'string') {
@@ -406,12 +414,15 @@ app.post('/api/brain/entries', auth, async (req, res) => {
 
       if (claim.rowCount === 0) {
         const existingSql =
-          'SELECT request_hash, response_body FROM brain_entry_idempotency WHERE idempotency_key = ' + sqlParam + '1';
+          'SELECT request_hash, response_body, tombstoned_at FROM brain_entry_idempotency WHERE idempotency_key = ' + sqlParam + '1';
         const existing = await client.query(existingSql, [idempotencyKey]);
         if (existing.rowCount !== 1) throw new Error('Idempotency receipt unavailable after key conflict');
 
         await client.query('COMMIT');
         transactionOpen = false;
+        if (existing.rows[0].tombstoned_at) {
+          return res.status(409).json({ error: 'Operation receipt refers to a deleted BrainEntry', code: 'IDEMPOTENCY_RESULT_TOMBSTONED' });
+        }
         if (existing.rows[0].request_hash !== requestHash) {
           return res.status(409).json({ error: 'Idempotency-Key already used with a different request' });
         }
@@ -581,14 +592,58 @@ app.delete('/api/brain/entries/:id', auth, async (req, res) => {
   if (typeof id !== 'string' || !uuidPattern.test(id)) {
     return res.status(400).json({ error: 'id must be a UUID' });
   }
+  let client;
+  let transactionOpen = false;
   try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionOpen = true;
     const sqlParam = String.fromCharCode(36);
-    const result = await pool.query('DELETE FROM brain_entries WHERE id = ' + sqlParam + '1::uuid RETURNING id', [id]);
-    if (result.rowCount !== 1) return res.status(404).json({ error: 'Not found' });
+    // Acquire the same operation-registry locks as keyed writes and terminalization
+    // before deleting/redacting a receipt. This preserves one lock order and prevents
+    // a concurrent replay from returning a receipt after deletion commits.
+    const linkedReceipts = await client.query(
+      "SELECT idempotency_key FROM brain_entry_idempotency WHERE response_body->>'id' = $1 ORDER BY idempotency_key",
+      [id]
+    );
+    for (const receipt of linkedReceipts.rows) {
+      await client.query(
+        "INSERT INTO brain_operation_registry (operation_id, state) VALUES ($1, 'open') ON CONFLICT (operation_id) DO NOTHING",
+        [receipt.idempotency_key]
+      );
+      await client.query(
+        'SELECT state FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
+        [receipt.idempotency_key]
+      );
+    }
+    const result = await client.query(
+      'DELETE FROM brain_entries WHERE id = ' + sqlParam + '1::uuid RETURNING id',
+      [id]
+    );
+    if (result.rowCount !== 1) {
+      await client.query('COMMIT');
+      transactionOpen = false;
+      return res.status(404).json({ error: 'Not found' });
+    }
+    // Redact the retained response body while preserving the idempotency key and
+    // request hash as a tombstone. This prevents replay and receipt lookup from
+    // disclosing or resurrecting a deleted BrainEntry.
+    await client.query(
+      "UPDATE brain_entry_idempotency SET response_body = jsonb_build_object('id', $1::text, 'tombstoned', true), tombstoned_at = NOW() WHERE response_body->>'id' = $1 AND tombstoned_at IS NULL",
+      [id]
+    );
+    await client.query('COMMIT');
+    transactionOpen = false;
     return res.status(200).json({ ok: true });
   } catch (err) {
+    if (client && transactionOpen) {
+      try { await client.query('ROLLBACK'); }
+      catch (rollbackError) { logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back Brain entry deletion'); }
+    }
     logger.error({ code: err && err.code }, 'Failed to delete Brain entry');
     return res.status(500).json({ error: 'Internal server error' });
+  } finally {
+    if (client) client.release();
   }
 });
 
