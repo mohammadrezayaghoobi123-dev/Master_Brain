@@ -10,6 +10,7 @@ const runtime = read('infra/src/index.js');
 const auth = read('infra/src/auth.js');
 const initSql = read('infra/init.sql');
 const migrationSql = read('infra/migrations/002_brain_entries_contract.sql');
+const operationMigrationSql = read('infra/migrations/003_operation_terminalization.sql');
 const apiContract = read('CONTRACTS/api_contract.md');
 const dataContract = read('CONTRACTS/data_contract.md');
 
@@ -64,7 +65,7 @@ test('API contract enum values match runtime validation sets', () => {
 
 test('health version is the service version, not the API contract version', () => {
   assert.match(runtime, /version: process\.env\.npm_package_version \|\| '1\.0\.0'/);
-  assert.match(apiContract, /response `version` is the service\/package version[\s\S]*not this document's API contract version `1\.2\.0`/);
+  assert.match(apiContract, /response `version` is the service\/package version[\s\S]*not this document's API contract version `1\.3\.0`/);
 });
 
 test('semantic search remains explicitly unavailable and never silently succeeds', () => {
@@ -74,9 +75,10 @@ test('semantic search remains explicitly unavailable and never silently succeeds
 });
 
 test('BrainEntry and idempotency SQL columns match the documented data model', () => {
-  for (const table of ['brain_entries', 'brain_entry_idempotency']) {
+  for (const table of ['brain_entries', 'brain_entry_idempotency', 'brain_operation_registry']) {
     const sqlColumns = sqlTableColumns(initSql, table);
-    const migrationColumns = sqlTableColumns(migrationSql, table);
+    const migrationSource = table === 'brain_operation_registry' ? operationMigrationSql : migrationSql;
+    const migrationColumns = sqlTableColumns(migrationSource, table);
     const documentedColumns = documentedTableColumns(dataContract, table === 'brain_entries' ? 'BrainEntry' : table);
 
     assert.deepEqual(sorted(migrationColumns), sorted(sqlColumns), table + ' init/migration drift');
@@ -128,4 +130,21 @@ test('stats contract preserves nullable lastUpdated for an empty BrainEntry stor
   assert.match(runtime, /MAX\(created_at\) AS last_updated/);
   assert.match(runtime, /const lastUpdated = summary\.rows\[0\]\.last_updated\s*\?\s*new Date\(summary\.rows\[0\]\.last_updated\)\.toISOString\(\)\s*:\s*null;/);
   assert.match(apiContract, /`lastUpdated`: ISO-8601 string or `null` when empty/);
+});
+
+
+test('operation identity and terminalization endpoints are documented against runtime', () => {
+  for (const route of [
+    "app.get('/api/brain/identity'",
+    "app.post('/api/brain/operations/resolve'",
+    "app.post('/api/brain/operations/terminalize'"
+  ]) assert.ok(runtime.includes(route), 'Missing runtime route: ' + route);
+  assert.match(apiContract, /### GET \/api\/brain\/identity/);
+  assert.match(apiContract, /### POST \/api\/brain\/operations\/resolve/);
+  assert.match(apiContract, /### POST \/api\/brain\/operations\/terminalize/);
+  assert.match(runtime, /SELECT state FROM brain_operation_registry WHERE operation_id = \$1 FOR UPDATE/);
+  assert.match(runtime, /Operation already terminalized/);
+  assert.match(dataContract, /### brain_operation_registry/);
+  assert.match(initSql, /CREATE TABLE IF NOT EXISTS brain_operation_registry/);
+  assert.match(operationMigrationSql, /CREATE TABLE IF NOT EXISTS brain_operation_registry/);
 });

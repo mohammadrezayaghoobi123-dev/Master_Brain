@@ -42,7 +42,7 @@ test('Runtime DB_QUERY_TIMEOUT_MS cancels a PostgreSQL statement that exceeds it
 test('PostgreSQL append idempotency is atomic under concurrent requests', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
-  await pool.query('TRUNCATE TABLE brain_entry_idempotency, brain_entries, memory_idempotency, memory RESTART IDENTITY CASCADE');
+  await pool.query('TRUNCATE TABLE brain_operation_registry, brain_entry_idempotency, brain_entries, memory_idempotency, memory RESTART IDENTITY CASCADE');
 
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {

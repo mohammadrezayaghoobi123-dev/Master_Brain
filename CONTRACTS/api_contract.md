@@ -1,9 +1,9 @@
 # Master Brain Backend API Contract
 
-**Contract version:** 1.2.0
+**Contract version:** 1.3.0
 **Status:** Source-aligned documentation
-**Implementation baseline:** `infra/src/index.js` at `489d086d38f46165084c7b6c5bf918be83f9fa0a`
-**Database baseline:** `infra/init.sql` at the same commit
+**Implementation baseline:** Draft PR #72 candidate; deployment conformance requires exact-SHA and live-environment verification.
+**Database baseline:** `infra/init.sql` plus migration `003_operation_terminalization.sql` in Draft PR #72.
 **Consumer baseline:** Master Brain MCP Hub PR #76 candidate `src/brain/client.ts` and `src/types/index.ts` at `3bfbaff21089b09aa425736c17c3e37ad5b5610d` (Draft/open; not merged or active Main).
 
 This document describes the implemented HTTP interface. It does not claim that an endpoint is deployed or reachable in a particular environment. A deployment must be verified separately.
@@ -27,8 +27,34 @@ This document describes the implemented HTTP interface. It does not claim that a
 ### GET /api/brain/health
 **Authentication:** none. Checks database connectivity with `SELECT 1`.
 - `200`: `{ "status": "ok", "version": "<version>" }`
-- The response `version` is the service/package version (`process.env.npm_package_version`, with source fallback `1.0.0`), not this document's API contract version `1.2.0`.
+- The response `version` is the service/package version (`process.env.npm_package_version`, with source fallback `1.0.0`), not this document's API contract version `1.3.0`.
 - `500`: `{ "status": "error" }`
+
+### GET /api/brain/identity
+**Authentication:** required. Returns the service identity configured for this single-tenant Backend deployment.
+- Required environment: `BRAIN_API_ORG_ID` and `BRAIN_API_PROJECT_ID`, each a non-empty scope identifier matching the configured identifier syntax.
+- `200`: `{ "identityVersion": 1, "orgId": "...", "projectId": "...", "role": "service" }`.
+- `503`: `SERVICE_IDENTITY_UNAVAILABLE` when either scope identifier is missing or invalid.
+- One Backend deployment represents one organization/project scope; this endpoint does not claim shared-process multi-tenant isolation.
+
+### POST /api/brain/operations/resolve
+**Authentication:** required. Read-only lookup of the committed receipt for an exact `operationId`, equal to the value supplied as `Idempotency-Key`.
+- Request: `{ "operationId": "..." }`; value must contain 1–255 printable ASCII characters.
+- `200` absent: `{ "found": false }`. Observational only; it MUST NOT prove that an in-flight write cannot still commit.
+- `200` present: `{ "found": true, "status": 201, "entry": BrainEntry }`.
+- `400`: invalid request; `401`: unauthorized; `500`: database or malformed receipt failure.
+- This endpoint never creates a fence or changes operation state.
+
+### POST /api/brain/operations/terminalize
+**Authentication:** required. Atomically fences an operation without a committed receipt, or returns its positive receipt.
+- Request: `{ "operationId": "..." }`; validation matches the resolve endpoint.
+- This endpoint and `POST /api/brain/entries` serialize on the same `brain_operation_registry` row inside PostgreSQL transactions.
+- Positive receipt: `200 { "operationId": "...", "found": true, "status": 201, "entry": BrainEntry }`.
+- No receipt: `200 { "operationId": "...", "found": false, "terminalized": true, "fenceId": "UUID", "terminalizedAt": "ISO-8601" }`.
+- Repeated terminalization returns the same fence ID and timestamp.
+- Later `POST /api/brain/entries` using a terminalized key returns `409` and creates no BrainEntry.
+- `400`: invalid request; `401`: unauthorized; `500`: database or malformed receipt failure.
+- A positive receipt wins over terminalization; a terminalization fence wins over any later write. An observational `found:false` never releases local UNKNOWN state.
 
 ### POST /api/brain/entries
 **Authentication:** required. Creates one BrainEntry in `brain_entries`.
@@ -54,6 +80,7 @@ Source object:
 - A new key creates the entry and stores its response receipt in the same DB transaction.
 - Same key + same request replays the stored response with `200`.
 - Same key + different request returns `409`.
+- A key already terminalized without a receipt returns `409`; no BrainEntry is created.
 - Invalid key syntax returns `400`.
 - Receipts are stored in `brain_entry_idempotency`; the schema comment specifies indefinite retention.
 
