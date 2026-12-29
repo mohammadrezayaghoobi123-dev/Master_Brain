@@ -357,4 +357,103 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.ok(!brainRecent.some((entry) => entry.content === legacyPayload.content));
   });
 
+
+  await t.test('Backend operation identity, receipt resolution, and terminalization are atomic', async () => {
+    const headers = {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    };
+    const operationId = 'auto-memory-' + 'a'.repeat(64);
+
+    const identityResponse = await fetch(baseUrl + '/api/brain/identity', {
+      headers: { Authorization: headers.Authorization }
+    });
+    assert.equal(identityResponse.status, 200);
+    assert.deepEqual(await identityResponse.json(), {
+      identityVersion: 1,
+      orgId: 'org-runtime-test',
+      projectId: 'project-runtime-test',
+      role: 'service'
+    });
+
+    async function resolve(id) {
+      const response = await fetch(baseUrl + '/api/brain/operations/resolve', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ operationId: id })
+      });
+      return { status: response.status, body: await response.json() };
+    }
+
+    async function terminalize(id) {
+      const response = await fetch(baseUrl + '/api/brain/operations/terminalize', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ operationId: id })
+      });
+      return { status: response.status, body: await response.json() };
+    }
+
+    async function save(id, content) {
+      const response = await fetch(baseUrl + '/api/brain/entries', {
+        method: 'POST',
+        headers: { ...headers, 'Idempotency-Key': id },
+        body: JSON.stringify({
+          type: 'decision',
+          content,
+          tags: ['terminalization'],
+          source: { tool: 'auto-memory' },
+          metadata: { contentHash: 'b'.repeat(64) }
+        })
+      });
+      return { status: response.status, body: await response.json() };
+    }
+
+    const absent = await resolve(operationId);
+    assert.equal(absent.status, 200);
+    assert.deepEqual(absent.body, { found: false });
+
+    const fenced = await terminalize(operationId);
+    assert.equal(fenced.status, 200);
+    assert.equal(fenced.body.operationId, operationId);
+    assert.equal(fenced.body.found, false);
+    assert.equal(fenced.body.terminalized, true);
+    assert.match(fenced.body.fenceId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    assert.equal(typeof fenced.body.terminalizedAt, 'string');
+
+    const repeatedFence = await terminalize(operationId);
+    assert.deepEqual(repeatedFence.body, fenced.body);
+
+    const rejectedLateWrite = await save(operationId, 'must not arrive after terminalization');
+    assert.equal(rejectedLateWrite.status, 409);
+
+    const receiptKey = 'auto-memory-' + 'c'.repeat(64);
+    const saved = await save(receiptKey, 'receipt exists before terminalization');
+    assert.equal(saved.status, 201);
+    const positive = await terminalize(receiptKey);
+    assert.equal(positive.status, 200);
+    assert.equal(positive.body.found, true);
+    assert.equal(positive.body.entry.id, saved.body.id);
+    const resolved = await resolve(receiptKey);
+    assert.equal(resolved.status, 200);
+    assert.equal(resolved.body.found, true);
+    assert.equal(resolved.body.entry.id, saved.body.id);
+
+    const raceKey = 'auto-memory-' + 'd'.repeat(64);
+    const [raceSave, raceTerminalize] = await Promise.all([
+      save(raceKey, 'race between commit and terminalization'),
+      terminalize(raceKey)
+    ]);
+    if (raceTerminalize.body.found === true) {
+      assert.equal(raceSave.status, 201);
+      assert.equal(raceTerminalize.body.entry.id, raceSave.body.id);
+    } else {
+      assert.equal(raceTerminalize.body.terminalized, true);
+      assert.equal(raceSave.status, 409);
+    }
+    const raceRetry = await save(raceKey, 'race between commit and terminalization');
+    assert.ok(raceRetry.status === 200 || raceRetry.status === 409);
+    if (raceSave.status === 201) assert.equal(raceRetry.body.id, raceSave.body.id);
+  });
+
 });
