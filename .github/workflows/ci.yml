@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, staging, "fix/**"]
+    branches: [main, staging]
   push:
-    branches: [main, staging, "fix/**", "feature/**", "hotfix/**"]
+    branches: [main, staging]
     # agent/* Branches können frei pushen - keine CI-Blockade dort
 
 jobs:
