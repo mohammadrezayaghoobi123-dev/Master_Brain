@@ -365,6 +365,16 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     };
     const operationId = 'auto-memory-' + 'a'.repeat(64);
 
+    const unauthorizedIdentity = await fetch(baseUrl + '/api/brain/identity');
+    assert.equal(unauthorizedIdentity.status, 401);
+
+    const invalidResolve = await fetch(baseUrl + '/api/brain/operations/resolve', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ operationId: 'invalid operation id' })
+    });
+    assert.equal(invalidResolve.status, 400);
+
     const identityResponse = await fetch(baseUrl + '/api/brain/identity', {
       headers: { Authorization: headers.Authorization }
     });
@@ -423,6 +433,8 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
 
     const repeatedFence = await terminalize(operationId);
     assert.deepEqual(repeatedFence.body, fenced.body);
+    const stillAbsent = await resolve(operationId);
+    assert.deepEqual(stillAbsent.body, { found: false });
 
     const rejectedLateWrite = await save(operationId, 'must not arrive after terminalization');
     assert.equal(rejectedLateWrite.status, 409);
@@ -452,8 +464,12 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
       assert.equal(raceSave.status, 409);
     }
     const raceRetry = await save(raceKey, 'race between commit and terminalization');
-    assert.ok(raceRetry.status === 200 || raceRetry.status === 409);
-    if (raceSave.status === 201) assert.equal(raceRetry.body.id, raceSave.body.id);
+    if (raceTerminalize.body.found === true) {
+      assert.equal(raceRetry.status, 200);
+      assert.equal(raceRetry.body.id, raceSave.body.id);
+    } else {
+      assert.equal(raceRetry.status, 409);
+    }
   });
 
 });
