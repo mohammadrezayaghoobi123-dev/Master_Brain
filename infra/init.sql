@@ -63,8 +63,6 @@ CREATE TABLE IF NOT EXISTS brain_entry_idempotency (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_brain_entry_idempotency_response_id
-    ON brain_entry_idempotency ((response_body->>'id')) WHERE tombstoned_at IS NULL;
 COMMENT ON TABLE brain_entries IS 'Canonical Hub BrainEntry records, isolated from the legacy memory table.';
 COMMENT ON TABLE brain_entry_idempotency IS 'Durable idempotency receipts for POST /api/brain/entries; retained indefinitely, with response bodies redacted on deletion.';
 
