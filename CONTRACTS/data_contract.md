@@ -64,7 +64,7 @@ Durable receiver-side idempotency receipts for `POST /api/brain/entries`.
 | `tombstoned_at` | `TIMESTAMP WITH TIME ZONE` | NULL while active; set atomically with deletion |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | NOT NULL; defaults to `NOW()` |
 
-The schema comment specifies indefinite receipt retention. Deletion atomically redacts the response body and preserves the key/request hash tombstone, preventing replay or disclosure of deleted content. No receipt cleanup/expiry job is defined by this schema.
+The schema comment specifies indefinite retention. Deletion atomically redacts the response body and preserves the key/request hash tombstone, preventing replay or disclosure of deleted content. No receipt cleanup/expiry job is defined by this schema.
 
 ### brain_operation_registry
 Durable serialization and terminalization state for caller-supplied BrainEntry idempotency keys.
