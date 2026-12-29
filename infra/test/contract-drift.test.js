@@ -31,7 +31,7 @@ function sqlTableColumns(sql, tableName) {
   assert.ok(match, 'SQL table declaration not found: ' + tableName);
   const declared = [...match[1].matchAll(/^    ([a-z_]+)\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\b/gm)]
     .map((item) => item[1]);
-  const added = [...sql.matchAll(new RegExp('ALTER TABLE ' + tableName + ' ADD COLUMN IF NOT EXISTS ([a-z_]+)\\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\\b', 'g'))]
+  const added = [...sql.matchAll(new RegExp('ALTER TABLE ' + tableName + '\\s+ADD COLUMN IF NOT EXISTS ([a-z_]+)\\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\\b', 'g'))]
     .map((item) => item[1]);
   return [...declared, ...added];
 }
