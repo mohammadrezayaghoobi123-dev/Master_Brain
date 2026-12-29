@@ -43,6 +43,7 @@ This document describes the implemented HTTP interface. It does not claim that a
 - Request: `{ "operationId": "..." }`; value must contain 1–255 printable ASCII characters.
 - `200` absent: `{ "found": false }`. Observational only; it MUST NOT prove that an in-flight write cannot still commit.
 - `200` present: `{ "found": true, "status": 201, "entry": BrainEntry }`.
+- `409`: `IDEMPOTENCY_RESULT_TOMBSTONED` when the original BrainEntry has been deleted; the deleted response body is never returned.
 - `400`: invalid request; `401`: unauthorized; `500`: database or malformed receipt failure.
 - This endpoint never creates a fence or changes operation state.
 
@@ -52,6 +53,7 @@ This document describes the implemented HTTP interface. It does not claim that a
 - This endpoint and `POST /api/brain/entries` serialize on the same `brain_operation_registry` row inside PostgreSQL transactions.
 - Positive receipt: `200 { "operationId": "...", "found": true, "status": 201, "entry": BrainEntry }`.
 - No receipt: `200 { "operationId": "...", "found": false, "terminalized": true, "fenceId": "UUID", "terminalizedAt": "ISO-8601" }`.
+- `409`: `IDEMPOTENCY_RESULT_TOMBSTONED` when the receipt belongs to a deleted BrainEntry; no deleted content is returned.
 - Repeated terminalization returns the same fence ID and timestamp.
 - Later `POST /api/brain/entries` using a terminalized key returns `409` and creates no BrainEntry.
 - `400`: invalid request; `401`: unauthorized; `500`: database or malformed receipt failure.
@@ -153,7 +155,7 @@ Success response:
 - `400`: invalid UUID.
 - `404`: no matching entry.
 - `500`: internal/database failure.
-This endpoint does not document deletion of idempotency receipts.
+Deletion and receipt redaction are atomic. The idempotency key and request hash remain reserved, but the original response body is replaced by a minimal tombstone marker. Subsequent receipt resolution, terminalization, or replay returns HTTP `409` with `IDEMPOTENCY_RESULT_TOMBSTONED`; deleted content is not returned.
 
 ## 3. Separate legacy Memory API
 The legacy `/memory/append` API and `memory` / `memory_idempotency` tables are separate from the BrainEntry API and its `brain_entries` / `brain_entry_idempotency` tables. Do not conflate payloads, identifiers, retention behavior, or storage records.

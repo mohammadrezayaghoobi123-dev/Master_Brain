@@ -443,7 +443,7 @@
             "description": "Unauthorized"
           },
           "409": {
-            "description": "Idempotency key reused with a different request"
+            "description": "Idempotency key conflict, terminalized operation, or tombstoned receipt"
           }
         }
       }
@@ -636,6 +636,9 @@
           },
           "404": {
             "description": "Entry not found"
+          },
+          "409": {
+            "description": "Deletion could not preserve receipt tombstone consistency"
           }
         }
       }
@@ -734,6 +737,9 @@
               }
             }
           },
+          "409": {
+            "description": "Receipt belongs to a deleted BrainEntry"
+          },
           "500": {
             "description": "Database or receipt failure",
             "content": {
@@ -799,6 +805,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Receipt belongs to a deleted BrainEntry"
           },
           "500": {
             "description": "Database or receipt failure",
