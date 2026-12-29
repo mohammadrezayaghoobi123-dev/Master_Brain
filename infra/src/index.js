@@ -383,6 +383,21 @@ app.post('/api/brain/entries', auth, async (req, res) => {
     transactionOpen = true;
 
     if (idempotencyKey && requestHash) {
+      await client.query(
+        "INSERT INTO brain_operation_registry (operation_id, state) VALUES ($1, 'open') ON CONFLICT (operation_id) DO NOTHING",
+        [idempotencyKey]
+      );
+      const operation = await client.query(
+        'SELECT state FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
+        [idempotencyKey]
+      );
+      if (operation.rowCount !== 1) throw new Error('Operation registry row unavailable after lock');
+      if (operation.rows[0].state === 'terminalized') {
+        await client.query('COMMIT');
+        transactionOpen = false;
+        return res.status(409).json({ error: 'Operation already terminalized' });
+      }
+
       const claimSql =
         'INSERT INTO brain_entry_idempotency (idempotency_key, request_hash, response_body) ' +
         'VALUES (' + sqlParam + '1, ' + sqlParam + '2, ' + "'{}'::jsonb" + ') ' +
