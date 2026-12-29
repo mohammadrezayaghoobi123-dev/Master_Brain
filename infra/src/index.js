@@ -1,6 +1,6 @@
 const express = require('express');
 const { Pool } = require('pg');
-const { createHash } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const { createAuthMiddleware } = require('./auth');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
@@ -186,6 +186,19 @@ function brainEntryFromRow(row) {
   return entry;
 }
 
+function isValidOperationId(value) {
+  return typeof value === 'string' && value.length >= 1 && value.length <= 255 &&
+    Array.from(value).every((character) => {
+      const code = character.charCodeAt(0);
+      return code >= 33 && code <= 126;
+    });
+}
+
+function isValidIdentityId(value) {
+  return typeof value === 'string' &&
+    /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
+}
+
 function parseBrainLimit(rawValue, fallback) {
   if (rawValue === undefined) return fallback;
   if (typeof rawValue !== 'string' || rawValue.length === 0 ||
@@ -233,6 +246,110 @@ app.get('/api/brain/health', async (req, res) => {
   }
 });
 
+app.get('/api/brain/identity', auth, async (req, res) => {
+  const orgId = process.env.BRAIN_API_ORG_ID;
+  const projectId = process.env.BRAIN_API_PROJECT_ID;
+  if (!isValidIdentityId(orgId) || !isValidIdentityId(projectId)) {
+    return res.status(503).json({ error: 'SERVICE_IDENTITY_UNAVAILABLE' });
+  }
+  return res.status(200).json({ identityVersion: 1, orgId, projectId, role: 'service' });
+});
+
+app.post('/api/brain/operations/resolve', auth, async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      Object.keys(body).some((key) => key !== 'operationId') ||
+      !isValidOperationId(body.operationId)) {
+    return res.status(400).json({ error: 'Invalid operationId' });
+  }
+  try {
+    const receipt = await pool.query(
+      'SELECT response_body FROM brain_entry_idempotency WHERE idempotency_key = $1',
+      [body.operationId]
+    );
+    if (receipt.rowCount === 0) return res.status(200).json({ found: false });
+    const entry = receipt.rows[0].response_body;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
+        typeof entry.id !== 'string' || typeof entry.content !== 'string') {
+      logger.error({ operationId: body.operationId }, 'Stored operation receipt is malformed');
+      return res.status(500).json({ error: 'Invalid operation receipt' });
+    }
+    return res.status(200).json({ found: true, status: 201, entry });
+  } catch (err) {
+    logger.error({ code: err && err.code }, 'Failed to resolve Brain operation');
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/brain/operations/terminalize', auth, async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      Object.keys(body).some((key) => key !== 'operationId') ||
+      !isValidOperationId(body.operationId)) {
+    return res.status(400).json({ error: 'Invalid operationId' });
+  }
+  let client;
+  let transactionOpen = false;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionOpen = true;
+    await client.query(
+      "INSERT INTO brain_operation_registry (operation_id, state) VALUES ($1, 'open') ON CONFLICT (operation_id) DO NOTHING",
+      [body.operationId]
+    );
+    const locked = await client.query(
+      'SELECT state, fence_id, terminalized_at FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
+      [body.operationId]
+    );
+    if (locked.rowCount !== 1) throw new Error('Operation registry row unavailable after lock');
+    const receipt = await client.query(
+      'SELECT response_body FROM brain_entry_idempotency WHERE idempotency_key = $1',
+      [body.operationId]
+    );
+    if (receipt.rowCount === 1) {
+      const entry = receipt.rows[0].response_body;
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
+          typeof entry.id !== 'string' || typeof entry.content !== 'string') {
+        throw new Error('Stored operation receipt is malformed');
+      }
+      await client.query('COMMIT');
+      transactionOpen = false;
+      return res.status(200).json({ operationId: body.operationId, found: true, status: 201, entry });
+    }
+    const current = locked.rows[0];
+    if (current.state === 'terminalized') {
+      await client.query('COMMIT');
+      transactionOpen = false;
+      return res.status(200).json({
+        operationId: body.operationId, found: false, terminalized: true,
+        fenceId: String(current.fence_id), terminalizedAt: new Date(current.terminalized_at).toISOString()
+      });
+    }
+    const fenceId = randomUUID();
+    const fenced = await client.query(
+      "UPDATE brain_operation_registry SET state = 'terminalized', fence_id = $2, terminalized_at = NOW() WHERE operation_id = $1 RETURNING fence_id, terminalized_at",
+      [body.operationId, fenceId]
+    );
+    if (fenced.rowCount !== 1) throw new Error('Operation terminalization fence was not persisted');
+    await client.query('COMMIT');
+    transactionOpen = false;
+    return res.status(200).json({
+      operationId: body.operationId, found: false, terminalized: true,
+      fenceId: String(fenced.rows[0].fence_id), terminalizedAt: new Date(fenced.rows[0].terminalized_at).toISOString()
+    });
+  } catch (err) {
+    if (client && transactionOpen) {
+      try { await client.query('ROLLBACK'); }
+      catch (rollbackError) { logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back operation terminalization'); }
+    }
+    logger.error({ code: err && err.code }, 'Failed to terminalize Brain operation');
+    return res.status(500).json({ error: 'Internal server error' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 app.post('/api/brain/entries', auth, async (req, res) => {
   const input = req.body || {};
   const validationError = validateBrainEntryInput(input);
@@ -266,6 +383,21 @@ app.post('/api/brain/entries', auth, async (req, res) => {
     transactionOpen = true;
 
     if (idempotencyKey && requestHash) {
+      await client.query(
+        "INSERT INTO brain_operation_registry (operation_id, state) VALUES ($1, 'open') ON CONFLICT (operation_id) DO NOTHING",
+        [idempotencyKey]
+      );
+      const operation = await client.query(
+        'SELECT state FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
+        [idempotencyKey]
+      );
+      if (operation.rowCount !== 1) throw new Error('Operation registry row unavailable after lock');
+      if (operation.rows[0].state === 'terminalized') {
+        await client.query('COMMIT');
+        transactionOpen = false;
+        return res.status(409).json({ error: 'Operation already terminalized' });
+      }
+
       const claimSql =
         'INSERT INTO brain_entry_idempotency (idempotency_key, request_hash, response_body) ' +
         'VALUES (' + sqlParam + '1, ' + sqlParam + '2, ' + "'{}'::jsonb" + ') ' +

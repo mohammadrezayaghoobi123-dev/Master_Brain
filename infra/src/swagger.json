@@ -639,6 +639,184 @@
           }
         }
       }
+    },
+    "/api/brain/identity": {
+      "get": {
+        "summary": "Get the configured service identity",
+        "description": "Returns the single organization/project scope configured for this Backend deployment. Requires BRAIN_API_ORG_ID and BRAIN_API_PROJECT_ID.",
+        "tags": [
+          "Brain Operations"
+        ],
+        "responses": {
+          "200": {
+            "description": "Configured service identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceIdentity"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service identity is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/brain/operations/resolve": {
+      "post": {
+        "summary": "Resolve a committed operation receipt",
+        "description": "Read-only lookup. found:false is observational and is not proof that an in-flight write cannot still commit.",
+        "tags": [
+          "Brain Operations"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Receipt found or absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationResolution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid operation ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Database or receipt failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/brain/operations/terminalize": {
+      "post": {
+        "summary": "Atomically terminalize an operation",
+        "description": "Serializes with BrainEntry writes using the same operation ID. Returns a positive receipt or a durable fence that rejects later writes.",
+        "tags": [
+          "Brain Operations"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Positive receipt or durable terminalization fence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationTerminalization"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid operation ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Database or receipt failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -981,6 +1159,161 @@
             "type": "string"
           }
         }
+      },
+      "OperationRequest": {
+        "type": "object",
+        "required": [
+          "operationId"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]{1,255}$"
+          }
+        }
+      },
+      "ServiceIdentity": {
+        "type": "object",
+        "required": [
+          "identityVersion",
+          "orgId",
+          "projectId",
+          "role"
+        ],
+        "properties": {
+          "identityVersion": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "orgId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "service"
+            ]
+          }
+        }
+      },
+      "OperationResolution": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "found"
+            ],
+            "properties": {
+              "found": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "found",
+              "status",
+              "entry"
+            ],
+            "properties": {
+              "found": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "status": {
+                "type": "integer",
+                "enum": [
+                  201
+                ]
+              },
+              "entry": {
+                "$ref": "#/components/schemas/BrainEntry"
+              }
+            }
+          }
+        ]
+      },
+      "OperationTerminalization": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "operationId",
+              "found",
+              "status",
+              "entry"
+            ],
+            "properties": {
+              "operationId": {
+                "type": "string"
+              },
+              "found": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "status": {
+                "type": "integer",
+                "enum": [
+                  201
+                ]
+              },
+              "entry": {
+                "$ref": "#/components/schemas/BrainEntry"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "operationId",
+              "found",
+              "terminalized",
+              "fenceId",
+              "terminalizedAt"
+            ],
+            "properties": {
+              "operationId": {
+                "type": "string"
+              },
+              "found": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "terminalized": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "fenceId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "terminalizedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
       }
     }
   }

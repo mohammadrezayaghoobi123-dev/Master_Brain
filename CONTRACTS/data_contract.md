@@ -1,9 +1,10 @@
 # Master Brain Backend Data Contract
 
-**Contract version:** 1.2.0
+**Contract version:** 1.3.0
+**Change status:** proposed in Draft PR #72; not approved for merge or deployment.
 **Status:** Source-aligned documentation
-**Schema baseline:** `infra/init.sql` at `489d086d38f46165084c7b6c5bf918be83f9fa0a`
-**Runtime baseline:** `infra/src/index.js` at the same commit
+**Schema baseline:** `infra/init.sql` plus migration `003_operation_terminalization.sql` in Draft PR #72.
+**Runtime baseline:** Draft PR #72 candidate; deployment conformance requires exact-SHA verification.
 
 This document describes PostgreSQL tables used by the BrainEntry API. It does not claim that a deployed database has this migration state; deployment/schema identity must be verified independently.
 
@@ -64,6 +65,19 @@ Durable receiver-side idempotency receipts for `POST /api/brain/entries`.
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | NOT NULL; defaults to `NOW()` |
 
 The schema comment specifies indefinite retention. The API claims the receipt, inserts the BrainEntry, and stores the response in one database transaction. No receipt cleanup/expiry job is defined by this schema.
+
+### brain_operation_registry
+Durable serialization and terminalization state for caller-supplied BrainEntry idempotency keys.
+
+| Field | Type | Constraints |
+|---|---|---|
+| `operation_id` | `VARCHAR(255)` | Primary key; length 1–255; equals the BrainEntry `Idempotency-Key` |
+| `state` | `VARCHAR(16)` | NOT NULL; `open` or `terminalized` |
+| `fence_id` | `UUID` | Unique; NULL while open; required after terminalization |
+| `terminalized_at` | `TIMESTAMP WITH TIME ZONE` | NULL while open; set atomically with the terminalization fence |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | NOT NULL; defaults to `NOW()` |
+
+A CHECK constraint requires open rows to have no fence and terminalized rows to have both a fence ID and timestamp. The BrainEntry write route and terminalization route lock the same registry row with `SELECT ... FOR UPDATE` inside their database transactions. A committed receipt is returned as positive evidence; otherwise terminalization creates an immutable fence. Later writes using that key are rejected. Registry rows and fences are retained indefinitely.
 
 ## 3. Legacy Memory domain — separate storage
 

@@ -29,6 +29,8 @@ services:
     environment:
       DATABASE_URL: postgres://brain:${BRAIN_DB_PASSWORD}@postgres:5432/brain
       API_TOKEN: ${BRAIN_API_TOKEN:?BRAIN_API_TOKEN must be set}
+      BRAIN_API_ORG_ID: ${BRAIN_API_ORG_ID:?BRAIN_API_ORG_ID must be set}
+      BRAIN_API_PROJECT_ID: ${BRAIN_API_PROJECT_ID:?BRAIN_API_PROJECT_ID must be set}
       CORS_ORIGIN: ${BRAIN_CORS_ORIGIN:-}
       RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
