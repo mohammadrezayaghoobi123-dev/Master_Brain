@@ -1,6 +1,7 @@
 # Master Brain Backend Data Contract
 
 **Contract version:** 1.3.0
+**Change status:** proposed in Draft PR #72; not approved for merge or deployment.
 **Status:** Source-aligned documentation
 **Schema baseline:** `infra/init.sql` plus migration `003_operation_terminalization.sql` in Draft PR #72.
 **Runtime baseline:** Draft PR #72 candidate; deployment conformance requires exact-SHA verification.
