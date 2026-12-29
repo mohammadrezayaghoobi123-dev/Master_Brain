@@ -29,9 +29,9 @@ function runtimeSet(name) {
 function sqlTableColumns(sql, tableName) {
   const match = sql.match(new RegExp('CREATE TABLE IF NOT EXISTS ' + tableName + ' \\(([\\s\\S]*?)\\n\\);'));
   assert.ok(match, 'SQL table declaration not found: ' + tableName);
-  const declared = [...match[1].matchAll(/^    ([a-z_]+)\\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\\b/gm)]
+  const declared = [...match[1].matchAll(/^    ([a-z_]+)\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\b/gm)]
     .map((item) => item[1]);
-  const added = [...sql.matchAll(new RegExp('ALTER TABLE ' + tableName + ' ADD COLUMN IF NOT EXISTS ([a-z_]+)\\\\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\\\\b', 'g'))]
+  const added = [...sql.matchAll(new RegExp('ALTER TABLE ' + tableName + ' ADD COLUMN IF NOT EXISTS ([a-z_]+)\\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\\b', 'g'))]
     .map((item) => item[1]);
   return [...declared, ...added];
 }
@@ -85,7 +85,7 @@ test('BrainEntry and idempotency SQL columns match the documented data model', (
     const migrationSource = table === 'brain_operation_registry'
       ? operationMigrationSql
       : table === 'brain_entry_idempotency'
-        ? migrationSql + '\\n' + receiptTombstoneMigrationSql
+        ? migrationSql + '\n' + receiptTombstoneMigrationSql
         : migrationSql;
     const migrationColumns = sqlTableColumns(migrationSource, table);
     const documentedColumns = documentedTableColumns(dataContract, table === 'brain_entries' ? 'BrainEntry' : table);
