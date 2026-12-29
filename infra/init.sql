@@ -57,13 +57,34 @@ CREATE INDEX IF NOT EXISTS idx_brain_entries_source_tool ON brain_entries((sourc
 
 CREATE TABLE IF NOT EXISTS brain_entry_idempotency (
     idempotency_key VARCHAR(255) PRIMARY KEY CHECK (length(idempotency_key) BETWEEN 1 AND 255),
-    request_hash CHAR(64) NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}$'),
+    request_hash CHAR(64) NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}
+
+CREATE INDEX IF NOT EXISTS idx_brain_entry_idempotency_response_id
+    ON brain_entry_idempotency ((response_body->>'id')) WHERE tombstoned_at IS NULL;
+COMMENT ON TABLE brain_entries IS 'Canonical Hub BrainEntry records, isolated from the legacy memory table.';
+COMMENT ON TABLE brain_entry_idempotency IS 'Durable idempotency receipts for POST /api/brain/entries; retained indefinitely, with response bodies redacted on deletion.';
+
+CREATE TABLE IF NOT EXISTS brain_operation_registry (
+    operation_id VARCHAR(255) PRIMARY KEY CHECK (length(operation_id) BETWEEN 1 AND 255),
+    state VARCHAR(16) NOT NULL CHECK (state IN ('open', 'terminalized')),
+    fence_id UUID UNIQUE,
+    terminalized_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    CHECK (
+        (state = 'open' AND fence_id IS NULL AND terminalized_at IS NULL)
+        OR (state = 'terminalized' AND fence_id IS NOT NULL AND terminalized_at IS NOT NULL)
+    )
+);
+COMMENT ON TABLE brain_operation_registry IS
+    'Serializes BrainEntry writes with terminalization fences for caller-supplied idempotency keys.';
+),
     response_body JSONB NOT NULL,
+    tombstoned_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
 COMMENT ON TABLE brain_entries IS 'Canonical Hub BrainEntry records, isolated from the legacy memory table.';
-COMMENT ON TABLE brain_entry_idempotency IS 'Durable idempotency receipts for POST /api/brain/entries; retained indefinitely.';
+COMMENT ON TABLE brain_entry_idempotency IS 'Durable idempotency receipts for POST /api/brain/entries; retained indefinitely, with response bodies redacted on deletion.';
 
 CREATE TABLE IF NOT EXISTS brain_operation_registry (
     operation_id VARCHAR(255) PRIMARY KEY CHECK (length(operation_id) BETWEEN 1 AND 255),
