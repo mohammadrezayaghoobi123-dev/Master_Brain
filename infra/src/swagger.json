@@ -636,9 +636,6 @@
           },
           "404": {
             "description": "Entry not found"
-          },
-          "409": {
-            "description": "Deletion could not preserve receipt tombstone consistency"
           }
         }
       }

@@ -57,7 +57,11 @@ CREATE INDEX IF NOT EXISTS idx_brain_entries_source_tool ON brain_entries((sourc
 
 CREATE TABLE IF NOT EXISTS brain_entry_idempotency (
     idempotency_key VARCHAR(255) PRIMARY KEY CHECK (length(idempotency_key) BETWEEN 1 AND 255),
-    request_hash CHAR(64) NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}
+    request_hash CHAR(64) NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}$'),
+    response_body JSONB NOT NULL,
+    tombstoned_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
 
 CREATE INDEX IF NOT EXISTS idx_brain_entry_idempotency_response_id
     ON brain_entry_idempotency ((response_body->>'id')) WHERE tombstoned_at IS NULL;

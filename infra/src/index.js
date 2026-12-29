@@ -599,6 +599,23 @@ app.delete('/api/brain/entries/:id', auth, async (req, res) => {
     await client.query('BEGIN');
     transactionOpen = true;
     const sqlParam = String.fromCharCode(36);
+    // Acquire the same operation-registry locks as keyed writes and terminalization
+    // before deleting/redacting a receipt. This preserves one lock order and prevents
+    // a concurrent replay from returning a receipt after deletion commits.
+    const linkedReceipts = await client.query(
+      "SELECT idempotency_key FROM brain_entry_idempotency WHERE response_body->>'id' = $1 ORDER BY idempotency_key",
+      [id]
+    );
+    for (const receipt of linkedReceipts.rows) {
+      await client.query(
+        "INSERT INTO brain_operation_registry (operation_id, state) VALUES ($1, 'open') ON CONFLICT (operation_id) DO NOTHING",
+        [receipt.idempotency_key]
+      );
+      await client.query(
+        'SELECT state FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
+        [receipt.idempotency_key]
+      );
+    }
     const result = await client.query(
       'DELETE FROM brain_entries WHERE id = ' + sqlParam + '1::uuid RETURNING id',
       [id]
