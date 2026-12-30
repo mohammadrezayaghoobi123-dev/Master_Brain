@@ -181,4 +181,6 @@ The cross-repository conformance workflow checks out this exact Chat-gpt commit 
 
 The full conformance manifest pins the public Chat-gpt candidate and private Security Engine candidate separately, assigns them to the public/private source profiles, and adds a cross-profile equivalence group. The public source-pin job verifies the Hub fixture without private credentials. The full conformance job checks out both immutable sources, performs a read-only private commit/file preflight with the existing `CROSS_REPO_READ_TOKEN`, then verifies the complete manifest and byte-equivalence group. The cross-profile group is intentionally not projected into either isolated profile; it is checked only by the full manifest gate.
 
+The equivalence group uses `identity_field=event_hash` with expected value `285920912e954e479ed26f0433ccdbe2179868885e99e9398ec1c1ebc55ff3c8`; the verifier additionally compares the complete raw fixture bytes. The exact full-group SHA-256 is `7d2b1ae8a927588e0ff4b90b667441eac12547c363b79da9dac749e5754da411`.
+
 The fixture is a test vector, not an operational receipt. No event was submitted to a live Registry or Witness, and `anti_replay_status=NOT_IMPLEMENTED` remains unchanged.
