@@ -840,3 +840,60 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertEqual(len(source_checkouts), 19)
         self.assertIn("--manifest contracts/cross_repository_sources.json", full_section)
         self.assertNotIn("--profile public", full_section)
+
+
+    def test_search_and_admission_candidates_are_pinned_as_proposed_sources(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        manifest = json.loads(
+            (repository_root / "contracts" / "cross_repository_sources.json").read_text(encoding="utf-8")
+        )
+        policy = json.loads(
+            (repository_root / "contracts" / "cross_repository_source_profiles.json").read_text(encoding="utf-8")
+        )
+        sources = {source["id"]: source for source in manifest["sources"]}
+        expected = {
+            "candidate_mcp_hub_search_pr126": (
+                "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+                "49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a",
+            ),
+            "candidate_chat_gpt_admission_outbox_pr833": (
+                "mohammadrezayaghoobi123-dev/Chat-gpt",
+                "d56c7c5b5aff64a94a2b982ae2227c16576bdc3c",
+            ),
+        }
+        self.assertTrue(set(expected).issubset(sources))
+        public_ids = {source["id"] for source in policy["profiles"]["public"]["sources"]}
+        for source_id, (repository, commit) in expected.items():
+            source = sources[source_id]
+            self.assertEqual((source["repository"], source["commit"]), (repository, commit))
+            self.assertEqual(source["evidence_state"], "PROPOSED")
+            self.assertIn("not merged", source["governance_note"])
+            self.assertIn(source_id, public_ids)
+
+        self.assertEqual(
+            {item["path"] for item in sources["candidate_mcp_hub_search_pr126"]["files"]},
+            {
+                "CONTRACTS/api_contract.md",
+                "package-lock.json",
+                "package.json",
+                "src/brain/client.ts",
+                "src/tools/search.ts",
+                "src/types/index.ts",
+                "tests/brain-client.test.ts",
+            },
+        )
+        self.assertEqual(
+            {item["path"] for item in sources["candidate_chat_gpt_admission_outbox_pr833"]["files"]},
+            {
+                ".github/workflows/connector-ci.yml",
+                ".github/workflows/secret-history-scan.yml",
+                "cloud-engineering-connector/orchestrator-ledger.js",
+                "cloud-engineering-connector/cloudflare-test/orchestrator-ledger-admission.test.js",
+                "cloud-engineering-connector/cloudflare-test/orchestrator-ledger-outbox-atomic-receipt.test.js",
+                "cloud-engineering-connector/cloudflare-test/orchestrator-ledger-readiness.test.js",
+                "cloud-engineering-connector/cloudflare-test/orchestrator-ledger-review-submission.test.js",
+                "cloud-engineering-connector/cloudflare-test/tenant-directory-registry-operation.test.js",
+            },
+        )
+        self.assertEqual(sources["canonical_hub_runtime"]["commit"], "e7c16cc036de5e9034f5bae0280135fe0474b47c")
+        self.assertEqual(sources["canonical_backend_runtime"]["commit"], "86c3a9972fad1c44e30964ebff1ecfebbba34c9c")
