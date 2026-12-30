@@ -147,8 +147,16 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
-          ref: cfa1f41e7a8dc6910904bd3a3da72e2d2aafb248
+          ref: e5a6f3741e9a479e2defb6cbfa27fea27926d1a5
           path: public-gate/.cross-repo/candidate-hub-terminalization
+          persist-credentials: false
+
+      - name: Checkout public Backend schema-v7 integration candidate (PR #13 code-bearing merge; proposed only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/The-Brain
+          ref: 80d29754c0e44e5f0a1703d7f280de2b15603015
+          path: public-gate/.cross-repo/candidate-backend-schema-v7-integration
           persist-credentials: false
 
       - name: Checkout public Backend terminalization candidate (PR #12; proposed only)
@@ -358,8 +366,16 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
-          ref: cfa1f41e7a8dc6910904bd3a3da72e2d2aafb248
+          ref: e5a6f3741e9a479e2defb6cbfa27fea27926d1a5
           path: master-brain/.cross-repo/candidate-hub-terminalization
+          persist-credentials: false
+
+      - name: Checkout Backend schema-v7 integration candidate (PR #13 code-bearing merge; proposed only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/The-Brain
+          ref: 80d29754c0e44e5f0a1703d7f280de2b15603015
+          path: master-brain/.cross-repo/candidate-backend-schema-v7-integration
           persist-credentials: false
 
       - name: Checkout Backend terminalization candidate (PR #12; proposed only)

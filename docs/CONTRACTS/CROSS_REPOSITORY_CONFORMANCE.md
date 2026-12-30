@@ -172,3 +172,22 @@ This refresh advances the canonical Hub runtime pin to PR #93 exact HEAD `e7c16c
 - Hub → The-Brain exact-pair run `51031208267` was still running when this pin was prepared; its terminal result must be checked before promotion.
 - The previous PR #52 head `5d7ae5a4e621eb628b8456e7833da8c4c555bc04` passed Quality Gate, PR Quality, Runtime Build/Contract CI, organization policy, conformance unit tests and all 13 public source pins. Full private conformance remained **BLOCKED / NOT VERIFIED** at the Security Engine repository-access preflight (HTTP 404).
 - This refresh changes only PR #52's feature-branch manifest, workflow/profile pins, conformance unit assertions and documentation. Main/default, Production, repository secrets and deployments remain untouched. PR #52 remains Draft/open/unmerged.
+
+## Terminalization candidate-pair pin reconciliation — 2026-12-30
+
+The candidate pin set now distinguishes three different immutable artifacts instead of treating the Backend PR #12 tip as the only Backend source used by the Hub integration workflow:
+
+| Candidate source | Repository | Immutable commit | Meaning |
+|---|---|---|---|
+| Hub terminalization PR #97 | `Master-Brain-MCP-Hub` | `e5a6f3741e9a479e2defb6cbfa27fea27926d1a5` | Current PR #97 head; proposed Hub behavior only |
+| Backend terminalization PR #12 | `The-Brain` | `c7f1228c32015e8b0194279d7ea47d7ceb30fdf8` | PR #12 branch tip; proposed terminalization implementation |
+| Backend schema-v7 integration candidate | `The-Brain` | `80d29754c0e44e5f0a1703d7f280de2b15603015` | Code-bearing two-parent integration merge consumed by the Hub PR #97 exact-pair workflow; includes PR #12 terminalization code and PR #13 schema-v7 identity guards |
+
+The previous Hub candidate pin `cfa1f41e7a8dc6910904bd3a3da72e2d2aafb248` was three commits behind PR #97's current head. The comparison showed that the intervening changes were confined to the exact-pair workflow, which now consumes Backend code-bearing commit `80d29754c0e44e5f0a1703d7f280de2b15603015` rather than the PR #12 branch tip directly. The new source pin records that actual integration dependency and its HTTP, terminalization, schema-v7, and SQLite backup artifacts.
+
+Verification evidence available before this manifest refresh:
+- Hub PR #97 exact current HEAD `e5a6f3741e9a479e2defb6cbfa27fea27926d1a5`: Master Brain MCP Hub CI **SUCCESS**.
+- Backend code-bearing integration commit `80d29754c0e44e5f0a1703d7f280de2b15603015`: Build/tests/dependency-audit run `51445605521`, Node 22 and 24 **SUCCESS**.
+- Backend PR #13 later documentation-updated head `b8a74ca3b915528205b91fd6c3d3d9bf867c5e1a`: The-Brain CI run `51446651311`, Node 22 and 24 **SUCCESS**. The four commits after the code-bearing merge changed only the two schema-v7 design/plan documents.
+
+All three remain proposed, non-canonical candidates. The canonical Hub pin remains `e7c16cc036de5e9034f5bae0280135fe0474b47c`; the canonical Backend pin remains `86c3a9972fad1c44e30964ebff1ecfebbba34c9c`. This refresh does not authorize either candidate as canonical and does not change Main/default, Production, secrets, or deployments.

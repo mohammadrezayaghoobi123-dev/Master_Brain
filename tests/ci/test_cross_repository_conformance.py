@@ -735,9 +735,10 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             "master_brain_tbfw", "chat_gpt_tbfw", "replay_registry_worker",
             "chat_gpt_staging_topology_gate", "registry_terminal_attestor",
             "candidate_hub_terminalization_pr97", "candidate_backend_terminalization_pr12",
+            "candidate_backend_schema_v7_integration_pr13",
         }
         expected_private = {"security_engine", "security_engine_tbfw", "replay_registry_consumer"}
-        self.assertEqual(len(public), 15)
+        self.assertEqual(len(public), 16)
         self.assertEqual(len(private), 3)
         self.assertEqual(set(public), expected_public)
         self.assertEqual(set(private), expected_private)
@@ -755,10 +756,21 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         sources = {source["id"]: source for source in manifest["sources"]}
         hub = sources["candidate_hub_terminalization_pr97"]
         backend = sources["candidate_backend_terminalization_pr12"]
+        backend_schema_v7 = sources["candidate_backend_schema_v7_integration_pr13"]
+        hub_workflow = next(
+            item for item in hub["files"]
+            if item["path"] == ".github/workflows/the-brain-terminalization-integration.yml"
+        )
 
+        self.assertEqual(hub["commit"], "e5a6f3741e9a479e2defb6cbfa27fea27926d1a5")
         self.assertEqual(hub["evidence_state"], "PROPOSED_UNAUTHORIZED_CONTRACT_CHANGE")
         self.assertIn("not approved as canonical", hub["governance_note"])
+        self.assertIn("ref: 80d29754c0e44e5f0a1703d7f280de2b15603015", hub_workflow["required_text"])
         self.assertEqual(backend["evidence_state"], "PROPOSED")
+        self.assertEqual(backend["commit"], "c7f1228c32015e8b0194279d7ea47d7ceb30fdf8")
+        self.assertEqual(backend_schema_v7["commit"], "80d29754c0e44e5f0a1703d7f280de2b15603015")
+        self.assertEqual(backend_schema_v7["evidence_state"], "PROPOSED")
+        self.assertIn("or canonical", backend_schema_v7["governance_note"])
         self.assertEqual(sources["canonical_hub_contract"]["commit"], "e7c16cc036de5e9034f5bae0280135fe0474b47c")
         self.assertEqual(sources["canonical_backend_contract"]["commit"], "86c3a9972fad1c44e30964ebff1ecfebbba34c9c")
         self.assertNotEqual(hub["commit"], sources["canonical_hub_contract"]["commit"])
@@ -767,6 +779,10 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertIn(".github/workflows/the-brain-terminalization-integration.yml", {item["path"] for item in hub["files"]})
         self.assertIn("src/db.test.ts", {item["path"] for item in backend["files"]})
         self.assertIn("SQLite online backup preserves terminal fences", next(item for item in backend["files"] if item["path"] == "src/db.test.ts")["required_text"])
+        self.assertEqual(
+            {item["path"] for item in backend_schema_v7["files"]},
+            {"src/http-app.ts", "src/tools.ts", "src/db.ts", "src/db.test.ts"},
+        )
 
     def test_public_gate_is_independent_and_has_no_private_credential(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
@@ -779,7 +795,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertNotIn("needs: [conformance", public_section)
         self.assertNotIn("CROSS_REPO_READ_TOKEN", public_section)
         self.assertNotIn("master-brain-security-engine", public_section)
-        self.assertEqual(public_section.count("repository:"), 15)
+        self.assertEqual(public_section.count("repository:"), 16)
         self.assertIn("--profile public", public_section)
         self.assertIn("--profile-policy", public_section)
         self.assertIn("--report ../public-gate/public-source-pin-report.json", public_section)
@@ -808,7 +824,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
                 actual.add((repository.group(1), commit.group(1), checkout_dir.group(1)))
         self.assertEqual(actual, expected)
 
-    def test_full_gate_keeps_private_preflight_and_all_eighteen_source_checkouts(self) -> None:
+    def test_full_gate_keeps_private_preflight_and_all_nineteen_source_checkouts(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
             encoding="utf-8"
@@ -821,6 +837,6 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             block for block in checkout_blocks
             if block.startswith("Checkout ") and re.search(r"(?m)^          repository: \S+\s*$", block)
         ]
-        self.assertEqual(len(source_checkouts), 18)
+        self.assertEqual(len(source_checkouts), 19)
         self.assertIn("--manifest contracts/cross_repository_sources.json", full_section)
         self.assertNotIn("--profile public", full_section)
