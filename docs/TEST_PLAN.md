@@ -7,6 +7,7 @@
 | Capability | Mode | Tests | Status |
 |------------|------|-------|--------|
 | policy_enforcement | N/A | unit, integration | Defined |
+| cross_repository_conformance | N/A | unit, integration | Defined |
 | template_provision | N/A | unit | Defined |
 
 ---
@@ -30,6 +31,26 @@
 | unit:check_project_brief | unit | Prüft check_project_brief.py Logik | `python -m pytest tests/test_check_project_brief.py` |
 | unit:check_capabilities | unit | Prüft check_capabilities.py Logik | `python -m pytest tests/test_check_capabilities.py` |
 | integration:full_ci_pipeline | integration | Prüft gesamte CI Pipeline | GitHub Actions Workflow Run |
+
+---
+
+### cross_repository_conformance
+
+**Beschreibung:** Verifies immutable Git object pins and byte-identical protocol/fixture artifacts using canonical Git object bytes (line-ending independent), explicit JSON identity fields, and required contract markers for historical PostgreSQL and canonical The-Brain v1.2 / MCP Hub sources without executing external repository code.
+
+**Mode:** N/A (CI-Governance-Control)
+
+**Required Tests:**
+- `unit:` Tests
+- `integration:` Tests
+
+**Test-Definitionen:**
+
+| Test ID | Kategorie | Beschreibung | Command |
+|---------|-----------|--------------|---------|
+| unit:cross_repository_conformance | unit | Validates exact commit pins, blob IDs, path containment, duplicate IDs and byte equivalence | `python -m unittest discover -s tests/ci -p "test_cross_repository_conformance.py" -v` |
+| unit:chat_gpt_staging_topology_gate_pin | unit | Validates the exact Chat-gpt Staging topology source pin, pinned Wrangler graph files, and checkout mapping | `python -m unittest test_cross_repository_conformance.CrossRepositoryConformanceTests.test_chat_gpt_staging_topology_gate_is_pinned_and_checked_out -v` from `tests/ci` |
+| integration:pinned_repository_vector_conformance | integration | Verifies immutable Chat-gpt, Security Engine, historical Master_Brain PostgreSQL, canonical The-Brain v1.2 and MCP Hub candidate source pins; MBREG1 byte equality; API contract markers; and exact runtime/schema blob identities | `python scripts/ci/check_cross_repository_conformance.py --manifest contracts/cross_repository_sources.json --workspace .` |
 
 ---
 
