@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "policy_version": "2026-12-24.1",
+  "policy_version": "2026-12-30.2",
   "manifest_path": "contracts/cross_repository_sources.json",
   "profiles": {
     "public": {
@@ -84,6 +84,16 @@
           "id": "candidate_backend_schema_v7_integration_pr13",
           "repository": "mohammadrezayaghoobi123-dev/The-Brain",
           "commit": "80d29754c0e44e5f0a1703d7f280de2b15603015"
+        },
+        {
+          "id": "candidate_mcp_hub_search_pr126",
+          "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+          "commit": "49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a"
+        },
+        {
+          "id": "candidate_chat_gpt_admission_outbox_pr833",
+          "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+          "commit": "d56c7c5b5aff64a94a2b982ae2227c16576bdc3c"
         }
       ]
     },
