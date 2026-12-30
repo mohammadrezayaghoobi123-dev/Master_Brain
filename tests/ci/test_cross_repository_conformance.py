@@ -735,11 +735,11 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             "master_brain_tbfw", "chat_gpt_tbfw", "replay_registry_worker",
             "chat_gpt_staging_topology_gate", "registry_terminal_attestor",
             "candidate_hub_terminalization_pr97", "candidate_backend_terminalization_pr12",
-            "candidate_backend_schema_v7_integration_pr13",
+            "candidate_backend_schema_v7_integration_pr13", "replay_event_v1_hub",
         }
-        expected_private = {"security_engine", "security_engine_tbfw", "replay_registry_consumer"}
-        self.assertEqual(len(public), 16)
-        self.assertEqual(len(private), 3)
+        expected_private = {"security_engine", "security_engine_tbfw", "replay_registry_consumer", "replay_event_v1_security_engine"}
+        self.assertEqual(len(public), 17)
+        self.assertEqual(len(private), 4)
         self.assertEqual(set(public), expected_public)
         self.assertEqual(set(private), expected_private)
         self.assertFalse(set(public) & set(private))
@@ -883,8 +883,11 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
             encoding="utf-8"
         )
-        public_section = workflow.split("  public-source-pins:\\n", 1)[1].split("  conformance:\\n", 1)[0]
-        full_section = workflow.split("  conformance:\\n", 1)[1]
+        workflow_lines = workflow.splitlines()
+        public_start = workflow_lines.index("  public-source-pins:")
+        conformance_start = workflow_lines.index("  conformance:")
+        public_section = "\\n".join(workflow_lines[public_start + 1:conformance_start])
+        full_section = "\\n".join(workflow_lines[conformance_start + 1:])
         self.assertIn("Checkout public Replay Event v1 Hub candidate (PR #882)", public_section)
         self.assertIn("Checkout pinned Security Engine Replay Event v1 candidate (PR #45)", full_section)
         self.assertIn("commits/f089b1e4b85a7bc5af9964c1d8f395eebd4d1ab7", full_section)
