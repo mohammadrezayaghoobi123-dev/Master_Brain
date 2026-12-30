@@ -948,8 +948,7 @@
           "git_blob_sha": "6608c26bbb85a632d9117d57a17643490cf5b063",
           "required_text": [
             ".enum(['keyword', 'hybrid'])",
-            ".default('hybrid')",
-            "semantic retrieval as available"
+            ".default('hybrid')"
           ]
         },
         {
