@@ -801,7 +801,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertEqual(hub["repository"], "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub")
         self.assertEqual(hub["commit"], "49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a")
         self.assertEqual(hub["evidence_state"], "PROPOSED")
-        self.assertIn("not canonical", hub["governance_note"])
+        self.assertIn("not approved as canonical", hub["governance_note"])
         self.assertEqual(
             {item["path"] for item in hub["files"]},
             {"CONTRACTS/api_contract.md", "src/tools/search.ts", "src/brain/client.ts", "tests/brain-client.test.ts"},
@@ -810,7 +810,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertEqual(chat["repository"], "mohammadrezayaghoobi123-dev/Chat-gpt")
         self.assertEqual(chat["commit"], "d56c7c5b5aff64a94a2b982ae2227c16576bdc3c")
         self.assertEqual(chat["evidence_state"], "PROPOSED")
-        self.assertIn("not canonical", chat["governance_note"])
+        self.assertIn("not approved as canonical", chat["governance_note"])
         self.assertEqual(
             {item["path"] for item in chat["files"]},
             {
