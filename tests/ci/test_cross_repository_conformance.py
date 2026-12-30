@@ -867,7 +867,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
                 actual.add((repository.group(1), commit.group(1), checkout_dir.group(1)))
         self.assertEqual(actual, expected)
 
-    def test_full_gate_keeps_private_preflight_and_all_nineteen_source_checkouts(self) -> None:
+    def test_full_gate_keeps_private_preflight_and_all_twenty_one_source_checkouts(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
             encoding="utf-8"
