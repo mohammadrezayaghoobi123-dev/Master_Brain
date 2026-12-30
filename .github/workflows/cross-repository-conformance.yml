@@ -18,22 +18,6 @@ jobs:
     steps:
       - name: Checkout Master Brain
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Checkout public MCP Hub search candidate (PR #126; proposed only)
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
-          ref: 49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a
-          path: public-gate/.cross-repo/candidate-mcp-hub-search-pr126
-          persist-credentials: false
-
-      - name: Checkout public Chat-gpt Admission and Outbox candidate (PR #833; proposed only)
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: mohammadrezayaghoobi123-dev/Chat-gpt
-          ref: d56c7c5b5aff64a94a2b982ae2227c16576bdc3c
-          path: public-gate/.cross-repo/candidate-chat-gpt-admission-outbox-pr833
-          persist-credentials: false
-
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -183,20 +167,20 @@ jobs:
           path: public-gate/.cross-repo/candidate-backend-terminalization
           persist-credentials: false
 
-      - name: Checkout MCP Hub search candidate (PR #126; proposed only)
+      - name: Checkout public MCP Hub search candidate (PR #126; proposed only)
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
           ref: 49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a
-          path: master-brain/.cross-repo/candidate-mcp-hub-search-pr126
+          path: public-gate/.cross-repo/candidate-mcp-hub-search-pr126
           persist-credentials: false
 
-      - name: Checkout Chat-gpt Admission and Outbox candidate (PR #833; proposed only)
+      - name: Checkout public Chat-gpt Admission and Outbox candidate (PR #833; proposed only)
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Chat-gpt
           ref: d56c7c5b5aff64a94a2b982ae2227c16576bdc3c
-          path: master-brain/.cross-repo/candidate-chat-gpt-admission-outbox-pr833
+          path: public-gate/.cross-repo/candidate-chat-gpt-admission-outbox-pr833
           persist-credentials: false
 
       - name: Set up Python
@@ -416,6 +400,22 @@ jobs:
           repository: mohammadrezayaghoobi123-dev/The-Brain
           ref: c7f1228c32015e8b0194279d7ea47d7ceb30fdf8
           path: master-brain/.cross-repo/candidate-backend-terminalization
+          persist-credentials: false
+
+      - name: Checkout MCP Hub search candidate (PR #126; proposed only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
+          ref: 49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a
+          path: master-brain/.cross-repo/candidate-mcp-hub-search-pr126
+          persist-credentials: false
+
+      - name: Checkout Chat-gpt Admission and Outbox candidate (PR #833; proposed only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Chat-gpt
+          ref: d56c7c5b5aff64a94a2b982ae2227c16576bdc3c
+          path: master-brain/.cross-repo/candidate-chat-gpt-admission-outbox-pr833
           persist-credentials: false
 
       - name: Set up Python
