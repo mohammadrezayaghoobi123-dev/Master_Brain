@@ -135,6 +135,14 @@ jobs:
           path: public-gate/.cross-repo/chat-gpt-staging-topology-gate
           persist-credentials: false
 
+      - name: Checkout public Replay Event v1 Hub candidate (PR #882)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Chat-gpt
+          ref: 80823547a3af2e99f99d6722433f19b4ff61c356
+          path: public-gate/.cross-repo/replay-event-v1-hub
+          persist-credentials: false
+
       - name: Checkout public Registry Terminal Attestor candidate
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -232,6 +240,21 @@ jobs:
             exit 1
           fi
 
+          if ! gh api --silent --method GET \
+            "repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/commits/f089b1e4b85a7bc5af9964c1d8f395eebd4d1ab7"; then
+            echo "::error::Replay Event v1 Security Engine candidate commit is not readable."
+            exit 1
+          fi
+          echo "Replay Event v1 Security Engine candidate commit is readable."
+
+          if gh api --silent --method GET \
+            "repos/mohammadrezayaghoobi123-dev/master-brain-security-engine/contents/tests/fixtures/replay-event-v1.json?ref=f089b1e4b85a7bc5af9964c1d8f395eebd4d1ab7"; then
+            echo "Replay Event v1 Security Engine fixture is readable at the verified commit."
+          else
+            echo "::error::Replay Event v1 Security Engine fixture path is not readable at the verified commit."
+            exit 1
+          fi
+
       - name: Checkout pinned Chat-gpt source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -320,6 +343,14 @@ jobs:
           path: master-brain/.cross-repo/replay-registry-worker
           persist-credentials: false
 
+      - name: Checkout pinned Replay Event v1 Hub candidate (PR #882)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Chat-gpt
+          ref: 80823547a3af2e99f99d6722433f19b4ff61c356
+          path: master-brain/.cross-repo/replay-event-v1-hub
+          persist-credentials: false
+
       - name: Checkout pinned Replay Registry consumer
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -327,6 +358,15 @@ jobs:
           ref: f5063745f264d6533b78dc2dd919a8a4851cfc3d
           token: ${{ secrets.CROSS_REPO_READ_TOKEN }}
           path: master-brain/.cross-repo/replay-registry-consumer
+          persist-credentials: false
+
+      - name: Checkout pinned Security Engine Replay Event v1 candidate (PR #45)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/master-brain-security-engine
+          ref: f089b1e4b85a7bc5af9964c1d8f395eebd4d1ab7
+          token: ${{ secrets.CROSS_REPO_READ_TOKEN }}
+          path: master-brain/.cross-repo/replay-event-v1-security-engine
           persist-credentials: false
 
       - name: Checkout pinned Backend TBFW source
