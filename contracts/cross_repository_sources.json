@@ -925,6 +925,88 @@
           ]
         }
       ]
+    },
+    {
+      "id": "candidate_mcp_hub_search_pr126",
+      "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+      "commit": "49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a",
+      "checkout_dir": ".cross-repo/candidate-hub-search-pr126",
+      "evidence_state": "PROPOSED",
+      "governance_note": "Draft PR #126 candidate only. Pins the Hub search capability boundary and idempotent Brain client changes for inspection; not approved as canonical, merged, or deployed.",
+      "files": [
+        {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "916e95283118a890d2a2b99727fd70bede5e3b02",
+          "required_text": [
+            "Idempotency-Key",
+            "Requests for `semantic` return HTTP 501 with `SEMANTIC_SEARCH_UNAVAILABLE`",
+            "keyword substring search and hybrid search"
+          ]
+        },
+        {
+          "path": "src/tools/search.ts",
+          "git_blob_sha": "6608c26bbb85a632d9117d57a17643490cf5b063",
+          "required_text": [
+            ".enum(['keyword', 'hybrid'])",
+            ".default('hybrid')",
+            "semantic retrieval as available"
+          ]
+        },
+        {
+          "path": "src/brain/client.ts",
+          "git_blob_sha": "c76391644e28512deb3f6ae83741ee28ad0c9d95",
+          "required_text": [
+            "brain-entry-request-v1",
+            "Idempotency-Key",
+            "response.status === 200 || response.status === 201"
+          ]
+        },
+        {
+          "path": "tests/brain-client.test.ts",
+          "git_blob_sha": "ba2855af73dda907b9f1a86eb6b0d7fd59b66c69",
+          "required_text": [
+            "defaults to supported hybrid and rejects unimplemented semantic mode",
+            "sends a stable canonical idempotency key for equivalent JSON payloads"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "candidate_chat_gpt_admission_outbox_pr833",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "d56c7c5b5aff64a94a2b982ae2227c16576bdc3c",
+      "checkout_dir": ".cross-repo/candidate-chat-gpt-admission-outbox-pr833",
+      "evidence_state": "PROPOSED",
+      "governance_note": "Draft PR #833 candidate only. Pins the Admission/Outbox atomic receipt and tenant Directory registry-operation implementation for cross-repository inspection; not approved as canonical, merged, or deployed.",
+      "files": [
+        {
+          "path": "cloud-engineering-connector/orchestrator-ledger.js",
+          "git_blob_sha": "e6469bdeb9acb158f3f00273231647470cebb609",
+          "required_text": [
+            "recordOutboxReceipt",
+            "orchestrator_outbox_receipts_no_update",
+            "RECONCILIATION_REQUIRED"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/cloudflare-test/orchestrator-ledger-outbox-atomic-receipt.test.js",
+          "git_blob_sha": "2f266edc33595b92cfdd7071aad083205fa48364",
+          "required_text": [
+            "rejects completion until a durable receipt exists",
+            "fences stale receipts after reclaim and exposes destination idempotency requirements",
+            "prevents Outbox Receipt deletion and replacement at the SQLite boundary"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/cloudflare-test/tenant-directory-registry-operation.test.js",
+          "git_blob_sha": "fb67aac3fe244133b9312e71002ac2aee08c80f6",
+          "required_text": [
+            "atomically persists the operation root, permit attempt, ready outbox, and acceptance event",
+            "rejects a consumed JTI substituted onto different operation content",
+            "blocks a later scheduled window while the prior tenant operation scope is unresolved"
+          ]
+        }
+      ]
     }
   ],
   "equivalence_groups": [
