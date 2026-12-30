@@ -736,9 +736,10 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             "chat_gpt_staging_topology_gate", "registry_terminal_attestor",
             "candidate_hub_terminalization_pr97", "candidate_backend_terminalization_pr12",
             "candidate_backend_schema_v7_integration_pr13",
+            "candidate_mcp_hub_search_pr126", "candidate_chat_gpt_admission_outbox_pr833",
         }
         expected_private = {"security_engine", "security_engine_tbfw", "replay_registry_consumer"}
-        self.assertEqual(len(public), 16)
+        self.assertEqual(len(public), 18)
         self.assertEqual(len(private), 3)
         self.assertEqual(set(public), expected_public)
         self.assertEqual(set(private), expected_private)
@@ -784,6 +785,48 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             {"src/http-app.ts", "src/tools.ts", "src/db.ts", "src/db.test.ts"},
         )
 
+    def test_new_search_and_admission_outbox_candidates_remain_proposed_and_separate_from_canonical(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        manifest = json.loads(
+            (repository_root / "contracts" / "cross_repository_sources.json").read_text(encoding="utf-8")
+        )
+        policy = json.loads(
+            (repository_root / "contracts" / "cross_repository_source_profiles.json").read_text(encoding="utf-8")
+        )
+        sources = {source["id"]: source for source in manifest["sources"]}
+        public_ids = {source["id"] for source in policy["profiles"]["public"]["sources"]}
+        hub = sources["candidate_mcp_hub_search_pr126"]
+        chat = sources["candidate_chat_gpt_admission_outbox_pr833"]
+
+        self.assertEqual(hub["repository"], "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub")
+        self.assertEqual(hub["commit"], "49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a")
+        self.assertEqual(hub["evidence_state"], "PROPOSED")
+        self.assertIn("not canonical", hub["governance_note"])
+        self.assertEqual(
+            {item["path"] for item in hub["files"]},
+            {"CONTRACTS/api_contract.md", "src/tools/search.ts", "src/brain/client.ts", "tests/brain-client.test.ts"},
+        )
+
+        self.assertEqual(chat["repository"], "mohammadrezayaghoobi123-dev/Chat-gpt")
+        self.assertEqual(chat["commit"], "d56c7c5b5aff64a94a2b982ae2227c16576bdc3c")
+        self.assertEqual(chat["evidence_state"], "PROPOSED")
+        self.assertIn("not canonical", chat["governance_note"])
+        self.assertEqual(
+            {item["path"] for item in chat["files"]},
+            {
+                "cloud-engineering-connector/orchestrator-ledger.js",
+                "cloud-engineering-connector/cloudflare-test/orchestrator-ledger-outbox-atomic-receipt.test.js",
+                "cloud-engineering-connector/cloudflare-test/tenant-directory-registry-operation.test.js",
+            },
+        )
+
+        self.assertIn("candidate_mcp_hub_search_pr126", public_ids)
+        self.assertIn("candidate_chat_gpt_admission_outbox_pr833", public_ids)
+        self.assertEqual(sources["canonical_hub_runtime"]["commit"], "e7c16cc036de5e9034f5bae0280135fe0474b47c")
+        self.assertEqual(sources["canonical_backend_runtime"]["commit"], "86c3a9972fad1c44e30964ebff1ecfebbba34c9c")
+        self.assertNotEqual(hub["commit"], sources["canonical_hub_runtime"]["commit"])
+        self.assertNotEqual(chat["commit"], sources["chat_gpt"]["commit"])
+
     def test_public_gate_is_independent_and_has_no_private_credential(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
@@ -795,7 +838,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertNotIn("needs: [conformance", public_section)
         self.assertNotIn("CROSS_REPO_READ_TOKEN", public_section)
         self.assertNotIn("master-brain-security-engine", public_section)
-        self.assertEqual(public_section.count("repository:"), 16)
+        self.assertEqual(public_section.count("repository:"), 18)
         self.assertIn("--profile public", public_section)
         self.assertIn("--profile-policy", public_section)
         self.assertIn("--report ../public-gate/public-source-pin-report.json", public_section)
@@ -837,6 +880,6 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             block for block in checkout_blocks
             if block.startswith("Checkout ") and re.search(r"(?m)^          repository: \S+\s*$", block)
         ]
-        self.assertEqual(len(source_checkouts), 19)
+        self.assertEqual(len(source_checkouts), 21)
         self.assertIn("--manifest contracts/cross_repository_sources.json", full_section)
         self.assertNotIn("--profile public", full_section)
