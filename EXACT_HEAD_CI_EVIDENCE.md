@@ -165,3 +165,32 @@ This addendum supersedes the 2026-12-22 Staging deployment/version and source-pr
 - No authenticated POST was issued. No `CONSUMED` receipt, live replay/conflict/concurrency/timeout matrix, backup/restore, anti-rollback, signed receipt, or recovery proof is established.
 - `anti_replay_status=NOT_IMPLEMENTED` remains the correct status. This deployment is Staging only; Production remains untouched.
 - No secret was created or changed, no merge occurred, and no Main/default-branch or Production mutation was performed.
+
+## 2026-12-30 candidate source-profile expansion — Hub PR #126 and Chat-gpt PR #833
+
+Master_Brain PR #52 now explicitly classifies two additional Draft source candidates. Both are public-profile pins with exact immutable commits, checkout paths, Git blob IDs, and required-text markers. Neither candidate is promoted to a canonical runtime source.
+
+| Candidate source ID | Repository / PR | Exact commit | Files pinned | Evidence state |
+|---|---|---|---:|---|
+| `candidate_mcp_hub_search_pr126` | `Master-Brain-MCP-Hub` PR #126 | `49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a` | 4 | PROPOSED |
+| `candidate_chat_gpt_admission_outbox_pr833` | `Chat-gpt` PR #833 | `d56c7c5b5aff64a94a2b982ae2227c16576bdc3c` | 3 | PROPOSED |
+
+The Hub candidate pins the API search capability boundary, keyword/hybrid search implementation, idempotent Brain client, and its regression tests. The Chat-gpt candidate pins the Orchestrator Ledger Outbox receipt gate, immutable receipt tests, and Tenant Directory registry-operation admission tests.
+
+### Exact-head verification
+
+- Master_Brain PR #52 HEAD: `1d3fa86215b459973a6e747b3f13fc59d314f40f`; Draft/open/unmerged.
+- Cross-Repository Conformance Gate run `52831358430`: SUCCESS.
+  - Unit job `163541629262`: PASS.
+  - Public source-pin job `163541734275`: PASS; all 18 public source pins verified without private credentials.
+  - Full conformance job `163541734157`: PASS; all 21 public/private source pins verified, including the private Security Engine read preflight.
+  - Four existing equivalence groups passed: MBREG1 witness checkpoint, TBFW conformance fixture, TBFW schema, and TBFW source manifest.
+  - Final log: `CROSS-REPOSITORY CONFORMANCE: PASS`.
+- Runtime Build and Contract CI `52831358191`: SUCCESS.
+- Quality Gate `52831358254`: SUCCESS.
+- PR Quality Checks `52831358479`: SUCCESS.
+- Organization policy `52831358194`: SUCCESS.
+
+The public profile now contains 18 sources; the complete manifest contains 21 sources (18 public + 3 private). The canonical Hub runtime remains pinned to `e7c16cc036de5e9034f5bae0280135fe0474b47c`; the canonical Backend runtime remains pinned to `86c3a9972fad1c44e30964ebff1ecfebbba34c9c`. The two new Draft candidates remain proposed-only and are not members of the canonical runtime pins.
+
+No Main/default-branch mutation, merge, deployment, Production change, private credential change, force push, or history rewrite occurred.
