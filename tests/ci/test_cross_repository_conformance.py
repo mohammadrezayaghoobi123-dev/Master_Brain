@@ -867,6 +867,8 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
 
         group = next(item for item in manifest["equivalence_groups"] if item["id"] == "replay-event-v1-cross-runtime")
         self.assertEqual(group["protocol"], "master-brain-replay-event-v1")
+        self.assertEqual(group["identity_field"], "event_hash")
+        self.assertEqual(group["identity_value"], "285920912e954e479ed26f0433ccdbe2179868885e99e9398ec1c1ebc55ff3c8")
         self.assertEqual(
             {(member["source_id"], member["path"]) for member in group["members"]},
             {
