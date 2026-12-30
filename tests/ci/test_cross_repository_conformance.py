@@ -736,9 +736,10 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             "chat_gpt_staging_topology_gate", "registry_terminal_attestor",
             "candidate_hub_terminalization_pr97", "candidate_backend_terminalization_pr12",
             "candidate_backend_schema_v7_integration_pr13",
+            "candidate_mcp_hub_search_pr126", "candidate_chat_gpt_admission_outbox_pr833",
         }
         expected_private = {"security_engine", "security_engine_tbfw", "replay_registry_consumer"}
-        self.assertEqual(len(public), 16)
+        self.assertEqual(len(public), 18)
         self.assertEqual(len(private), 3)
         self.assertEqual(set(public), expected_public)
         self.assertEqual(set(private), expected_private)
@@ -795,7 +796,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertNotIn("needs: [conformance", public_section)
         self.assertNotIn("CROSS_REPO_READ_TOKEN", public_section)
         self.assertNotIn("master-brain-security-engine", public_section)
-        self.assertEqual(public_section.count("repository:"), 16)
+        self.assertEqual(public_section.count("repository:"), 18)
         self.assertIn("--profile public", public_section)
         self.assertIn("--profile-policy", public_section)
         self.assertIn("--report ../public-gate/public-source-pin-report.json", public_section)
@@ -824,7 +825,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
                 actual.add((repository.group(1), commit.group(1), checkout_dir.group(1)))
         self.assertEqual(actual, expected)
 
-    def test_full_gate_keeps_private_preflight_and_all_nineteen_source_checkouts(self) -> None:
+    def test_full_gate_keeps_private_preflight_and_all_twenty_one_source_checkouts(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
             encoding="utf-8"
@@ -837,7 +838,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             block for block in checkout_blocks
             if block.startswith("Checkout ") and re.search(r"(?m)^          repository: \S+\s*$", block)
         ]
-        self.assertEqual(len(source_checkouts), 19)
+        self.assertEqual(len(source_checkouts), 21)
         self.assertIn("--manifest contracts/cross_repository_sources.json", full_section)
         self.assertNotIn("--profile public", full_section)
 
