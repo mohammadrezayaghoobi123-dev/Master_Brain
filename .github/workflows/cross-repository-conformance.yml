@@ -159,6 +159,22 @@ jobs:
           path: public-gate/.cross-repo/candidate-backend-schema-v7-integration
           persist-credentials: false
 
+      - name: Checkout public MCP Hub search candidate (PR #126; proposed only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
+          ref: 49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a
+          path: public-gate/.cross-repo/candidate-hub-search-pr126
+          persist-credentials: false
+
+      - name: Checkout public Chat-gpt Admission Outbox candidate (PR #833; proposed only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Chat-gpt
+          ref: d56c7c5b5aff64a94a2b982ae2227c16576bdc3c
+          path: public-gate/.cross-repo/candidate-chat-gpt-admission-outbox-pr833
+          persist-credentials: false
+
       - name: Checkout public Backend terminalization candidate (PR #12; proposed only)
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -376,6 +392,22 @@ jobs:
           repository: mohammadrezayaghoobi123-dev/The-Brain
           ref: 80d29754c0e44e5f0a1703d7f280de2b15603015
           path: master-brain/.cross-repo/candidate-backend-schema-v7-integration
+          persist-credentials: false
+
+      - name: Checkout MCP Hub search candidate (PR #126; proposed only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub
+          ref: 49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a
+          path: master-brain/.cross-repo/candidate-hub-search-pr126
+          persist-credentials: false
+
+      - name: Checkout Chat-gpt Admission Outbox candidate (PR #833; proposed only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: mohammadrezayaghoobi123-dev/Chat-gpt
+          ref: d56c7c5b5aff64a94a2b982ae2227c16576bdc3c
+          path: master-brain/.cross-repo/candidate-chat-gpt-admission-outbox-pr833
           persist-credentials: false
 
       - name: Checkout Backend terminalization candidate (PR #12; proposed only)
