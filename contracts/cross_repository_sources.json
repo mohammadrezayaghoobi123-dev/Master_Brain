@@ -925,6 +925,149 @@
           ]
         }
       ]
+    },
+    {
+      "id": "candidate_mcp_hub_search_pr126",
+      "repository": "mohammadrezayaghoobi123-dev/Master-Brain-MCP-Hub",
+      "commit": "49c30ec0f9c3fe3937e194cc5d6ff598ff556a4a",
+      "checkout_dir": ".cross-repo/candidate-mcp-hub-search-pr126",
+      "evidence_state": "PROPOSED",
+      "governance_note": "Draft PR #126 candidate only. Exact-head CI, dependency audit, and pinned Backend integration were reported successful for this commit. This source pin records the proposed search capability and dependency patch for inspection only; it is not merged, deployed, approved as canonical, or a change to the canonical Hub pin.",
+      "files": [
+        {
+          "path": "CONTRACTS/api_contract.md",
+          "git_blob_sha": "916e95283118a890d2a2b99727fd70bede5e3b02",
+          "required_text": [
+            "**Version:** 1.2.0",
+            "GET /api/brain/search",
+            "Requests for `semantic` return HTTP 501 with `SEMANTIC_SEARCH_UNAVAILABLE`"
+          ]
+        },
+        {
+          "path": "package-lock.json",
+          "git_blob_sha": "932790e9f06aa61d9b83d02892f9463b6e50a3d5",
+          "required_text": [
+            "cross-spawn-7.1.1.tgz",
+            "hono-4.13.28.tgz",
+            "\"version\": \"1.32.3\""
+          ]
+        },
+        {
+          "path": "package.json",
+          "git_blob_sha": "ada4854107ea526ea8791ebc86c0ecf2912a4ad4",
+          "required_text": [
+            "\"cross-spawn\": \"7.1.1\""
+          ]
+        },
+        {
+          "path": "src/brain/client.ts",
+          "git_blob_sha": "c76391644e28512deb3f6ae83741ee28ad0c9d95",
+          "required_text": [
+            "mode?: 'keyword' | 'hybrid';",
+            "mode: options?.mode ?? 'hybrid',"
+          ]
+        },
+        {
+          "path": "src/tools/search.ts",
+          "git_blob_sha": "6608c26bbb85a632d9117d57a17643490cf5b063",
+          "required_text": [
+            ".enum(['keyword', 'hybrid'])",
+            ".default('hybrid')",
+            "enum: ['keyword', 'hybrid']"
+          ]
+        },
+        {
+          "path": "src/types/index.ts",
+          "git_blob_sha": "f6b5859c2e42f155f1473b634013f7059ccd1d4c",
+          "required_text": [
+            "export interface SearchResult {"
+          ]
+        },
+        {
+          "path": "tests/brain-client.test.ts",
+          "git_blob_sha": "ba2855af73dda907b9f1a86eb6b0d7fd59b66c69",
+          "required_text": [
+            "it('defaults to supported hybrid and rejects unimplemented semantic mode', () => {",
+            "expect(() => searchSchema.parse({ query: 'architecture', mode: 'semantic' })).toThrow();"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "candidate_chat_gpt_admission_outbox_pr833",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "d56c7c5b5aff64a94a2b982ae2227c16576bdc3c",
+      "checkout_dir": ".cross-repo/candidate-chat-gpt-admission-outbox-pr833",
+      "evidence_state": "PROPOSED",
+      "governance_note": "Draft PR #833 integration candidate only, including the Admission Receipt v34 migration hardening and Outbox/Registry evidence tests at this exact commit. Prior exact-head CI and security evidence were reported successful. It is not merged, deployed, or canonical; this pin does not authorize promotion or alter the canonical Chat-gpt source.",
+      "files": [
+        {
+          "path": ".github/workflows/connector-ci.yml",
+          "git_blob_sha": "a11b3d9b1b5528ee9d854aa82b02b6f60e59a929",
+          "required_text": [
+            "name: Cloud Engineering Connector CI",
+            "pull_request:"
+          ]
+        },
+        {
+          "path": ".github/workflows/secret-history-scan.yml",
+          "git_blob_sha": "2bfe150d5abbf7605d43771f4a5eb8249fc4caf1",
+          "required_text": [
+            "name: Full History Secret Scan",
+            "name: Gitleaks PR diff and all fetched refs"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/cloudflare-test/orchestrator-ledger-admission.test.js",
+          "git_blob_sha": "be63a9a5f55f9808f393497498a5c052bdb4cd7f",
+          "required_text": [
+            "describe(\"OrchestratorLedger atomic Task Admission boundary\", () => {",
+            "it(\"preserves dependent views and their triggers across the v34 Admission Receipt rebuild\", async () => {"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/cloudflare-test/orchestrator-ledger-outbox-atomic-receipt.test.js",
+          "git_blob_sha": "2f266edc33595b92cfdd7071aad083205fa48364",
+          "required_text": [
+            "describe(\"OrchestratorLedger Outbox receipt-gated completion and ambiguous delivery\", () => {",
+            "it(\"rejects completion until a durable receipt exists\", async () => {",
+            "OUTBOX_RECEIPT_REQUIRED"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/cloudflare-test/orchestrator-ledger-readiness.test.js",
+          "git_blob_sha": "ae9748c70d0234769a0cb5625bcd141bfa7090b7",
+          "required_text": [
+            "describe(\"OrchestratorLedger readiness and integrity diagnostics\", () => {",
+            "it(\"fails readiness closed when an unexpected unique index is attached to the Outbox Receipt table\", async () => {"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/cloudflare-test/orchestrator-ledger-review-submission.test.js",
+          "git_blob_sha": "9412ee7dc73f37aaab0958bcdb39aff662a35111",
+          "required_text": [
+            "describe(\"OrchestratorLedger atomic completion review submission\", () => {",
+            "it(\"rolls back receipt, Task, request, Reviewer Lease, and JTI when Outbox insertion conflicts\", async () => {"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/cloudflare-test/tenant-directory-registry-operation.test.js",
+          "git_blob_sha": "fb67aac3fe244133b9312e71002ac2aee08c80f6",
+          "required_text": [
+            "describe(\"TenantDirectory Registry operation acceptance\", () => {",
+            "it(\"atomically persists the operation root, permit attempt, ready outbox, and acceptance event\", async () => {",
+            "describe(\"TenantDirectory Registry Outbox service-owned claim contract\", () => {"
+          ]
+        },
+        {
+          "path": "cloud-engineering-connector/orchestrator-ledger.js",
+          "git_blob_sha": "e6469bdeb9acb158f3f00273231647470cebb609",
+          "required_text": [
+            "const MAX_OUTBOX_ATTEMPTS = 8;",
+            "function hasExpectedAdmissionReceiptV34Schema(sql) {"
+          ]
+        }
+      ]
     }
   ],
   "equivalence_groups": [
