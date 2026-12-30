@@ -925,6 +925,42 @@
           ]
         }
       ]
+    },
+    {
+      "id": "replay_event_v1_hub",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "80823547a3af2e99f99d6722433f19b4ff61c356",
+      "checkout_dir": ".cross-repo/replay-event-v1-hub",
+      "files": [
+        {
+          "path": "cloud-agent/test/fixtures/replay-event-v1.json",
+          "git_blob_sha": "757f528cbef078e24857aec0dd8909d8005e52f3",
+          "required_text": [
+            "master-brain-replay-event-v1",
+            "event_hash",
+            "operation_id",
+            "signature"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "replay_event_v1_security_engine",
+      "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
+      "commit": "f089b1e4b85a7bc5af9964c1d8f395eebd4d1ab7",
+      "checkout_dir": ".cross-repo/replay-event-v1-security-engine",
+      "files": [
+        {
+          "path": "tests/fixtures/replay-event-v1.json",
+          "git_blob_sha": "757f528cbef078e24857aec0dd8909d8005e52f3",
+          "required_text": [
+            "master-brain-replay-event-v1",
+            "event_hash",
+            "operation_id",
+            "signature"
+          ]
+        }
+      ]
     }
   ],
   "equivalence_groups": [
@@ -994,6 +1030,20 @@
       ],
       "identity_field": "fixtureId",
       "identity_value": "MBREG1-TBFW-CONFORMANCE-V1"
+    },
+    {
+      "id": "replay-event-v1-cross-runtime",
+      "protocol": "master-brain-replay-event-v1",
+      "members": [
+        {
+          "source_id": "replay_event_v1_hub",
+          "path": "cloud-agent/test/fixtures/replay-event-v1.json"
+        },
+        {
+          "source_id": "replay_event_v1_security_engine",
+          "path": "tests/fixtures/replay-event-v1.json"
+        }
+      ]
     }
   ]
 }
