@@ -165,3 +165,15 @@ This addendum supersedes the 2026-12-22 Staging deployment/version and source-pr
 - No authenticated POST was issued. No `CONSUMED` receipt, live replay/conflict/concurrency/timeout matrix, backup/restore, anti-rollback, signed receipt, or recovery proof is established.
 - `anti_replay_status=NOT_IMPLEMENTED` remains the correct status. This deployment is Staging only; Production remains untouched.
 - No secret was created or changed, no merge occurred, and no Main/default-branch or Production mutation was performed.
+
+
+## 2026-12-30 Replay Event v1 cross-runtime candidate evidence
+
+| Repository / PR | Exact candidate SHA | Workflow / run ID | Result | Test evidence |
+|---|---|---|---|---|
+| Chat-gpt PR #882 | `80823547a3af2e99f99d6722433f19b4ff61c356` | Cloud Agent CI `52755212136` | PASS | Node suite 71/71; Cloudflare Workers runtime 54/54 across 5 files; exact candidate CI passed. |
+| Chat-gpt PR #882 | same | Full History Secret Scan `52755212109` | PASS | Exact-head secret scan passed. |
+| Security Engine PR #45 | `f089b1e4b85a7bc5af9964c1d8f395eebd4d1ab7` | Python Unit Tests `52755913806` | PASS | 111/111 on Python 3.11 and 111/111 on Python 3.13. |
+| Security Engine PR #45 | same | Pin Validator Unit Tests `52755913868` | PASS | 111/111 on Python 3.11 and 111/111 on Python 3.13. |
+
+Both repositories contain byte-identical Replay Event v1 fixture Git blob `757f528cbef078e24857aec0dd8909d8005e52f3`. These results qualify the candidate source files and their tests only; they do not prove a live cross-repository signer, Witness/Anchor service, consume operation, restore, or anti-rollback behavior.
