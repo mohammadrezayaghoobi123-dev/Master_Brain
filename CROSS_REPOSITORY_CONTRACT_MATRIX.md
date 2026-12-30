@@ -171,3 +171,14 @@ The 11 files in the two Replay Registry manifest sources were independently read
 The pinned topology snapshot reports four missing Staging Worker scripts, six missing Durable Object classes, two confirmed missing Connector service edges, and two Scheduler service edges that remain unobservable because the Scheduler Worker is absent. Account identity is not independently verified. The gate blocks the manual Staging release workflow before credentialed Cloudflare preflight and deployment. This is a dated, read-only snapshot, not a live Cloudflare query on each conformance run.
 
 The cross-repository conformance workflow checks out this exact Chat-gpt commit under `.cross-repo/chat-gpt-staging-topology-gate`. It verifies immutable source identities and blob contents; it does not execute code from pinned repositories. The separate private Security Engine `CROSS_REPO_READ_TOKEN` preflight remains mandatory and unresolved. No overall cross-repository PASS is claimed while that preflight fails.
+
+
+## 2026-12-30 addendum — Replay Event v1 cross-runtime fixture pin
+
+| Boundary | Producer / consumer | Exact candidate | Shared artifact | Evidence | Classification |
+|---|---|---|---|---|---|
+| Replay Event v1 canonical event, hash and Ed25519 test vector | Chat-gpt Worker JavaScript → Security Engine Python verifier | Chat-gpt PR #882 `80823547a3af2e99f99d6722433f19b4ff61c356`; Security Engine PR #45 `f089b1e4b85a7bc5af9964c1d8f395eebd4d1ab7` | `cloud-agent/test/fixtures/replay-event-v1.json` and `tests/fixtures/replay-event-v1.json`; identical Git blob `757f528cbef078e24857aec0dd8909d8005e52f3` | Chat-gpt exact-head CI: Node 71/71 and Workers runtime 54/54; Security Engine exact-head Python unit tests 111/111 on Python 3.11 and 3.13; pin validator 111/111 on both runtimes. | Candidate fixture equivalence is verified; not a live Witness, Anchor, signer, consume or anti-rollback proof. |
+
+The full conformance manifest pins the public Chat-gpt candidate and private Security Engine candidate separately, assigns them to the public/private source profiles, and adds a cross-profile equivalence group. The public source-pin job verifies the Hub fixture without private credentials. The full conformance job checks out both immutable sources, performs a read-only private commit/file preflight with the existing `CROSS_REPO_READ_TOKEN`, then verifies the complete manifest and byte-equivalence group. The cross-profile group is intentionally not projected into either isolated profile; it is checked only by the full manifest gate.
+
+The fixture is a test vector, not an operational receipt. No event was submitted to a live Registry or Witness, and `anti_replay_status=NOT_IMPLEMENTED` remains unchanged.
