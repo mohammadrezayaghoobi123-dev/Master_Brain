@@ -177,3 +177,17 @@ This addendum supersedes the 2026-12-22 Staging deployment/version and source-pr
 | Security Engine PR #45 | same | Pin Validator Unit Tests `52755913868` | PASS | 111/111 on Python 3.11 and 111/111 on Python 3.13. |
 
 Both repositories contain byte-identical Replay Event v1 fixture Git blob `757f528cbef078e24857aec0dd8909d8005e52f3`. These results qualify the candidate source files and their tests only; they do not prove a live cross-repository signer, Witness/Anchor service, consume operation, restore, or anti-rollback behavior.
+
+
+## 2026-12-30 Master_Brain PR #74 — Replay Event v1 cross-runtime conformance
+
+| Repository / PR | Exact candidate SHA | Workflow / run ID | Result | Test / job evidence |
+|---|---|---|---|---|
+| Master_Brain PR #74 | `bc5a49238feee1a0346fdd1dd11c1693df3f2fb0` | Cross-Repository Conformance Gate (pull_request) `52772340759` | PASS | Unit suite 36/36; public source-pin gate 17/17; full conformance gate 21/21 immutable source pins and 5/5 equivalence groups; private Security Engine candidate preflight PASS. |
+| Master_Brain PR #74 | same | Cross-Repository Conformance Gate (workflow_dispatch) `52772354026` | PASS | Independent rerun of the same exact-head unit, public-pin and full-conformance jobs; all PASS. |
+| Master_Brain PR #74 | same | Runtime Build and Contract CI `52772340838` | PASS | Runtime/auth/PostgreSQL contract job passed. |
+| Master_Brain PR #74 | same | Quality Gate `52772340805`; PR Quality Checks `52772340708`; org-policy-enforce `52772340712` | PASS | All jobs passed on the same candidate head. |
+
+The full conformance run reports `CONFORMANCE PASS replay-event-v1-cross-runtime`, group SHA-256 `7d2b1ae8a927588e0ff4b90b667441eac12547c363b79da9dac749e5754da411`, and `CROSS-REPOSITORY CONFORMANCE: PASS`. The public-only profile correctly reports this cross-profile group as `NOT_EVALUATED_PUBLIC_PROFILE`; the full manifest gate evaluates it with both exact source checkouts and the read-only private preflight.
+
+PR #74 is a Draft replacement candidate containing PR #52's conformance gate plus the Replay Event v1 source pins. No merge, deployment, secret mutation, Production action, or anti-replay readiness claim is authorized.
