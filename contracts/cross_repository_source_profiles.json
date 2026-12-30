@@ -84,6 +84,11 @@
           "id": "candidate_backend_schema_v7_integration_pr13",
           "repository": "mohammadrezayaghoobi123-dev/The-Brain",
           "commit": "80d29754c0e44e5f0a1703d7f280de2b15603015"
+        },
+        {
+          "id": "replay_event_v1_hub",
+          "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+          "commit": "80823547a3af2e99f99d6722433f19b4ff61c356"
         }
       ]
     },
@@ -103,6 +108,11 @@
           "id": "replay_registry_consumer",
           "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
           "commit": "f5063745f264d6533b78dc2dd919a8a4851cfc3d"
+        },
+        {
+          "id": "replay_event_v1_security_engine",
+          "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
+          "commit": "f089b1e4b85a7bc5af9964c1d8f395eebd4d1ab7"
         }
       ]
     }
