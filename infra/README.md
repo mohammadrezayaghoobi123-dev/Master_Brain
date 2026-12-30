@@ -92,7 +92,7 @@ The legacy Memory API and the canonical Brain API are separate compatibility sur
 - `POST /api/brain/entries` stores rows in `brain_entries` and requires a key recorded in `brain_entry_idempotency`.
 - Idempotency keys are scoped to their API surface. Reusing the same key once on each API does not replay across surfaces and does not create a cross-surface conflict. Same-key replay and payload-conflict detection apply within each surface independently.
 - `/memory/*` reads only the legacy `memory` table. `/api/brain/*` reads only `brain_entries`. A write to one surface is not automatically copied, migrated, or made visible through the other surface.
-- A legacy append without an idempotency key remains non-idempotent. A BrainEntry append without a valid idempotency key is rejected.
+- A legacy append without an idempotency key remains non-idempotent and can create duplicates on retries. A BrainEntry append without an `Idempotency-Key` is accepted with `201 Created`, but no replay receipt is stored; callers MUST NOT automatically retry an ambiguous write without reusing the exact same key and payload. The MCP Hub client supplies a deterministic key for each save.
 - The separate tables preserve legacy compatibility; they do not establish unified search, cross-surface deduplication, or automatic data reconciliation. Any future unification requires an explicit migration/reconciliation design, collision policy, rollback plan, and approved contract change.
 
 The disposable PostgreSQL integration test verifies these boundaries by reusing the same key and payload identity across both APIs, replaying within each API, testing per-surface 409 conflicts, and proving that reads and persisted rows remain isolated.
