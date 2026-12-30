@@ -795,7 +795,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertNotIn("needs: [conformance", public_section)
         self.assertNotIn("CROSS_REPO_READ_TOKEN", public_section)
         self.assertNotIn("master-brain-security-engine", public_section)
-        self.assertEqual(public_section.count("repository:"), 16)
+        self.assertEqual(public_section.count("repository:"), 17)
         self.assertIn("--profile public", public_section)
         self.assertIn("--profile-policy", public_section)
         self.assertIn("--report ../public-gate/public-source-pin-report.json", public_section)
@@ -824,7 +824,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
                 actual.add((repository.group(1), commit.group(1), checkout_dir.group(1)))
         self.assertEqual(actual, expected)
 
-    def test_full_gate_keeps_private_preflight_and_all_nineteen_source_checkouts(self) -> None:
+    def test_full_gate_keeps_private_preflight_and_all_twenty_source_checkouts(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
             encoding="utf-8"
@@ -837,6 +837,53 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             block for block in checkout_blocks
             if block.startswith("Checkout ") and re.search(r"(?m)^          repository: \S+\s*$", block)
         ]
-        self.assertEqual(len(source_checkouts), 19)
+        self.assertEqual(len(source_checkouts), 20)
         self.assertIn("--manifest contracts/cross_repository_sources.json", full_section)
         self.assertNotIn("--profile public", full_section)
+
+
+    def test_replay_event_v1_is_pinned_across_hub_and_security_engine(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        manifest = json.loads(
+            (repository_root / "contracts" / "cross_repository_sources.json").read_text(encoding="utf-8")
+        )
+        policy = json.loads(
+            (repository_root / "contracts" / "cross_repository_source_profiles.json").read_text(encoding="utf-8")
+        )
+        sources = {source["id"]: source for source in manifest["sources"]}
+
+        hub = sources["replay_event_v1_hub"]
+        security = sources["replay_event_v1_security_engine"]
+        self.assertEqual(hub["repository"], "mohammadrezayaghoobi123-dev/Chat-gpt")
+        self.assertEqual(hub["commit"], "80823547a3af2e99f99d6722433f19b4ff61c356")
+        self.assertEqual(security["repository"], "mohammadrezayaghoobi123-dev/master-brain-security-engine")
+        self.assertEqual(security["commit"], "f089b1e4b85a7bc5af9964c1d8f395eebd4d1ab7")
+
+        hub_fixture = next(item for item in hub["files"] if item["path"] == "cloud-agent/test/fixtures/replay-event-v1.json")
+        security_fixture = next(item for item in security["files"] if item["path"] == "tests/fixtures/replay-event-v1.json")
+        expected_blob = "757f528cbef078e24857aec0dd8909d8005e52f3"
+        self.assertEqual(hub_fixture["git_blob_sha"], expected_blob)
+        self.assertEqual(security_fixture["git_blob_sha"], expected_blob)
+
+        group = next(item for item in manifest["equivalence_groups"] if item["id"] == "replay-event-v1-cross-runtime")
+        self.assertEqual(group["protocol"], "master-brain-replay-event-v1")
+        self.assertEqual(
+            {(member["source_id"], member["path"]) for member in group["members"]},
+            {
+                ("replay_event_v1_hub", "cloud-agent/test/fixtures/replay-event-v1.json"),
+                ("replay_event_v1_security_engine", "tests/fixtures/replay-event-v1.json"),
+            },
+        )
+
+        public_ids = {item["id"] for item in policy["profiles"]["public"]["sources"]}
+        private_ids = {item["id"] for item in policy["profiles"]["private"]["sources"]}
+        self.assertIn("replay_event_v1_hub", public_ids)
+        self.assertIn("replay_event_v1_security_engine", private_ids)
+
+        workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
+            encoding="utf-8"
+        )
+        public_section = workflow.split("  public-source-pins:\\n", 1)[1].split("  conformance:\\n", 1)[0]
+        full_section = workflow.split("  conformance:\\n", 1)[1]
+        self.assertIn("Checkout public Replay Event v1 Hub candidate (PR #882)", public_section)
+        self.assertIn("Checkout pinned Security Engine Replay Event v1 candidate (PR #45)", full_section)
