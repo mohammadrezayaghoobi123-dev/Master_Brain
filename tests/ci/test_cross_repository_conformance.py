@@ -824,7 +824,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
                 actual.add((repository.group(1), commit.group(1), checkout_dir.group(1)))
         self.assertEqual(actual, expected)
 
-    def test_full_gate_keeps_private_preflight_and_all_twenty_source_checkouts(self) -> None:
+    def test_full_gate_keeps_private_preflight_and_all_twenty_one_source_checkouts(self) -> None:
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
             encoding="utf-8"
@@ -837,7 +837,7 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
             block for block in checkout_blocks
             if block.startswith("Checkout ") and re.search(r"(?m)^          repository: \S+\s*$", block)
         ]
-        self.assertEqual(len(source_checkouts), 20)
+        self.assertEqual(len(source_checkouts), 21)
         self.assertIn("--manifest contracts/cross_repository_sources.json", full_section)
         self.assertNotIn("--profile public", full_section)
 
@@ -887,3 +887,5 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         full_section = workflow.split("  conformance:\\n", 1)[1]
         self.assertIn("Checkout public Replay Event v1 Hub candidate (PR #882)", public_section)
         self.assertIn("Checkout pinned Security Engine Replay Event v1 candidate (PR #45)", full_section)
+        self.assertIn("commits/f089b1e4b85a7bc5af9964c1d8f395eebd4d1ab7", full_section)
+        self.assertIn("contents/tests/fixtures/replay-event-v1.json?ref=f089b1e4b85a7bc5af9964c1d8f395eebd4d1ab7", full_section)
