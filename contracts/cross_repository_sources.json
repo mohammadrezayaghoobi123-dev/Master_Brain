@@ -1043,7 +1043,9 @@
           "source_id": "replay_event_v1_security_engine",
           "path": "tests/fixtures/replay-event-v1.json"
         }
-      ]
+      ],
+      "identity_field": "event_hash",
+      "identity_value": "285920912e954e479ed26f0433ccdbe2179868885e99e9398ec1c1ebc55ff3c8"
     }
   ]
 }
