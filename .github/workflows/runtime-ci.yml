@@ -5,10 +5,14 @@ on:
     branches:
       - "fix/**"
       - "feature/**"
+      - "feat/**"
       - "hotfix/**"
   pull_request:
     branches:
       - main
+      - "fix/**"
+      - "feature/**"
+      - "feat/**"
 
 permissions:
   contents: read
