@@ -39,7 +39,11 @@ async function withTenantTransaction(pool, tenantContext, operation) {
       } catch (rollbackError) {
         releaseError = rollbackError;
         if (error && typeof error === 'object') {
-          error.rollbackError = rollbackError;
+          try {
+            error.rollbackError = rollbackError;
+          } catch {
+            // Preserve the original operation error when it cannot be extended.
+          }
         }
       }
     }

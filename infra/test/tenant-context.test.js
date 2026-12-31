@@ -41,3 +41,26 @@ test('releases a healthy client normally after a committed transaction', async (
 
   assert.deepEqual(releaseCalls, [undefined]);
 });
+
+test('preserves a frozen operation error when rollback also fails', async () => {
+  const operationError = Object.freeze(new Error('frozen operation error'));
+  const rollbackError = new Error('connection lost during rollback');
+  const releaseCalls = [];
+  const client = {
+    async query(sql) {
+      if (sql === 'ROLLBACK') throw rollbackError;
+      return { rows: [] };
+    },
+    release(error) { releaseCalls.push(error); }
+  };
+  const pool = { async connect() { return client; } };
+
+  await assert.rejects(
+    withTenantTransaction(pool, { orgId: 'org-a', projectId: 'project-a' }, async () => {
+      throw operationError;
+    }),
+    (error) => error === operationError
+  );
+
+  assert.deepEqual(releaseCalls, [rollbackError]);
+});
