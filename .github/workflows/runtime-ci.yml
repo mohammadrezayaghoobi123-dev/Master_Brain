@@ -5,10 +5,14 @@ on:
     branches:
       - "fix/**"
       - "feature/**"
+      - "feat/**"
       - "hotfix/**"
   pull_request:
     branches:
       - main
+      - "fix/**"
+      - "feature/**"
+      - "feat/**"
 
 permissions:
   contents: read
@@ -73,6 +77,7 @@ jobs:
           psql -h 127.0.0.1 -U brain_migrator -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/002_brain_entries_contract.sql
           psql -h 127.0.0.1 -U brain_migrator -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/003_operation_terminalization.sql
           psql -h 127.0.0.1 -U brain_migrator -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/004_operation_receipt_tombstones.sql
+          psql -h 127.0.0.1 -U brain_migrator -d brain_test -v ON_ERROR_STOP=1 -v tenant_org_id="$BRAIN_API_ORG_ID" -v tenant_project_id="$BRAIN_API_PROJECT_ID" -f infra/migrations/005_tenant_scope_and_rls.sql
 
       - name: Grant least-privilege runtime DML access
         env:

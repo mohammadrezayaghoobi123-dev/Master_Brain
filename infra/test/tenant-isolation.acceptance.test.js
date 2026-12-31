@@ -228,3 +228,63 @@ test('all tenant tables have both scope columns, forced row-level security, and 
     assert.ok(row.policy_count >= 1, row.relname + ' must have at least one policy');
   }
 });
+
+test('forced RLS isolates rows by transaction-local organization and project scope', {
+  skip: !integrationEnabled
+}, async () => {
+  const { randomUUID } = require('node:crypto');
+  const runtime = requireRuntimePool();
+  const recordId = randomUUID();
+  const orgA = 'org-rls-a';
+  const projectA = 'project-rls-a';
+  const orgB = 'org-rls-b';
+  const projectB = 'project-rls-b';
+
+  const client = await runtime.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.tenant_org_id', $1, true)", [orgA]);
+    await client.query("SELECT set_config('app.tenant_project_id', $1, true)", [projectA]);
+    await client.query(
+      'INSERT INTO brain_entries (id, org_id, project_id, type, content, tags, source, metadata) ' +
+      "VALUES ($1, $2, $3, 'decision', 'RLS scope acceptance fixture', ARRAY['rls'], $4::jsonb, '{}'::jsonb)",
+      [recordId, orgA, projectA, JSON.stringify({ tool: 'api' })]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  const crossScope = await runtime.connect();
+  try {
+    await crossScope.query('BEGIN');
+    await crossScope.query("SELECT set_config('app.tenant_org_id', $1, true)", [orgB]);
+    await crossScope.query("SELECT set_config('app.tenant_project_id', $1, true)", [projectB]);
+    const hidden = await crossScope.query('SELECT id FROM brain_entries WHERE id = $1', [recordId]);
+    assert.equal(hidden.rowCount, 0, 'another organization/project must not observe the row');
+    await crossScope.query('COMMIT');
+  } catch (error) {
+    await crossScope.query('ROLLBACK');
+    throw error;
+  } finally {
+    crossScope.release();
+  }
+
+  const sameScope = await runtime.connect();
+  try {
+    await sameScope.query('BEGIN');
+    await sameScope.query("SELECT set_config('app.tenant_org_id', $1, true)", [orgA]);
+    await sameScope.query("SELECT set_config('app.tenant_project_id', $1, true)", [projectA]);
+    const visible = await sameScope.query('SELECT id FROM brain_entries WHERE id = $1', [recordId]);
+    assert.equal(visible.rowCount, 1, 'the owning scope must observe its row');
+    await sameScope.query('COMMIT');
+  } catch (error) {
+    await sameScope.query('ROLLBACK');
+    throw error;
+  } finally {
+    sameScope.release();
+  }
+});
