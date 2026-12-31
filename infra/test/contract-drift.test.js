@@ -12,6 +12,7 @@ const auth = read('infra/src/auth.js');
 const initSql = read('infra/init.sql');
 const migrationSql = read('infra/migrations/002_brain_entries_contract.sql');
 const operationMigrationSql = read('infra/migrations/003_operation_terminalization.sql');
+const receiptTombstoneMigrationSql = read('infra/migrations/004_operation_receipt_tombstones.sql');
 const apiContract = read('CONTRACTS/api_contract.md');
 const dataContract = read('CONTRACTS/data_contract.md');
 
@@ -28,8 +29,11 @@ function runtimeSet(name) {
 function sqlTableColumns(sql, tableName) {
   const match = sql.match(new RegExp('CREATE TABLE IF NOT EXISTS ' + tableName + ' \\(([\\s\\S]*?)\\n\\);'));
   assert.ok(match, 'SQL table declaration not found: ' + tableName);
-  return [...match[1].matchAll(/^    ([a-z_]+)\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\b/gm)]
+  const declared = [...match[1].matchAll(/^    ([a-z_]+)\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\b/gm)]
     .map((item) => item[1]);
+  const added = [...sql.matchAll(new RegExp('ALTER TABLE ' + tableName + '\\s+ADD COLUMN IF NOT EXISTS ([a-z_]+)\\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\\b', 'g'))]
+    .map((item) => item[1]);
+  return [...declared, ...added];
 }
 
 function documentedTableColumns(markdown, heading) {
@@ -78,7 +82,11 @@ test('semantic search remains explicitly unavailable and never silently succeeds
 test('BrainEntry and idempotency SQL columns match the documented data model', () => {
   for (const table of ['brain_entries', 'brain_entry_idempotency', 'brain_operation_registry']) {
     const sqlColumns = sqlTableColumns(initSql, table);
-    const migrationSource = table === 'brain_operation_registry' ? operationMigrationSql : migrationSql;
+    const migrationSource = table === 'brain_operation_registry'
+      ? operationMigrationSql
+      : table === 'brain_entry_idempotency'
+        ? migrationSql + '\n' + receiptTombstoneMigrationSql
+        : migrationSql;
     const migrationColumns = sqlTableColumns(migrationSource, table);
     const documentedColumns = documentedTableColumns(dataContract, table === 'brain_entries' ? 'BrainEntry' : table);
 
@@ -146,6 +154,10 @@ test('operation identity and terminalization endpoints are documented against ru
   assert.match(runtime, /SELECT state FROM brain_operation_registry WHERE operation_id = \$1 FOR UPDATE/);
   assert.match(runtime, /Operation already terminalized/);
   assert.match(dataContract, /### brain_operation_registry/);
+  assert.match(runtime, /IDEMPOTENCY_RESULT_TOMBSTONED/);
+  assert.match(apiContract, /IDEMPOTENCY_RESULT_TOMBSTONED/);
+  assert.match(initSql, /tombstoned_at TIMESTAMP WITH TIME ZONE/);
+  assert.match(receiptTombstoneMigrationSql, /ADD COLUMN IF NOT EXISTS tombstoned_at/);
   assert.match(initSql, /CREATE TABLE IF NOT EXISTS brain_operation_registry/);
   assert.match(operationMigrationSql, /CREATE TABLE IF NOT EXISTS brain_operation_registry/);
 });

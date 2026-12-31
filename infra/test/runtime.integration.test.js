@@ -472,4 +472,61 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     }
   });
 
+
+  await t.test('deleting a BrainEntry tombstones its operation receipt across resolve, terminalize, and replay', async () => {
+    const operationId = 'auto-memory-' + 'e'.repeat(64);
+    const headers = {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    };
+    const payload = {
+      type: 'decision',
+      content: 'receipt tombstone regression',
+      tags: ['terminalization', 'tombstone'],
+      source: { tool: 'auto-memory' },
+      metadata: { contentHash: 'e'.repeat(64) }
+    };
+
+    const savedResponse = await fetch(baseUrl + '/api/brain/entries', {
+      method: 'POST',
+      headers: { ...headers, 'Idempotency-Key': operationId },
+      body: JSON.stringify(payload)
+    });
+    const saved = await savedResponse.json();
+    assert.equal(savedResponse.status, 201);
+
+    const deletedResponse = await fetch(baseUrl + '/api/brain/entries/' + encodeURIComponent(saved.id), {
+      method: 'DELETE',
+      headers: { Authorization: headers.Authorization }
+    });
+    assert.equal(deletedResponse.status, 200);
+
+    const requests = [
+      ['resolve', baseUrl + '/api/brain/operations/resolve', {
+        method: 'POST', headers, body: JSON.stringify({ operationId })
+      }],
+      ['terminalize', baseUrl + '/api/brain/operations/terminalize', {
+        method: 'POST', headers, body: JSON.stringify({ operationId })
+      }],
+      ['replay', baseUrl + '/api/brain/entries', {
+        method: 'POST', headers: { ...headers, 'Idempotency-Key': operationId }, body: JSON.stringify(payload)
+      }]
+    ];
+    for (const [name, url, init] of requests) {
+      const response = await fetch(url, init);
+      const body = await response.json();
+      assert.equal(response.status, 409, name + ' must not expose or replay a deleted receipt');
+      assert.equal(body.code, 'IDEMPOTENCY_RESULT_TOMBSTONED');
+    }
+
+    const persisted = await pool.query(
+      'SELECT ' +
+      '(SELECT COUNT(*)::int FROM brain_entries WHERE id = $1::uuid) AS active_entries, ' +
+      '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE idempotency_key = $2) AS receipts, ' +
+      '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE idempotency_key = $2 AND tombstoned_at IS NOT NULL) AS tombstones',
+      [saved.id, operationId]
+    );
+    assert.deepEqual(persisted.rows[0], { active_entries: 0, receipts: 1, tombstones: 1 });
+  });
+
 });
