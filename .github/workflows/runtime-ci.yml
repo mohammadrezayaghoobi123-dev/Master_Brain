@@ -58,7 +58,13 @@ jobs:
       - name: Initialize fresh and legacy PostgreSQL schemas with separated roles
         env:
           PGPASSWORD: brain_test_password
-          MIGRATOR_PASSWORD: brain_migrator_test_password
+          DATABASE_ADMIN_URL: "postgres://brain:brain_test_password@127.0.0.1:5432/brain_migration_test"
+          MIGRATION_DATABASE_URL: "postgres://brain_migrator:brain_migrator_test_password@127.0.0.1:5432/brain_migration_test"
+          DATABASE_NAME: brain_migration_test
+          BRAIN_DB_APP_PASSWORD: brain_app_test_password
+          BRAIN_DB_MIGRATOR_PASSWORD: brain_migrator_test_password
+          BRAIN_API_ORG_ID: org-runtime-test
+          BRAIN_API_PROJECT_ID: project-runtime-test
         run: |
           psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
             -v database_name=brain_test \
@@ -80,16 +86,14 @@ jobs:
           createdb -h 127.0.0.1 -U brain brain_migration_test
           psql -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
             -f infra/test/legacy-schema.sql
-          psql -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
-            -v database_name=brain_migration_test \
-            -v app_password=brain_app_test_password \
-            -v migrator_password=brain_migrator_test_password \
-            -f infra/scripts/prepare-tenant-roles.sql
-          psql "postgres://brain_migrator:${MIGRATOR_PASSWORD}@127.0.0.1:5432/brain_migration_test" \
-            -v ON_ERROR_STOP=1 \
-            -v legacy_org_id=org-runtime-test \
-            -v legacy_project_id=project-runtime-test \
-            -f infra/scripts/apply-tenant-isolation.sql
+
+          if DATABASE_NAME=wrong_database sh infra/scripts/upgrade-existing-database.sh; then
+            echo "Upgrade script accepted a mismatched database name" >&2
+            exit 1
+          fi
+          echo "Upgrade target mismatch guard rejected the wrong database before mutation"
+
+          sh infra/scripts/upgrade-existing-database.sh
           psql -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
             -v org_id=org-runtime-test \
             -v project_id=project-runtime-test \
@@ -97,7 +101,6 @@ jobs:
           psql -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
             -v test_marker=tenant-rls-migration-ci \
             -f infra/test/tenant-rls.integration.sql
-
       - name: Run runtime and PostgreSQL integration tests
         run: npm test --prefix infra
 
