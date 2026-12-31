@@ -146,6 +146,38 @@ The current `infra/docker-compose.yml` mounts only `infra/init.sql`; it does not
 - Separate the initial PostgreSQL bootstrap identity, the non-superuser migration/table-owner identity, and the restricted runtime application identity. Do not reuse the current single `brain` credential across schema setup, migration, runtime, and test fixture operations.
 - Compose and CI must verify that the application role cannot own tables, bypass RLS, truncate tenant tables, or perform DDL. No production migration execution is part of this work.
 
+## 6.3 Tenant-query inventory and transaction coverage (required)
+
+The current `infra/src/index.js` has tenant-data access paths that must all be migrated. The following inventory is the minimum route/query checklist for Stage 1; line numbers refer to the parent PR #80 source snapshot and must be refreshed after edits.
+
+| Route / behavior | Current source lines | Current access pattern | Required Stage 1 treatment |
+|---|---:|---|---|
+| Brain operation resolve / receipt replay | 266–269 | Direct `pool.query` against `brain_entry_idempotency` | Replace with tenant transaction; lookup by `(org_id, project_id, idempotency_key)`. |
+| Brain operation terminalize | 297–351 | Client transaction; reads/writes `brain_operation_registry` and `brain_entry_idempotency` | Set both tenant GUCs immediately after BEGIN; scope every registry/receipt statement and use composite operation identity. |
+| Brain entry create / idempotency claim | 389–460 | Client transaction; writes `brain_operation_registry`, `brain_entry_idempotency`, `brain_entries` | Set context before first tenant statement; composite conflict keys and same-scope receipt replay. |
+| Brain entry list | 489 | Direct `pool.query` against `brain_entries` | Tenant transaction; list filter must be scope-bound even when no type filter is supplied. |
+| Brain search and count | 543–550 | Two direct `pool.query` calls against `brain_entries` | One scoped transaction for count and result so both share scope and a consistent transaction snapshot. |
+| Brain statistics | 564–567 | Four direct `pool.query` calls against `brain_entries` plus relation-size metadata | Scope all counts/groupings. Do not expose global `pg_total_relation_size` as a tenant statistic; omit it or replace it with a separately designed attributable metric. |
+| Brain entry delete and receipt tombstone | 598–640 | Client transaction; reads `brain_entry_idempotency`, locks `brain_operation_registry`, deletes `brain_entries`, updates receipts | Set context before any statement; constrain every read/lock/delete/update to both scope columns; preserve lock order within one scope only. |
+| Memory append without idempotency key | 681–690 | Direct `pool.query` insert into `memory` | Tenant transaction with scope set before insert; no unscoped fast path. |
+| Memory append with idempotency key | 696–750 | Client transaction; writes `memory_idempotency` and `memory` | Set context before first statement; composite idempotency key and scope-bound replay. |
+| Memory list | 786 | Direct `pool.query` against `memory` | Tenant transaction; scope filter mandatory. |
+| Memory search | 826 | Direct `pool.query` against `memory` | Tenant transaction; tag/text filters must be ANDed with both scope columns. |
+| Memory statistics | 837 and 847 | Two direct `pool.query` calls against `memory` | Scope grouped and total counts; one scoped transaction. |
+
+The two existing `SELECT 1` health/readiness checks at approximately lines 219 and 241 do not touch tenant tables and may remain outside the tenant transaction helper. No other tenant-table access may use `pool.query`, an unscoped client, or a transaction that omits the scope initialization.
+
+The helper contract must be mechanically enforced:
+
+1. Acquire one client and begin one transaction.
+2. Validate the immutable server-derived legacy deployment scope (Stage 1) before any tenant-data query.
+3. Set `app.tenant_org_id` and `app.tenant_project_id` using parameterized `set_config(name, value, true)` on that same client.
+4. Execute every query in the route through that client; do not fall back to `pool.query`.
+5. Commit/rollback and release in a single structured cleanup path. Transaction-local settings must not survive connection reuse.
+6. Use explicit scope predicates in application SQL in addition to RLS; RLS is the database enforcement layer, not a substitute for query review.
+
+Composite uniqueness must cover all three durable coordination stores: `memory_idempotency(org_id, project_id, idempotency_key)`, `brain_entry_idempotency(org_id, project_id, idempotency_key)`, and `brain_operation_registry(org_id, project_id, operation_id)`. Every insert conflict target, receipt lookup, tombstone update, lock lookup, and terminalization lookup must use the same composite identity. A globally unique operation ID or idempotency key is not an acceptable substitute for tenant scoping.
+
 ## 7. Required adversarial acceptance tests
 
 - Missing scope denies every tenant-table read and write.
