@@ -33,7 +33,10 @@ async function withTenantTransaction(pool, tenantContext, operation) {
     transactionOpen = false;
     return result;
   } catch (error) {
-    if (transactionOpen) {
+    if (!transactionOpen) {
+      // BEGIN failed, so the connection's transaction state is not trustworthy.
+      releaseError = error;
+    } else {
       try {
         await client.query('ROLLBACK');
       } catch (rollbackError) {
