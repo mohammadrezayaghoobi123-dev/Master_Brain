@@ -35,12 +35,12 @@ async function withTenantTransaction(pool, tenantContext, operation) {
   } catch (error) {
     if (!transactionOpen) {
       // BEGIN failed, so the connection's transaction state is not trustworthy.
-      releaseError = error;
+      releaseError = error || new Error('Discarding client after an unconfirmed BEGIN failure');
     } else {
       try {
         await client.query('ROLLBACK');
       } catch (rollbackError) {
-        releaseError = rollbackError;
+        releaseError = rollbackError || new Error('Discarding client after an unconfirmed ROLLBACK failure');
         if (error && typeof error === 'object') {
           try {
             error.rollbackError = rollbackError;
