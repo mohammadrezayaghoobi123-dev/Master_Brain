@@ -9,9 +9,15 @@ services:
       POSTGRES_USER: brain
       POSTGRES_PASSWORD: ${BRAIN_DB_PASSWORD:?BRAIN_DB_PASSWORD must be set}
       POSTGRES_DB: brain
+      BRAIN_DB_APP_PASSWORD: ${BRAIN_DB_APP_PASSWORD:?BRAIN_DB_APP_PASSWORD must be set}
+      BRAIN_DB_MIGRATOR_PASSWORD: ${BRAIN_DB_MIGRATOR_PASSWORD:?BRAIN_DB_MIGRATOR_PASSWORD must be set}
+      BRAIN_API_ORG_ID: ${BRAIN_API_ORG_ID:?BRAIN_API_ORG_ID must be set}
+      BRAIN_API_PROJECT_ID: ${BRAIN_API_PROJECT_ID:?BRAIN_API_PROJECT_ID must be set}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./docker-entrypoint-initdb.d/00-create-roles-and-schema.sh:/docker-entrypoint-initdb.d/00-create-roles-and-schema.sh:ro
+      - ./init.sql:/schema/init.sql:ro
+      - ./scripts/bootstrap-schema.sql:/schema/scripts/bootstrap-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U brain -d brain"]
       interval: 10s
@@ -27,7 +33,7 @@ services:
     container_name: brain-api
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://brain:${BRAIN_DB_PASSWORD}@postgres:5432/brain
+      DATABASE_URL: postgres://brain_app:${BRAIN_DB_APP_PASSWORD}@postgres:5432/brain
       API_TOKEN: ${BRAIN_API_TOKEN:?BRAIN_API_TOKEN must be set}
       BRAIN_API_ORG_ID: ${BRAIN_API_ORG_ID:?BRAIN_API_ORG_ID must be set}
       BRAIN_API_PROJECT_ID: ${BRAIN_API_PROJECT_ID:?BRAIN_API_PROJECT_ID must be set}

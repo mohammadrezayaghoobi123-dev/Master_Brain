@@ -643,7 +643,7 @@
     "/api/brain/identity": {
       "get": {
         "summary": "Get the configured service identity",
-        "description": "Returns the single organization/project scope configured for this Backend deployment. Requires BRAIN_API_ORG_ID and BRAIN_API_PROJECT_ID.",
+        "description": "Returns the single organization/project scope configured for this Backend deployment. BRAIN_API_ORG_ID and BRAIN_API_PROJECT_ID are mandatory; startup fails closed if either is missing or invalid.",
         "tags": [
           "Brain Operations"
         ],
@@ -660,16 +660,6 @@
           },
           "401": {
             "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service identity is not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -1162,7 +1152,9 @@
             "nullable": true
           },
           "storageSize": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "Always null until tenant-attributable storage accounting exists; global PostgreSQL relation size is not exposed."
           }
         }
       },

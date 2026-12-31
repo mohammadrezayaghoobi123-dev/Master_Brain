@@ -28,6 +28,8 @@ for (const { key, value } of invalidConfigurations) {
         NODE_ENV: 'test',
         API_TOKEN: 'runtime-config-test-token',
         DATABASE_URL: 'postgres://brain:unused@127.0.0.1:1/brain',
+        BRAIN_API_ORG_ID: 'org-config-test',
+        BRAIN_API_PROJECT_ID: 'project-config-test',
         [key]: value
       },
       timeout: 5000

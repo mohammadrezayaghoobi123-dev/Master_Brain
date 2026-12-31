@@ -6,9 +6,11 @@ on:
       - "fix/**"
       - "feature/**"
       - "hotfix/**"
+      - "feat/**"
   pull_request:
     branches:
       - main
+      - "fix/**"
 
 permissions:
   contents: read
@@ -35,7 +37,7 @@ jobs:
     env:
       NODE_ENV: test
       API_TOKEN: runtime-ci-token-not-a-secret
-      DATABASE_URL: postgres://brain:brain_test_password@127.0.0.1:5432/brain_test
+      DATABASE_URL: postgres://brain_app:brain_app_test_password@127.0.0.1:5432/brain_test
       RUN_DB_INTEGRATION_TESTS: "1"
       BRAIN_API_ORG_ID: org-runtime-test
       BRAIN_API_PROJECT_ID: project-runtime-test
@@ -53,15 +55,48 @@ jobs:
       - name: Install locked runtime dependencies
         run: npm ci --prefix infra
 
-      - name: Initialize disposable PostgreSQL schema
+      - name: Initialize fresh and legacy PostgreSQL schemas with separated roles
         env:
           PGPASSWORD: brain_test_password
+          MIGRATOR_PASSWORD: brain_migrator_test_password
         run: |
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/init.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/001_idempotency.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/002_brain_entries_contract.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/003_operation_terminalization.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/004_operation_receipt_tombstones.sql
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+            -v database_name=brain_test \
+            -v app_password=brain_app_test_password \
+            -v migrator_password=brain_migrator_test_password \
+            -f infra/scripts/prepare-tenant-roles.sql
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+            -v org_id=org-runtime-test \
+            -v project_id=project-runtime-test \
+            -f infra/scripts/bootstrap-schema.sql
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+            -v org_id=org-runtime-test \
+            -v project_id=project-runtime-test \
+            -f infra/test/verify-tenant-schema.sql
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+            -v test_marker=tenant-rls-fresh-ci \
+            -f infra/test/tenant-rls.integration.sql
+
+          createdb -h 127.0.0.1 -U brain brain_migration_test
+          psql -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
+            -f infra/test/legacy-schema.sql
+          psql -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
+            -v database_name=brain_migration_test \
+            -v app_password=brain_app_test_password \
+            -v migrator_password=brain_migrator_test_password \
+            -f infra/scripts/prepare-tenant-roles.sql
+          psql "postgres://brain_migrator:${MIGRATOR_PASSWORD}@127.0.0.1:5432/brain_migration_test" \
+            -v ON_ERROR_STOP=1 \
+            -v legacy_org_id=org-runtime-test \
+            -v legacy_project_id=project-runtime-test \
+            -f infra/scripts/apply-tenant-isolation.sql
+          psql -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
+            -v org_id=org-runtime-test \
+            -v project_id=project-runtime-test \
+            -f infra/test/verify-tenant-schema.sql
+          psql -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
+            -v test_marker=tenant-rls-migration-ci \
+            -f infra/test/tenant-rls.integration.sql
 
       - name: Run runtime and PostgreSQL integration tests
         run: npm test --prefix infra
@@ -97,6 +132,8 @@ jobs:
             -e NODE_ENV=production \
             -e API_TOKEN="$API_TOKEN" \
             -e DATABASE_URL="$DATABASE_URL" \
+            -e BRAIN_API_ORG_ID="$BRAIN_API_ORG_ID" \
+            -e BRAIN_API_PROJECT_ID="$BRAIN_API_PROJECT_ID" \
             master-brain-runtime:ci
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then

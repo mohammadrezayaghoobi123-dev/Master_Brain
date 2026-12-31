@@ -1,10 +1,10 @@
 # Master Brain Backend API Contract
 
-**Contract version:** 1.3.0
-**Change status:** proposed in Draft PR #72; not approved for merge or deployment.
+**Contract version:** 1.3.1
+**Change status:** proposed in the isolated Stage 1 tenant-isolation implementation branch; not approved for merge or deployment.
 **Status:** Source-aligned documentation
-**Implementation baseline:** Draft PR #72 candidate; deployment conformance requires exact-SHA and live-environment verification.
-**Database baseline:** `infra/init.sql` plus migration `003_operation_terminalization.sql` in Draft PR #72.
+**Implementation baseline:** isolated Stage 1 tenant-isolation candidate; deployment conformance requires exact-SHA and live-environment verification.
+**Database baseline:** `infra/init.sql` plus migrations `003_operation_terminalization.sql`, `004_operation_receipt_tombstones.sql`, and `005_tenant_isolation.sql` in the isolated Stage 1 candidate.
 **Consumer baseline:** Master Brain MCP Hub PR #76 candidate `src/brain/client.ts` and `src/types/index.ts` at `3bfbaff21089b09aa425736c17c3e37ad5b5610d` (Draft/open; not merged or active Main).
 
 This document describes the implemented HTTP interface. It does not claim that an endpoint is deployed or reachable in a particular environment. A deployment must be verified separately.
@@ -28,14 +28,14 @@ This document describes the implemented HTTP interface. It does not claim that a
 ### GET /api/brain/health
 **Authentication:** none. Checks database connectivity with `SELECT 1`.
 - `200`: `{ "status": "ok", "version": "<version>" }`
-- The response `version` is the service/package version (`process.env.npm_package_version`, with source fallback `1.0.0`), not this document's API contract version `1.3.0`.
+- The response `version` is the service/package version (`process.env.npm_package_version`, with source fallback `1.0.0`), not this document's API contract version `1.3.1`.
 - `500`: `{ "status": "error" }`
 
 ### GET /api/brain/identity
 **Authentication:** required. Returns the service identity configured for this single-tenant Backend deployment.
-- Required environment: `BRAIN_API_ORG_ID` and `BRAIN_API_PROJECT_ID`, each a non-empty scope identifier matching the configured identifier syntax.
+- Required environment: `BRAIN_API_ORG_ID` and `BRAIN_API_PROJECT_ID`, each a non-empty scope identifier matching the configured identifier syntax. Startup fails closed when BRAIN_API_ORG_ID or BRAIN_API_PROJECT_ID is missing or invalid; the process does not begin listening.
 - `200`: `{ "identityVersion": 1, "orgId": "...", "projectId": "...", "role": "service" }`.
-- `503`: `SERVICE_IDENTITY_UNAVAILABLE` when either scope identifier is missing or invalid.
+- No per-request `503` identity fallback exists; invalid or missing scope prevents startup.
 - One Backend deployment represents one organization/project scope; this endpoint does not claim shared-process multi-tenant isolation.
 
 ### POST /api/brain/operations/resolve
@@ -146,7 +146,7 @@ Success response:
 - `entriesByType`: object keyed by BrainEntry type.
 - `entriesBySource`: object keyed by source tool.
 - `lastUpdated`: ISO-8601 string or `null` when empty.
-- `storageSize`: PostgreSQL human-readable relation-size string.
+- `storageSize`: string or null; currently always null because a global PostgreSQL relation size is not a tenant-attributable statistic.
 - `200`: statistics object; `500`: internal/database failure.
 
 ### DELETE /api/brain/entries/:id

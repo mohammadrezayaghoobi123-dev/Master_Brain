@@ -10,6 +10,8 @@ function runCorsProbe(env, requestCode) {
     "process.env.NODE_ENV = 'test';",
     "process.env.API_TOKEN = 'cors-test-token';",
     "process.env.DATABASE_URL = 'postgres://brain:unused@127.0.0.1:1/brain';",
+    "process.env.BRAIN_API_ORG_ID = 'org-cors-test';",
+    "process.env.BRAIN_API_PROJECT_ID = 'project-cors-test';",
     ...Object.entries(env).map(([key, value]) => 'process.env[' + JSON.stringify(key) + '] = ' + JSON.stringify(value) + ';'),
     "const { app, pool } = require('./src/index.js');",
     "const server = app.listen(0, '127.0.0.1', async () => {",
