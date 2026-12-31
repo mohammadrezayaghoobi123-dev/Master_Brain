@@ -1,0 +1,43 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { withTenantTransaction } = require('../src/tenant-context');
+
+test('discards a pooled client when rollback fails', async () => {
+  const operationError = new Error('tenant operation failed');
+  const rollbackError = new Error('connection lost during rollback');
+  const releaseCalls = [];
+  const client = {
+    async query(sql) {
+      if (sql === 'ROLLBACK') throw rollbackError;
+      return { rows: [] };
+    },
+    release(error) {
+      releaseCalls.push(error);
+    }
+  };
+  const pool = { async connect() { return client; } };
+
+  await assert.rejects(
+    withTenantTransaction(pool, { orgId: 'org-a', projectId: 'project-a' }, async () => {
+      throw operationError;
+    }),
+    (error) => error === operationError && error.rollbackError === rollbackError
+  );
+
+  assert.deepEqual(releaseCalls, [rollbackError]);
+});
+
+test('releases a healthy client normally after a committed transaction', async () => {
+  const releaseCalls = [];
+  const client = {
+    async query() { return { rows: [] }; },
+    release(error) { releaseCalls.push(error); }
+  };
+  const pool = { async connect() { return client; } };
+
+  await assert.doesNotReject(
+    withTenantTransaction(pool, { orgId: 'org-a', projectId: 'project-a' }, async () => 'ok')
+  );
+
+  assert.deepEqual(releaseCalls, [undefined]);
+});

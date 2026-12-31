@@ -19,6 +19,7 @@ async function withTenantTransaction(pool, tenantContext, operation) {
 
   const client = await pool.connect();
   let transactionOpen = false;
+  let releaseError;
   try {
     await client.query('BEGIN');
     transactionOpen = true;
@@ -36,6 +37,7 @@ async function withTenantTransaction(pool, tenantContext, operation) {
       try {
         await client.query('ROLLBACK');
       } catch (rollbackError) {
+        releaseError = rollbackError;
         if (error && typeof error === 'object') {
           error.rollbackError = rollbackError;
         }
@@ -43,7 +45,7 @@ async function withTenantTransaction(pool, tenantContext, operation) {
     }
     throw error;
   } finally {
-    client.release();
+    client.release(releaseError);
   }
 }
 
