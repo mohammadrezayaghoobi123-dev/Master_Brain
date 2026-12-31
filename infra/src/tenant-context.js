@@ -19,6 +19,7 @@ async function withTenantTransaction(pool, tenantContext, operation) {
 
   const client = await pool.connect();
   let transactionOpen = false;
+  let releaseError;
   try {
     await client.query('BEGIN');
     transactionOpen = true;
@@ -32,18 +33,26 @@ async function withTenantTransaction(pool, tenantContext, operation) {
     transactionOpen = false;
     return result;
   } catch (error) {
-    if (transactionOpen) {
+    if (!transactionOpen) {
+      // BEGIN failed, so the connection's transaction state is not trustworthy.
+      releaseError = error || new Error('Discarding client after an unconfirmed BEGIN failure');
+    } else {
       try {
         await client.query('ROLLBACK');
       } catch (rollbackError) {
+        releaseError = rollbackError || new Error('Discarding client after an unconfirmed ROLLBACK failure');
         if (error && typeof error === 'object') {
-          error.rollbackError = rollbackError;
+          try {
+            error.rollbackError = rollbackError;
+          } catch {
+            // Preserve the original operation error when it cannot be extended.
+          }
         }
       }
     }
     throw error;
   } finally {
-    client.release();
+    client.release(releaseError);
   }
 }
 
