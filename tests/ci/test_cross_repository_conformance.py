@@ -883,3 +883,80 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         self.assertEqual(len(source_checkouts), 21)
         self.assertIn("--manifest contracts/cross_repository_sources.json", full_section)
         self.assertNotIn("--profile public", full_section)
+
+
+    def test_replay_registry_v2_node_python_candidates_share_a_pinned_golden_vector(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        manifest = json.loads(
+            (repository_root / "contracts" / "cross_repository_sources.json").read_text(encoding="utf-8")
+        )
+        policy = json.loads(
+            (repository_root / "contracts" / "cross_repository_source_profiles.json").read_text(encoding="utf-8")
+        )
+        sources = {source["id"]: source for source in manifest["sources"]}
+        public_ids = {source["id"] for source in policy["profiles"]["public"]["sources"]}
+        private_ids = {source["id"] for source in policy["profiles"]["private"]["sources"]}
+
+        node = sources["candidate_replay_registry_v2_node_pr904"]
+        python = sources["candidate_replay_registry_v2_python_pr48"]
+        self.assertEqual(node["repository"], "mohammadrezayaghoobi123-dev/Chat-gpt")
+        self.assertEqual(node["commit"], "d31287f0c8a304ab911a3faa48d6169ffe46bcea")
+        self.assertEqual(node["checkout_dir"], ".cross-repo/replay-registry-v2-node-pr904")
+        self.assertIn("candidate_replay_registry_v2_node_pr904", public_ids)
+        self.assertEqual(python["repository"], "mohammadrezayaghoobi123-dev/master-brain-security-engine")
+        self.assertEqual(python["commit"], "d177a4fbd54e332ad48d9c2f813cbd43cfca07c0")
+        self.assertEqual(python["checkout_dir"], ".cross-repo/replay-registry-v2-python-pr48")
+        self.assertIn("candidate_replay_registry_v2_python_pr48", private_ids)
+
+        node_files = {item["path"]: item for item in node["files"]}
+        python_files = {item["path"]: item for item in python["files"]}
+        self.assertEqual(
+            node_files["cloud-agent/test/fixtures/replay-registry-v2-golden-001.json"]["git_blob_sha"],
+            "b4e308a644a777bb0d190156f08f0c3975fafdb1",
+        )
+        self.assertEqual(
+            python_files["tests/fixtures/replay-registry-v2-golden-001.json"]["git_blob_sha"],
+            "b4e308a644a777bb0d190156f08f0c3975fafdb1",
+        )
+        self.assertEqual(
+            node_files["cloud-agent/src/replay-registry-checkpoints-v2.js"]["git_blob_sha"],
+            "4812d929546021edb68602891735ab92e3e711f6",
+        )
+        self.assertEqual(
+            python_files["tools/replay_registry_v2.py"]["git_blob_sha"],
+            "617f9a6a1c0fa00eff5408c9259872112725ea17",
+        )
+        groups = {group["id"]: group for group in manifest["equivalence_groups"]}
+        group = groups["replay-registry-v2-golden-vector"]
+        self.assertEqual(group["protocol"], "REPLAY-REGISTRY-V2-GOLDEN-VECTOR")
+        self.assertEqual(group["identity_field"], "vector_id")
+        self.assertEqual(group["identity_value"], "master-brain-replay-registry-v2-golden-001")
+        self.assertEqual(
+            group["members"],
+            [
+                {
+                    "source_id": "candidate_replay_registry_v2_node_pr904",
+                    "path": "cloud-agent/test/fixtures/replay-registry-v2-golden-001.json",
+                },
+                {
+                    "source_id": "candidate_replay_registry_v2_python_pr48",
+                    "path": "tests/fixtures/replay-registry-v2-golden-001.json",
+                },
+            ],
+        )
+
+        workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
+            encoding="utf-8"
+        )
+        public_section = workflow.split("  public-source-pins:\\n", 1)[1].split("  conformance:\\n", 1)[0]
+        full_section = workflow.split("  conformance:\\n", 1)[1]
+        self.assertIn("Run Node Replay Registry v2 golden-vector conformance", public_section)
+        self.assertIn("node --test test/replay-receipt-v2.test.js", public_section)
+        self.assertIn("Run Node Replay Registry v2 checkpoint conformance", full_section)
+        self.assertIn("node --test test/replay-registry-checkpoints-v2.test.js", full_section)
+        self.assertIn("Run Python Replay Registry v2 conformance", full_section)
+        self.assertIn("test_replay_registry_v2.py", full_section)
+        self.assertIn(
+            "/contents/tests/fixtures/replay-registry-v2-golden-001.json?ref=d177a4fbd54e332ad48d9c2f813cbd43cfca07c0",
+            full_section,
+        )
