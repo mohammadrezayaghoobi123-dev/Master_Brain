@@ -50,8 +50,12 @@ function documentedTableColumns(markdown, heading) {
   const section = markdown.slice(start, next === -1 ? undefined : next);
   const tableStart = section.indexOf('|');
   assert.notEqual(tableStart, -1, 'Data contract table not found: ' + heading);
-  const tableEnd = section.indexOf('\n\n', tableStart);
-  const table = section.slice(tableStart, tableEnd === -1 ? undefined : tableEnd);
+  const tableLines = [];
+  for (const line of section.slice(tableStart).split(/\r?\n/)) {
+    if (!line.trimStart().startsWith('|')) break;
+    tableLines.push(line);
+  }
+  const table = tableLines.join('\n');
   return [...table.matchAll(/^\|\s*([^|]+)\s*\|/gm)]
     .map((item) => item[1].trim().replaceAll(String.fromCharCode(96), ''))
     .filter((field) => /^[a-z_]+$/.test(field));
