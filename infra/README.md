@@ -2,10 +2,13 @@
 
 ## Configuration
 
-Copy `.env.example` to `.env` and replace both values with unique, high-entropy secrets. Never commit `.env`.
+Copy `.env.example` to `.env` and replace every `replace-with-*` placeholder. Use distinct high-entropy passwords for the PostgreSQL administrator, `brain_app`, and `brain_migrator`, and a separate API token. Set real deployment-specific `BRAIN_API_ORG_ID` and `BRAIN_API_PROJECT_ID` values. Never commit `.env`.
 
-- `BRAIN_DB_PASSWORD` is required by Compose.
+- `BRAIN_DB_PASSWORD` is the PostgreSQL bootstrap administrator password; it is not used by the API runtime.
+- `BRAIN_DB_APP_PASSWORD` is the password for the least-privilege `brain_app` runtime role.
+- `BRAIN_DB_MIGRATOR_PASSWORD` is the password for the separate `brain_migrator` schema-owner/migration role.
 - `BRAIN_API_TOKEN` is required by the API at startup. An empty or whitespace-padded value causes startup to fail.
+- `BRAIN_API_ORG_ID` and `BRAIN_API_PROJECT_ID` are both required. They bind this deployment to one configured organization/project identity; startup fails closed if either is absent or invalid.
 - `BRAIN_DB_QUERY_TIMEOUT_MS` defaults to 10000 milliseconds and bounds each PostgreSQL statement. Values must be positive integers no greater than 600000; invalid values cause startup to fail.
 - `RATE_LIMIT_WINDOW_MS` defaults to 60000 milliseconds (maximum 86400000); `RATE_LIMIT_MAX` defaults to 100 requests per window (maximum 1000000). Both must be positive integers; invalid or out-of-range values cause startup to fail.
 - `DB_POOL_MAX` defaults to 10 PostgreSQL connections per API process (maximum 100). It must be a positive integer; invalid or out-of-range values cause startup to fail.
@@ -30,21 +33,35 @@ The fresh-volume init.sql creates the legacy memory tables, the canonical brain_
 
 ## Existing database upgrade
 
-PostgreSQL's `/docker-entrypoint-initdb.d` scripts run only when the data volume is initialized. For an existing volume, take and verify a database backup, then apply the additive migration before deploying the new API image:
+PostgreSQL's `/docker-entrypoint-initdb.d` scripts run only when the data volume is initialized. An existing volume therefore needs an explicit, ordered upgrade. Do not deploy the Stage 1 API until this procedure has completed and the verification script reports success.
+
+**Operational preconditions**
+- Schedule a maintenance window and stop or quiesce API writes for the duration of the schema/ownership change.
+- Take a database backup and verify that it can be restored before proceeding.
+- Confirm that `DATABASE_ADMIN_URL` connects to the intended database as a PostgreSQL administrator allowed to create/alter roles and transfer database, schema, table, and sequence ownership.
+- Confirm that `MIGRATION_DATABASE_URL` will connect to the same database as `brain_migrator` after role preparation.
+- Choose the one deployment identity for the existing rows. The migration refuses to reassign rows whose existing scope conflicts with it.
+
+From this directory, provide these environment variables through your secret manager or protected deployment environment (do not put real passwords in shell history):
+- `DATABASE_ADMIN_URL`: administrator connection string for the target database.
+- `MIGRATION_DATABASE_URL`: connection string for `brain_migrator` on the same database.
+- `DATABASE_NAME`: exact target database name.
+- `BRAIN_DB_APP_PASSWORD` and `BRAIN_DB_MIGRATOR_PASSWORD`: new runtime and migration-role passwords.
+- `BRAIN_API_ORG_ID` and `BRAIN_API_PROJECT_ID`: the intended deployment scope.
+
+Run the guarded upgrade entrypoint:
 
 ```sh
-docker compose exec -T postgres psql -U brain -d brain < migrations/001_idempotency.sql
-docker compose exec -T postgres psql -U brain -d brain < migrations/002_brain_entries_contract.sql
+sh ./scripts/upgrade-existing-database.sh
 ```
 
-On PowerShell:
+The entrypoint verifies that the administrator connection targets `DATABASE_NAME` before making changes, applies the additive prerequisite migrations 001 and 002, transactionally creates/configures the separated roles and transfers ownership of the five tenant tables to `brain_migrator`, verifies that the migration connection resolves to the expected database and role, applies migration 005 in one transaction, and runs the tenant schema/role/RLS verification. It exits non-zero on a mismatch or failed verification. A successful run prints `TENANT_UPGRADE_VERIFIED`.
 
-```powershell
-Get-Content .\migrations\001_idempotency.sql | docker compose exec -T postgres psql -U brain -d brain
-Get-Content .\migrations\002_brain_entries_contract.sql | docker compose exec -T postgres psql -U brain -d brain
-```
+The role-preparation transaction changes database/schema/table ownership and is not undone by a later failure in migration 005. Keep the verified backup and maintenance window until the API has been deployed and smoke-tested under the `brain_app` role. Do not use the PostgreSQL bootstrap administrator as the API's `DATABASE_URL`; the API must connect as `brain_app`.
 
-Migration 001 adds the legacy /memory/append receipt table. Migration 002 adds the canonical Hub contract tables. Both are additive: they do not rewrite or delete existing legacy memory rows. Apply both migrations in order before deploying a version that exposes /api/brain/*.
+On PowerShell, run the script from WSL or Git Bash with the required environment variables set in that protected shell. Do not manually skip the role preparation or migration identity checks.
+
+
 
 ## Append idempotency contract
 
