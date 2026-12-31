@@ -1010,19 +1010,21 @@
     {
       "id": "candidate_replay_registry_v2_node_pr904",
       "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
-      "commit": "d31287f0c8a304ab911a3faa48d6169ffe46bcea",
+      "commit": "d31549c619b3519b82242ab15ba82fe6c120411a",
       "checkout_dir": ".cross-repo/replay-registry-v2-node-pr904",
       "evidence_state": "PROPOSED",
       "governance_note": "Exact-head Node Replay Registry v2 verifier candidate from Chat-gpt PR #904; not canonical and not authorized for runtime activation.",
       "files": [
         {
           "path": "cloud-agent/src/replay-receipt-v2.js",
-          "git_blob_sha": "d6730764d9dfb6d37efe9eaa74f9c738aa5cc849",
+          "git_blob_sha": "e1fe4c774dc71be04efff7d9c32c0ddd445b15e4",
           "required_text": [
             "canonicalizeReplayV2",
             "hashReplayRequestV2",
             "hashReplayAuthorizationV2",
-            "hashReplayEventV2"
+            "hashReplayEventV2",
+            "Floating-point JSON values are not permitted in the v2 wire profile",
+            "Integer exceeds the interoperable safe integer range"
           ]
         },
         {
@@ -1036,10 +1038,12 @@
         },
         {
           "path": "cloud-agent/test/replay-receipt-v2.test.js",
-          "git_blob_sha": "1d746f99bb2b62ba409fcd3858ab567eee23702b",
+          "git_blob_sha": "de45f457a8ba39734c17930f5698f37fa20b6a90",
           "required_text": [
             "matches the published cross-runtime v2 golden vector",
-            "replay-registry-v2-golden-001.json"
+            "replay-registry-v2-golden-001.json",
+            "strict JSON parser rejects floating-point and unsafe integer tokens",
+            "JCS_NFC rejects floating-point and unsafe integer values"
           ]
         },
         {

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "policy_version": "2026-12-31.1",
+  "policy_version": "2026-12-31.2",
   "manifest_path": "contracts/cross_repository_sources.json",
   "profiles": {
     "public": {
@@ -98,7 +98,7 @@
         {
           "id": "candidate_replay_registry_v2_node_pr904",
           "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
-          "commit": "d31287f0c8a304ab911a3faa48d6169ffe46bcea"
+          "commit": "d31549c619b3519b82242ab15ba82fe6c120411a"
         }
       ]
     },

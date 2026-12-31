@@ -187,7 +187,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Chat-gpt
-          ref: d31287f0c8a304ab911a3faa48d6169ffe46bcea
+          ref: d31549c619b3519b82242ab15ba82fe6c120411a
           path: public-gate/.cross-repo/replay-registry-v2-node-pr904
           persist-credentials: false
 
@@ -453,7 +453,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mohammadrezayaghoobi123-dev/Chat-gpt
-          ref: d31287f0c8a304ab911a3faa48d6169ffe46bcea
+          ref: d31549c619b3519b82242ab15ba82fe6c120411a
           path: master-brain/.cross-repo/replay-registry-v2-node-pr904
           persist-credentials: false
 
@@ -492,3 +492,10 @@ jobs:
       - name: Run Python Replay Registry v2 conformance
         working-directory: master-brain/.cross-repo/replay-registry-v2-python-pr48
         run: python -m unittest discover -s tests -p "test_replay_registry_v2.py" -v
+
+      - name: Run Replay Registry v2 cross-runtime differential conformance
+        working-directory: master-brain
+        env:
+          REPLAY_REGISTRY_V2_NODE_ROOT: .cross-repo/replay-registry-v2-node-pr904
+          REPLAY_REGISTRY_V2_PYTHON_ROOT: .cross-repo/replay-registry-v2-python-pr48
+        run: python -m unittest discover -s tests/ci -p "test_replay_registry_v2_differential.py" -v

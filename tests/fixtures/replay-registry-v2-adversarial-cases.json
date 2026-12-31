@@ -1,0 +1,24 @@
+{
+  "parse_cases": [
+    {"id": "parse-max-safe-integer", "raw": "{\"value\":9007199254740991}", "accepted": true},
+    {"id": "parse-unsafe-positive-integer", "raw": "{\"value\":9007199254740992}", "accepted": false},
+    {"id": "parse-unsafe-negative-integer", "raw": "{\"value\":-9007199254740992}", "accepted": false},
+    {"id": "parse-fraction", "raw": "{\"value\":1.5}", "accepted": false},
+    {"id": "parse-integral-float-token", "raw": "{\"value\":1.0}", "accepted": false},
+    {"id": "parse-exponent-token", "raw": "{\"value\":1e0}", "accepted": false},
+    {"id": "parse-duplicate-member", "raw": "{\"value\":1,\"value\":2}", "accepted": false},
+    {"id": "parse-nfc-colliding-members", "raw": "{\"é\":1,\"é\":2}", "accepted": false},
+    {"id": "parse-malformed-surrogate", "raw": "{\"value\":\"\\ud800\"}", "accepted": false},
+    {"id": "parse-depth-16", "generator": {"kind": "nested-arrays", "depth": 16}, "accepted": true},
+    {"id": "parse-depth-17", "generator": {"kind": "nested-arrays", "depth": 17}, "accepted": false},
+    {"id": "parse-size-over-64k", "generator": {"kind": "quoted-repeat", "count": 65536}, "accepted": false}
+  ],
+  "canonicalization_cases": [
+    {"id": "canonical-nfc-value", "value": {"value": "é"}, "accepted": true, "expected_utf8": "{\"value\":\"é\"}"},
+    {"id": "canonical-utf16-key-order", "value": {"": 1, "𐀀": 2}, "accepted": true, "expected_utf8": "{\"𐀀\":2,\"\":1}"},
+    {"id": "canonical-fraction", "value": {"value": 1.5}, "accepted": false},
+    {"id": "canonical-unsafe-integer", "value": {"value": 9007199254740992}, "accepted": false},
+    {"id": "canonical-nfc-key-collision", "value": {"é": 1, "é": 2}, "accepted": false},
+    {"id": "canonical-malformed-surrogate", "value": {"value": "\ud800"}, "accepted": false}
+  ]
+}

@@ -224,11 +224,11 @@ No Main/default-branch mutation, merge, deployment, Production change, private c
 
 ## Replay Registry v2 cross-runtime candidate — 2026-12-31
 
-The manifest now records the two Replay Registry v2 implementations as separate proposed candidates:
+The manifest records the two Replay Registry v2 implementations as separate proposed candidates. The Node candidate was advanced to include an independently reproduced and TDD-fixed numeric wire-profile mismatch: the previous JavaScript parser and canonicalizer accepted floating-point and unsafe integer values that the Python implementation rejects. The updated JavaScript candidate rejects decimal/exponent tokens and values outside the interoperable safe-integer range.
 
 | Candidate | Repository PR | Exact immutable commit | Profile |
 |---|---|---|---|
-| JavaScript verifier | Chat-gpt PR #904 | `d31287f0c8a304ab911a3faa48d6169ffe46bcea` | Public |
+| JavaScript verifier | Chat-gpt PR #904 | `d31549c619b3519b82242ab15ba82fe6c120411a` | Public |
 | Python verifier | master-brain-security-engine PR #48 | `d177a4fbd54e332ad48d9c2f813cbd43cfca07c0` | Private |
 
 Both repositories contain the same golden vector, identified by `vector_id=master-brain-replay-registry-v2-golden-001`. The two fixture paths have the identical Git blob object ID:
@@ -247,3 +247,13 @@ The workflow also executes the language-specific conformance tests against the p
 Master_Brain PR #76 exact HEAD `5115265a7d665b7a0d18573dcabcb5c5e12995e7` completed Cross-Repository Conformance Gate run `52872029265` successfully. The unit, full conformance, and public source-pin jobs all passed, including both language-specific test steps and the mixed-profile fixture equivalence check.
 
 This is candidate-level source and test evidence only. It does not promote either implementation to canonical, wire either verifier into a live consumer, persist high-water state, establish operational anti-replay, qualify independent key custody, or prove production readiness. Both upstream PRs and Master_Brain PR #76 remain Draft; no merge or deployment is authorized by this evidence.
+
+## Replay Registry v2 adversarial cross-runtime differential gate
+
+The full conformance job now runs a shared, language-neutral adversarial corpus through both pinned implementations. The Python harness invokes a Node probe against the exact checked-out JavaScript candidate, loads the exact checked-out Python candidate, and compares semantic results rather than language-specific exception text.
+
+The corpus covers duplicate and NFC-colliding JSON member names, malformed surrogate escapes, the 64 KiB and 16-level nesting boundaries, floating-point and exponent tokens, the interoperable safe-integer boundary, NFC value normalization, and JCS UTF-16 member ordering. The same test also compares the shared golden-vector fixture bytes and request/authorization/event hashes.
+
+A Node-generated ephemeral Ed25519 keyset/Anchor chain is used to compare verifier state-machine outcomes across both runtimes: genesis, contiguous advance, idempotent retry, rollback, skipped epoch/sequence, same-epoch/sequence fork, and signature tampering. The Python verifier callback is constrained to exact public-key/signature/message tuples emitted by the Node fixture generator; cryptographic primitive correctness remains covered by the candidates' separate language-specific tests.
+
+Local exact-worktree differential evidence: 4/4 tests passed. This is candidate-level behavioral conformance evidence only; it does not establish persistent operational high-water storage, production consumer wiring, independent key custody, or canonical promotion.
