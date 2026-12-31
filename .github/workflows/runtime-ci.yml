@@ -35,7 +35,8 @@ jobs:
     env:
       NODE_ENV: test
       API_TOKEN: runtime-ci-token-not-a-secret
-      DATABASE_URL: postgres://brain:brain_test_password@127.0.0.1:5432/brain_test
+      DATABASE_URL: postgres://brain_runtime:brain_runtime_test_password@127.0.0.1:5432/brain_test
+      TEST_MIGRATOR_DATABASE_URL: postgres://brain_migrator:brain_migrator_test_password@127.0.0.1:5432/brain_test
       RUN_DB_INTEGRATION_TESTS: "1"
       BRAIN_API_ORG_ID: org-runtime-test
       BRAIN_API_PROJECT_ID: project-runtime-test
@@ -53,16 +54,34 @@ jobs:
       - name: Install locked runtime dependencies
         run: npm ci --prefix infra
 
-      - name: Initialize disposable PostgreSQL schema
+      - name: Provision isolated database roles
         env:
           PGPASSWORD: brain_test_password
         run: |
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/init.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/001_idempotency.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/002_brain_entries_contract.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/003_operation_terminalization.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/004_operation_receipt_tombstones.sql
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -c "CREATE ROLE brain_migrator LOGIN PASSWORD 'brain_migrator_test_password';"
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -c "CREATE ROLE brain_runtime LOGIN PASSWORD 'brain_runtime_test_password';"
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE brain_test TO brain_migrator, brain_runtime;"
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -c "GRANT USAGE, CREATE ON SCHEMA public TO brain_migrator;"
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO brain_runtime;"
 
+      - name: Initialize disposable PostgreSQL schema as test migrator
+        env:
+          PGPASSWORD: brain_migrator_test_password
+        run: |
+          psql -h 127.0.0.1 -U brain_migrator -d brain_test -v ON_ERROR_STOP=1 -f infra/init.sql
+          psql -h 127.0.0.1 -U brain_migrator -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/001_idempotency.sql
+          psql -h 127.0.0.1 -U brain_migrator -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/002_brain_entries_contract.sql
+          psql -h 127.0.0.1 -U brain_migrator -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/003_operation_terminalization.sql
+          psql -h 127.0.0.1 -U brain_migrator -d brain_test -v ON_ERROR_STOP=1 -f infra/migrations/004_operation_receipt_tombstones.sql
+
+      - name: Grant least-privilege runtime DML access
+        env:
+          PGPASSWORD: brain_test_password
+        run: |
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO brain_runtime;"
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -c "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO brain_runtime;"
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE brain_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO brain_runtime;"
+          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE brain_migrator IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO brain_runtime;"
       - name: Run runtime and PostgreSQL integration tests
         run: npm test --prefix infra
 

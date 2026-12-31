@@ -9,7 +9,18 @@ process.env.NODE_ENV = 'test';
 process.env.API_TOKEN = process.env.API_TOKEN || 'runtime-integration-test-token-2026';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://brain:brain_test_password@127.0.0.1:5432/brain_test';
 
+const { Pool } = require('pg');
 const { app, pool } = require('../src/index');
+
+let fixturePool;
+function getFixturePool() {
+  if (!fixturePool) {
+    const connectionString = process.env.TEST_MIGRATOR_DATABASE_URL;
+    if (!connectionString) throw new Error('TEST_MIGRATOR_DATABASE_URL is required for DB integration tests');
+    fixturePool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 2000, statement_timeout: 5000 });
+  }
+  return fixturePool;
+}
 
 test('Runtime DB_QUERY_TIMEOUT_MS cancels a PostgreSQL statement that exceeds its deadline', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
@@ -42,7 +53,8 @@ test('Runtime DB_QUERY_TIMEOUT_MS cancels a PostgreSQL statement that exceeds it
 test('PostgreSQL append idempotency is atomic under concurrent requests', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
-  await pool.query('TRUNCATE TABLE brain_operation_registry, brain_entry_idempotency, brain_entries, memory_idempotency, memory RESTART IDENTITY CASCADE');
+  const fixturePool = getFixturePool();
+  await fixturePool.query('TRUNCATE TABLE brain_operation_registry, brain_entry_idempotency, brain_entries, memory_idempotency, memory RESTART IDENTITY CASCADE');
 
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {
@@ -53,6 +65,7 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
     await pool.end();
+    await fixturePool.end();
   });
 
   const baseUrl = 'http://127.0.0.1:' + server.address().port;
@@ -84,11 +97,11 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.deepEqual(results.map((result) => result.status).sort(), [200, 201]);
     assert.equal(results[0].body.id, results[1].body.id);
 
-    const memoryCount = await pool.query(
+    const memoryCount = await fixturePool.query(
       'SELECT COUNT(*)::int AS count FROM memory WHERE content = $1',
       [payload.content]
     );
-    const receiptCount = await pool.query(
+    const receiptCount = await fixturePool.query(
       'SELECT COUNT(*)::int AS count FROM memory_idempotency WHERE idempotency_key = $1',
       [key]
     );
@@ -111,7 +124,7 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.equal(first.status, 201);
     assert.equal(second.status, 409);
 
-    const rows = await pool.query(
+    const rows = await fixturePool.query(
       'SELECT content FROM memory WHERE content IN ($1, $2) ORDER BY content',
       [original.content, changed.content]
     );
@@ -130,7 +143,7 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     });
 
     assert.equal(response.status, 400);
-    const rows = await pool.query(
+    const rows = await fixturePool.query(
       'SELECT COUNT(*)::int AS count FROM memory WHERE content = $1',
       ['must not persist']
     );
@@ -172,7 +185,7 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     const conflicting = await save({ ...payload, content: 'different body for the same key' });
     assert.equal(conflicting.status, 409);
 
-    const counts = await pool.query(
+    const counts = await fixturePool.query(
       'SELECT (SELECT COUNT(*)::int FROM brain_entries) AS entries, ' +
       '(SELECT COUNT(*)::int FROM brain_entry_idempotency) AS receipts'
     );
@@ -228,7 +241,7 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
       source: { tool: 'manual', project: 'runtime-ci' },
       metadata: { contract: 'frozen-v1' }
     };
-    const before = await pool.query(
+    const before = await fixturePool.query(
       'SELECT COUNT(*)::int AS count FROM brain_entry_idempotency'
     );
     const response = await fetch(baseUrl + '/api/brain/entries', {
@@ -248,11 +261,11 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.match(body.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     assert.equal(typeof body.timestamp, 'string');
 
-    const after = await pool.query(
+    const after = await fixturePool.query(
       'SELECT COUNT(*)::int AS count FROM brain_entry_idempotency'
     );
     assert.equal(after.rows[0].count, before.rows[0].count);
-    const persisted = await pool.query(
+    const persisted = await fixturePool.query(
       'SELECT COUNT(*)::int AS count FROM brain_entries WHERE content = $1',
       [payload.content]
     );
@@ -325,7 +338,7 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.equal(legacyConflict.status, 409);
     assert.equal(brainConflictResponse.status, 409);
 
-    const persisted = await pool.query(
+    const persisted = await fixturePool.query(
       'SELECT ' +
       '(SELECT COUNT(*)::int FROM memory WHERE content = $1) AS legacy_rows, ' +
       '(SELECT COUNT(*)::int FROM brain_entries WHERE content = $2) AS brain_rows, ' +
@@ -519,7 +532,7 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
       assert.equal(body.code, 'IDEMPOTENCY_RESULT_TOMBSTONED');
     }
 
-    const persisted = await pool.query(
+    const persisted = await fixturePool.query(
       'SELECT ' +
       '(SELECT COUNT(*)::int FROM brain_entries WHERE id = $1::uuid) AS active_entries, ' +
       '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE idempotency_key = $2) AS receipts, ' +
