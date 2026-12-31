@@ -24,7 +24,7 @@ These facts mean that the current Backend is single-tenant per deployment. Exist
 
 Implement multi-tenancy in two gated stages, in this order:
 
-1. **Tenant-scoped persistence first.** Add organization/project scope to every user-data table and enforce it through transaction-local database context and PostgreSQL Row-Level Security. During this stage, the existing deployment identity remains the only permitted scope, so the service remains single-tenant per deployment.
+1. **Tenant-scoped persistence first.** Add organization/project scope to every user-data table and enforce it through transaction-local database context and PostgreSQL Row-Level Security. During this stage, the existing deployment identity remains the only permitted scope, so the service remains single-tenant per deployment. The legacy mode derives this scope only from the existing `BRAIN_API_ORG_ID` and `BRAIN_API_PROJECT_ID` settings; both must be present and valid at startup.
 2. **Signed request identity second.** After the database isolation gate passes, accept short-lived Ed25519-signed service assertions issued by TenantDirectory. Each request receives an immutable server-derived TenantContext. Multi-tenant mode must never fall back to the static API token.
 
 This ordering prevents a new authentication mode from exposing globally shared tables before database isolation exists. No multi-tenant capability may be advertised or enabled until both stages and their adversarial acceptance tests pass.
@@ -77,7 +77,7 @@ All queries touching the five tenant tables must use this helper. Health checks 
 
 Enable and force RLS on all five tables. Policies must apply both `USING` and `WITH CHECK` predicates against the transaction-local organization and project settings. A missing setting must match no rows and must reject inserts.
 
-RLS is a second enforcement layer against missed application filters. It does not protect against a PostgreSQL superuser, a BYPASSRLS role, or a fully compromised application process that can deliberately set another scope. The application role separation is therefore mandatory, not optional.
+RLS is a second enforcement layer against missed application filters. It does not protect against a PostgreSQL superuser, a BYPASSRLS role, arbitrary SQL execution through an injection flaw, or a fully compromised application process that can deliberately set another scope. Parameterized queries, restricted SQL construction, and the non-owner/non-BYPASSRLS application role are therefore mandatory; RLS is not represented as protection against a privileged database or application compromise.
 
 ### Statistics
 
@@ -114,11 +114,11 @@ The signed mode must remain unavailable until stage 1 is deployed and verified. 
 
 ## 6. Migration and rollback
 
-Use an additive, versioned migration after migration 004. Backfill existing rows only to one explicitly supplied legacy organization/project identity. The migration must stop before changing schema if either identity value is missing, invalid, or inconsistent with an existing scoped row.
+Use an additive, versioned migration after migration 004. Backfill existing rows only to one explicitly supplied legacy organization/project identity, using the same validated `BRAIN_API_ORG_ID` and `BRAIN_API_PROJECT_ID` values that the stage-1 runtime will use. The migration must stop before changing schema if either identity value is missing, invalid, or inconsistent with an existing scoped row.
 
 Migration execution must use the owner/migrator connection; runtime requests use the restricted application connection. CI must provision and verify both roles separately. The app role must not own tables and must have neither SUPERUSER nor BYPASSRLS.
 
-The migration must be transactional where PostgreSQL permits it, validate that no row remains unscoped before enabling RLS, and record the schema version. Do not provide a destructive down migration that drops tenant scope. Rollback means disabling the new signed mode, restoring the previous application release under the documented single-tenant configuration, and retaining the additive scope columns and data. A production cutover would require a separately approved backup, dry-run, maintenance, and rollback plan.
+The migration must be transactional where PostgreSQL permits it, validate that no row remains unscoped before enabling RLS, and record the schema version. Do not provide a destructive down migration that drops tenant scope. The supported application rollback from stage 2 is to the stage-1 single-tenant release, retaining RLS and transaction-local scope. The pre-stage-1 application release is not compatible with enforced RLS; reverting that far would require a separately approved maintenance procedure that explicitly returns the deployment to one fixed tenant before changing the RLS enforcement state. No multi-tenant mode may remain active during such a rollback. A production cutover would require a separately approved backup, dry-run, maintenance, and rollback plan.
 
 ## 7. Required adversarial acceptance tests
 
