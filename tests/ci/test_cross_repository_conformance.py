@@ -949,8 +949,8 @@ class PublicSourcePinWorkflowTests(unittest.TestCase):
         workflow = (repository_root / ".github" / "workflows" / "cross-repository-conformance.yml").read_text(
             encoding="utf-8"
         )
-        public_section = workflow.split("  public-source-pins:\\n", 1)[1].split("  conformance:\\n", 1)[0]
-        full_section = workflow.split("  conformance:\\n", 1)[1]
+        public_section = workflow.split("  public-source-pins:", 1)[1].split("  conformance:", 1)[0]
+        full_section = workflow.split("  conformance:", 1)[1]
         self.assertIn("Run Node Replay Registry v2 golden-vector conformance", public_section)
         self.assertIn("node --test test/replay-receipt-v2.test.js", public_section)
         self.assertIn("Run Node Replay Registry v2 checkpoint conformance", full_section)
