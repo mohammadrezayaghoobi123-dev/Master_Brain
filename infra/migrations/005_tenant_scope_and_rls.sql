@@ -38,6 +38,7 @@ DECLARE
     org_value text := current_setting('app.tenant_org_id', true);
     project_value text := current_setting('app.tenant_project_id', true);
     table_name text;
+    mismatch_exists boolean;
 BEGIN
     FOREACH table_name IN ARRAY ARRAY[
         'memory', 'memory_idempotency', 'brain_entries',
@@ -51,7 +52,11 @@ BEGIN
         EXECUTE format(
             'SELECT EXISTS (SELECT 1 FROM %I WHERE org_id IS DISTINCT FROM $1 OR project_id IS DISTINCT FROM $2)',
             table_name
-        ) INTO STRICT table_name USING org_value, project_value;
+        ) INTO mismatch_exists USING org_value, project_value;
+
+        IF mismatch_exists THEN
+            RAISE EXCEPTION 'existing tenant scope in table % does not match the explicit legacy scope', table_name;
+        END IF;
     END LOOP;
 END
 $$;
