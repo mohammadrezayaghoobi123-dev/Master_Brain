@@ -84,3 +84,47 @@ test('discards a pooled client when BEGIN fails', async () => {
 
   assert.deepEqual(releaseCalls, [beginError]);
 });
+
+
+test('discards a pooled client when BEGIN rejects with a falsy reason', async () => {
+  const releaseCalls = [];
+  const client = {
+    async query(sql) {
+      if (sql === 'BEGIN') throw undefined;
+      return { rows: [] };
+    },
+    release(error) { releaseCalls.push(error); }
+  };
+  const pool = { async connect() { return client; } };
+
+  await assert.rejects(
+    withTenantTransaction(pool, { orgId: 'org-a', projectId: 'project-a' }, async () => 'unused'),
+    (error) => error === undefined
+  );
+
+  assert.equal(releaseCalls.length, 1);
+  assert.ok(releaseCalls[0], 'uncertain BEGIN state must force client discard');
+});
+
+test('discards a pooled client when ROLLBACK rejects with a falsy reason', async () => {
+  const operationError = new Error('tenant operation failed');
+  const releaseCalls = [];
+  const client = {
+    async query(sql) {
+      if (sql === 'ROLLBACK') throw undefined;
+      return { rows: [] };
+    },
+    release(error) { releaseCalls.push(error); }
+  };
+  const pool = { async connect() { return client; } };
+
+  await assert.rejects(
+    withTenantTransaction(pool, { orgId: 'org-a', projectId: 'project-a' }, async () => {
+      throw operationError;
+    }),
+    (error) => error === operationError
+  );
+
+  assert.equal(releaseCalls.length, 1);
+  assert.ok(releaseCalls[0], 'uncertain ROLLBACK state must force client discard');
+});
