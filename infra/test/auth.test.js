@@ -11,6 +11,8 @@ const testToken = 'runtime-hardening-test-token-2026';
 process.env.NODE_ENV = 'test';
 process.env.API_TOKEN = testToken;
 process.env.DATABASE_URL = 'postgres://brain:unused@health-leak-marker.invalid:5432/brain';
+process.env.BRAIN_API_ORG_ID = 'org-auth-test';
+process.env.BRAIN_API_PROJECT_ID = 'project-auth-test';
 
 const { app, pool } = require('../src/index');
 

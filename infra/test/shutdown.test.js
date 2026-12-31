@@ -90,6 +90,8 @@ function spawnShutdownRuntime({ delayMs = 0, hang = false, timeoutMs = 2000 } = 
       NODE_ENV: 'test',
       API_TOKEN: 'shutdown-process-test-token',
       DATABASE_URL: 'postgres://brain:unused@127.0.0.1:1/brain',
+      BRAIN_API_ORG_ID: 'org-shutdown-test',
+      BRAIN_API_PROJECT_ID: 'project-shutdown-test',
       SHUTDOWN_TIMEOUT_MS: String(timeoutMs),
       SHUTDOWN_TEST_DELAY_MS: String(delayMs),
       SHUTDOWN_TEST_HANG: hang ? '1' : '0'

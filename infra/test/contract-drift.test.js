@@ -13,6 +13,11 @@ const initSql = read('infra/init.sql');
 const migrationSql = read('infra/migrations/002_brain_entries_contract.sql');
 const operationMigrationSql = read('infra/migrations/003_operation_terminalization.sql');
 const receiptTombstoneMigrationSql = read('infra/migrations/004_operation_receipt_tombstones.sql');
+const tenantIsolationMigrationSql = read('infra/migrations/005_tenant_isolation.sql');
+const tenantRlsIntegrationSql = read('infra/test/tenant-rls.integration.sql');
+const legacySchemaSql = read('infra/test/legacy-schema.sql');
+const verifyTenantSchemaSql = read('infra/test/verify-tenant-schema.sql');
+const runtimeIntegrationTest = read('infra/test/runtime.integration.test.js');
 const apiContract = read('CONTRACTS/api_contract.md');
 const dataContract = read('CONTRACTS/data_contract.md');
 
@@ -27,25 +32,30 @@ function runtimeSet(name) {
 }
 
 function sqlTableColumns(sql, tableName) {
-  const match = sql.match(new RegExp('CREATE TABLE IF NOT EXISTS ' + tableName + ' \\(([\\s\\S]*?)\\n\\);'));
-  assert.ok(match, 'SQL table declaration not found: ' + tableName);
-  const declared = [...match[1].matchAll(/^    ([a-z_]+)\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\b/gm)]
+  const createMatch = sql.match(new RegExp('CREATE TABLE IF NOT EXISTS (?:public\\.)?' + tableName + '\\s*\\(([\\s\\S]*?)\\n\\);'));
+  assert.ok(createMatch, 'SQL table declaration not found: ' + tableName);
+  const declared = [...createMatch[1].matchAll(/^    ([a-z_]+)\s+(?:UUID|SERIAL|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\b/gm)]
     .map((item) => item[1]);
-  const added = [...sql.matchAll(new RegExp('ALTER TABLE ' + tableName + '\\s+ADD COLUMN IF NOT EXISTS ([a-z_]+)\\s+(?:UUID|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\\b', 'g'))]
-    .map((item) => item[1]);
+  const alterStatements = [...sql.matchAll(new RegExp('ALTER TABLE (?:public\\.)?' + tableName + '\\s+([^;]+);', 'g'))];
+  const added = alterStatements.flatMap((statement) =>
+    [...statement[1].matchAll(/ADD COLUMN IF NOT EXISTS ([a-z_]+)\s+(?:UUID|SERIAL|VARCHAR|TEXT|JSONB|TIMESTAMP|CHAR)\b/g)]
+      .map((item) => item[1])
+  );
   return [...declared, ...added];
 }
-
 function documentedTableColumns(markdown, heading) {
   const start = markdown.indexOf('### ' + heading);
   assert.notEqual(start, -1, 'Data contract section not found: ' + heading);
   const next = markdown.indexOf('\n### ', start + 1);
   const section = markdown.slice(start, next === -1 ? undefined : next);
-  return [...section.matchAll(/^\|\s*([^|]+)\s*\|/gm)]
+  const tableStart = section.indexOf('|');
+  assert.notEqual(tableStart, -1, 'Data contract table not found: ' + heading);
+  const tableEnd = section.indexOf('\n\n', tableStart);
+  const table = section.slice(tableStart, tableEnd === -1 ? undefined : tableEnd);
+  return [...table.matchAll(/^\|\s*([^|]+)\s*\|/gm)]
     .map((item) => item[1].trim().replaceAll(String.fromCharCode(96), ''))
     .filter((field) => /^[a-z_]+$/.test(field));
 }
-
 test('API contract endpoint inventory matches implemented Brain routes', () => {
   const runtimeRoutes = [...runtime.matchAll(/app\.(get|post|delete)\(['"]([^'"]+)['"]/g)]
     .map((item) => item[1].toUpperCase() + ' ' + item[2])
@@ -70,7 +80,15 @@ test('API contract enum values match runtime validation sets', () => {
 
 test('health version is the service version, not the API contract version', () => {
   assert.match(runtime, /version: process\.env\.npm_package_version \|\| '1\.0\.0'/);
-  assert.match(apiContract, /response `version` is the service\/package version[\s\S]*not this document's API contract version `1\.3\.0`/);
+  assert.match(apiContract, /response `version` is the service\/package version[\s\S]*not this document's API contract version `1\.3\.1`/);
+  assert.match(apiContract, /storageSize.*currently always null/);
+  assert.equal(swagger.components.schemas.BrainStats.properties.storageSize.nullable, true);
+});
+
+test('tenant identity is mandatory at startup and the API contract matches the migration baseline', () => {
+  assert.match(apiContract, /Startup fails closed when BRAIN_API_ORG_ID or BRAIN_API_PROJECT_ID is missing or invalid/);
+  assert.doesNotMatch(apiContract, /503.*SERVICE_IDENTITY_UNAVAILABLE/);
+  assert.match(apiContract, /005_tenant_isolation\.sql/);
 });
 
 test('semantic search remains explicitly unavailable and never silently succeeds', () => {
@@ -80,28 +98,59 @@ test('semantic search remains explicitly unavailable and never silently succeeds
 });
 
 test('BrainEntry and idempotency SQL columns match the documented data model', () => {
-  for (const table of ['brain_entries', 'brain_entry_idempotency', 'brain_operation_registry']) {
+  const tables = ['memory', 'memory_idempotency', 'brain_entries', 'brain_entry_idempotency', 'brain_operation_registry'];
+  for (const table of tables) {
     const sqlColumns = sqlTableColumns(initSql, table);
-    const migrationSource = table === 'brain_operation_registry'
-      ? operationMigrationSql
-      : table === 'brain_entry_idempotency'
-        ? migrationSql + '\n' + receiptTombstoneMigrationSql
-        : migrationSql;
-    const migrationColumns = sqlTableColumns(migrationSource, table);
-    const documentedColumns = documentedTableColumns(dataContract, table === 'brain_entries' ? 'BrainEntry' : table);
-
-    assert.deepEqual(sorted(migrationColumns), sorted(sqlColumns), table + ' init/migration drift');
+    const documentedColumns = documentedTableColumns(dataContract, table);
     assert.deepEqual(sorted(documentedColumns), sorted(sqlColumns), table + ' documentation/schema drift');
+
+    if (table === 'brain_entries') {
+      assert.deepEqual(sorted(sqlTableColumns(migrationSql + '\n' + tenantIsolationMigrationSql, table)), sorted(sqlColumns), table + ' init/migration drift');
+    } else if (table === 'brain_entry_idempotency') {
+      assert.deepEqual(sorted(sqlTableColumns(migrationSql + '\n' + receiptTombstoneMigrationSql + '\n' + tenantIsolationMigrationSql, table)), sorted(sqlColumns), table + ' init/migration drift');
+    } else if (table === 'brain_operation_registry') {
+      assert.deepEqual(sorted(sqlTableColumns(operationMigrationSql + '\n' + tenantIsolationMigrationSql, table)), sorted(sqlColumns), table + ' init/migration drift');
+    } else {
+      assert.match(tenantIsolationMigrationSql, new RegExp('ALTER TABLE public\\.' + table + '[\\s\\S]*?ADD COLUMN IF NOT EXISTS org_id TEXT[\\s\\S]*?ADD COLUMN IF NOT EXISTS project_id TEXT'), table + ' tenant migration scope columns missing');
+    }
   }
 });
 
+
+test('tenant isolation migration protects every persistent table with forced RLS', () => {
+  for (const table of ['memory', 'memory_idempotency', 'brain_entries', 'brain_entry_idempotency', 'brain_operation_registry']) {
+    assert.match(tenantIsolationMigrationSql, new RegExp('ALTER TABLE public\\.' + table + '[\\s\\S]*?ENABLE ROW LEVEL SECURITY'));
+    assert.match(tenantIsolationMigrationSql, new RegExp('ALTER TABLE public\\.' + table + '[\\s\\S]*?FORCE ROW LEVEL SECURITY'));
+    assert.match(tenantIsolationMigrationSql, new RegExp('CREATE POLICY tenant_scope_' + table + '[\\s\\S]*?USING[\\s\\S]*?WITH CHECK'));
+  }
+});
+test('PostgreSQL RLS integration proves tenant visibility and write isolation for all five tables', () => {
+  const tables = ['memory', 'memory_idempotency', 'brain_entries', 'brain_entry_idempotency', 'brain_operation_registry'];
+  for (const table of tables) {
+    assert.ok(legacySchemaSql.includes('CREATE TABLE public.' + table), table + ' legacy schema fixture missing');
+    assert.ok(legacySchemaSql.includes('INSERT INTO public.' + table), table + ' legacy seed row missing');
+    assert.ok(tenantRlsIntegrationSql.includes('INSERT INTO public.' + table), table + ' RLS fixture insert missing');
+    assert.ok(tenantRlsIntegrationSql.includes('FROM public.' + table), table + ' RLS visibility assertion missing');
+  }
+  assert.ok(tenantRlsIntegrationSql.includes('SET LOCAL ROLE brain_app'));
+  assert.ok(tenantRlsIntegrationSql.includes('cross-organization INSERT'));
+  assert.ok(tenantRlsIntegrationSql.includes('cross-project INSERT'));
+  assert.ok(tenantRlsIntegrationSql.includes('scope was missing'));
+  assert.ok(tenantRlsIntegrationSql.includes('22222222-2222-4222-8222-222222222222'));
+  assert.ok(verifyTenantSchemaSql.includes('qual, with_check'));
+  assert.ok(verifyTenantSchemaSql.includes('brain_migrator must own every tenant table'));
+  assert.ok(runtimeIntegrationTest.includes('withTenantTransaction'));
+  assert.ok(!runtimeIntegrationTest.includes('TRUNCATE TABLE'));
+});
 test('idempotency and legacy storage boundaries remain explicit in the contract', () => {
   assert.match(runtime, /brain-entry-request-v1\\n/);
   assert.match(apiContract, /Idempotency-Key/);
   assert.match(apiContract, /409/);
   assert.match(dataContract, /indefinite retention/i);
+  assert.ok(apiContract.includes("storageSize") && apiContract.includes("currently always null"));
+  assert.equal(swagger.components.schemas.BrainStats.properties.storageSize.nullable, true);
   assert.match(dataContract, /separate from legacy .memory./i);
-  assert.match(initSql, /COMMENT ON TABLE brain_entry_idempotency IS[\s\S]*retained indefinitely/);
+  assert.ok(initSql.includes("COMMENT ON TABLE public.brain_entry_idempotency IS") && initSql.includes("retained indefinitely"));
 });
 
 
@@ -137,7 +186,7 @@ test('search documentation preserves LIKE wildcard and exact tag-filter semantic
 });
 test('stats contract preserves nullable lastUpdated for an empty BrainEntry store', () => {
   assert.match(runtime, /MAX\(created_at\) AS last_updated/);
-  assert.match(runtime, /const lastUpdated = summary\.rows\[0\]\.last_updated\s*\?\s*new Date\(summary\.rows\[0\]\.last_updated\)\.toISOString\(\)\s*:\s*null;/);
+  assert.match(runtime, /const lastUpdated = result\.summary\.rows\[0\]\.last_updated\s*\?\s*new Date\(result\.summary\.rows\[0\]\.last_updated\)\.toISOString\(\)\s*:\s*null;/);
   assert.match(apiContract, /`lastUpdated`: ISO-8601 string or `null` when empty/);
 });
 
@@ -151,14 +200,14 @@ test('operation identity and terminalization endpoints are documented against ru
   assert.match(apiContract, /### GET \/api\/brain\/identity/);
   assert.match(apiContract, /### POST \/api\/brain\/operations\/resolve/);
   assert.match(apiContract, /### POST \/api\/brain\/operations\/terminalize/);
-  assert.match(runtime, /SELECT state FROM brain_operation_registry WHERE operation_id = \$1 FOR UPDATE/);
+  assert.match(runtime, /SELECT state FROM brain_operation_registry WHERE org_id = \$1 AND project_id = \$2 AND operation_id = \$3 FOR UPDATE/);
   assert.match(runtime, /Operation already terminalized/);
   assert.match(dataContract, /### brain_operation_registry/);
   assert.match(runtime, /IDEMPOTENCY_RESULT_TOMBSTONED/);
   assert.match(apiContract, /IDEMPOTENCY_RESULT_TOMBSTONED/);
   assert.match(initSql, /tombstoned_at TIMESTAMP WITH TIME ZONE/);
   assert.match(receiptTombstoneMigrationSql, /ADD COLUMN IF NOT EXISTS tombstoned_at/);
-  assert.match(initSql, /CREATE TABLE IF NOT EXISTS brain_operation_registry/);
+  assert.ok(initSql.includes("CREATE TABLE IF NOT EXISTS public.brain_operation_registry"));
   assert.match(operationMigrationSql, /CREATE TABLE IF NOT EXISTS brain_operation_registry/);
 });
 

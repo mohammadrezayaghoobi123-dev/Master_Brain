@@ -2,6 +2,7 @@ const express = require('express');
 const { Pool } = require('pg');
 const { createHash, randomUUID } = require('node:crypto');
 const { createAuthMiddleware } = require('./auth');
+const { withTenantTransaction } = require('./tenant-context');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const pino = require('pino');
@@ -199,6 +200,20 @@ function isValidIdentityId(value) {
     /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
 }
 
+function requireDeploymentTenantContext(env = process.env) {
+  const orgId = env.BRAIN_API_ORG_ID;
+  const projectId = env.BRAIN_API_PROJECT_ID;
+  if (!isValidIdentityId(orgId)) {
+    throw new Error('BRAIN_API_ORG_ID must be configured with a valid identifier');
+  }
+  if (!isValidIdentityId(projectId)) {
+    throw new Error('BRAIN_API_PROJECT_ID must be configured with a valid identifier');
+  }
+  return Object.freeze({ orgId, projectId });
+}
+
+const deploymentTenantContext = requireDeploymentTenantContext();
+
 function parseBrainLimit(rawValue, fallback) {
   if (rawValue === undefined) return fallback;
   if (typeof rawValue !== 'string' || rawValue.length === 0 ||
@@ -247,12 +262,12 @@ app.get('/api/brain/health', async (req, res) => {
 });
 
 app.get('/api/brain/identity', auth, async (req, res) => {
-  const orgId = process.env.BRAIN_API_ORG_ID;
-  const projectId = process.env.BRAIN_API_PROJECT_ID;
-  if (!isValidIdentityId(orgId) || !isValidIdentityId(projectId)) {
-    return res.status(503).json({ error: 'SERVICE_IDENTITY_UNAVAILABLE' });
-  }
-  return res.status(200).json({ identityVersion: 1, orgId, projectId, role: 'service' });
+  return res.status(200).json({
+    identityVersion: 1,
+    orgId: deploymentTenantContext.orgId,
+    projectId: deploymentTenantContext.projectId,
+    role: 'service'
+  });
 });
 
 app.post('/api/brain/operations/resolve', auth, async (req, res) => {
@@ -263,10 +278,11 @@ app.post('/api/brain/operations/resolve', auth, async (req, res) => {
     return res.status(400).json({ error: 'Invalid operationId' });
   }
   try {
-    const receipt = await pool.query(
-      'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE idempotency_key = $1',
-      [body.operationId]
-    );
+    const { orgId, projectId } = deploymentTenantContext;
+    const receipt = await withTenantTransaction(pool, deploymentTenantContext, (client) => client.query(
+      'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE org_id = $1 AND project_id = $2 AND idempotency_key = $3',
+      [orgId, projectId, body.operationId]
+    ));
     if (receipt.rowCount === 0) return res.status(200).json({ found: false });
     if (receipt.rows[0].tombstoned_at) {
       return res.status(409).json({ error: 'Operation receipt refers to a deleted BrainEntry', code: 'IDEMPOTENCY_RESULT_TOMBSTONED' });
@@ -291,70 +307,67 @@ app.post('/api/brain/operations/terminalize', auth, async (req, res) => {
       !isValidOperationId(body.operationId)) {
     return res.status(400).json({ error: 'Invalid operationId' });
   }
-  let client;
-  let transactionOpen = false;
   try {
-    client = await pool.connect();
-    await client.query('BEGIN');
-    transactionOpen = true;
-    await client.query(
-      "INSERT INTO brain_operation_registry (operation_id, state) VALUES ($1, 'open') ON CONFLICT (operation_id) DO NOTHING",
-      [body.operationId]
-    );
-    const locked = await client.query(
-      'SELECT state, fence_id, terminalized_at FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
-      [body.operationId]
-    );
-    if (locked.rowCount !== 1) throw new Error('Operation registry row unavailable after lock');
-    const receipt = await client.query(
-      'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE idempotency_key = $1',
-      [body.operationId]
-    );
-    if (receipt.rowCount === 1) {
-      if (receipt.rows[0].tombstoned_at) {
-        await client.query('COMMIT');
-        transactionOpen = false;
-        return res.status(409).json({ error: 'Operation receipt refers to a deleted BrainEntry', code: 'IDEMPOTENCY_RESULT_TOMBSTONED' });
+    const { orgId, projectId } = deploymentTenantContext;
+    const outcome = await withTenantTransaction(pool, deploymentTenantContext, async (client) => {
+      await client.query(
+        "INSERT INTO brain_operation_registry (org_id, project_id, operation_id, state) VALUES ($1, $2, $3, 'open') ON CONFLICT (org_id, project_id, operation_id) DO NOTHING",
+        [orgId, projectId, body.operationId]
+      );
+      const locked = await client.query(
+        'SELECT state, fence_id, terminalized_at FROM brain_operation_registry WHERE org_id = $1 AND project_id = $2 AND operation_id = $3 FOR UPDATE',
+        [orgId, projectId, body.operationId]
+      );
+      if (locked.rowCount !== 1) throw new Error('Operation registry row unavailable after lock');
+
+      const receipt = await client.query(
+        'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE org_id = $1 AND project_id = $2 AND idempotency_key = $3',
+        [orgId, projectId, body.operationId]
+      );
+      if (receipt.rowCount === 1) {
+        if (receipt.rows[0].tombstoned_at) {
+          return {
+            status: 409,
+            body: { error: 'Operation receipt refers to a deleted BrainEntry', code: 'IDEMPOTENCY_RESULT_TOMBSTONED' }
+          };
+        }
+        const entry = receipt.rows[0].response_body;
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
+            typeof entry.id !== 'string' || typeof entry.content !== 'string') {
+          throw new Error('Stored operation receipt is malformed');
+        }
+        return { status: 200, body: { operationId: body.operationId, found: true, status: 201, entry } };
       }
-      const entry = receipt.rows[0].response_body;
-      if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
-          typeof entry.id !== 'string' || typeof entry.content !== 'string') {
-        throw new Error('Stored operation receipt is malformed');
+
+      const current = locked.rows[0];
+      if (current.state === 'terminalized') {
+        return {
+          status: 200,
+          body: {
+            operationId: body.operationId, found: false, terminalized: true,
+            fenceId: String(current.fence_id), terminalizedAt: new Date(current.terminalized_at).toISOString()
+          }
+        };
       }
-      await client.query('COMMIT');
-      transactionOpen = false;
-      return res.status(200).json({ operationId: body.operationId, found: true, status: 201, entry });
-    }
-    const current = locked.rows[0];
-    if (current.state === 'terminalized') {
-      await client.query('COMMIT');
-      transactionOpen = false;
-      return res.status(200).json({
-        operationId: body.operationId, found: false, terminalized: true,
-        fenceId: String(current.fence_id), terminalizedAt: new Date(current.terminalized_at).toISOString()
-      });
-    }
-    const fenceId = randomUUID();
-    const fenced = await client.query(
-      "UPDATE brain_operation_registry SET state = 'terminalized', fence_id = $2, terminalized_at = NOW() WHERE operation_id = $1 RETURNING fence_id, terminalized_at",
-      [body.operationId, fenceId]
-    );
-    if (fenced.rowCount !== 1) throw new Error('Operation terminalization fence was not persisted');
-    await client.query('COMMIT');
-    transactionOpen = false;
-    return res.status(200).json({
-      operationId: body.operationId, found: false, terminalized: true,
-      fenceId: String(fenced.rows[0].fence_id), terminalizedAt: new Date(fenced.rows[0].terminalized_at).toISOString()
+
+      const fenceId = randomUUID();
+      const fenced = await client.query(
+        "UPDATE brain_operation_registry SET state = 'terminalized', fence_id = $4, terminalized_at = NOW() WHERE org_id = $1 AND project_id = $2 AND operation_id = $3 RETURNING fence_id, terminalized_at",
+        [orgId, projectId, body.operationId, fenceId]
+      );
+      if (fenced.rowCount !== 1) throw new Error('Operation terminalization fence was not persisted');
+      return {
+        status: 200,
+        body: {
+          operationId: body.operationId, found: false, terminalized: true,
+          fenceId: String(fenced.rows[0].fence_id), terminalizedAt: new Date(fenced.rows[0].terminalized_at).toISOString()
+        }
+      };
     });
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) {
-    if (client && transactionOpen) {
-      try { await client.query('ROLLBACK'); }
-      catch (rollbackError) { logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back operation terminalization'); }
-    }
     logger.error({ code: err && err.code }, 'Failed to terminalize Brain operation');
     return res.status(500).json({ error: 'Internal server error' });
-  } finally {
-    if (client) client.release();
   }
 });
 
@@ -381,91 +394,79 @@ app.post('/api/brain/entries', auth, async (req, res) => {
         .update(canonicalJson(input))
         .digest('hex')
     : undefined;
-  const sqlParam = String.fromCharCode(36);
 
-  let client;
-  let transactionOpen = false;
   try {
-    client = await pool.connect();
-    await client.query('BEGIN');
-    transactionOpen = true;
+    const { orgId, projectId } = deploymentTenantContext;
+    const outcome = await withTenantTransaction(pool, deploymentTenantContext, async (client) => {
+      if (idempotencyKey && requestHash) {
+        await client.query(
+          "INSERT INTO brain_operation_registry (org_id, project_id, operation_id, state) VALUES ($1, $2, $3, 'open') ON CONFLICT (org_id, project_id, operation_id) DO NOTHING",
+          [orgId, projectId, idempotencyKey]
+        );
+        const operation = await client.query(
+          'SELECT state FROM brain_operation_registry WHERE org_id = $1 AND project_id = $2 AND operation_id = $3 FOR UPDATE',
+          [orgId, projectId, idempotencyKey]
+        );
+        if (operation.rowCount !== 1) throw new Error('Operation registry row unavailable after lock');
+        if (operation.rows[0].state === 'terminalized') {
+          return { status: 409, body: { error: 'Operation already terminalized' } };
+        }
 
-    if (idempotencyKey && requestHash) {
-      await client.query(
-        "INSERT INTO brain_operation_registry (operation_id, state) VALUES ($1, 'open') ON CONFLICT (operation_id) DO NOTHING",
-        [idempotencyKey]
-      );
-      const operation = await client.query(
-        'SELECT state FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
-        [idempotencyKey]
-      );
-      if (operation.rowCount !== 1) throw new Error('Operation registry row unavailable after lock');
-      if (operation.rows[0].state === 'terminalized') {
-        await client.query('COMMIT');
-        transactionOpen = false;
-        return res.status(409).json({ error: 'Operation already terminalized' });
+        const claim = await client.query(
+          "INSERT INTO brain_entry_idempotency (org_id, project_id, idempotency_key, request_hash, response_body) VALUES ($1, $2, $3, $4, '{}'::jsonb) ON CONFLICT (org_id, project_id, idempotency_key) DO NOTHING RETURNING idempotency_key",
+          [orgId, projectId, idempotencyKey, requestHash]
+        );
+
+        if (claim.rowCount === 0) {
+          const existing = await client.query(
+            'SELECT request_hash, response_body, tombstoned_at FROM brain_entry_idempotency WHERE org_id = $1 AND project_id = $2 AND idempotency_key = $3',
+            [orgId, projectId, idempotencyKey]
+          );
+          if (existing.rowCount !== 1) throw new Error('Idempotency receipt unavailable after key conflict');
+          if (existing.rows[0].tombstoned_at) {
+            return {
+              status: 409,
+              body: { error: 'Operation receipt refers to a deleted BrainEntry', code: 'IDEMPOTENCY_RESULT_TOMBSTONED' }
+            };
+          }
+          if (existing.rows[0].request_hash !== requestHash) {
+            return { status: 409, body: { error: 'Idempotency-Key already used with a different request' } };
+          }
+          return { status: 200, body: existing.rows[0].response_body };
+        }
       }
 
-      const claimSql =
-        'INSERT INTO brain_entry_idempotency (idempotency_key, request_hash, response_body) ' +
-        'VALUES (' + sqlParam + '1, ' + sqlParam + '2, ' + "'{}'::jsonb" + ') ' +
-        'ON CONFLICT (idempotency_key) DO NOTHING RETURNING idempotency_key';
-      const claim = await client.query(claimSql, [idempotencyKey, requestHash]);
+      const inserted = await client.query(
+        'INSERT INTO brain_entries (org_id, project_id, type, content, summary, tags, source, metadata) ' +
+        'VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb) ' +
+        'RETURNING id, type, content, summary, tags, source, metadata, created_at',
+        [
+          orgId,
+          projectId,
+          input.type,
+          input.content,
+          input.summary === undefined ? null : input.summary,
+          input.tags,
+          JSON.stringify(input.source),
+          JSON.stringify(input.metadata === undefined ? {} : input.metadata)
+        ]
+      );
+      const entry = brainEntryFromRow(inserted.rows[0]);
 
-      if (claim.rowCount === 0) {
-        const existingSql =
-          'SELECT request_hash, response_body, tombstoned_at FROM brain_entry_idempotency WHERE idempotency_key = ' + sqlParam + '1';
-        const existing = await client.query(existingSql, [idempotencyKey]);
-        if (existing.rowCount !== 1) throw new Error('Idempotency receipt unavailable after key conflict');
-
-        await client.query('COMMIT');
-        transactionOpen = false;
-        if (existing.rows[0].tombstoned_at) {
-          return res.status(409).json({ error: 'Operation receipt refers to a deleted BrainEntry', code: 'IDEMPOTENCY_RESULT_TOMBSTONED' });
-        }
-        if (existing.rows[0].request_hash !== requestHash) {
-          return res.status(409).json({ error: 'Idempotency-Key already used with a different request' });
-        }
-        return res.status(200).json(existing.rows[0].response_body);
+      if (idempotencyKey) {
+        await client.query(
+          'UPDATE brain_entry_idempotency SET response_body = $4::jsonb WHERE org_id = $1 AND project_id = $2 AND idempotency_key = $3',
+          [orgId, projectId, idempotencyKey, JSON.stringify(entry)]
+        );
       }
-    }
+      return { status: 201, body: entry, created: true };
+    });
 
-    const insertSql =
-      'INSERT INTO brain_entries (type, content, summary, tags, source, metadata) ' +
-      'VALUES (' + sqlParam + '1, ' + sqlParam + '2, ' + sqlParam + '3, ' + sqlParam + '4, ' +
-      sqlParam + '5::jsonb, ' + sqlParam + '6::jsonb) ' +
-      'RETURNING id, type, content, summary, tags, source, metadata, created_at';
-    const inserted = await client.query(insertSql, [
-      input.type,
-      input.content,
-      input.summary === undefined ? null : input.summary,
-      input.tags,
-      JSON.stringify(input.source),
-      JSON.stringify(input.metadata === undefined ? {} : input.metadata)
-    ]);
-    const entry = brainEntryFromRow(inserted.rows[0]);
-
-    if (idempotencyKey) {
-      const updateSql =
-        'UPDATE brain_entry_idempotency SET response_body = ' + sqlParam + '2::jsonb WHERE idempotency_key = ' + sqlParam + '1';
-      await client.query(updateSql, [idempotencyKey, JSON.stringify(entry)]);
-    }
-    await client.query('COMMIT');
-    transactionOpen = false;
-    logger.info({ id: entry.id, type: entry.type }, 'Brain entry created');
-    return res.status(201).json(entry);
+    if (outcome.created) logger.info({ id: outcome.body.id, type: outcome.body.type }, 'Brain entry created');
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) {
-    if (client && transactionOpen) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackError) {
-        logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back Brain entry transaction');
-      }
-    }
     logger.error({ code: err && err.code }, 'Failed to create Brain entry');
     return res.status(500).json({ error: 'Internal server error' });
-  } finally {
-    if (client) client.release();
   }
 });
 
@@ -477,16 +478,18 @@ app.get('/api/brain/recent', auth, async (req, res) => {
     return res.status(400).json({ error: 'Invalid BrainEntry type filter' });
   }
   try {
-    const params = [];
-    const sqlParam = String.fromCharCode(36);
-    let query = 'SELECT id, type, content, summary, tags, source, metadata, created_at FROM brain_entries';
-    if (type) {
-      params.push(type);
-      query += ' WHERE type = ' + sqlParam + params.length;
-    }
-    params.push(limit);
-    query += ' ORDER BY created_at DESC LIMIT ' + sqlParam + params.length;
-    const result = await pool.query(query, params);
+    const { orgId, projectId } = deploymentTenantContext;
+    const result = await withTenantTransaction(pool, deploymentTenantContext, async (client) => {
+      const params = [orgId, projectId];
+      let query = 'SELECT id, type, content, summary, tags, source, metadata, created_at FROM brain_entries WHERE org_id = $1 AND project_id = $2';
+      if (type) {
+        params.push(type);
+        query += ' AND type = $' + params.length;
+      }
+      params.push(limit);
+      query += ' ORDER BY created_at DESC LIMIT $' + params.length;
+      return client.query(query, params);
+    });
     return res.json(result.rows.map(brainEntryFromRow));
   } catch (err) {
     logger.error({ code: err && err.code }, 'Failed to get recent Brain entries');
@@ -518,37 +521,41 @@ app.get('/api/brain/search', auth, async (req, res) => {
   if (tags.some((tag) => tag.length > 255)) return res.status(400).json({ error: 'Each tag filter must be at most 255 characters' });
 
   try {
-    const sqlParam = String.fromCharCode(36);
-    const params = [queryText];
-    const queryPlaceholder = sqlParam + '1';
-    const conditions = [];
-    if (mode === 'keyword') {
-      conditions.push("(content ILIKE '%' || " + queryPlaceholder + " || '%' OR COALESCE(summary, '') ILIKE '%' || " + queryPlaceholder + " || '%')");
-    } else {
-      conditions.push(
-        "(content ILIKE '%' || " + queryPlaceholder + " || '%' OR COALESCE(summary, '') ILIKE '%' || " + queryPlaceholder + " || '%' " +
-        "OR to_tsvector('simple', content) @@ plainto_tsquery('simple', " + queryPlaceholder + ") " +
-        "OR EXISTS (SELECT 1 FROM unnest(tags) AS entry_tag WHERE entry_tag ILIKE '%' || " + queryPlaceholder + " || '%'))"
+    const { orgId, projectId } = deploymentTenantContext;
+    const result = await withTenantTransaction(pool, deploymentTenantContext, async (client) => {
+      const sqlParam = String.fromCharCode(36);
+      const params = [orgId, projectId, queryText];
+      const queryPlaceholder = sqlParam + '3';
+      const conditions = [];
+      if (mode === 'keyword') {
+        conditions.push("(content ILIKE '%' || " + queryPlaceholder + " || '%' OR COALESCE(summary, '') ILIKE '%' || " + queryPlaceholder + " || '%')");
+      } else {
+        conditions.push(
+          "(content ILIKE '%' || " + queryPlaceholder + " || '%' OR COALESCE(summary, '') ILIKE '%' || " + queryPlaceholder + " || '%' " +
+          "OR to_tsvector('simple', content) @@ plainto_tsquery('simple', " + queryPlaceholder + ") " +
+          "OR EXISTS (SELECT 1 FROM unnest(tags) AS entry_tag WHERE entry_tag ILIKE '%' || " + queryPlaceholder + " || '%'))"
+        );
+      }
+      if (type) {
+        params.push(type);
+        conditions.push('type = ' + sqlParam + params.length);
+      }
+      if (tags.length > 0) {
+        params.push(tags);
+        conditions.push('tags && ' + sqlParam + params.length + '::text[]');
+      }
+      const where = ' WHERE org_id = $1 AND project_id = $2 AND ' + conditions.join(' AND ');
+      const countResult = await client.query('SELECT COUNT(*)::int AS total FROM brain_entries' + where, params);
+      const entries = await client.query(
+        'SELECT id, type, content, summary, tags, source, metadata, created_at FROM brain_entries' +
+        where + ' ORDER BY created_at DESC LIMIT ' + sqlParam + (params.length + 1),
+        [...params, limit]
       );
-    }
-    if (type) {
-      params.push(type);
-      conditions.push('type = ' + sqlParam + params.length);
-    }
-    if (tags.length > 0) {
-      params.push(tags);
-      conditions.push('tags && ' + sqlParam + params.length + '::text[]');
-    }
-    const where = ' WHERE ' + conditions.join(' AND ');
-    const countResult = await pool.query('SELECT COUNT(*)::int AS total FROM brain_entries' + where, params);
-    const result = await pool.query(
-      'SELECT id, type, content, summary, tags, source, metadata, created_at FROM brain_entries' +
-      where + ' ORDER BY created_at DESC LIMIT ' + sqlParam + (params.length + 1),
-      [...params, limit]
-    );
+      return { entries, total: countResult.rows[0].total };
+    });
     return res.json({
-      entries: result.rows.map(brainEntryFromRow),
-      total: countResult.rows[0].total,
+      entries: result.entries.rows.map(brainEntryFromRow),
+      total: result.total,
       query: queryText,
       mode
     });
@@ -560,25 +567,37 @@ app.get('/api/brain/search', auth, async (req, res) => {
 
 app.get('/api/brain/stats', auth, async (req, res) => {
   try {
-    const [summary, byType, bySource, storage] = await Promise.all([
-      pool.query('SELECT COUNT(*)::int AS total_entries, MAX(created_at) AS last_updated FROM brain_entries'),
-      pool.query('SELECT type, COUNT(*)::int AS count FROM brain_entries GROUP BY type ORDER BY type'),
-      pool.query("SELECT COALESCE(source->>'tool', 'unknown') AS source_tool, COUNT(*)::int AS count FROM brain_entries GROUP BY source_tool ORDER BY source_tool"),
-      pool.query("SELECT pg_size_pretty(pg_total_relation_size('brain_entries')) AS storage_size")
-    ]);
+    const { orgId, projectId } = deploymentTenantContext;
+    const result = await withTenantTransaction(pool, deploymentTenantContext, async (client) => {
+      const [summary, byType, bySource] = await Promise.all([
+        client.query(
+          'SELECT COUNT(*)::int AS total_entries, MAX(created_at) AS last_updated FROM brain_entries WHERE org_id = $1 AND project_id = $2',
+          [orgId, projectId]
+        ),
+        client.query(
+          'SELECT type, COUNT(*)::int AS count FROM brain_entries WHERE org_id = $1 AND project_id = $2 GROUP BY type ORDER BY type',
+          [orgId, projectId]
+        ),
+        client.query(
+          "SELECT COALESCE(source->>'tool', 'unknown') AS source_tool, COUNT(*)::int AS count FROM brain_entries WHERE org_id = $1 AND project_id = $2 GROUP BY source_tool ORDER BY source_tool",
+          [orgId, projectId]
+        )
+      ]);
+      return { summary, byType, bySource };
+    });
     const entriesByType = {};
-    for (const row of byType.rows) entriesByType[row.type] = row.count;
+    for (const row of result.byType.rows) entriesByType[row.type] = row.count;
     const entriesBySource = {};
-    for (const row of bySource.rows) entriesBySource[row.source_tool] = row.count;
-    const lastUpdated = summary.rows[0].last_updated
-      ? new Date(summary.rows[0].last_updated).toISOString()
+    for (const row of result.bySource.rows) entriesBySource[row.source_tool] = row.count;
+    const lastUpdated = result.summary.rows[0].last_updated
+      ? new Date(result.summary.rows[0].last_updated).toISOString()
       : null;
     return res.json({
-      totalEntries: summary.rows[0].total_entries,
+      totalEntries: result.summary.rows[0].total_entries,
       entriesByType,
       entriesBySource,
       lastUpdated,
-      storageSize: storage.rows[0].storage_size
+      storageSize: null
     });
   } catch (err) {
     logger.error({ code: err && err.code }, 'Failed to get Brain statistics');
@@ -592,58 +611,45 @@ app.delete('/api/brain/entries/:id', auth, async (req, res) => {
   if (typeof id !== 'string' || !uuidPattern.test(id)) {
     return res.status(400).json({ error: 'id must be a UUID' });
   }
-  let client;
-  let transactionOpen = false;
   try {
-    client = await pool.connect();
-    await client.query('BEGIN');
-    transactionOpen = true;
-    const sqlParam = String.fromCharCode(36);
-    // Acquire the same operation-registry locks as keyed writes and terminalization
-    // before deleting/redacting a receipt. This preserves one lock order and prevents
-    // a concurrent replay from returning a receipt after deletion commits.
-    const linkedReceipts = await client.query(
-      "SELECT idempotency_key FROM brain_entry_idempotency WHERE response_body->>'id' = $1 ORDER BY idempotency_key",
-      [id]
-    );
-    for (const receipt of linkedReceipts.rows) {
-      await client.query(
-        "INSERT INTO brain_operation_registry (operation_id, state) VALUES ($1, 'open') ON CONFLICT (operation_id) DO NOTHING",
-        [receipt.idempotency_key]
+    const { orgId, projectId } = deploymentTenantContext;
+    const outcome = await withTenantTransaction(pool, deploymentTenantContext, async (client) => {
+      // Acquire the same operation-registry locks as keyed writes and terminalization
+      // before deleting/redacting a receipt. This preserves one lock order and prevents
+      // a concurrent replay from returning a receipt after deletion commits.
+      const linkedReceipts = await client.query(
+        "SELECT idempotency_key FROM brain_entry_idempotency WHERE org_id = $1 AND project_id = $2 AND response_body->>'id' = $3 ORDER BY idempotency_key",
+        [orgId, projectId, id]
       );
-      await client.query(
-        'SELECT state FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
-        [receipt.idempotency_key]
+      for (const receipt of linkedReceipts.rows) {
+        await client.query(
+          "INSERT INTO brain_operation_registry (org_id, project_id, operation_id, state) VALUES ($1, $2, $3, 'open') ON CONFLICT (org_id, project_id, operation_id) DO NOTHING",
+          [orgId, projectId, receipt.idempotency_key]
+        );
+        await client.query(
+          'SELECT state FROM brain_operation_registry WHERE org_id = $1 AND project_id = $2 AND operation_id = $3 FOR UPDATE',
+          [orgId, projectId, receipt.idempotency_key]
+        );
+      }
+      const result = await client.query(
+        'DELETE FROM brain_entries WHERE org_id = $1 AND project_id = $2 AND id = $3::uuid RETURNING id',
+        [orgId, projectId, id]
       );
-    }
-    const result = await client.query(
-      'DELETE FROM brain_entries WHERE id = ' + sqlParam + '1::uuid RETURNING id',
-      [id]
-    );
-    if (result.rowCount !== 1) {
-      await client.query('COMMIT');
-      transactionOpen = false;
-      return res.status(404).json({ error: 'Not found' });
-    }
-    // Redact the retained response body while preserving the idempotency key and
-    // request hash as a tombstone. This prevents replay and receipt lookup from
-    // disclosing or resurrecting a deleted BrainEntry.
-    await client.query(
-      "UPDATE brain_entry_idempotency SET response_body = jsonb_build_object('id', $1::text, 'tombstoned', true), tombstoned_at = NOW() WHERE response_body->>'id' = $1 AND tombstoned_at IS NULL",
-      [id]
-    );
-    await client.query('COMMIT');
-    transactionOpen = false;
-    return res.status(200).json({ ok: true });
+      if (result.rowCount !== 1) return { status: 404, body: { error: 'Not found' } };
+
+      // Redact the retained response body while preserving the idempotency key and
+      // request hash as a tombstone. This prevents replay and receipt lookup from
+      // disclosing or resurrecting a deleted BrainEntry.
+      await client.query(
+        "UPDATE brain_entry_idempotency SET response_body = jsonb_build_object('id', $3::text, 'tombstoned', true), tombstoned_at = NOW() WHERE org_id = $1 AND project_id = $2 AND response_body->>'id' = $3 AND tombstoned_at IS NULL",
+        [orgId, projectId, id]
+      );
+      return { status: 200, body: { ok: true } };
+    });
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) {
-    if (client && transactionOpen) {
-      try { await client.query('ROLLBACK'); }
-      catch (rollbackError) { logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back Brain entry deletion'); }
-    }
     logger.error({ code: err && err.code }, 'Failed to delete Brain entry');
     return res.status(500).json({ error: 'Internal server error' });
-  } finally {
-    if (client) client.release();
   }
 });
 
@@ -673,89 +679,61 @@ app.post('/memory/append', auth, async (req, res) => {
     return res.status(400).json({ error: 'Invalid Idempotency-Key header' });
   }
 
-  let client;
-  let transactionOpen = false;
+  const requestHash = idempotencyKey
+    ? createHash('sha256')
+        .update(JSON.stringify({ type, content, tags, refs }))
+        .digest('hex')
+    : undefined;
 
   try {
-    if (!idempotencyKey) {
-      const result = await pool.query(
-        `INSERT INTO memory (type, content, tags, refs)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id, type, content, tags, refs, created_at`,
-        [type, content, tags, refs]
+    const { orgId, projectId } = deploymentTenantContext;
+    const outcome = await withTenantTransaction(pool, deploymentTenantContext, async (client) => {
+      if (idempotencyKey && requestHash) {
+        const claim = await client.query(
+          "INSERT INTO memory_idempotency (org_id, project_id, idempotency_key, request_hash, response_body) VALUES ($1, $2, $3, $4, '{}'::jsonb) ON CONFLICT (org_id, project_id, idempotency_key) DO NOTHING RETURNING idempotency_key",
+          [orgId, projectId, idempotencyKey, requestHash]
+        );
+
+        if (claim.rowCount === 0) {
+          const existing = await client.query(
+            'SELECT request_hash, response_body FROM memory_idempotency WHERE org_id = $1 AND project_id = $2 AND idempotency_key = $3',
+            [orgId, projectId, idempotencyKey]
+          );
+          if (existing.rowCount !== 1) {
+            throw new Error('Idempotency record unavailable after key conflict');
+          }
+          if (existing.rows[0].request_hash !== requestHash) {
+            return { status: 409, body: { error: 'Idempotency-Key already used with a different request' } };
+          }
+          return { status: 200, body: existing.rows[0].response_body };
+        }
+      }
+
+      const result = await client.query(
+        'INSERT INTO memory (org_id, project_id, type, content, tags, refs) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, type, content, tags, refs, created_at',
+        [orgId, projectId, type, content, tags, refs]
       );
       const entry = result.rows[0];
-      logger.info({ id: entry.id, type }, 'Memory entry created without idempotency key');
-      return res.status(201).json(entry);
-    }
 
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify({ type, content, tags, refs }))
-      .digest('hex');
-
-    client = await pool.connect();
-    await client.query('BEGIN');
-    transactionOpen = true;
-
-    const claim = await client.query(
-      `INSERT INTO memory_idempotency (idempotency_key, request_hash, response_body)
-       VALUES ($1, $2, '{}'::jsonb)
-       ON CONFLICT (idempotency_key) DO NOTHING
-       RETURNING idempotency_key`,
-      [idempotencyKey, requestHash]
-    );
-
-    if (claim.rowCount === 0) {
-      const existing = await client.query(
-        `SELECT request_hash, response_body
-         FROM memory_idempotency
-         WHERE idempotency_key = $1`,
-        [idempotencyKey]
-      );
-      if (existing.rowCount !== 1) {
-        throw new Error('Idempotency record unavailable after key conflict');
+      if (idempotencyKey) {
+        await client.query(
+          'UPDATE memory_idempotency SET response_body = $4::jsonb WHERE org_id = $1 AND project_id = $2 AND idempotency_key = $3',
+          [orgId, projectId, idempotencyKey, JSON.stringify(entry)]
+        );
       }
+      return { status: 201, body: entry, created: true };
+    });
 
-      await client.query('COMMIT');
-      transactionOpen = false;
-
-      if (existing.rows[0].request_hash !== requestHash) {
-        return res.status(409).json({ error: 'Idempotency-Key already used with a different request' });
-      }
-      return res.status(200).json(existing.rows[0].response_body);
+    if (outcome.created) {
+      const message = idempotencyKey
+        ? 'Memory entry created with idempotency key'
+        : 'Memory entry created without idempotency key';
+      logger.info({ id: outcome.body.id, type }, message);
     }
-
-    const result = await client.query(
-      `INSERT INTO memory (type, content, tags, refs)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, type, content, tags, refs, created_at`,
-      [type, content, tags, refs]
-    );
-    const entry = result.rows[0];
-
-    await client.query(
-      `UPDATE memory_idempotency
-       SET response_body = $2::jsonb
-       WHERE idempotency_key = $1`,
-      [idempotencyKey, JSON.stringify(entry)]
-    );
-
-    await client.query('COMMIT');
-    transactionOpen = false;
-    logger.info({ id: entry.id, type }, 'Memory entry created with idempotency key');
-    return res.status(201).json(entry);
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) {
-    if (client && transactionOpen) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackError) {
-        logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back memory append transaction');
-      }
-    }
     logger.error({ code: err && err.code }, 'Failed to append memory');
     return res.status(500).json({ error: 'Internal server error' });
-  } finally {
-    if (client) client.release();
   }
 });
 
@@ -772,18 +750,18 @@ app.get('/memory/recent', auth, async (req, res) => {
       });
     }
 
-    let query = 'SELECT * FROM memory';
-    const params = [];
-
-    if (type) {
-      query += ' WHERE type = $1';
-      params.push(type);
-    }
-
-    query += ' ORDER BY created_at DESC LIMIT $' + (params.length + 1);
-    params.push(limit);
-
-    const result = await pool.query(query, params);
+    const { orgId, projectId } = deploymentTenantContext;
+    const result = await withTenantTransaction(pool, deploymentTenantContext, (client) => {
+      const params = [orgId, projectId];
+      let query = 'SELECT * FROM memory WHERE org_id = $1 AND project_id = $2';
+      if (type) {
+        params.push(type);
+        query += ' AND type = $' + params.length;
+      }
+      params.push(limit);
+      query += ' ORDER BY created_at DESC LIMIT $' + params.length;
+      return client.query(query, params);
+    });
     res.json(result.rows);
   } catch (err) {
     logger.error({ code: err && err.code }, 'Failed to get recent memories');
@@ -807,23 +785,22 @@ app.get('/memory/search', auth, async (req, res) => {
       return res.status(400).json({ error: 'Search query too long (max 500 chars)' });
     }
 
-    let query = 'SELECT * FROM memory WHERE 1=1';
-    const params = [];
-
-    if (tag) {
-      params.push(tag);
-      query += ` AND $${params.length} = ANY(tags)`;
-    }
-
-    if (q) {
-      params.push(`%${q}%`);
-      query += ` AND content ILIKE $${params.length}`;
-    }
-
-    params.push(limit);
-    query += ` ORDER BY created_at DESC LIMIT $${params.length}`;
-
-    const result = await pool.query(query, params);
+    const { orgId, projectId } = deploymentTenantContext;
+    const result = await withTenantTransaction(pool, deploymentTenantContext, (client) => {
+      const params = [orgId, projectId];
+      let query = 'SELECT * FROM memory WHERE org_id = $1 AND project_id = $2';
+      if (tag) {
+        params.push(tag);
+        query += ` AND $${params.length} = ANY(tags)`;
+      }
+      if (q) {
+        params.push(`%${q}%`);
+        query += ` AND content ILIKE $${params.length}`;
+      }
+      params.push(limit);
+      query += ` ORDER BY created_at DESC LIMIT $${params.length}`;
+      return client.query(query, params);
+    });
     res.json(result.rows);
   } catch (err) {
     logger.error({ code: err && err.code }, 'Failed to search memories');
@@ -834,21 +811,24 @@ app.get('/memory/search', auth, async (req, res) => {
 // Stats
 app.get('/memory/stats', auth, async (req, res) => {
   try {
-    const result = await pool.query(`
-      SELECT
-        type,
-        COUNT(*) as count,
-        MAX(created_at) as last_entry
-      FROM memory
-      GROUP BY type
-      ORDER BY count DESC
-    `);
-
-    const total = await pool.query('SELECT COUNT(*) as total FROM memory');
+    const { orgId, projectId } = deploymentTenantContext;
+    const result = await withTenantTransaction(pool, deploymentTenantContext, async (client) => {
+      const [byType, total] = await Promise.all([
+        client.query(
+          'SELECT type, COUNT(*) as count, MAX(created_at) as last_entry FROM memory WHERE org_id = $1 AND project_id = $2 GROUP BY type ORDER BY count DESC',
+          [orgId, projectId]
+        ),
+        client.query(
+          'SELECT COUNT(*) as total FROM memory WHERE org_id = $1 AND project_id = $2',
+          [orgId, projectId]
+        )
+      ]);
+      return { byType, total };
+    });
 
     res.json({
-      total: parseInt(total.rows[0].total),
-      by_type: result.rows.map(row => ({
+      total: parseInt(result.total.rows[0].total),
+      by_type: result.byType.rows.map(row => ({
         ...row,
         count: parseInt(row.count)
       }))

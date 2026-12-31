@@ -8,8 +8,18 @@ const assert = require('node:assert/strict');
 process.env.NODE_ENV = 'test';
 process.env.API_TOKEN = process.env.API_TOKEN || 'runtime-integration-test-token-2026';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://brain:brain_test_password@127.0.0.1:5432/brain_test';
+process.env.BRAIN_API_ORG_ID = process.env.BRAIN_API_ORG_ID || 'org-runtime-test';
+process.env.BRAIN_API_PROJECT_ID = process.env.BRAIN_API_PROJECT_ID || 'project-runtime-test';
 
 const { app, pool } = require('../src/index');
+const { withTenantTransaction } = require('../src/tenant-context');
+const tenantContext = Object.freeze({ orgId: process.env.BRAIN_API_ORG_ID, projectId: process.env.BRAIN_API_PROJECT_ID });
+
+function tenantQuery(sql, params = []) {
+  return withTenantTransaction(pool, tenantContext, (client) =>
+    client.query(sql, [tenantContext.orgId, tenantContext.projectId, ...params])
+  );
+}
 
 test('Runtime DB_QUERY_TIMEOUT_MS cancels a PostgreSQL statement that exceeds its deadline', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
@@ -42,7 +52,9 @@ test('Runtime DB_QUERY_TIMEOUT_MS cancels a PostgreSQL statement that exceeds it
 test('PostgreSQL append idempotency is atomic under concurrent requests', {
   skip: process.env.RUN_DB_INTEGRATION_TESTS !== '1'
 }, async (t) => {
-  await pool.query('TRUNCATE TABLE brain_operation_registry, brain_entry_idempotency, brain_entries, memory_idempotency, memory RESTART IDENTITY CASCADE');
+  for (const table of ['brain_operation_registry', 'brain_entry_idempotency', 'brain_entries', 'memory_idempotency', 'memory']) {
+    await tenantQuery('DELETE FROM ' + table + ' WHERE org_id = $1 AND project_id = $2');
+  }
 
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {
@@ -84,12 +96,12 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.deepEqual(results.map((result) => result.status).sort(), [200, 201]);
     assert.equal(results[0].body.id, results[1].body.id);
 
-    const memoryCount = await pool.query(
-      'SELECT COUNT(*)::int AS count FROM memory WHERE content = $1',
+    const memoryCount = await tenantQuery(
+      'SELECT COUNT(*)::int AS count FROM memory WHERE org_id = $1 AND project_id = $2 AND content = $3',
       [payload.content]
     );
-    const receiptCount = await pool.query(
-      'SELECT COUNT(*)::int AS count FROM memory_idempotency WHERE idempotency_key = $1',
+    const receiptCount = await tenantQuery(
+      'SELECT COUNT(*)::int AS count FROM memory_idempotency WHERE org_id = $1 AND project_id = $2 AND idempotency_key = $3',
       [key]
     );
     assert.equal(memoryCount.rows[0].count, 1);
@@ -111,8 +123,8 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.equal(first.status, 201);
     assert.equal(second.status, 409);
 
-    const rows = await pool.query(
-      'SELECT content FROM memory WHERE content IN ($1, $2) ORDER BY content',
+    const rows = await tenantQuery(
+      'SELECT content FROM memory WHERE org_id = $1 AND project_id = $2 AND content IN ($3, $4) ORDER BY content',
       [original.content, changed.content]
     );
     assert.deepEqual(rows.rows.map((row) => row.content), [original.content]);
@@ -130,8 +142,8 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     });
 
     assert.equal(response.status, 400);
-    const rows = await pool.query(
-      'SELECT COUNT(*)::int AS count FROM memory WHERE content = $1',
+    const rows = await tenantQuery(
+      'SELECT COUNT(*)::int AS count FROM memory WHERE org_id = $1 AND project_id = $2 AND content = $3',
       ['must not persist']
     );
     assert.equal(rows.rows[0].count, 0);
@@ -172,9 +184,9 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     const conflicting = await save({ ...payload, content: 'different body for the same key' });
     assert.equal(conflicting.status, 409);
 
-    const counts = await pool.query(
-      'SELECT (SELECT COUNT(*)::int FROM brain_entries) AS entries, ' +
-      '(SELECT COUNT(*)::int FROM brain_entry_idempotency) AS receipts'
+    const counts = await tenantQuery(
+      'SELECT (SELECT COUNT(*)::int FROM brain_entries WHERE org_id = $1 AND project_id = $2) AS entries, ' +
+      '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE org_id = $1 AND project_id = $2) AS receipts'
     );
     assert.equal(counts.rows[0].entries, 1);
     assert.equal(counts.rows[0].receipts, 1);
@@ -228,8 +240,8 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
       source: { tool: 'manual', project: 'runtime-ci' },
       metadata: { contract: 'frozen-v1' }
     };
-    const before = await pool.query(
-      'SELECT COUNT(*)::int AS count FROM brain_entry_idempotency'
+    const before = await tenantQuery(
+      'SELECT COUNT(*)::int AS count FROM brain_entry_idempotency WHERE org_id = $1 AND project_id = $2'
     );
     const response = await fetch(baseUrl + '/api/brain/entries', {
       method: 'POST',
@@ -248,12 +260,12 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.match(body.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     assert.equal(typeof body.timestamp, 'string');
 
-    const after = await pool.query(
-      'SELECT COUNT(*)::int AS count FROM brain_entry_idempotency'
+    const after = await tenantQuery(
+      'SELECT COUNT(*)::int AS count FROM brain_entry_idempotency WHERE org_id = $1 AND project_id = $2'
     );
     assert.equal(after.rows[0].count, before.rows[0].count);
-    const persisted = await pool.query(
-      'SELECT COUNT(*)::int AS count FROM brain_entries WHERE content = $1',
+    const persisted = await tenantQuery(
+      'SELECT COUNT(*)::int AS count FROM brain_entries WHERE org_id = $1 AND project_id = $2 AND content = $3',
       [payload.content]
     );
     assert.equal(persisted.rows[0].count, 1);
@@ -325,12 +337,12 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
     assert.equal(legacyConflict.status, 409);
     assert.equal(brainConflictResponse.status, 409);
 
-    const persisted = await pool.query(
+    const persisted = await tenantQuery(
       'SELECT ' +
-      '(SELECT COUNT(*)::int FROM memory WHERE content = $1) AS legacy_rows, ' +
-      '(SELECT COUNT(*)::int FROM brain_entries WHERE content = $2) AS brain_rows, ' +
-      '(SELECT COUNT(*)::int FROM memory_idempotency WHERE idempotency_key = $3) AS legacy_receipts, ' +
-      '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE idempotency_key = $3) AS brain_receipts',
+      '(SELECT COUNT(*)::int FROM memory WHERE org_id = $1 AND project_id = $2 AND content = $3) AS legacy_rows, ' +
+      '(SELECT COUNT(*)::int FROM brain_entries WHERE org_id = $1 AND project_id = $2 AND content = $4) AS brain_rows, ' +
+      '(SELECT COUNT(*)::int FROM memory_idempotency WHERE org_id = $1 AND project_id = $2 AND idempotency_key = $5) AS legacy_receipts, ' +
+      '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE org_id = $1 AND project_id = $2 AND idempotency_key = $5) AS brain_receipts',
       [legacyPayload.content, brainPayload.content, sharedKey]
     );
     assert.deepEqual(persisted.rows[0], {
@@ -519,11 +531,11 @@ test('PostgreSQL append idempotency is atomic under concurrent requests', {
       assert.equal(body.code, 'IDEMPOTENCY_RESULT_TOMBSTONED');
     }
 
-    const persisted = await pool.query(
+    const persisted = await tenantQuery(
       'SELECT ' +
-      '(SELECT COUNT(*)::int FROM brain_entries WHERE id = $1::uuid) AS active_entries, ' +
-      '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE idempotency_key = $2) AS receipts, ' +
-      '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE idempotency_key = $2 AND tombstoned_at IS NOT NULL) AS tombstones',
+      '(SELECT COUNT(*)::int FROM brain_entries WHERE org_id = $1 AND project_id = $2 AND id = $3::uuid) AS active_entries, ' +
+      '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE org_id = $1 AND project_id = $2 AND idempotency_key = $4) AS receipts, ' +
+      '(SELECT COUNT(*)::int FROM brain_entry_idempotency WHERE org_id = $1 AND project_id = $2 AND idempotency_key = $4 AND tombstoned_at IS NOT NULL) AS tombstones',
       [saved.id, operationId]
     );
     assert.deepEqual(persisted.rows[0], { active_entries: 0, receipts: 1, tombstones: 1 });
