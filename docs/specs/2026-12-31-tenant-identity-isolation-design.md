@@ -120,6 +120,32 @@ Migration execution must use the owner/migrator connection; runtime requests use
 
 The migration must be transactional where PostgreSQL permits it, validate that no row remains unscoped before enabling RLS, and record the schema version. Do not provide a destructive down migration that drops tenant scope. The supported application rollback from stage 2 is to the stage-1 single-tenant release, retaining RLS and transaction-local scope. The pre-stage-1 application release is not compatible with enforced RLS; reverting that far would require a separately approved maintenance procedure that explicitly returns the deployment to one fixed tenant before changing the RLS enforcement state. No multi-tenant mode may remain active during such a rollback. A production cutover would require a separately approved backup, dry-run, maintenance, and rollback plan.
 
+## 6.1 Test-harness privilege separation (required)
+
+The current `infra/test/runtime.integration.test.js` imports `{ app, pool }` from `infra/src/index.js` and uses that same pool for HTTP runtime access, fixture truncation, and direct database readback. Its fallback `DATABASE_URL` and the current `.github/workflows/runtime-ci.yml` both use the `brain` database role. This arrangement is incompatible with the required restricted runtime role and must be changed as part of Stage 1.
+
+Required separation:
+
+- The application process receives only `DATABASE_URL` for `brain_app`: non-superuser, non-BYPASSRLS, not owner of any tenant table, and limited to the required DML privileges.
+- A separate `TEST_MIGRATOR_DATABASE_URL` is available only to the disposable integration-test harness for applying migrations, fixture setup/cleanup, and readback. It is never passed to the application process or runtime container.
+- The migrator role is distinct from the bootstrap superuser. It may own tenant tables and perform DDL, but must not be used by the runtime application. With FORCE RLS enabled, test readback through the migrator must still set the explicit transaction-local tenant context; do not silently use a BYPASSRLS connection.
+- HTTP requests in integration tests must execute through the application pool. Fixture cleanup and database assertions must use the separate test migrator pool. The application pool must not be granted TRUNCATE, DDL, ownership, SUPERUSER, or BYPASSRLS privileges.
+- Remove the test-only fallback that silently connects as the current `brain` role. Database integration tests must fail closed when either required connection string is missing.
+- Add assertions that the runtime connection's `current_user` is not a superuser, has no BYPASSRLS, and does not own any of the five tenant tables.
+
+This separation is necessary because the current integration tests perform direct `pool.query` calls for TRUNCATE and readback; simply changing the runtime URL to a restricted role would make those tests either fail for privilege reasons or accidentally continue testing as an over-privileged user.
+
+## 6.2 Migration bootstrap and fresh-install parity (required)
+
+The current `infra/docker-compose.yml` mounts only `infra/init.sql`; it does not apply migrations 001–004. The current `.github/workflows/runtime-ci.yml` applies those migrations manually in a separate CI step. Stage 1 must define the same deterministic migration path for both a fresh database and an existing database already at schema version 004.
+
+- Use a one-shot migrator/bootstrap step or service that applies the schema initialization and versioned migrations in a deterministic order. It must record the applied schema version and reject out-of-order or partially applied state.
+- A fresh-database test must cover initialization plus migrations 001–005. An upgrade test must start from the existing schema at migration 004 and apply migration 005 only.
+- The application container must wait for successful migration completion and must never run DDL or apply migrations during application startup.
+- The runtime container receives only the restricted application database credentials. Bootstrap and migrator credentials remain confined to their respective initialization/migration process.
+- Separate the initial PostgreSQL bootstrap identity, the non-superuser migration/table-owner identity, and the restricted runtime application identity. Do not reuse the current single `brain` credential across schema setup, migration, runtime, and test fixture operations.
+- Compose and CI must verify that the application role cannot own tables, bypass RLS, truncate tenant tables, or perform DDL. No production migration execution is part of this work.
+
 ## 7. Required adversarial acceptance tests
 
 - Missing scope denies every tenant-table read and write.
