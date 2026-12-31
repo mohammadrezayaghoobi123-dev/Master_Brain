@@ -64,3 +64,23 @@ test('preserves a frozen operation error when rollback also fails', async () => 
 
   assert.deepEqual(releaseCalls, [rollbackError]);
 });
+
+test('discards a pooled client when BEGIN fails', async () => {
+  const beginError = new Error('connection lost during BEGIN');
+  const releaseCalls = [];
+  const client = {
+    async query(sql) {
+      if (sql === 'BEGIN') throw beginError;
+      return { rows: [] };
+    },
+    release(error) { releaseCalls.push(error); }
+  };
+  const pool = { async connect() { return client; } };
+
+  await assert.rejects(
+    withTenantTransaction(pool, { orgId: 'org-a', projectId: 'project-a' }, async () => 'unused'),
+    (error) => error === beginError
+  );
+
+  assert.deepEqual(releaseCalls, [beginError]);
+});
