@@ -220,3 +220,30 @@ The Hub candidate pins the API search capability boundary, keyword/hybrid search
 The public profile now contains 18 sources; the complete manifest contains 21 sources (18 public + 3 private). The canonical Hub runtime remains pinned to `e7c16cc036de5e9034f5bae0280135fe0474b47c`; the canonical Backend runtime remains pinned to `86c3a9972fad1c44e30964ebff1ecfebbba34c9c`. The two new Draft candidates remain proposed-only and are not members of the canonical runtime pins.
 
 No Main/default-branch mutation, merge, deployment, Production change, private credential change, force push, or history rewrite occurred.
+
+
+## Replay Registry v2 cross-runtime candidate — 2026-12-31
+
+The manifest now records the two Replay Registry v2 implementations as separate proposed candidates:
+
+| Candidate | Repository PR | Exact immutable commit | Profile |
+|---|---|---|---|
+| JavaScript verifier | Chat-gpt PR #904 | `d31287f0c8a304ab911a3faa48d6169ffe46bcea` | Public |
+| Python verifier | master-brain-security-engine PR #48 | `d177a4fbd54e332ad48d9c2f813cbd43cfca07c0` | Private |
+
+Both repositories contain the same golden vector, identified by `vector_id=master-brain-replay-registry-v2-golden-001`. The two fixture paths have the identical Git blob object ID:
+
+`b4e308a644a777bb0d190156f08f0c3975fafdb1`
+
+The manifest declares the cross-repository equivalence group `replay-registry-v2-golden-vector`, with an explicit identity field/value. The verifier checks exact repository origin, commit, fixture path, Git blob, and byte equality. The public profile deliberately excludes the mixed public/private equivalence group from evaluation; it verifies the public Node candidate without a private credential. The full gate checks the complete group after the private Security Engine preflight.
+
+The workflow also executes the language-specific conformance tests against the pinned checkouts:
+
+- Public job: Node golden-vector test `test/replay-receipt-v2.test.js`.
+- Full job: Node checkpoint test `test/replay-registry-checkpoints-v2.test.js` and Python Replay Registry v2 tests `test_replay_registry_v2.py`.
+
+### Exact-head evidence
+
+Master_Brain PR #76 exact HEAD `5115265a7d665b7a0d18573dcabcb5c5e12995e7` completed Cross-Repository Conformance Gate run `52872029265` successfully. The unit, full conformance, and public source-pin jobs all passed, including both language-specific test steps and the mixed-profile fixture equivalence check.
+
+This is candidate-level source and test evidence only. It does not promote either implementation to canonical, wire either verifier into a live consumer, persist high-water state, establish operational anti-replay, qualify independent key custody, or prove production readiness. Both upstream PRs and Master_Brain PR #76 remain Draft; no merge or deployment is authorized by this evidence.
