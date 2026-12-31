@@ -1,3 +1,4 @@
+// Stage 1 security gate: this suite intentionally exposes the pre-isolation baseline.
 'use strict';
 
 const { test, after } = require('node:test');
