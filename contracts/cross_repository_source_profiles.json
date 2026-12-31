@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "policy_version": "2026-12-30.2",
+  "policy_version": "2026-12-31.1",
   "manifest_path": "contracts/cross_repository_sources.json",
   "profiles": {
     "public": {
@@ -94,6 +94,11 @@
           "id": "candidate_chat_gpt_admission_outbox_pr833",
           "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
           "commit": "d56c7c5b5aff64a94a2b982ae2227c16576bdc3c"
+        },
+        {
+          "id": "candidate_replay_registry_v2_node_pr904",
+          "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+          "commit": "d31287f0c8a304ab911a3faa48d6169ffe46bcea"
         }
       ]
     },
@@ -113,6 +118,11 @@
           "id": "replay_registry_consumer",
           "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
           "commit": "f5063745f264d6533b78dc2dd919a8a4851cfc3d"
+        },
+        {
+          "id": "candidate_replay_registry_v2_python_pr48",
+          "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
+          "commit": "d177a4fbd54e332ad48d9c2f813cbd43cfca07c0"
         }
       ]
     }

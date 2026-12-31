@@ -1006,6 +1006,94 @@
           ]
         }
       ]
+    },
+    {
+      "id": "candidate_replay_registry_v2_node_pr904",
+      "repository": "mohammadrezayaghoobi123-dev/Chat-gpt",
+      "commit": "d31287f0c8a304ab911a3faa48d6169ffe46bcea",
+      "checkout_dir": ".cross-repo/replay-registry-v2-node-pr904",
+      "evidence_state": "PROPOSED",
+      "governance_note": "Exact-head Node Replay Registry v2 verifier candidate from Chat-gpt PR #904; not canonical and not authorized for runtime activation.",
+      "files": [
+        {
+          "path": "cloud-agent/src/replay-receipt-v2.js",
+          "git_blob_sha": "d6730764d9dfb6d37efe9eaa74f9c738aa5cc849",
+          "required_text": [
+            "canonicalizeReplayV2",
+            "hashReplayRequestV2",
+            "hashReplayAuthorizationV2",
+            "hashReplayEventV2"
+          ]
+        },
+        {
+          "path": "cloud-agent/src/replay-registry-checkpoints-v2.js",
+          "git_blob_sha": "4812d929546021edb68602891735ab92e3e711f6",
+          "required_text": [
+            "verifyKeysetCheckpointV2",
+            "verifyAnchorCheckpointV2",
+            "verifyAnchoredReplayV2Envelope"
+          ]
+        },
+        {
+          "path": "cloud-agent/test/replay-receipt-v2.test.js",
+          "git_blob_sha": "1d746f99bb2b62ba409fcd3858ab567eee23702b",
+          "required_text": [
+            "matches the published cross-runtime v2 golden vector",
+            "replay-registry-v2-golden-001.json"
+          ]
+        },
+        {
+          "path": "cloud-agent/test/replay-registry-checkpoints-v2.test.js",
+          "git_blob_sha": "8afa5a4a472b9d15d9f22627d857f7a52beaeed9",
+          "required_text": [
+            "verifyKeysetCheckpointV2",
+            "verifyAnchorCheckpointV2"
+          ]
+        },
+        {
+          "path": "cloud-agent/test/fixtures/replay-registry-v2-golden-001.json",
+          "git_blob_sha": "b4e308a644a777bb0d190156f08f0c3975fafdb1",
+          "required_text": [
+            "master-brain-replay-registry-v2-golden-001",
+            "JCS_NFC"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "candidate_replay_registry_v2_python_pr48",
+      "repository": "mohammadrezayaghoobi123-dev/master-brain-security-engine",
+      "commit": "d177a4fbd54e332ad48d9c2f813cbd43cfca07c0",
+      "checkout_dir": ".cross-repo/replay-registry-v2-python-pr48",
+      "evidence_state": "PROPOSED",
+      "governance_note": "Exact-head Python Replay Registry v2 verifier candidate from Security Engine PR #48, including the strict callback-result repair; not canonical and not authorized for runtime activation.",
+      "files": [
+        {
+          "path": "tools/replay_registry_v2.py",
+          "git_blob_sha": "617f9a6a1c0fa00eff5408c9259872112725ea17",
+          "required_text": [
+            "def verify_keyset_checkpoint_v2",
+            "def verify_anchor_checkpoint_v2",
+            "return verification_result is True"
+          ]
+        },
+        {
+          "path": "tests/test_replay_registry_v2.py",
+          "git_blob_sha": "4179de5aa50e29184eaabc078bd1d8fef21559d0",
+          "required_text": [
+            "test_request_authorization_and_event_match_node_golden_bytes_and_hashes",
+            "replay-registry-v2-golden-001.json"
+          ]
+        },
+        {
+          "path": "tests/fixtures/replay-registry-v2-golden-001.json",
+          "git_blob_sha": "b4e308a644a777bb0d190156f08f0c3975fafdb1",
+          "required_text": [
+            "master-brain-replay-registry-v2-golden-001",
+            "JCS_NFC"
+          ]
+        }
+      ]
     }
   ],
   "equivalence_groups": [
@@ -1075,6 +1163,22 @@
       ],
       "identity_field": "fixtureId",
       "identity_value": "MBREG1-TBFW-CONFORMANCE-V1"
+    },
+    {
+      "id": "replay-registry-v2-golden-vector",
+      "protocol": "REPLAY-REGISTRY-V2-GOLDEN-VECTOR",
+      "identity_field": "vector_id",
+      "identity_value": "master-brain-replay-registry-v2-golden-001",
+      "members": [
+        {
+          "source_id": "candidate_replay_registry_v2_node_pr904",
+          "path": "cloud-agent/test/fixtures/replay-registry-v2-golden-001.json"
+        },
+        {
+          "source_id": "candidate_replay_registry_v2_python_pr48",
+          "path": "tests/fixtures/replay-registry-v2-golden-001.json"
+        }
+      ]
     }
   ]
 }
