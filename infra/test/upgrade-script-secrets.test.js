@@ -46,7 +46,13 @@ exit 0
   };
 
   try {
-    const result = spawnSync('sh', ['infra/scripts/upgrade-existing-database.sh'], {
+    const shell = process.platform === 'win32'
+      ? 'C:\\Program Files\\Git\\bin\\bash.exe'
+      : 'sh';
+    const args = process.platform === 'win32'
+      ? ['--noprofile', '--norc', '-c', 'sh infra/scripts/upgrade-existing-database.sh']
+      : ['infra/scripts/upgrade-existing-database.sh'];
+    const result = spawnSync(shell, args, {
       cwd: process.cwd(),
       env,
       encoding: 'utf8',
@@ -62,6 +68,7 @@ test('rejects password-bearing PostgreSQL connection strings before invoking psq
     DATABASE_ADMIN_URL: 'postgresql://brain:admin-url-secret@127.0.0.1:5432/brain_migration_test',
   });
 
+  assert.equal(result.result.error, undefined, result.result.error?.message);
   assert.notEqual(result.result.status, 0);
   assert.equal(result.args, '');
   assert.doesNotMatch(result.result.stderr, /admin-url-secret/);
@@ -70,6 +77,7 @@ test('rejects password-bearing PostgreSQL connection strings before invoking psq
 test('does not place runtime or migrator passwords in psql process arguments', () => {
   const result = runUpgrade();
 
+  assert.equal(result.result.error, undefined, result.result.error?.message);
   assert.equal(result.result.status, 0, result.result.stderr || result.result.stdout);
   assert.doesNotMatch(result.args, /app-secret-test-value/);
   assert.doesNotMatch(result.args, /migrator-secret-test-value/);
