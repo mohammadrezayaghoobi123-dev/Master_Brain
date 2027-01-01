@@ -51,7 +51,7 @@ chmod 600 "$secret_file"
 printf "\\set app_password '%s'\n\\set migrator_password '%s'\n" \
   "$BRAIN_DB_APP_PASSWORD" "$BRAIN_DB_MIGRATOR_PASSWORD" > "$secret_file"
 
-admin_database=$(psql "$DATABASE_ADMIN_URL" -X -Atqc 'SELECT current_database()')
+admin_database=$(psql -w "$DATABASE_ADMIN_URL" -X -Atqc 'SELECT current_database()')
 if [ "$admin_database" != "$DATABASE_NAME" ]; then
   echo "Refusing tenant upgrade: DATABASE_ADMIN_URL targets '$admin_database', not DATABASE_NAME '$DATABASE_NAME'." >&2
   exit 1
@@ -59,18 +59,18 @@ fi
 
 # Apply the pre-Stage-1 schema prerequisites atomically. Both migrations are
 # additive and idempotent; they create the tables that migration 005 scopes.
-psql "$DATABASE_ADMIN_URL" -X -1 -v ON_ERROR_STOP=1 \
+psql -w "$DATABASE_ADMIN_URL" -X -1 -v ON_ERROR_STOP=1 \
   -f "$script_dir/../migrations/001_idempotency.sql" \
   -f "$script_dir/../migrations/002_brain_entries_contract.sql"
 
 # Transfer existing schema objects to the least-privilege migration owner.
 # The psql variable file is mode 0600 and is removed on every exit path.
-psql "$DATABASE_ADMIN_URL" -X -1 -v ON_ERROR_STOP=1 \
+psql -w "$DATABASE_ADMIN_URL" -X -1 -v ON_ERROR_STOP=1 \
   -v database_name="$DATABASE_NAME" \
   -f "$secret_file" \
   -f "$script_dir/prepare-tenant-roles.sql"
 
-migration_identity=$(psql "$MIGRATION_DATABASE_URL" -X -Atqc "SELECT current_database() || ':' || current_user")
+migration_identity=$(psql -w "$MIGRATION_DATABASE_URL" -X -Atqc "SELECT current_database() || ':' || current_user")
 expected_identity="$DATABASE_NAME:brain_migrator"
 if [ "$migration_identity" != "$expected_identity" ]; then
   echo "Refusing tenant migration: MIGRATION_DATABASE_URL resolved to '$migration_identity', expected '$expected_identity'." >&2
@@ -78,13 +78,13 @@ if [ "$migration_identity" != "$expected_identity" ]; then
 fi
 
 # Migration 005 and its transaction-local legacy scope are applied together.
-psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+psql -w "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
   -v legacy_org_id="$BRAIN_API_ORG_ID" \
   -v legacy_project_id="$BRAIN_API_PROJECT_ID" \
   -f "$script_dir/apply-tenant-isolation.sql"
 
 # Verify the resulting schema and all existing rows against the intended scope.
-psql "$DATABASE_ADMIN_URL" -X -v ON_ERROR_STOP=1 \
+psql -w "$DATABASE_ADMIN_URL" -X -v ON_ERROR_STOP=1 \
   -v org_id="$BRAIN_API_ORG_ID" \
   -v project_id="$BRAIN_API_PROJECT_ID" \
   -f "$script_dir/../test/verify-tenant-schema.sql"
