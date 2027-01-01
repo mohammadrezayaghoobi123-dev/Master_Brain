@@ -746,7 +746,7 @@ app.post('/memory/append', auth, async (req, res) => {
       const existing = await client.query(
         `SELECT request_hash, response_body
          FROM memory_idempotency
-         WHERE idempotency_key = $1`,
+         WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND idempotency_key = $1`,
         [idempotencyKey]
       );
       if (existing.rowCount !== 1) {
@@ -773,7 +773,7 @@ app.post('/memory/append', auth, async (req, res) => {
     await client.query(
       `UPDATE memory_idempotency
        SET response_body = $2::jsonb
-       WHERE idempotency_key = $1`,
+       WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND idempotency_key = $1`,
       [idempotencyKey, JSON.stringify(entry)]
     );
 
