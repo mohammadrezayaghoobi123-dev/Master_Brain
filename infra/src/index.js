@@ -216,8 +216,8 @@ async function tenantQuery(sql, params = []) {
   let transactionOpen = false;
   try {
     await client.query('BEGIN');
-    await applyTenantContext(client);
     transactionOpen = true;
+    await applyTenantContext(client);
     await applyTenantContext(client);
     const result = await client.query(sql, params);
     await client.query('COMMIT');
@@ -328,8 +328,8 @@ app.post('/api/brain/operations/terminalize', auth, async (req, res) => {
   try {
     client = await pool.connect();
     await client.query('BEGIN');
-    await applyTenantContext(client);
     transactionOpen = true;
+    await applyTenantContext(client);
     await client.query(
       "INSERT INTO brain_operation_registry (org_id, project_id, operation_id, state) VALUES ($2, $3, $1, 'open') ON CONFLICT (org_id, project_id, operation_id) DO NOTHING",
       [body.operationId, getTenantScope().orgId, getTenantScope().projectId]
@@ -421,8 +421,8 @@ app.post('/api/brain/entries', auth, async (req, res) => {
   try {
     client = await pool.connect();
     await client.query('BEGIN');
-    await applyTenantContext(client);
     transactionOpen = true;
+    await applyTenantContext(client);
 
     if (idempotencyKey && requestHash) {
       await client.query(
@@ -633,8 +633,8 @@ app.delete('/api/brain/entries/:id', auth, async (req, res) => {
   try {
     client = await pool.connect();
     await client.query('BEGIN');
-    await applyTenantContext(client);
     transactionOpen = true;
+    await applyTenantContext(client);
     const sqlParam = String.fromCharCode(36);
     // Acquire the same operation-registry locks as keyed writes and terminalization
     // before deleting/redacting a receipt. This preserves one lock order and prevents
@@ -732,8 +732,8 @@ app.post('/memory/append', auth, async (req, res) => {
 
     client = await pool.connect();
     await client.query('BEGIN');
-    await applyTenantContext(client);
     transactionOpen = true;
+    await applyTenantContext(client);
 
     const claim = await client.query(
       `INSERT INTO memory_idempotency (org_id, project_id, idempotency_key, request_hash, response_body)
