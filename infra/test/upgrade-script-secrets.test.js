@@ -32,7 +32,9 @@ exit 0
 
   const env = {
     ...process.env,
-    PATH: `${shellPath(bin)}:/c/Program Files/Git/usr/bin:/c/Program Files/Git/bin`,
+    PATH: process.platform === 'win32'
+      ? `${shellPath(bin)}:/c/Program Files/Git/usr/bin:/c/Program Files/Git/bin`
+      : `${bin}:${process.env.PATH}`,
     PSQL_ARG_LOG: shellPath(argLog),
     PGPASSFILE: shellPath(passFile),
     DATABASE_ADMIN_URL: 'postgresql://brain@127.0.0.1:5432/brain_migration_test',
