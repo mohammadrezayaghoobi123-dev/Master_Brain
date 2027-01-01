@@ -5,6 +5,11 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { spawnSync } = require('node:child_process');
 
+function shellPath(value) {
+  if (process.platform !== 'win32') return value;
+  return `/${value[0].toLowerCase()}${value.slice(2).replaceAll('\\\\', '/')}`;
+}
+
 function runUpgrade(overrides = {}) {
   const root = mkdtempSync(join(tmpdir(), 'tenant-upgrade-secrets-'));
   const bin = join(root, 'bin');
@@ -27,8 +32,8 @@ exit 0
 
   const env = {
     ...process.env,
-    PATH: `${bin}:${process.env.PATH}`,
-    PSQL_ARG_LOG: argLog,
+    PATH: `${shellPath(bin)}:/c/Program Files/Git/usr/bin:/c/Program Files/Git/bin`,
+    PSQL_ARG_LOG: shellPath(argLog),
     PGPASSFILE: passFile,
     DATABASE_ADMIN_URL: 'postgresql://brain@127.0.0.1:5432/brain_migration_test',
     MIGRATION_DATABASE_URL: 'postgresql://brain_migrator@127.0.0.1:5432/brain_migration_test',
