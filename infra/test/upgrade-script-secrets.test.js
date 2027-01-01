@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 
 function shellPath(value) {
   if (process.platform !== 'win32') return value;
-  return `/${value[0].toLowerCase()}${value.slice(2).replace(/\\\\/g, '/')}`;
+  return `/${value[0].toLowerCase()}${value.slice(2).replace(/\\/g, '/')}`;
 }
 
 function runUpgrade(overrides = {}) {
