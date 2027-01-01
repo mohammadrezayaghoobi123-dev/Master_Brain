@@ -36,6 +36,16 @@ BEGIN
 
   IF EXISTS (
     SELECT 1
+    FROM pg_roles AS candidate
+    WHERE (candidate.rolsuper OR candidate.rolbypassrls
+       OR candidate.rolcreaterole OR candidate.rolcreatedb OR candidate.rolreplication)
+      AND pg_has_role('brain_app', candidate.rolname, 'MEMBER')
+  ) THEN
+    RAISE EXCEPTION 'brain_app is a member of a role with elevated privileges';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'public'

@@ -37,7 +37,7 @@ jobs:
     env:
       NODE_ENV: test
       API_TOKEN: runtime-ci-token-not-a-secret
-      DATABASE_URL: postgres://brain_app:brain_app_test_password@127.0.0.1:5432/brain_test
+      DATABASE_URL: postgres://brain_app:brain_app_test_password_0123456789@127.0.0.1:5432/brain_test
       RUN_DB_INTEGRATION_TESTS: "1"
       BRAIN_API_ORG_ID: org-runtime-test
       BRAIN_API_PROJECT_ID: project-runtime-test
@@ -57,34 +57,66 @@ jobs:
 
       - name: Initialize fresh and legacy PostgreSQL schemas with separated roles
         env:
-          PGPASSWORD: brain_test_password
-          DATABASE_ADMIN_URL: "postgres://brain:brain_test_password@127.0.0.1:5432/brain_migration_test"
-          MIGRATION_DATABASE_URL: "postgres://brain_migrator:brain_migrator_test_password@127.0.0.1:5432/brain_migration_test"
+          PGPASSFILE: ${{ runner.temp }}/brain-upgrade.pgpass
+          PGCONNECT_TIMEOUT: "5"
+          DATABASE_ADMIN_URL: "postgres://brain@127.0.0.1:5432/brain_migration_test"
+          MIGRATION_DATABASE_URL: "postgres://brain_migrator@127.0.0.1:5432/brain_migration_test"
           DATABASE_NAME: brain_migration_test
-          BRAIN_DB_APP_PASSWORD: brain_app_test_password
-          BRAIN_DB_MIGRATOR_PASSWORD: brain_migrator_test_password
+          BRAIN_DB_APP_PASSWORD: brain_app_test_password_0123456789
+          BRAIN_DB_MIGRATOR_PASSWORD: brain_migrator_test_password_0123456789
           BRAIN_API_ORG_ID: org-runtime-test
           BRAIN_API_PROJECT_ID: project-runtime-test
         run: |
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+          umask 077
+          cat > "$PGPASSFILE" <<'EOF'
+          127.0.0.1:5432:brain_test:brain:brain_test_password
+          127.0.0.1:5432:postgres:brain:brain_test_password
+          127.0.0.1:5432:brain_migration_test:brain:brain_test_password
+          127.0.0.1:5432:brain_migration_test:brain_migrator:brain_migrator_test_password_0123456789
+          EOF
+          chmod 600 "$PGPASSFILE"
+          psql -w -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
             -v database_name=brain_test \
-            -v app_password=brain_app_test_password \
-            -v migrator_password=brain_migrator_test_password \
+            -v app_password=brain_app_test_password_0123456789 \
+            -v migrator_password=brain_migrator_test_password_0123456789 \
             -f infra/scripts/prepare-tenant-roles.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+          psql -w -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
             -v org_id=org-runtime-test \
             -v project_id=project-runtime-test \
             -f infra/scripts/bootstrap-schema.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+          psql -w -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
             -v org_id=org-runtime-test \
             -v project_id=project-runtime-test \
             -f infra/test/verify-tenant-schema.sql
-          psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+
+          psql -w -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE brain_app_bypass_probe NOLOGIN BYPASSRLS"
+          psql -w -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+            -c "GRANT brain_app_bypass_probe TO brain_app"
+          role_probe_log="$RUNNER_TEMP/brain-app-role-membership.log"
+          role_probe_status=0
+          psql -w -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+            -v org_id=org-runtime-test \
+            -v project_id=project-runtime-test \
+            -f infra/test/verify-tenant-schema.sql > "$role_probe_log" 2>&1 || role_probe_status=$?
+          psql -w -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
+            -c "REVOKE brain_app_bypass_probe FROM brain_app; DROP ROLE brain_app_bypass_probe"
+          if [ "$role_probe_status" -eq 0 ]; then
+            echo "Tenant verifier accepted brain_app membership in a BYPASSRLS role" >&2
+            exit 1
+          fi
+          if ! grep -F "brain_app is a member of a role with elevated privileges" "$role_probe_log" >/dev/null; then
+            cat "$role_probe_log" >&2
+            echo "Tenant verifier failed for an unexpected reason during elevated-role membership probe" >&2
+            exit 1
+          fi
+          echo "Tenant verifier rejected inherited BYPASSRLS role membership"
+          psql -w -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
             -v test_marker=tenant-rls-fresh-ci \
             -f infra/test/tenant-rls.integration.sql
 
-          createdb -h 127.0.0.1 -U brain brain_migration_test
-          psql -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
+          createdb --no-password -h 127.0.0.1 -U brain brain_migration_test
+          psql -w -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
             -f infra/test/legacy-schema.sql
 
           if DATABASE_NAME=wrong_database sh infra/scripts/upgrade-existing-database.sh; then
@@ -94,11 +126,11 @@ jobs:
           echo "Upgrade target mismatch guard rejected the wrong database before mutation"
 
           sh infra/scripts/upgrade-existing-database.sh
-          psql -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
+          psql -w -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
             -v org_id=org-runtime-test \
             -v project_id=project-runtime-test \
             -f infra/test/verify-tenant-schema.sql
-          psql -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
+          psql -w -h 127.0.0.1 -U brain -d brain_migration_test -v ON_ERROR_STOP=1 \
             -v test_marker=tenant-rls-migration-ci \
             -f infra/test/tenant-rls.integration.sql
       - name: Run runtime and PostgreSQL integration tests

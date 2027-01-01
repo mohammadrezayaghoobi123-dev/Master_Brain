@@ -43,8 +43,9 @@ PostgreSQL's `/docker-entrypoint-initdb.d` scripts run only when the data volume
 - Choose the one deployment identity for the existing rows. The migration refuses to reassign rows whose existing scope conflicts with it.
 
 From this directory, provide these environment variables through your secret manager or protected deployment environment (do not put real passwords in shell history):
-- `DATABASE_ADMIN_URL`: administrator connection string for the target database.
-- `MIGRATION_DATABASE_URL`: connection string for `brain_migrator` on the same database.
+- `DATABASE_ADMIN_URL`: administrator connection string for the target database, with no embedded password.
+- `MIGRATION_DATABASE_URL`: connection string for `brain_migrator` on the same database, with no embedded password.
+- `PGPASSFILE`: path to a PostgreSQL password file containing the matching admin and migrator entries. Create it through the secret manager or protected shell with owner-only permissions (`chmod 600`). Do not put passwords in either connection string.
 - `DATABASE_NAME`: exact target database name.
 - `BRAIN_DB_APP_PASSWORD` and `BRAIN_DB_MIGRATOR_PASSWORD`: new runtime and migration-role passwords.
 - `BRAIN_API_ORG_ID` and `BRAIN_API_PROJECT_ID`: the intended deployment scope.
@@ -55,7 +56,7 @@ Run the guarded upgrade entrypoint:
 sh ./scripts/upgrade-existing-database.sh
 ```
 
-The entrypoint verifies that the administrator connection targets `DATABASE_NAME` before making changes, applies the additive prerequisite migrations 001 and 002, transactionally creates/configures the separated roles and transfers ownership of the five tenant tables to `brain_migrator`, verifies that the migration connection resolves to the expected database and role, applies migration 005 in one transaction, and runs the tenant schema/role/RLS verification. It exits non-zero on a mismatch or failed verification. A successful run prints `TENANT_UPGRADE_VERIFIED`.
+The entrypoint verifies that both connection strings contain no embedded passwords and that PGPASSFILE is a regular, non-symlink file. On POSIX systems it enforces owner-only 0400 or 0600 permissions; on Windows, store the file in a directory whose NTFS ACL excludes other users because POSIX mode bits are not authoritative. It verifies the administrator connection targets `DATABASE_NAME` before making changes, applies the additive prerequisite migrations 001 and 002, transactionally creates/configures the separated roles and transfers ownership of the five tenant tables to `brain_migrator`, verifies that the migration connection resolves to the expected database and role, applies migration 005 in one transaction, and runs the tenant schema/role/RLS verification. The verifier rejects `brain_app` membership in any role with SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB, or REPLICATION privileges; `NOINHERIT` alone is insufficient because a member may still be able to `SET ROLE`. Role passwords must be at least 32 characters and use only URL-safe letters, digits, dot, underscore, tilde, and hyphen. They are written to a temporary mode-0600 psql variable file, never passed as process arguments, and removed on exit. It exits non-zero on a mismatch or failed verification. A successful run prints `TENANT_UPGRADE_VERIFIED`.
 
 The role-preparation transaction changes database/schema/table ownership and is not undone by a later failure in migration 005. Keep the verified backup and maintenance window until the API has been deployed and smoke-tested under the `brain_app` role. Do not use the PostgreSQL bootstrap administrator as the API's `DATABASE_URL`; the API must connect as `brain_app`.
 

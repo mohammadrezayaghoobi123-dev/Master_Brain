@@ -25,6 +25,15 @@ BEGIN
      OR role_state.rolcreaterole OR role_state.rolcreatedb OR role_state.rolinherit THEN
     RAISE EXCEPTION 'brain_app has an unsafe PostgreSQL role attribute';
   END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM pg_roles AS candidate
+    WHERE (candidate.rolsuper OR candidate.rolbypassrls
+       OR candidate.rolcreaterole OR candidate.rolcreatedb OR candidate.rolreplication)
+      AND pg_has_role('brain_app', candidate.rolname, 'MEMBER')
+  ) THEN
+    RAISE EXCEPTION 'brain_app is a member of a role with elevated privileges';
+  END IF;
   IF has_schema_privilege('brain_app', 'public', 'CREATE') THEN
     RAISE EXCEPTION 'brain_app must not have CREATE privilege on public schema';
   END IF;
