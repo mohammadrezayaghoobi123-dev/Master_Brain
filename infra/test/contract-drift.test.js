@@ -142,6 +142,15 @@ test('stats contract preserves nullable lastUpdated for an empty BrainEntry stor
 });
 
 
+test('tenant-owned Runtime queries establish transaction-local scope and explicit predicates', () => {
+  assert.match(runtime, /async function tenantQuery\(sql, params = \[\]\)/);
+  assert.match(runtime, /set_config\('app\.tenant_org_id', \$1, true\)/);
+  assert.match(runtime, /set_config\('app\.tenant_project_id', \$2, true\)/);
+  assert.match(runtime, /org_id = current_setting\(\$\$app\.tenant_org_id\$\$, true\)/);
+  assert.match(runtime, /project_id = current_setting\(\$\$app\.tenant_project_id\$\$, true\)/);
+  assert.doesNotMatch(runtime, /pool\.query\([\s\S]{0,160}(?:FROM|INSERT INTO|UPDATE|DELETE FROM) (?:memory|memory_idempotency|brain_entries|brain_entry_idempotency|brain_operation_registry)/);
+});
+
 test('operation identity and terminalization endpoints are documented against runtime', () => {
   for (const route of [
     "app.get('/api/brain/identity'",
@@ -151,7 +160,7 @@ test('operation identity and terminalization endpoints are documented against ru
   assert.match(apiContract, /### GET \/api\/brain\/identity/);
   assert.match(apiContract, /### POST \/api\/brain\/operations\/resolve/);
   assert.match(apiContract, /### POST \/api\/brain\/operations\/terminalize/);
-  assert.match(runtime, /SELECT state FROM brain_operation_registry WHERE operation_id = \$1 FOR UPDATE/);
+  assert.match(runtime, /SELECT state FROM brain_operation_registry WHERE org_id = current_setting\(\$\$app\.tenant_org_id\$\$, true\) AND project_id = current_setting\(\$\$app\.tenant_project_id\$\$, true\) AND operation_id = \$1 FOR UPDATE/);
   assert.match(runtime, /Operation already terminalized/);
   assert.match(dataContract, /### brain_operation_registry/);
   assert.match(runtime, /IDEMPOTENCY_RESULT_TOMBSTONED/);
