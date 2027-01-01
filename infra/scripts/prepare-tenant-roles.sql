@@ -16,7 +16,7 @@ ALTER ROLE brain_migrator WITH LOGIN PASSWORD :'migrator_password'
 ALTER ROLE brain_app WITH LOGIN PASSWORD :'app_password'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
 
-DO $
+DO $role_guard$
 BEGIN
   IF EXISTS (
     SELECT 1
@@ -28,7 +28,7 @@ BEGIN
     RAISE EXCEPTION 'brain_app is a member of a role with elevated privileges';
   END IF;
 END
-$;
+$role_guard$;
 
 GRANT CONNECT ON DATABASE :"database_name" TO brain_migrator, brain_app;
 ALTER DATABASE :"database_name" OWNER TO brain_migrator;
