@@ -18,7 +18,8 @@ fi
 # Connection URI credentials and keyword-style password parameters are visible
 # in process arguments. Require libpq's protected PGPASSFILE instead.
 for connection_string in "$DATABASE_ADMIN_URL" "$MIGRATION_DATABASE_URL"; do
-  case "$connection_string" in
+  normalized_connection_string=$(printf '%s' "$connection_string" | tr '[:upper:]' '[:lower:]')
+  case "$normalized_connection_string" in
     *://*:*@*|*password=*)
       echo "Refusing tenant upgrade: connection strings must not contain passwords; use PGPASSFILE." >&2
       exit 1
@@ -44,8 +45,9 @@ done
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 umask 077
 secret_file=$(mktemp "${TMPDIR:-/tmp}/brain-tenant-upgrade.XXXXXX")
+trap 'rm -f "$secret_file"' 0
+trap 'exit 1' HUP INT TERM
 chmod 600 "$secret_file"
-trap 'rm -f "$secret_file"' 0 HUP INT TERM
 printf "\\set app_password '%s'\n\\set migrator_password '%s'\n" \
   "$BRAIN_DB_APP_PASSWORD" "$BRAIN_DB_MIGRATOR_PASSWORD" > "$secret_file"
 
