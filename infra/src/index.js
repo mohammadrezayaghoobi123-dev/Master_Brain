@@ -332,7 +332,7 @@ app.post('/api/brain/operations/terminalize', auth, async (req, res) => {
     transactionOpen = true;
     await client.query(
       "INSERT INTO brain_operation_registry (org_id, project_id, operation_id, state) VALUES ($2, $3, $1, 'open') ON CONFLICT (org_id, project_id, operation_id) DO NOTHING",
-      [body.operationId]
+      [body.operationId, getTenantScope().orgId, getTenantScope().projectId]
     );
     const locked = await client.query(
       'SELECT state, fence_id, terminalized_at FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
@@ -715,7 +715,7 @@ app.post('/memory/append', auth, async (req, res) => {
 
   try {
     if (!idempotencyKey) {
-      const result = await pool.query(
+      const result = await tenantQuery(
         `INSERT INTO memory (org_id, project_id, type, content, tags, refs)
          VALUES ($5, $6, $1, $2, $3, $4)
          RETURNING id, type, content, tags, refs, created_at`,
@@ -821,7 +821,7 @@ app.get('/memory/recent', auth, async (req, res) => {
     query += ' ORDER BY created_at DESC LIMIT $' + (params.length + 1);
     params.push(limit);
 
-    const result = await pool.query(query, params);
+    const result = await tenantQuery(query, params);
     res.json(result.rows);
   } catch (err) {
     logger.error({ code: err && err.code }, 'Failed to get recent memories');
@@ -861,7 +861,7 @@ app.get('/memory/search', auth, async (req, res) => {
     params.push(limit);
     query += ` ORDER BY created_at DESC LIMIT $${params.length}`;
 
-    const result = await pool.query(query, params);
+    const result = await tenantQuery(query, params);
     res.json(result.rows);
   } catch (err) {
     logger.error({ code: err && err.code }, 'Failed to search memories');
