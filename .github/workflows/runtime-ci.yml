@@ -70,6 +70,7 @@ jobs:
           umask 077
           cat > "$PGPASSFILE" <<'EOF'
           127.0.0.1:5432:brain_test:brain:brain_test_password
+          127.0.0.1:5432:postgres:brain:brain_test_password
           127.0.0.1:5432:brain_migration_test:brain:brain_test_password
           127.0.0.1:5432:brain_migration_test:brain_migrator:brain_migrator_test_password_0123456789
           EOF
