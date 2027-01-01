@@ -83,4 +83,5 @@ test('does not place runtime or migrator passwords in psql process arguments', (
   assert.equal(result.result.status, 0, result.result.stderr || result.result.stdout);
   assert.doesNotMatch(result.args, /app-secret-test-value/);
   assert.doesNotMatch(result.args, /migrator-secret-test-value/);
+  assert.equal((result.args.match(/^-w$/gm) || []).length, 4, 'every psql invocation must disable interactive password prompts');
 });
