@@ -218,7 +218,6 @@ async function tenantQuery(sql, params = []) {
     await client.query('BEGIN');
     transactionOpen = true;
     await applyTenantContext(client);
-    await applyTenantContext(client);
     const result = await client.query(sql, params);
     await client.query('COMMIT');
     transactionOpen = false;
