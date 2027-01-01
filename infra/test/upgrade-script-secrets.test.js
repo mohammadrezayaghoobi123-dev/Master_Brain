@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { mkdtempSync, mkdirSync, writeFileSync, chmodSync, readFileSync, rmSync } = require('node:fs');
+const { mkdtempSync, mkdirSync, writeFileSync, chmodSync, readFileSync, existsSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -51,7 +51,7 @@ exit 0
       env,
       encoding: 'utf8',
     });
-    return { result, args: readFileSync(argLog, 'utf8') };
+    return { result, args: existsSync(argLog) ? readFileSync(argLog, 'utf8') : '' };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
