@@ -16,6 +16,20 @@ ALTER ROLE brain_migrator WITH LOGIN PASSWORD :'migrator_password'
 ALTER ROLE brain_app WITH LOGIN PASSWORD :'app_password'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
 
+DO $
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_roles AS candidate
+    WHERE (candidate.rolsuper OR candidate.rolbypassrls
+       OR candidate.rolcreaterole OR candidate.rolcreatedb OR candidate.rolreplication)
+      AND pg_has_role('brain_app', candidate.rolname, 'MEMBER')
+  ) THEN
+    RAISE EXCEPTION 'brain_app is a member of a role with elevated privileges';
+  END IF;
+END
+$;
+
 GRANT CONNECT ON DATABASE :"database_name" TO brain_migrator, brain_app;
 ALTER DATABASE :"database_name" OWNER TO brain_migrator;
 ALTER SCHEMA public OWNER TO brain_migrator;
