@@ -53,7 +53,7 @@ exit 0
       ? ['--noprofile', '--norc', '-c', 'sh infra/scripts/upgrade-existing-database.sh']
       : ['infra/scripts/upgrade-existing-database.sh'];
     const result = spawnSync(shell, args, {
-      cwd: process.cwd(),
+      cwd: join(__dirname, '..', '..'),
       env,
       encoding: 'utf8',
     });
