@@ -1,0 +1,71 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { mkdtempSync, mkdirSync, writeFileSync, chmodSync, readFileSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+function runUpgrade(overrides = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'tenant-upgrade-secrets-'));
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  const argLog = join(root, 'psql-argv.log');
+  const passFile = join(root, 'pgpass');
+  writeFileSync(passFile, '127.0.0.1:5432:brain_migration_test:brain:admin-test-password\n');
+  chmodSync(passFile, 0o600);
+
+  const fakePsql = join(bin, 'psql');
+  writeFileSync(fakePsql, `#!/bin/sh
+printf '%s\\n' "$@" >> "$PSQL_ARG_LOG"
+case "$*" in
+  *"current_database() || ':' || current_user"*) printf '%s\\n' "$DATABASE_NAME:brain_migrator" ;;
+  *"SELECT current_database()"*) printf '%s\\n' "$DATABASE_NAME" ;;
+esac
+exit 0
+`);
+  chmodSync(fakePsql, 0o700);
+
+  const env = {
+    ...process.env,
+    PATH: `${bin}:${process.env.PATH}`,
+    PSQL_ARG_LOG: argLog,
+    PGPASSFILE: passFile,
+    DATABASE_ADMIN_URL: 'postgresql://brain@127.0.0.1:5432/brain_migration_test',
+    MIGRATION_DATABASE_URL: 'postgresql://brain_migrator@127.0.0.1:5432/brain_migration_test',
+    DATABASE_NAME: 'brain_migration_test',
+    BRAIN_DB_APP_PASSWORD: 'app-secret-test-value-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+    BRAIN_DB_MIGRATOR_PASSWORD: 'migrator-secret-test-value-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+    BRAIN_API_ORG_ID: 'org-test',
+    BRAIN_API_PROJECT_ID: 'project-test',
+    ...overrides,
+  };
+
+  try {
+    const result = spawnSync('sh', ['infra/scripts/upgrade-existing-database.sh'], {
+      cwd: process.cwd(),
+      env,
+      encoding: 'utf8',
+    });
+    return { result, args: readFileSync(argLog, 'utf8') };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('rejects password-bearing PostgreSQL connection strings before invoking psql', () => {
+  const result = runUpgrade({
+    DATABASE_ADMIN_URL: 'postgresql://brain:admin-url-secret@127.0.0.1:5432/brain_migration_test',
+  });
+
+  assert.notEqual(result.result.status, 0);
+  assert.equal(result.args, '');
+  assert.doesNotMatch(result.result.stderr, /admin-url-secret/);
+});
+
+test('does not place runtime or migrator passwords in psql process arguments', () => {
+  const result = runUpgrade();
+
+  assert.equal(result.result.status, 0, result.result.stderr || result.result.stdout);
+  assert.doesNotMatch(result.args, /app-secret-test-value/);
+  assert.doesNotMatch(result.args, /migrator-secret-test-value/);
+});
