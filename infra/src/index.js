@@ -199,6 +199,40 @@ function isValidIdentityId(value) {
     /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
 }
 
+function getTenantScope() {
+  const orgId = process.env.BRAIN_API_ORG_ID;
+  const projectId = process.env.BRAIN_API_PROJECT_ID;
+  if (!isValidIdentityId(orgId) || !isValidIdentityId(projectId)) throw new Error('Tenant service identity is unavailable or invalid');
+  return { orgId, projectId };
+}
+
+async function applyTenantContext(client) {
+  const { orgId, projectId } = getTenantScope();
+  await client.query("SELECT set_config('app.tenant_org_id', $1, true), set_config('app.tenant_project_id', $2, true)", [orgId, projectId]);
+}
+
+async function tenantQuery(sql, params = []) {
+  const client = await pool.connect();
+  let transactionOpen = false;
+  try {
+    await client.query('BEGIN');
+    await applyTenantContext(client);
+    transactionOpen = true;
+    await applyTenantContext(client);
+    const result = await client.query(sql, params);
+    await client.query('COMMIT');
+    transactionOpen = false;
+    return result;
+  } catch (error) {
+    if (transactionOpen) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        logger.error({ code: rollbackError && rollbackError.code }, 'Failed to roll back tenant query');
+      }
+    }
+    throw error;
+  } finally { client.release(); }
+}
+
 function parseBrainLimit(rawValue, fallback) {
   if (rawValue === undefined) return fallback;
   if (typeof rawValue !== 'string' || rawValue.length === 0 ||
@@ -247,11 +281,9 @@ app.get('/api/brain/health', async (req, res) => {
 });
 
 app.get('/api/brain/identity', auth, async (req, res) => {
-  const orgId = process.env.BRAIN_API_ORG_ID;
-  const projectId = process.env.BRAIN_API_PROJECT_ID;
-  if (!isValidIdentityId(orgId) || !isValidIdentityId(projectId)) {
-    return res.status(503).json({ error: 'SERVICE_IDENTITY_UNAVAILABLE' });
-  }
+  let identity;
+  try { identity = getTenantScope(); } catch { return res.status(503).json({ error: 'SERVICE_IDENTITY_UNAVAILABLE' }); }
+  const { orgId, projectId } = identity;
   return res.status(200).json({ identityVersion: 1, orgId, projectId, role: 'service' });
 });
 
@@ -263,9 +295,9 @@ app.post('/api/brain/operations/resolve', auth, async (req, res) => {
     return res.status(400).json({ error: 'Invalid operationId' });
   }
   try {
-    const receipt = await pool.query(
+    const receipt = await tenantQuery(
       'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE idempotency_key = $1',
-      [body.operationId]
+      [body.operationId, getTenantScope().orgId, getTenantScope().projectId]
     );
     if (receipt.rowCount === 0) return res.status(200).json({ found: false });
     if (receipt.rows[0].tombstoned_at) {
@@ -296,9 +328,10 @@ app.post('/api/brain/operations/terminalize', auth, async (req, res) => {
   try {
     client = await pool.connect();
     await client.query('BEGIN');
+    await applyTenantContext(client);
     transactionOpen = true;
     await client.query(
-      "INSERT INTO brain_operation_registry (operation_id, state) VALUES ($1, 'open') ON CONFLICT (operation_id) DO NOTHING",
+      "INSERT INTO brain_operation_registry (org_id, project_id, operation_id, state) VALUES ($2, $3, $1, 'open') ON CONFLICT (org_id, project_id, operation_id) DO NOTHING",
       [body.operationId]
     );
     const locked = await client.query(
@@ -388,12 +421,13 @@ app.post('/api/brain/entries', auth, async (req, res) => {
   try {
     client = await pool.connect();
     await client.query('BEGIN');
+    await applyTenantContext(client);
     transactionOpen = true;
 
     if (idempotencyKey && requestHash) {
       await client.query(
-        "INSERT INTO brain_operation_registry (operation_id, state) VALUES ($1, 'open') ON CONFLICT (operation_id) DO NOTHING",
-        [idempotencyKey]
+        "INSERT INTO brain_operation_registry (org_id, project_id, operation_id, state) VALUES ($2, $3, $1, 'open') ON CONFLICT (org_id, project_id, operation_id) DO NOTHING",
+        [idempotencyKey, getTenantScope().orgId, getTenantScope().projectId]
       );
       const operation = await client.query(
         'SELECT state FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
@@ -407,10 +441,10 @@ app.post('/api/brain/entries', auth, async (req, res) => {
       }
 
       const claimSql =
-        'INSERT INTO brain_entry_idempotency (idempotency_key, request_hash, response_body) ' +
-        'VALUES (' + sqlParam + '1, ' + sqlParam + '2, ' + "'{}'::jsonb" + ') ' +
-        'ON CONFLICT (idempotency_key) DO NOTHING RETURNING idempotency_key';
-      const claim = await client.query(claimSql, [idempotencyKey, requestHash]);
+        'INSERT INTO brain_entry_idempotency (org_id, project_id, idempotency_key, request_hash, response_body) ' +
+        'VALUES (' + sqlParam + '3, ' + sqlParam + '4, ' + sqlParam + '1, ' + sqlParam + '2, ' + "'{}'::jsonb" + ') ' +
+        'ON CONFLICT (org_id, project_id, idempotency_key) DO NOTHING RETURNING idempotency_key';
+      const claim = await client.query(claimSql, [idempotencyKey, requestHash, getTenantScope().orgId, getTenantScope().projectId]);
 
       if (claim.rowCount === 0) {
         const existingSql =
@@ -431,8 +465,8 @@ app.post('/api/brain/entries', auth, async (req, res) => {
     }
 
     const insertSql =
-      'INSERT INTO brain_entries (type, content, summary, tags, source, metadata) ' +
-      'VALUES (' + sqlParam + '1, ' + sqlParam + '2, ' + sqlParam + '3, ' + sqlParam + '4, ' +
+      'INSERT INTO brain_entries (org_id, project_id, type, content, summary, tags, source, metadata) ' +
+      'VALUES (' + sqlParam + '7, ' + sqlParam + '8, ' + sqlParam + '1, ' + sqlParam + '2, ' + sqlParam + '3, ' + sqlParam + '4, ' +
       sqlParam + '5::jsonb, ' + sqlParam + '6::jsonb) ' +
       'RETURNING id, type, content, summary, tags, source, metadata, created_at';
     const inserted = await client.query(insertSql, [
@@ -441,7 +475,9 @@ app.post('/api/brain/entries', auth, async (req, res) => {
       input.summary === undefined ? null : input.summary,
       input.tags,
       JSON.stringify(input.source),
-      JSON.stringify(input.metadata === undefined ? {} : input.metadata)
+      JSON.stringify(input.metadata === undefined ? {} : input.metadata),
+      getTenantScope().orgId,
+      getTenantScope().projectId
     ]);
     const entry = brainEntryFromRow(inserted.rows[0]);
 
@@ -486,7 +522,7 @@ app.get('/api/brain/recent', auth, async (req, res) => {
     }
     params.push(limit);
     query += ' ORDER BY created_at DESC LIMIT ' + sqlParam + params.length;
-    const result = await pool.query(query, params);
+    const result = await tenantQuery(query, params);
     return res.json(result.rows.map(brainEntryFromRow));
   } catch (err) {
     logger.error({ code: err && err.code }, 'Failed to get recent Brain entries');
@@ -540,8 +576,8 @@ app.get('/api/brain/search', auth, async (req, res) => {
       conditions.push('tags && ' + sqlParam + params.length + '::text[]');
     }
     const where = ' WHERE ' + conditions.join(' AND ');
-    const countResult = await pool.query('SELECT COUNT(*)::int AS total FROM brain_entries' + where, params);
-    const result = await pool.query(
+    const countResult = await tenantQuery('SELECT COUNT(*)::int AS total FROM brain_entries' + where, params);
+    const result = await tenantQuery(
       'SELECT id, type, content, summary, tags, source, metadata, created_at FROM brain_entries' +
       where + ' ORDER BY created_at DESC LIMIT ' + sqlParam + (params.length + 1),
       [...params, limit]
@@ -561,10 +597,10 @@ app.get('/api/brain/search', auth, async (req, res) => {
 app.get('/api/brain/stats', auth, async (req, res) => {
   try {
     const [summary, byType, bySource, storage] = await Promise.all([
-      pool.query('SELECT COUNT(*)::int AS total_entries, MAX(created_at) AS last_updated FROM brain_entries'),
-      pool.query('SELECT type, COUNT(*)::int AS count FROM brain_entries GROUP BY type ORDER BY type'),
-      pool.query("SELECT COALESCE(source->>'tool', 'unknown') AS source_tool, COUNT(*)::int AS count FROM brain_entries GROUP BY source_tool ORDER BY source_tool"),
-      pool.query("SELECT pg_size_pretty(pg_total_relation_size('brain_entries')) AS storage_size")
+      tenantQuery('SELECT COUNT(*)::int AS total_entries, MAX(created_at) AS last_updated FROM brain_entries'),
+      tenantQuery('SELECT type, COUNT(*)::int AS count FROM brain_entries GROUP BY type ORDER BY type'),
+      tenantQuery("SELECT COALESCE(source->>'tool', 'unknown') AS source_tool, COUNT(*)::int AS count FROM brain_entries GROUP BY source_tool ORDER BY source_tool"),
+      tenantQuery("SELECT 'tenant-scoped'::text AS storage_size")
     ]);
     const entriesByType = {};
     for (const row of byType.rows) entriesByType[row.type] = row.count;
@@ -597,6 +633,7 @@ app.delete('/api/brain/entries/:id', auth, async (req, res) => {
   try {
     client = await pool.connect();
     await client.query('BEGIN');
+    await applyTenantContext(client);
     transactionOpen = true;
     const sqlParam = String.fromCharCode(36);
     // Acquire the same operation-registry locks as keyed writes and terminalization
@@ -608,8 +645,8 @@ app.delete('/api/brain/entries/:id', auth, async (req, res) => {
     );
     for (const receipt of linkedReceipts.rows) {
       await client.query(
-        "INSERT INTO brain_operation_registry (operation_id, state) VALUES ($1, 'open') ON CONFLICT (operation_id) DO NOTHING",
-        [receipt.idempotency_key]
+        "INSERT INTO brain_operation_registry (org_id, project_id, operation_id, state) VALUES ($2, $3, $1, 'open') ON CONFLICT (org_id, project_id, operation_id) DO NOTHING",
+        [receipt.idempotency_key, getTenantScope().orgId, getTenantScope().projectId]
       );
       await client.query(
         'SELECT state FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
@@ -679,10 +716,10 @@ app.post('/memory/append', auth, async (req, res) => {
   try {
     if (!idempotencyKey) {
       const result = await pool.query(
-        `INSERT INTO memory (type, content, tags, refs)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO memory (org_id, project_id, type, content, tags, refs)
+         VALUES ($5, $6, $1, $2, $3, $4)
          RETURNING id, type, content, tags, refs, created_at`,
-        [type, content, tags, refs]
+        [type, content, tags, refs, getTenantScope().orgId, getTenantScope().projectId]
       );
       const entry = result.rows[0];
       logger.info({ id: entry.id, type }, 'Memory entry created without idempotency key');
@@ -695,14 +732,15 @@ app.post('/memory/append', auth, async (req, res) => {
 
     client = await pool.connect();
     await client.query('BEGIN');
+    await applyTenantContext(client);
     transactionOpen = true;
 
     const claim = await client.query(
-      `INSERT INTO memory_idempotency (idempotency_key, request_hash, response_body)
-       VALUES ($1, $2, '{}'::jsonb)
-       ON CONFLICT (idempotency_key) DO NOTHING
+      `INSERT INTO memory_idempotency (org_id, project_id, idempotency_key, request_hash, response_body)
+       VALUES ($3, $4, $1, $2, '{}'::jsonb)
+       ON CONFLICT (org_id, project_id, idempotency_key) DO NOTHING
        RETURNING idempotency_key`,
-      [idempotencyKey, requestHash]
+      [idempotencyKey, requestHash, getTenantScope().orgId, getTenantScope().projectId]
     );
 
     if (claim.rowCount === 0) {
@@ -726,10 +764,10 @@ app.post('/memory/append', auth, async (req, res) => {
     }
 
     const result = await client.query(
-      `INSERT INTO memory (type, content, tags, refs)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO memory (org_id, project_id, type, content, tags, refs)
+       VALUES ($5, $6, $1, $2, $3, $4)
        RETURNING id, type, content, tags, refs, created_at`,
-      [type, content, tags, refs]
+      [type, content, tags, refs, getTenantScope().orgId, getTenantScope().projectId]
     );
     const entry = result.rows[0];
 
@@ -834,7 +872,7 @@ app.get('/memory/search', auth, async (req, res) => {
 // Stats
 app.get('/memory/stats', auth, async (req, res) => {
   try {
-    const result = await pool.query(`
+    const result = await tenantQuery(`
       SELECT
         type,
         COUNT(*) as count,
@@ -844,7 +882,7 @@ app.get('/memory/stats', auth, async (req, res) => {
       ORDER BY count DESC
     `);
 
-    const total = await pool.query('SELECT COUNT(*) as total FROM memory');
+    const total = await tenantQuery('SELECT COUNT(*) as total FROM memory');
 
     res.json({
       total: parseInt(total.rows[0].total),
