@@ -4,12 +4,48 @@ set -eu
 : "${DATABASE_ADMIN_URL:?DATABASE_ADMIN_URL must connect as a PostgreSQL administrator}"
 : "${MIGRATION_DATABASE_URL:?MIGRATION_DATABASE_URL must connect as brain_migrator}"
 : "${DATABASE_NAME:?DATABASE_NAME must name the intended database}"
+: "${PGPASSFILE:?PGPASSFILE must point to a protected PostgreSQL password file}"
 : "${BRAIN_DB_APP_PASSWORD:?BRAIN_DB_APP_PASSWORD must be set}"
 : "${BRAIN_DB_MIGRATOR_PASSWORD:?BRAIN_DB_MIGRATOR_PASSWORD must be set}"
 : "${BRAIN_API_ORG_ID:?BRAIN_API_ORG_ID must be set}"
 : "${BRAIN_API_PROJECT_ID:?BRAIN_API_PROJECT_ID must be set}"
 
+if [ ! -f "$PGPASSFILE" ]; then
+  echo "Refusing tenant upgrade: PGPASSFILE does not exist or is not a regular file." >&2
+  exit 1
+fi
+
+# Connection URI credentials and keyword-style password parameters are visible
+# in process arguments. Require libpq's protected PGPASSFILE instead.
+case "$DATABASE_ADMIN_URL $MIGRATION_DATABASE_URL" in
+  *://*:*@*|*password=*)
+    echo "Refusing tenant upgrade: connection strings must not contain passwords; use PGPASSFILE." >&2
+    exit 1
+    ;;
+esac
+
+# Restrict role passwords to a safe, high-entropy alphabet before writing a
+# short-lived mode-0600 psql variable file. Secrets never enter process argv.
+for secret in "$BRAIN_DB_APP_PASSWORD" "$BRAIN_DB_MIGRATOR_PASSWORD"; do
+  if [ "${#secret}" -lt 32 ]; then
+    echo "Refusing tenant upgrade: role passwords must contain at least 32 characters." >&2
+    exit 1
+  fi
+  case "$secret" in
+    *[!A-Za-z0-9._~-]*)
+      echo "Refusing tenant upgrade: role passwords may contain only URL-safe letters, digits, dot, underscore, tilde, and hyphen." >&2
+      exit 1
+      ;;
+  esac
+done
+
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+umask 077
+secret_file=$(mktemp "${TMPDIR:-/tmp}/brain-tenant-upgrade.XXXXXX")
+chmod 600 "$secret_file"
+trap 'rm -f "$secret_file"' 0 HUP INT TERM
+printf "\\set app_password '%s'\n\\set migrator_password '%s'\n" \
+  "$BRAIN_DB_APP_PASSWORD" "$BRAIN_DB_MIGRATOR_PASSWORD" > "$secret_file"
 
 admin_database=$(psql "$DATABASE_ADMIN_URL" -X -Atqc 'SELECT current_database()')
 if [ "$admin_database" != "$DATABASE_NAME" ]; then
@@ -23,12 +59,11 @@ psql "$DATABASE_ADMIN_URL" -X -1 -v ON_ERROR_STOP=1 \
   -f "$script_dir/../migrations/001_idempotency.sql" \
   -f "$script_dir/../migrations/002_brain_entries_contract.sql"
 
-# Transfer the existing schema objects to the least-privilege migration owner
-# before running migration 005. Keep role/ownership preparation transactional.
+# Transfer existing schema objects to the least-privilege migration owner.
+# The psql variable file is mode 0600 and is removed on every exit path.
 psql "$DATABASE_ADMIN_URL" -X -1 -v ON_ERROR_STOP=1 \
   -v database_name="$DATABASE_NAME" \
-  -v app_password="$BRAIN_DB_APP_PASSWORD" \
-  -v migrator_password="$BRAIN_DB_MIGRATOR_PASSWORD" \
+  -f "$secret_file" \
   -f "$script_dir/prepare-tenant-roles.sql"
 
 migration_identity=$(psql "$MIGRATION_DATABASE_URL" -X -Atqc "SELECT current_database() || ':' || current_user")
