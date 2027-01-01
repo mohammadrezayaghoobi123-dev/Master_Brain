@@ -57,15 +57,22 @@ jobs:
 
       - name: Initialize fresh and legacy PostgreSQL schemas with separated roles
         env:
-          PGPASSWORD: brain_test_password
-          DATABASE_ADMIN_URL: "postgres://brain:brain_test_password@127.0.0.1:5432/brain_migration_test"
-          MIGRATION_DATABASE_URL: "postgres://brain_migrator:brain_migrator_test_password@127.0.0.1:5432/brain_migration_test"
+          PGPASSFILE: ${{ runner.temp }}/brain-upgrade.pgpass
+          DATABASE_ADMIN_URL: "postgres://brain@127.0.0.1:5432/brain_migration_test"
+          MIGRATION_DATABASE_URL: "postgres://brain_migrator@127.0.0.1:5432/brain_migration_test"
           DATABASE_NAME: brain_migration_test
           BRAIN_DB_APP_PASSWORD: brain_app_test_password
           BRAIN_DB_MIGRATOR_PASSWORD: brain_migrator_test_password
           BRAIN_API_ORG_ID: org-runtime-test
           BRAIN_API_PROJECT_ID: project-runtime-test
         run: |
+          umask 077
+          cat > "$PGPASSFILE" <<'EOF'
+          127.0.0.1:5432:brain_test:brain:brain_test_password
+          127.0.0.1:5432:brain_migration_test:brain:brain_test_password
+          127.0.0.1:5432:brain_migration_test:brain_migrator:brain_migrator_test_password
+          EOF
+          chmod 600 "$PGPASSFILE"
           psql -h 127.0.0.1 -U brain -d brain_test -v ON_ERROR_STOP=1 \
             -v database_name=brain_test \
             -v app_password=brain_app_test_password \
