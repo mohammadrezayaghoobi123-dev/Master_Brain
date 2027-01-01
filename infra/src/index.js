@@ -295,7 +295,7 @@ app.post('/api/brain/operations/resolve', auth, async (req, res) => {
   }
   try {
     const receipt = await tenantQuery(
-      'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND idempotency_key = $1',
+      'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND idempotency_key = $1',
       [body.operationId]
     );
     if (receipt.rowCount === 0) return res.status(200).json({ found: false });
@@ -334,7 +334,7 @@ app.post('/api/brain/operations/terminalize', auth, async (req, res) => {
       [body.operationId, getTenantScope().orgId, getTenantScope().projectId]
     );
     const locked = await client.query(
-      'SELECT state, fence_id, terminalized_at FROM brain_operation_registry WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND operation_id = $1 FOR UPDATE',
+      'SELECT state, fence_id, terminalized_at FROM brain_operation_registry WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND operation_id = $1 FOR UPDATE',
       [body.operationId]
     );
     if (locked.rowCount !== 1) throw new Error('Operation registry row unavailable after lock');
@@ -368,7 +368,7 @@ app.post('/api/brain/operations/terminalize', auth, async (req, res) => {
     }
     const fenceId = randomUUID();
     const fenced = await client.query(
-      "UPDATE brain_operation_registry SET state = 'terminalized', fence_id = $2, terminalized_at = NOW() WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND operation_id = $1 RETURNING fence_id, terminalized_at",
+      "UPDATE brain_operation_registry SET state = 'terminalized', fence_id = $2, terminalized_at = NOW() WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND operation_id = $1 RETURNING fence_id, terminalized_at",
       [body.operationId, fenceId]
     );
     if (fenced.rowCount !== 1) throw new Error('Operation terminalization fence was not persisted');
@@ -447,7 +447,7 @@ app.post('/api/brain/entries', auth, async (req, res) => {
 
       if (claim.rowCount === 0) {
         const existingSql =
-          'SELECT request_hash, response_body, tombstoned_at FROM brain_entry_idempotency WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND idempotency_key = ' + sqlParam + '1';
+          'SELECT request_hash, response_body, tombstoned_at FROM brain_entry_idempotency WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND idempotency_key = ' + sqlParam + '1';
         const existing = await client.query(existingSql, [idempotencyKey]);
         if (existing.rowCount !== 1) throw new Error('Idempotency receipt unavailable after key conflict');
 
@@ -482,7 +482,7 @@ app.post('/api/brain/entries', auth, async (req, res) => {
 
     if (idempotencyKey) {
       const updateSql =
-        'UPDATE brain_entry_idempotency SET response_body = ' + sqlParam + '2::jsonb WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND idempotency_key = ' + sqlParam + '1';
+        'UPDATE brain_entry_idempotency SET response_body = ' + sqlParam + '2::jsonb WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND idempotency_key = ' + sqlParam + '1';
       await client.query(updateSql, [idempotencyKey, JSON.stringify(entry)]);
     }
     await client.query('COMMIT');
@@ -514,7 +514,7 @@ app.get('/api/brain/recent', auth, async (req, res) => {
   try {
     const params = [];
     const sqlParam = String.fromCharCode(36);
-    let query = 'SELECT id, type, content, summary, tags, source, metadata, created_at FROM brain_entries WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true)';
+    let query = 'SELECT id, type, content, summary, tags, source, metadata, created_at FROM brain_entries WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true)';
     if (type) {
       params.push(type);
       query += ' AND type = ' + sqlParam + params.length;
@@ -574,7 +574,7 @@ app.get('/api/brain/search', auth, async (req, res) => {
       params.push(tags);
       conditions.push('tags && ' + sqlParam + params.length + '::text[]');
     }
-    const where = ' WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND ' + conditions.join(' AND ');
+    const where = ' WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND ' + conditions.join(' AND ');
     const countResult = await tenantQuery('SELECT COUNT(*)::int AS total FROM brain_entries' + where, params);
     const result = await tenantQuery(
       'SELECT id, type, content, summary, tags, source, metadata, created_at FROM brain_entries' +
@@ -596,9 +596,9 @@ app.get('/api/brain/search', auth, async (req, res) => {
 app.get('/api/brain/stats', auth, async (req, res) => {
   try {
     const [summary, byType, bySource, storage] = await Promise.all([
-      tenantQuery('SELECT COUNT(*)::int AS total_entries, MAX(created_at) AS last_updated FROM brain_entries WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true)'),
-      tenantQuery('SELECT type, COUNT(*)::int AS count FROM brain_entries WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) GROUP BY type ORDER BY type'),
-      tenantQuery("SELECT COALESCE(source->>'tool', 'unknown') AS source_tool, COUNT(*)::int AS count FROM brain_entries WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) GROUP BY source_tool ORDER BY source_tool"),
+      tenantQuery('SELECT COUNT(*)::int AS total_entries, MAX(created_at) AS last_updated FROM brain_entries WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true)'),
+      tenantQuery('SELECT type, COUNT(*)::int AS count FROM brain_entries WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) GROUP BY type ORDER BY type'),
+      tenantQuery("SELECT COALESCE(source->>'tool', 'unknown') AS source_tool, COUNT(*)::int AS count FROM brain_entries WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) GROUP BY source_tool ORDER BY source_tool"),
       tenantQuery("SELECT 'not-attributable'::text AS storage_size")
     ]);
     const entriesByType = {};
@@ -639,7 +639,7 @@ app.delete('/api/brain/entries/:id', auth, async (req, res) => {
     // before deleting/redacting a receipt. This preserves one lock order and prevents
     // a concurrent replay from returning a receipt after deletion commits.
     const linkedReceipts = await client.query(
-      "SELECT idempotency_key FROM brain_entry_idempotency WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND response_body->>'id' = $1 ORDER BY idempotency_key",
+      "SELECT idempotency_key FROM brain_entry_idempotency WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND response_body->>'id' = $1 ORDER BY idempotency_key",
       [id]
     );
     for (const receipt of linkedReceipts.rows) {
@@ -665,7 +665,7 @@ app.delete('/api/brain/entries/:id', auth, async (req, res) => {
     // request hash as a tombstone. This prevents replay and receipt lookup from
     // disclosing or resurrecting a deleted BrainEntry.
     await client.query(
-      "UPDATE brain_entry_idempotency SET response_body = jsonb_build_object('id', $1::text, 'tombstoned', true), tombstoned_at = NOW() WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND response_body->>'id' = $1 AND tombstoned_at IS NULL",
+      "UPDATE brain_entry_idempotency SET response_body = jsonb_build_object('id', $1::text, 'tombstoned', true), tombstoned_at = NOW() WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND response_body->>'id' = $1 AND tombstoned_at IS NULL",
       [id]
     );
     await client.query('COMMIT');
@@ -746,7 +746,7 @@ app.post('/memory/append', auth, async (req, res) => {
       const existing = await client.query(
         `SELECT request_hash, response_body
          FROM memory_idempotency
-         WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND idempotency_key = $1`,
+         WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND idempotency_key = $1`,
         [idempotencyKey]
       );
       if (existing.rowCount !== 1) {
@@ -773,7 +773,7 @@ app.post('/memory/append', auth, async (req, res) => {
     await client.query(
       `UPDATE memory_idempotency
        SET response_body = $2::jsonb
-       WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true) AND idempotency_key = $1`,
+       WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND idempotency_key = $1`,
       [idempotencyKey, JSON.stringify(entry)]
     );
 
@@ -809,7 +809,7 @@ app.get('/memory/recent', auth, async (req, res) => {
       });
     }
 
-    let query = 'SELECT * FROM memory WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true)';
+    let query = 'SELECT * FROM memory WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true)';
     const params = [];
 
     if (type) {
@@ -844,7 +844,7 @@ app.get('/memory/search', auth, async (req, res) => {
       return res.status(400).json({ error: 'Search query too long (max 500 chars)' });
     }
 
-    let query = 'SELECT * FROM memory WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true)';
+    let query = 'SELECT * FROM memory WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true)';
     const params = [];
 
     if (tag) {
@@ -877,12 +877,12 @@ app.get('/memory/stats', auth, async (req, res) => {
         COUNT(*) as count,
         MAX(created_at) as last_entry
       FROM memory
-      WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true)
+      WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true)
       GROUP BY type
       ORDER BY count DESC
     `);
 
-    const total = await tenantQuery('SELECT COUNT(*) as total FROM memory WHERE org_id = current_setting('app.tenant_org_id', true) AND project_id = current_setting('app.tenant_project_id', true)');
+    const total = await tenantQuery('SELECT COUNT(*) as total FROM memory WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true)');
 
     res.json({
       total: parseInt(total.rows[0].total),
