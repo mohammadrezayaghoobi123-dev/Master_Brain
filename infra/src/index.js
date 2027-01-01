@@ -339,7 +339,7 @@ app.post('/api/brain/operations/terminalize', auth, async (req, res) => {
     );
     if (locked.rowCount !== 1) throw new Error('Operation registry row unavailable after lock');
     const receipt = await client.query(
-      'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE idempotency_key = $1',
+      'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND idempotency_key = $1',
       [body.operationId]
     );
     if (receipt.rowCount === 1) {
@@ -429,7 +429,7 @@ app.post('/api/brain/entries', auth, async (req, res) => {
         [idempotencyKey, getTenantScope().orgId, getTenantScope().projectId]
       );
       const operation = await client.query(
-        'SELECT state FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
+        'SELECT state FROM brain_operation_registry WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND operation_id = $1 FOR UPDATE',
         [idempotencyKey]
       );
       if (operation.rowCount !== 1) throw new Error('Operation registry row unavailable after lock');
@@ -648,12 +648,12 @@ app.delete('/api/brain/entries/:id', auth, async (req, res) => {
         [receipt.idempotency_key, getTenantScope().orgId, getTenantScope().projectId]
       );
       await client.query(
-        'SELECT state FROM brain_operation_registry WHERE operation_id = $1 FOR UPDATE',
+        'SELECT state FROM brain_operation_registry WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND operation_id = $1 FOR UPDATE',
         [receipt.idempotency_key]
       );
     }
     const result = await client.query(
-      'DELETE FROM brain_entries WHERE id = ' + sqlParam + '1::uuid RETURNING id',
+      'DELETE FROM brain_entries WHERE org_id = current_setting($app.tenant_org_id$, true) AND project_id = current_setting($app.tenant_project_id$, true) AND id = ' + sqlParam + '1::uuid RETURNING id',
       [id]
     );
     if (result.rowCount !== 1) {
