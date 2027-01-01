@@ -16,8 +16,11 @@ function runUpgrade(overrides = {}) {
   mkdirSync(bin);
   const argLog = join(root, 'psql-argv.log');
   const passFile = join(root, 'pgpass');
+  const pgpassMode = overrides.__pgpassMode ?? 0o600;
+  const envOverrides = { ...overrides };
+  delete envOverrides.__pgpassMode;
   writeFileSync(passFile, '127.0.0.1:5432:brain_migration_test:brain:admin-test-password\n');
-  chmodSync(passFile, 0o600);
+  chmodSync(passFile, pgpassMode);
 
   const fakePsql = join(bin, 'psql');
   writeFileSync(fakePsql, `#!/bin/sh
@@ -44,7 +47,7 @@ exit 0
     BRAIN_DB_MIGRATOR_PASSWORD: 'migrator-secret-test-value-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ',
     BRAIN_API_ORG_ID: 'org-test',
     BRAIN_API_PROJECT_ID: 'project-test',
-    ...overrides,
+    ...envOverrides,
   };
 
   try {
@@ -74,6 +77,17 @@ test('rejects password-bearing PostgreSQL connection strings before invoking psq
   assert.notEqual(result.result.status, 0);
   assert.equal(result.args, '');
   assert.doesNotMatch(result.result.stderr, /admin-url-secret/);
+});
+
+test('rejects group/world-readable PGPASSFILE before invoking psql', {
+  skip: process.platform === 'win32'
+}, () => {
+  const result = runUpgrade({ __pgpassMode: 0o644 });
+
+  assert.equal(result.result.error, undefined, result.result.error?.message);
+  assert.notEqual(result.result.status, 0);
+  assert.equal(result.args, '');
+  assert.match(result.result.stderr, /PGPASSFILE permissions must be owner-only/);
 });
 
 test('does not place runtime or migrator passwords in psql process arguments', () => {

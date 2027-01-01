@@ -10,10 +10,29 @@ set -eu
 : "${BRAIN_API_ORG_ID:?BRAIN_API_ORG_ID must be set}"
 : "${BRAIN_API_PROJECT_ID:?BRAIN_API_PROJECT_ID must be set}"
 
-if [ ! -f "$PGPASSFILE" ]; then
-  echo "Refusing tenant upgrade: PGPASSFILE does not exist or is not a regular file." >&2
+if [ ! -f "$PGPASSFILE" ] || [ -L "$PGPASSFILE" ]; then
+  echo "Refusing tenant upgrade: PGPASSFILE must be a regular, non-symlink file." >&2
   exit 1
 fi
+
+case "$(uname -s 2>/dev/null || printf unknown)" in
+  MINGW*|MSYS*|CYGWIN*)
+    # Windows libpq relies on NTFS ACLs; POSIX mode bits are not authoritative.
+    ;;
+  *)
+    pgpass_mode=$(stat -c '%a' "$PGPASSFILE" 2>/dev/null) || {
+      echo "Refusing tenant upgrade: cannot verify PGPASSFILE permissions." >&2
+      exit 1
+    }
+    case "$pgpass_mode" in
+      400|600) ;;
+      *)
+        echo "Refusing tenant upgrade: PGPASSFILE permissions must be owner-only (0400 or 0600)." >&2
+        exit 1
+        ;;
+    esac
+    ;;
+esac
 
 # Connection URI credentials and keyword-style password parameters are visible
 # in process arguments. Require libpq's protected PGPASSFILE instead.
