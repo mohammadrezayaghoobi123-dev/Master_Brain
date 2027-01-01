@@ -17,12 +17,14 @@ fi
 
 # Connection URI credentials and keyword-style password parameters are visible
 # in process arguments. Require libpq's protected PGPASSFILE instead.
-case "$DATABASE_ADMIN_URL $MIGRATION_DATABASE_URL" in
-  *://*:*@*|*password=*)
-    echo "Refusing tenant upgrade: connection strings must not contain passwords; use PGPASSFILE." >&2
-    exit 1
-    ;;
-esac
+for connection_string in "$DATABASE_ADMIN_URL" "$MIGRATION_DATABASE_URL"; do
+  case "$connection_string" in
+    *://*:*@*|*password=*)
+      echo "Refusing tenant upgrade: connection strings must not contain passwords; use PGPASSFILE." >&2
+      exit 1
+      ;;
+  esac
+done
 
 # Restrict role passwords to a safe, high-entropy alphabet before writing a
 # short-lived mode-0600 psql variable file. Secrets never enter process argv.
