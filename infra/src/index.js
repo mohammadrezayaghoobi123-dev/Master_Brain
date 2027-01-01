@@ -296,7 +296,7 @@ app.post('/api/brain/operations/resolve', auth, async (req, res) => {
   try {
     const receipt = await tenantQuery(
       'SELECT response_body, tombstoned_at FROM brain_entry_idempotency WHERE idempotency_key = $1',
-      [body.operationId, getTenantScope().orgId, getTenantScope().projectId]
+      [body.operationId]
     );
     if (receipt.rowCount === 0) return res.status(200).json({ found: false });
     if (receipt.rows[0].tombstoned_at) {
@@ -599,7 +599,7 @@ app.get('/api/brain/stats', auth, async (req, res) => {
       tenantQuery('SELECT COUNT(*)::int AS total_entries, MAX(created_at) AS last_updated FROM brain_entries'),
       tenantQuery('SELECT type, COUNT(*)::int AS count FROM brain_entries GROUP BY type ORDER BY type'),
       tenantQuery("SELECT COALESCE(source->>'tool', 'unknown') AS source_tool, COUNT(*)::int AS count FROM brain_entries GROUP BY source_tool ORDER BY source_tool"),
-      tenantQuery("SELECT 'tenant-scoped'::text AS storage_size")
+      tenantQuery("SELECT 'not-attributable'::text AS storage_size")
     ]);
     const entriesByType = {};
     for (const row of byType.rows) entriesByType[row.type] = row.count;
